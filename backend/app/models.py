@@ -65,6 +65,10 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
+    # 代码仓库地址（git URL 或本地绝对路径）；项目空间创建时可选填写，后续可变更
+    repo_url: Mapped[str] = mapped_column(String(300), default="")
+    # 本地仓库路径：仓库接入克隆完成后自动绑定，或手工指定（变更影响分析直接用）
+    repo_path: Mapped[str] = mapped_column(String(500), default="")
     status: Mapped[str] = mapped_column(String(20), default="正常")
     requirement_count: Mapped[int] = mapped_column(Integer, default=0)
     case_count: Mapped[int] = mapped_column(Integer, default=0)

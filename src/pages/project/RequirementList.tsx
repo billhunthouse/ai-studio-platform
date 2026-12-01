@@ -121,9 +121,10 @@ export function RequirementList() {
   const upload = async () => {
     if (files.length === 0) { toast("请选择至少一个文件"); return; }
     setBusy(true);
-    addTask(`需求文档解析 · ${files.length} 个文件`, "解析");
     try {
-      const requirement = await requirementsApi.upload(files, uploadTitle);
+      const requirement = await addTask(`需求文档解析 · ${files.length} 个文件`, "解析", () =>
+        requirementsApi.upload(files, uploadTitle));
+      if (!requirement) return;
       setUploadOpen(false);
       setFiles([]);
       setUploadTitle("");

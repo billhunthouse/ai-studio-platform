@@ -1,8 +1,12 @@
-"""用例运行引擎：把用例真正打到真实 shang-pivot 后端（127.0.0.1:8086）上执行。
+"""用例运行引擎：把用例真正打到目标后端上执行。
+
+目标环境（地基一 W2）：base_url 与两类身份的凭证通过 ``Env`` 注入，
+由 ``environments.get_env(pid)`` 按项目解析（凭证加密存储）；
+缺省回落到 ``DEMO_ENV``（shang-pivot 演示环境 127.0.0.1:8086，待地基三环境台账上线后移除）。
 
 双身份体系（与 verify_cases_sample.py 口径一致）：
-  管理端 /admin/**  → admin / Admin@123（V1__init.sql 种子）
-  C 端    /api/**   → 手机号 13800000001 + 演示万能验证码 123456
+  管理端 /admin/**  → admin 账号密码登录
+  C 端    /api/**   → 手机号 + 验证码登录
 
 判定口径（三要素）：
   协议层 HTTP 状态码；业务层响应 code（0 成功 / 非 0 失败）；数据层 data 非空。
@@ -16,11 +20,9 @@ import json
 import re
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from typing import Any
 
-BASE = "http://127.0.0.1:8086"
-ADMIN_USER, ADMIN_PASS = "admin", "Admin@123"
-C_PHONE, C_SMS = "13800000001", "123456"
 TIMEOUT = 8
 
 CODE_HINTS = {  # 业务词条 → 数值（领域词典）
@@ -28,10 +30,32 @@ CODE_HINTS = {  # 业务词条 → 数值（领域词典）
 }
 
 
+@dataclass(frozen=True)
+class Env:
+    """被测目标环境：地址 + 双身份凭证。"""
+
+    base_url: str
+    admin_user: str
+    admin_pass: str
+    c_phone: str
+    c_sms: str
+
+
+# 演示环境默认值（shang-pivot 演示库种子账号）。仅作未配置环境时的回落，
+# 地基三环境台账上线后应移除该默认值并强制显式配置。
+DEMO_ENV = Env(
+    base_url="http://127.0.0.1:8086",
+    admin_user="admin",
+    admin_pass="Admin@123",
+    c_phone="13800000001",
+    c_sms="123456",
+)
+
+
 # ---------------------------------------------------------------- HTTP 基础
 def _call(method: str, path: str, token: str = "", body: dict | None = None,
-          query: str = "") -> tuple[int, dict]:
-    url = f"{BASE}{path}{query}"
+          query: str = "", env: Env = DEMO_ENV) -> tuple[int, dict]:
+    url = f"{env.base_url}{path}{query}"
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     if data:
@@ -54,25 +78,26 @@ def _call(method: str, path: str, token: str = "", body: dict | None = None,
 
 # ---------------------------------------------------------------- 身份
 class _Tokens:
-    """惰性登录并缓存两类身份的 JWT。"""
+    """按环境惰性登录并缓存两类身份的 JWT（键：环境 + 身份）。"""
 
     def __init__(self) -> None:
-        self._admin = ""
-        self._c = ""
+        self._cache: dict[tuple[str, str], str] = {}
 
-    def admin(self) -> str:
-        if not self._admin:
+    def admin(self, env: Env = DEMO_ENV) -> str:
+        key = (env.base_url, "admin")
+        if not self._cache.get(key):
             _, d = _call("POST", "/admin/auth/login",
-                         body={"username": ADMIN_USER, "password": ADMIN_PASS})
-            self._admin = self._extract(d)
-        return self._admin
+                         body={"username": env.admin_user, "password": env.admin_pass}, env=env)
+            self._cache[key] = self._extract(d)
+        return self._cache[key]
 
-    def c(self) -> str:
-        if not self._c:
+    def c(self, env: Env = DEMO_ENV) -> str:
+        key = (env.base_url, "customer")
+        if not self._cache.get(key):
             _, d = _call("POST", "/api/auth/login",
-                         body={"phone": C_PHONE, "code": C_SMS, "clientType": "web"})
-            self._c = self._extract(d)
-        return self._c
+                         body={"phone": env.c_phone, "code": env.c_sms, "clientType": "web"}, env=env)
+            self._cache[key] = self._extract(d)
+        return self._cache[key]
 
     @staticmethod
     def _extract(d: dict) -> str:
@@ -81,8 +106,8 @@ class _Tokens:
             return str(data.get("accessToken") or data.get("token") or "")
         return ""
 
-    def for_path(self, path: str) -> str:
-        return self.c() if path.startswith("/api/") else self.admin()
+    def for_path(self, path: str, env: Env = DEMO_ENV) -> str:
+        return self.c(env) if path.startswith("/api/") else self.admin(env)
 
 
 TOKENS = _Tokens()
@@ -134,13 +159,13 @@ def _judge(exp_http: Any, exp_code: Any, exp_data: Any, status: int, body: dict)
 
 
 # ---------------------------------------------------------------- 造数
-def _probe_id(path: str) -> str:
+def _probe_id(path: str, env: Env = DEMO_ENV) -> str:
     """把 {id} 换成真实样本：取最近一个无占位符的资源列表接口第一条记录 id。"""
     parent = path.rsplit("/", 1)[0]
     if "{" in parent:  # /admin/orders/{id}/ship → 探测 /admin/orders
         parent = re.sub(r"\{[^}]+\}.*$", "", parent).rstrip("/")
-    token = TOKENS.for_path(parent)
-    status, d = _call("GET", parent, token, query="?page=1&size=1")
+    token = TOKENS.for_path(parent, env)
+    status, d = _call("GET", parent, token, query="?page=1&size=1", env=env)
     if status != 200 or not isinstance(d.get("data"), dict):
         return ""
     records = d["data"].get("records") or d["data"].get("items") or []
@@ -180,7 +205,7 @@ def build_body(schema: dict | None, negative: bool) -> dict:
 
 
 # ---------------------------------------------------------------- 样本探测（调试面板用）
-def probe_sample(method: str, path: str, schema: dict | None) -> dict:
+def probe_sample(method: str, path: str, schema: dict | None, env: Env = DEMO_ENV) -> dict:
     """为调试面板生成真实样本：替换 {id} 占位、构造合法请求体、建议分页参数。
 
     只做探测与造数，不发起被测请求本身（探测内部会调一次父列表接口取样本 id）。
@@ -189,7 +214,7 @@ def probe_sample(method: str, path: str, schema: dict | None) -> dict:
     filled = path
     notes: list[str] = []
     if "{" in path:
-        real = _probe_id(path)
+        real = _probe_id(path, env)
         if real:
             filled = re.sub(r"\{[^}]+\}", real, path)
             notes.append(f"路径参数已替换为真实样本 id：{real}")
@@ -212,8 +237,9 @@ def probe_sample(method: str, path: str, schema: dict | None) -> dict:
 
 
 # ---------------------------------------------------------------- 主入口
-def run_case(case: dict, schema_lookup=None, force: bool = False) -> dict:
+def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | None = None) -> dict:
     """执行一条用例，返回运行报告。schema_lookup(path,method)->schema|None 由调用方注入。"""
+    env = env or DEMO_ENV
     related = (case.get("relatedApi") or "").strip()
     if not related:
         return {"verdict": "不支持", "detail": "功能测试用例无被测接口，请使用人工执行并按步骤记录结果"}
@@ -230,7 +256,7 @@ def run_case(case: dict, schema_lookup=None, force: bool = False) -> dict:
     # 占位符替换
     query = ""
     if "{" in path:
-        real = _probe_id(path)
+        real = _probe_id(path, env)
         if not real:
             return {"verdict": "无法执行", "detail": f"取不到 {path} 的样本 id（父列表无数据）"}
         path = re.sub(r"\{[^}]+\}", real, path, count=1)
@@ -246,8 +272,8 @@ def run_case(case: dict, schema_lookup=None, force: bool = False) -> dict:
         if not body:
             body = None if negative else None
 
-    token = TOKENS.for_path(path)
-    status, resp = _call(method, path, token, body, query)
+    token = TOKENS.for_path(path, env)
+    status, resp = _call(method, path, token, body, query, env=env)
 
     exp = parse_expectation(case.get("expected") or "")
     has_expectation = exp["http"] is not None or exp["code"] is not None

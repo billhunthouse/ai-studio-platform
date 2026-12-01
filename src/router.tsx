@@ -15,6 +15,9 @@ const page = <T extends PageModule>(loader: () => Promise<T>, name: keyof T) =>
 
 const Dashboard = page(() => import("@/pages/global/Dashboard"), "Dashboard");
 const Skills = page(() => import("@/pages/global/Skills"), "Skills");
+const SkillMarket = page(() => import("@/pages/global/SkillMarket"), "SkillMarket");
+const McpMarket = page(() => import("@/pages/global/McpMarket"), "McpMarket");
+const SecurityCenter = page(() => import("@/pages/global/SecurityCenter"), "SecurityCenter");
 const McpServers = page(() => import("@/pages/global/McpServers"), "McpServers");
 const TeamMembers = page(() => import("@/pages/global/TeamMembers"), "TeamMembers");
 const TeamRoles = page(() => import("@/pages/global/TeamRoles"), "TeamRoles");
@@ -30,6 +33,13 @@ const RequirementCoverage = page(() => import("@/pages/project/RequirementCovera
 const RequirementRegressionPlan = page(() => import("@/pages/project/RequirementRegressionPlan"), "RequirementRegressionPlan");
 const TraceCenter = page(() => import("@/pages/project/TraceCenter"), "TraceCenter");
 const TraceEntity = page(() => import("@/pages/project/TraceEntity"), "TraceEntity");
+const TraceImpact = page(() => import("@/pages/project/TraceImpact"), "TraceImpact");
+const TraceCallgraph = page(() => import("@/pages/project/TraceCallgraph"), "TraceCallgraph");
+const TraceSecurity = page(() => import("@/pages/project/TraceSecurity"), "TraceSecurity");
+const TraceFiles = page(() => import("@/pages/project/TraceFiles"), "TraceFiles");
+const TraceHotspots = page(() => import("@/pages/project/TraceHotspots"), "TraceHotspots");
+const TraceGalaxy = page(() => import("@/pages/project/TraceGalaxy"), "TraceGalaxy");
+const Repos = page(() => import("@/pages/project/Repos"), "Repos");
 const CaseList = page(() => import("@/pages/project/CaseList"), "CaseList");
 const CaseDetail = page(() => import("@/pages/project/CaseDetail"), "CaseDetail");
 const CaseGenerate = page(() => import("@/pages/project/CaseGenerate"), "CaseGenerate");
@@ -49,11 +59,16 @@ const UiFlow = page(() => import("@/pages/project/UiFlow"), "UiFlow");
 const AppRuns = page(() => import("@/pages/project/AppRuns"), "AppRuns");
 const Chat = page(() => import("@/pages/project/Chat"), "Chat");
 const Workflow = page(() => import("@/pages/project/Workflow"), "Workflow");
+const FlowTemplates = page(() => import("@/pages/project/FlowTemplates"), "FlowTemplates");
+const FlowRuns = page(() => import("@/pages/project/FlowRuns"), "FlowRuns");
+const FlowDashboard = page(() => import("@/pages/project/FlowDashboard"), "FlowDashboard");
 const KnowledgeList = page(() => import("@/pages/project/KnowledgeList"), "KnowledgeList");
 const Documents = page(() => import("@/pages/project/Documents"), "Documents");
 const Recall = page(() => import("@/pages/project/Recall"), "Recall");
 const LearningCenter = page(() => import("@/pages/project/LearningCenter"), "LearningCenter");
 const TaskList = page(() => import("@/pages/project/TaskList"), "TaskList");
+const Defects = page(() => import("@/pages/project/Defects"), "Defects");
+const DataFactory = page(() => import("@/pages/project/DataFactory"), "DataFactory");
 const AgentEval = page(() => import("@/pages/project/AgentEval"), "AgentEval");
 const VersionCompare = page(() => import("@/pages/project/VersionCompare"), "VersionCompare");
 const Providers = page(() => import("@/pages/admin/Providers"), "Providers");
@@ -84,6 +99,9 @@ export function AppRouter() {
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="skills/list" element={<Skills />} />
           <Route path="skills/mcp" element={<Skills />} />
+          <Route path="skills/market" element={<SkillMarket />} />
+          <Route path="skills/mcp-market" element={<McpMarket />} />
+          <Route path="security/scans" element={<SecurityCenter />} />
           <Route path="mcp" element={<Admin><McpServers /></Admin>} />
           <Route path="team/members" element={<Admin><TeamMembers /></Admin>} />
           <Route path="team/roles" element={<Admin><TeamRoles /></Admin>} />
@@ -103,6 +121,12 @@ export function AppRouter() {
           <Route path="requirements-regression" element={<RequirementRegressionPlan />} />
           <Route path="trace" element={<TraceCenter />} />
           <Route path="trace/entity" element={<TraceEntity />} />
+          <Route path="trace/impact" element={<TraceImpact />} />
+          <Route path="trace/callgraph" element={<TraceCallgraph />} />
+          <Route path="trace/security" element={<TraceSecurity />} />
+          <Route path="trace/files" element={<TraceFiles />} />
+          <Route path="trace/hotspots" element={<TraceHotspots />} />
+          <Route path="trace/galaxy" element={<TraceGalaxy />} />
           <Route path="testcases" element={<CaseList />} />
           <Route path="testcases/:caseId" element={<CaseDetail />} />
           <Route path="testcases/generate" element={<CaseGenerate />} />
@@ -122,11 +146,21 @@ export function AppRouter() {
           <Route path="app/runs" element={<AppRuns />} />
           <Route path="ai/chat" element={<Chat />} />
           <Route path="ai/workflow" element={<Workflow />} />
+          <Route path="flow/templates" element={<FlowTemplates />} />
+          <Route path="flow/runs" element={<FlowRuns />} />
+          <Route path="flow/dashboard" element={<FlowDashboard />} />
           <Route path="knowledge" element={<KnowledgeList />} />
           <Route path="knowledge/documents" element={<Documents />} />
           <Route path="knowledge/recall" element={<Recall />} />
           <Route path="knowledge/learning" element={<LearningCenter />} />
           <Route path="tasks" element={<TaskList />} />
+          <Route path="tasks/defects" element={<Defects />} />
+          <Route path="repos" element={<Repos />} />
+          <Route path="data-factory" element={<DataFactory />} />
+          <Route path="data-factory/envs" element={<DataFactory />} />
+          <Route path="data-factory/templates" element={<DataFactory />} />
+          <Route path="data-factory/tasks" element={<DataFactory />} />
+          <Route path="data-factory/datasets" element={<DataFactory />} />
           <Route path="tasks/agent-eval" element={<AgentEval />} />
           <Route path="tasks/compare" element={<VersionCompare />} />
         </Route>

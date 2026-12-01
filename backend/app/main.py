@@ -12,7 +12,8 @@ from fastapi.responses import JSONResponse
 from .audit import audit_middleware
 from .config import settings
 from .response import ok
-from .routers import admin, agent_eval, ai, auth, core, mcp, mcp_connect, prd, projects, skills, testing, trace
+from . import external_market, scheduler, task_runner
+from .routers import admin, agent_eval, agent_tools, ai, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, prd, projects, repos, security, security_center, skill_hub, skills, tasks, testing, trace
 from .seed import seed_all
 
 logger = logging.getLogger("ai-test-platform")
@@ -21,6 +22,17 @@ logger = logging.getLogger("ai-test-platform")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     seed_all()
+    try:
+        added = external_market.seed_market_builtin()
+        market_registry.ensure_defaults()
+        if added:
+            logger.info("市场内置资源已初始化：新增 %d 个 Skill / MCP", added)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("市场内置资源初始化失败（不影响服务启动）：%s", exc)
+    interrupted = task_runner.mark_interrupted()
+    if interrupted:
+        logger.warning("服务重启，%d 个进行中任务已标记为中断", interrupted)
+    scheduler.start()  # 套件 cron 定时调度（地基一 W4）
     yield
 
 
@@ -40,6 +52,15 @@ app.add_middleware(
 for router in (
     auth.router,
     core.router,
+    defects.router,
+    impact.router,
+    callgraph.router,
+    case_links.router,
+    security.router,
+    codeviews.router,
+    repos.router,
+    agent_tools.router,
+    data_factory.router,
     projects.router,
     testing.router,
     prd.router,
@@ -49,7 +70,13 @@ for router in (
     mcp.router,
     mcp_connect.router,
     skills.router,
+    tasks.router,
     trace.router,
+    security_center.router,
+    skill_hub.router,
+    mcp_market.router,
+    flow_specs.router,
+    market_registry.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

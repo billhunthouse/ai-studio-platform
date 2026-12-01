@@ -69,7 +69,7 @@ export function UiScripts() {
   const [expandedStep, setExpandedStep] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [batchLink, setBatchLink] = useState("");
-  const { addTask, toast } = useApp();
+  const { addTask, setDockOpen, toast } = useApp();
   const navigate = useNavigate();
   const script = data.find((s) => s.id === selected) ?? data[0];
 
@@ -109,9 +109,10 @@ export function UiScripts() {
     setOneRunning(true);
     setOne(null);
     setExpandedStep(null);
-    addTask(`UI 单条执行 · ${c.caseId}`, "WebUI");
     try {
-      const r = await webuiApi.runOne({ caseId: c.caseId, delayMs: 300, force: c.writeFlow && allowWrite });
+      const r = await addTask(`UI 单条执行 · ${c.caseId}`, "WebUI", () =>
+        webuiApi.runOne({ caseId: c.caseId, delayMs: 300, force: c.writeFlow && allowWrite }));
+      if (!r) return;
       setOne(r);
       toast(`${r.caseId} 执行完成：${r.verdict} · 断言 ${r.assertionsPassed}/${r.assertions} · ${(r.durationMs / 1000).toFixed(1)}s`);
     } catch (e) {
@@ -138,7 +139,8 @@ export function UiScripts() {
     setOne(null);
     setBatchResult(null);
     setBatchLink("");
-    addTask(`UI 批量执行 · ${items.length} 条`, "WebUI");
+    // 服务端会创建真实任务记录（地基一 W3，进度含逐条用例），这里打开悬浮窗即可
+    setDockOpen(true);
     try {
       const r = await webuiApi.runBatch({
         limit: items.length,
@@ -168,11 +170,11 @@ export function UiScripts() {
   const compile = async (overwrite = false) => {
     setCompiling(true);
     try {
-      const r = await webuiApi.compile({ overwrite });
+      const r = await addTask("UI 自动化编译 · 批量脚本", "WebUI", () => webuiApi.compile({ overwrite }));
+      if (!r) return;
       const info = { total: r.stats.total, ready: r.stats.ready, partial: r.stats.partial, blocked: r.stats.blocked, details: r.details };
       setCompileInfo(info);
       await reload();
-      addTask(`UI 自动化编译 · ${r.created} 条脚本`, "WebUI");
       toast(`编译完成：${r.stats.ready} 条可直接执行，${r.stats.partial} 条需补全定位器`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "编译失败");
@@ -181,12 +183,13 @@ export function UiScripts() {
     }
   };
 
-  /** 第二步：批量真实执行（后台任务 + 轮询）——100+ 条同步会 HTTP 超时 */
+  /** 第二步：批量真实执行（任务集合持久化 + 轮询）——100+ 条同步会 HTTP 超时 */
   const runAll = async () => {
     setRunning(true);
     setResults(null);
     setBatchResult(null);
-    addTask(`WebUI 批量真实执行 · ${limit} 条`, "WebUI");
+    // 服务端会创建真实任务记录（地基一 W3，进度含逐条用例），这里打开悬浮窗即可
+    setDockOpen(true);
     try {
       const r = await webuiApi.runBatch({ limit, maxWrite, delayMs: 300 });
       setBatch({ jobId: r.jobId, status: "running", index: 0, total: limit, current: "启动中…" });

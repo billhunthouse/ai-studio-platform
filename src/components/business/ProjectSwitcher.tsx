@@ -4,6 +4,7 @@ import { projectsApi } from "@/api";
 import { useApp } from "@/store/app";
 import { layerOf } from "@/config/menu";
 import { Btn, Field, Input, Modal, Textarea } from "@/components/ui";
+import { ProjectCreateModal } from "./ProjectCreateModal";
 
 export function ProjectSwitcher() {
   const { projects, projectId, projectRole, isAdmin, setProjectId, refreshProjects, toast } = useApp();
@@ -11,7 +12,7 @@ export function ProjectSwitcher() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", description: "" });
+  const [form, setForm] = useState({ name: "", description: "", repoUrl: "", repoPath: "" });
   const [busy, setBusy] = useState(false);
 
   const current = projects.find((item) => item.id === projectId);
@@ -19,7 +20,7 @@ export function ProjectSwitcher() {
 
   const openEdit = () => {
     if (!current) return;
-    setForm({ name: current.name, description: current.description });
+    setForm({ name: current.name, description: current.description, repoUrl: current.repoUrl ?? "", repoPath: current.repoPath ?? "" });
     setOpen(true);
   };
 
@@ -27,7 +28,10 @@ export function ProjectSwitcher() {
     if (!current || !form.name.trim()) return;
     setBusy(true);
     try {
-      await projectsApi.update(current.id, { name: form.name.trim(), description: form.description });
+      await projectsApi.update(current.id, {
+        name: form.name.trim(), description: form.description,
+        repoUrl: form.repoUrl.trim(), repoPath: form.repoPath.trim(),
+      });
       await refreshProjects();
       setOpen(false);
       toast("项目已更新");
@@ -42,11 +46,11 @@ export function ProjectSwitcher() {
     if (!form.name.trim()) return;
     setBusy(true);
     try {
-      const project = await projectsApi.create(form.name.trim(), form.description);
+      const project = await projectsApi.create(form.name.trim(), form.description, form.repoUrl.trim());
       await refreshProjects();
       setProjectId(project.id);
       setCreateOpen(false);
-      setForm({ name: "", description: "" });
+      setForm({ name: "", description: "", repoUrl: "", repoPath: "" });
       navigate(`/project/${project.id}/overview`);
       toast("项目已创建");
     } catch (err) {
@@ -93,22 +97,19 @@ export function ProjectSwitcher() {
         </select>
       </label>
       {canEdit && current && <button onClick={openEdit} className="text-[11px] text-ink-300 transition-colors hover:text-white">编辑</button>}
-      {isAdmin && <button onClick={() => { setForm({ name: "", description: "" }); setCreateOpen(true); }} className="text-[11px] text-ink-300 transition-colors hover:text-white">+ 新建</button>}
+      <button onClick={() => setCreateOpen(true)} className="text-[11px] text-ink-300 transition-colors hover:text-white">+ 新建项目</button>
 
       <Modal open={open} title="编辑项目" onClose={() => setOpen(false)} footer={<><Btn v="ghost" onClick={() => setOpen(false)}>取消</Btn><Btn onClick={save} disabled={busy}>保存</Btn></>}>
         <div className="space-y-3">
           <Field label="项目名称"><Input className="w-full" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label="代码仓库地址（可选）"><Input className="w-full" value={form.repoUrl} onChange={(e) => setForm({ ...form, repoUrl: e.target.value })} placeholder="https://git.example.com/team/repo.git 或 /Users/me/repo" /></Field>
+          <Field label="本地仓库路径（可选）"><Input className="w-full" value={form.repoPath} onChange={(e) => setForm({ ...form, repoPath: e.target.value })} placeholder="/Users/me/repo/backend（变更影响分析直接使用）" /></Field>
           <Field label="项目描述"><Textarea className="w-full h-24" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
           {isAdmin && <Btn v="danger" onClick={archive} disabled={busy}>归档项目</Btn>}
         </div>
       </Modal>
 
-      <Modal open={createOpen} title="新建项目" onClose={() => setCreateOpen(false)} footer={<><Btn v="ghost" onClick={() => setCreateOpen(false)}>取消</Btn><Btn onClick={create} disabled={busy}>创建</Btn></>}>
-        <div className="space-y-3">
-          <Field label="项目名称"><Input className="w-full" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></Field>
-          <Field label="项目描述"><Textarea className="w-full h-24" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-        </div>
-      </Modal>
+      <ProjectCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </>
   );
 }

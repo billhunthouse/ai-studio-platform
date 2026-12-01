@@ -10,7 +10,7 @@ import { DetailDrawer } from "@/components/business";
 export function AppRuns() {
   const { data } = useAsync(() => appAutoApi.runs(), [], [] as AppRun[]);
   const [detail, setDetail] = useState<AppRun | null>(null);
-  const { toast, addTask } = useApp();
+  const { toast } = useApp();
 
   return (
     <div className="space-y-4">
@@ -21,7 +21,7 @@ export function AppRuns() {
         <Stat label="平均耗时" value="1m20s" />
       </div>
 
-      <Card title="App 执行记录" extra={<Btn v="ghost" onClick={() => { addTask("App 回归 · 全量", "App"); toast("已触发全量回归"); }}>触发回归</Btn>}>
+      <Card title="App 执行记录" extra={<Btn v="ghost" onClick={() => toast("全量回归执行器尚未接入（地基一 W2），请在 UI 自动化模块执行用例")}>触发回归</Btn>}>
         <Table
           cols={["流程", "设备", "结果", "执行时间", "耗时"]}
           rows={data.map((r) => [r.flow, r.device, r.result, r.time, r.duration])}

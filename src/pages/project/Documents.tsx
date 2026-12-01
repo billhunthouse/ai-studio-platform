@@ -29,9 +29,8 @@ export function Documents() {
 
   const upload = async () => {
     if (!uploadKb || !file) { toast("请选择知识库与文件"); return; }
-    addTask(`知识库解析 · ${file.name}`, "解析");
     try {
-      await knowledgeApi.upload(uploadKb, file);
+      await addTask(`知识库解析 · ${file.name}`, "解析", () => knowledgeApi.upload(uploadKb, file));
       setData({ ...data, docs: await knowledgeApi.docs(), kbs: await knowledgeApi.list() });
       setOpen(false);
       setFile(null);
@@ -43,8 +42,7 @@ export function Documents() {
 
   const reparse = async (doc: KbDocument) => {
     setBusy(doc.id);
-    addTask(`文档重新解析 · ${doc.filename}`, "解析");
-    await knowledgeApi.reparse(doc.id);
+    await addTask(`文档重新解析 · ${doc.filename}`, "解析", () => knowledgeApi.reparse(doc.id));
     setData({ ...data, docs: await knowledgeApi.docs(), kbs: await knowledgeApi.list() });
     setBusy(null);
     toast("解析完成，切片已写入向量库");

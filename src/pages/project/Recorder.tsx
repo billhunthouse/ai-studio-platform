@@ -56,8 +56,7 @@ export function Recorder() {
 
   const replay = async () => {
     if (data.length === 0) { toast("暂无可回放步骤"); return; }
-    addTask("录制回放 · 会话回放", "WebUI");
-    await webuiApi.execute("US-1", browser);
+    await addTask("录制回放 · 会话回放", "WebUI", () => webuiApi.execute("US-1", browser));
     toast("回放完成，执行记录已生成");
   };
 

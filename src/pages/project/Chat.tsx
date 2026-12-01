@@ -12,6 +12,9 @@ const QUICK = ["生成用例", "生成脚本", "分析报错"];
 export function Chat() {
   const { data: conversations, setData: setConversations } = useAsync(() => aiApi.conversations(), [], [] as Conversation[]);
   const { data: config, setData: setConfig } = useAsync(() => aiApi.config(), [], { model: "GPT-4o", kbIds: [], systemPrompt: "" } as ChatConfig);
+  // 内建工具（地基二缺陷工具集）：助手对话中可由模型自动调用
+  const { data: tools } = useAsync(() => aiApi.tools(), [], [] as { name: string; description: string; scope: string; tags: string[] }[]);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const { data: kbs } = useAsync(() => knowledgeApi.list(), [], [] as KnowledgeBase[]);
   const [selectedId, setSelectedId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -116,6 +119,7 @@ export function Chat() {
           <Tag t={config.model} c="blue" />
           <div className="flex-1" />
           <span className="text-ink-500">知识库：{kbs.filter((k) => config.kbIds.includes(k.id)).map((k) => k.name).join("、") || "未绑定"}</span>
+          <Btn v="ghost" onClick={() => setToolsOpen(true)}>可用工具（{tools.length}）</Btn>
           <Btn v="ghost" onClick={openContext}>上下文配置</Btn>
         </div>
 
@@ -138,7 +142,7 @@ export function Chat() {
               {m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-line/70 text-[11px] text-ink-500">
                   <div className="text-[10px] text-ink-500">工具调用</div>
-                  {m.toolCalls.map((t) => <div key={t.name} className="font-mono">{t.name}({t.args}) → {t.result}</div>)}
+                  {m.toolCalls.map((t, i) => <div key={`${t.name}-${i}`} className="font-mono">{t.name}({t.args}) → {t.result}</div>)}
                 </div>
               )}
               {m.role === "assistant" && m.usage && (
@@ -159,7 +163,25 @@ export function Chat() {
         </div>
       </section>
 
-      <Drawer open={contextOpen} title="上下文配置" onClose={() => setContextOpen(false)} footer={<><Btn v="ghost" onClick={() => setContextOpen(false)}>取消</Btn><Btn onClick={saveContext}>保存</Btn></>}>
+            <Drawer open={toolsOpen} title="AI 助手可用工具" onClose={() => setToolsOpen(false)}>
+        <div className="space-y-2">
+          <p className="text-[11px] text-ink-500">
+            模型在对话中按需调用；写操作一律走「缺陷草稿 → 人工确认」，且受状态机与项目权限约束。
+          </p>
+          {tools.map((t) => (
+            <div key={t.name} className="rounded border border-ink-100 p-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-ink-800">{t.name}</span>
+                <Tag t={t.scope === "write" ? "写" : "读"} c={t.scope === "write" ? "amber" : "gray"} dot={false} />
+              </div>
+              <div className="mt-1 text-[11px] text-ink-500">{t.description}</div>
+            </div>
+          ))}
+          {tools.length === 0 && <div className="text-[11px] text-ink-400">未发现内建工具</div>}
+        </div>
+      </Drawer>
+
+<Drawer open={contextOpen} title="上下文配置" onClose={() => setContextOpen(false)} footer={<><Btn v="ghost" onClick={() => setContextOpen(false)}>取消</Btn><Btn onClick={saveContext}>保存</Btn></>}>
         {draftConfig && (
           <div className="space-y-4">
             <Field label="模型"><Select opts={MODELS} className="w-full" value={draftConfig.model} onChange={(e) => setDraftConfig({ ...draftConfig, model: e.target.value })} /></Field>

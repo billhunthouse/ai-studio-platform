@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { apiTestApi, testcasesApi, traceApi } from "@/api";
-import type { ApiResponse, Assertion } from "@/api/types";
+import { apiTestApi, dataFactoryApi, testcasesApi, traceApi } from "@/api";
+import type { ApiResponse, Assertion, DataSet } from "@/api/types";
+import { DatasetRunner } from "@/components/business/DatasetRunner";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { useAuth } from "@/store/auth";
@@ -162,6 +163,9 @@ export function ApiDebug() {
     return Object.keys(obj).length ? JSON.stringify(obj) : "";
   };
 
+  // 参数化数据集（地基三）：选中数据集后按行替换 ${字段} 执行
+  const { data: datasets } = useAsync(() => dataFactoryApi.datasets("dataset"), [], [] as DataSet[]);
+
   const send = async () => {
     if (!url.trim()) { toast("请先选择接口或填写 URL"); return; }
     setSending(true);
@@ -258,6 +262,18 @@ export function ApiDebug() {
           请求经平台后端代理发送至真实业务后端（127.0.0.1:8086）；
           身份「自动」按路径前缀选择：/api/** 使用 C 端会员（张三 13800000001），其余使用管理端 admin，鉴权自动注入，无需手填 token。
         </p>
+
+        <DatasetRunner
+          datasets={datasets}
+          buildRequest={(row) => ({
+            method: method as "GET" | "POST" | "PUT" | "DELETE" | "PATCH",
+            url,
+            body: buildRequestBody(),
+            auth: effectiveAuth,
+            headers: Object.fromEntries(extraHeaders.filter((h) => h.key).map((h) => [h.key, h.value])),
+            assertions,
+          })}
+        />
 
         {/* Tabs */}
         <div className="mt-3 flex gap-4 border-b">

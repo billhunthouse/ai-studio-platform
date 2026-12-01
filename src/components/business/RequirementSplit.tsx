@@ -5,7 +5,7 @@ import { useApp } from "@/store/app";
 import { Btn, Input, Modal, Select, Tag, Textarea } from "@/components/ui";
 
 export function RequirementSplit({ requirement, onUpdated }: { requirement: Requirement; onUpdated: (requirement: Requirement) => void }) {
-  const { toast, addTask } = useApp();
+  const { toast, setDockOpen } = useApp();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [children, setChildren] = useState<SplitChild[]>([]);
@@ -14,7 +14,8 @@ export function RequirementSplit({ requirement, onUpdated }: { requirement: Requ
 
   const split = async () => {
     setBusy(true);
-    addTask(`需求拆分 · ${requirement.title}`, "生成");
+    // 服务端会创建真实任务记录（地基一 W1），这里只需打开任务悬浮窗，轮询自动呈现进度
+    setDockOpen(true);
     try {
       const updated = await requirementsApi.split(requirement.id);
       onUpdated(updated);

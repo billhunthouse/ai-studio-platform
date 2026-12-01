@@ -1,0 +1,30 @@
+rules:
+  - id: java-sql-string-concat
+    languages: [java]
+    severity: ERROR
+    message: SQL 语句由字符串拼接而成（注入风险），改用参数化查询
+    pattern-regex: '(?i)["'']\s*(select|insert|update|delete)\s[^"'']*["'']\s*\+'
+
+  - id: java-tls-verification-off
+    languages: [java]
+    severity: ERROR
+    message: 关闭了证书/主机名校验（NoopHostnameVerifier / TrustAllCerts）
+    pattern-regex: 'NoopHostnameVerifier|TrustAllCerts|ALLOW_ALL_HOSTNAME_VERIFIER'
+
+  - id: java-command-concat
+    languages: [java]
+    severity: ERROR
+    message: Runtime.exec 拼接参数（命令注入风险）
+    pattern-regex: 'Runtime\.getRuntime\(\)\.exec\s*\([^)]*\+'
+
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: 使用 eval/new Function 求值不可信内容
+    pattern-regex: '(?<![.\w])eval\s*\(|new\s+Function\s*\('
+
+  - id: python-eval-exec
+    languages: [python]
+    severity: WARNING
+    message: 使用 eval/exec
+    pattern-regex: '(?<![.\w])(eval|exec)\s*\('

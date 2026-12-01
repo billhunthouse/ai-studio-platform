@@ -12,15 +12,9 @@ const STRATEGIES = ["正向流程", "边界值", "异常场景", "安全"];
 
 type Engine = "internal" | "external" | "agent";
 
-const ENGINE_LABEL: Record<Engine, string> = {
-  internal: "内部逻辑",
-  external: "外部AI",
-  agent: "测试工程师AGENT",
-};
-
 export function CaseGenerate() {
   const [params] = useSearchParams();
-  const { projectId, addTask, toast } = useApp();
+  const { projectId, setDockOpen, toast } = useApp();
   const navigate = useNavigate();
   const { data: reqs } = useAsync(() => requirementsApi.list(), [], [] as Requirement[]);
   const { data: engines } = useAsync(() => testcasesApi.engines(), [], null);
@@ -64,7 +58,8 @@ export function CaseGenerate() {
   const gen = async () => {
     setBusy(true);
     setOut([]);
-    addTask(`AI 生成用例 · ${ENGINE_LABEL[engine]}`);
+    // 服务端会创建真实任务记录（地基一 W1），这里只需打开任务悬浮窗，轮询自动呈现进度
+    setDockOpen(true);
     try {
       // 资深测试工程师 AGENT：方法论驱动，直接落库为待评审用例
       if (engine === "agent") {

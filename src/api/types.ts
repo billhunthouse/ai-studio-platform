@@ -15,6 +15,10 @@ export interface Project {
   id: string;
   name: string;
   description: string;
+  /** 代码仓库地址（git URL 或本地绝对路径），项目空间创建时可填 */
+  repoUrl: string;
+  /** 本地仓库路径：仓库接入克隆后自动绑定，变更影响页自动带出 */
+  repoPath: string;
   status: string;
   requirementCount: number;
   caseCount: number;
@@ -196,6 +200,28 @@ export interface ApiSuite {
   status: string;
 }
 
+export interface ApiReportDetail {
+  caseId: string;
+  title: string;
+  verdict: string;
+  detail: string;
+  http: number | null;
+  code?: number | null;
+  /** 失败聚类（地基一 W3 规则引擎）：鉴权/路由/请求参数/服务端/网络/断言 */
+  category?: string;
+}
+
+/** AI 失败归因（地基一 W4 可选增强）：规则聚类之上的模型解释层 */
+export interface AiAnalysis {
+  status: "ok" | "skipped" | "unavailable";
+  reason?: string;
+  generatedAt?: string;
+  summary?: string;
+  categories?: { category: string; explanation: string; suggestions: string[] }[];
+  /** 白名单清洗冲突（越界字段剔除/未覆盖类别等），随报告落库 */
+  conflicts?: string[];
+}
+
 export interface ApiReport {
   id: string;
   name: string;
@@ -204,7 +230,16 @@ export interface ApiReport {
   duration: string;
   time: string;
   result: string;
-  failures: { case: string; error: string }[];
+  failures: { case: string; error: string; category?: string }[];
+  suiteId?: string;
+  createdAt?: string;
+  skipped?: number;
+  /** 失败聚类计数（随报告落库的确定性规则判定） */
+  clusters?: Record<string, number>;
+  /** 逐条用例执行明细（下钻） */
+  details?: ApiReportDetail[];
+  /** AI 归因结果（缓存于报告上） */
+  aiAnalysis?: AiAnalysis;
 }
 
 export interface ApiResponse {
@@ -705,4 +740,711 @@ export interface AgentVerifyResult {
   passed: boolean;
   health: AgentHealth;
   probes: AgentVerifyProbe[];
+}
+
+/* ============ 缺陷管理（地基二） ============ */
+export interface DefectComment {
+  author: string;
+  text: string;
+  at: string;
+  kind: "comment" | "transition";
+}
+
+export interface Defect {
+  id: string;
+  projectId: string;
+  title: string;
+  severity: "P0" | "P1" | "P2" | "P3" | "P4";
+  status: "新建" | "已确认" | "修复中" | "待回归" | "已关闭" | "已拒绝";
+  source: string;
+  /** 口径锁死：测试发现 / 线上逃逸（逃逸率分母来源） */
+  origin: string;
+  caseId: string;
+  runId: string;
+  requirementId: string;
+  environment: string;
+  /** 失败聚类类别（规则引擎判定） */
+  category: string;
+  detail: string;
+  assignee: string;
+  reporter: string;
+  slaDueAt: string;
+  reopenCount: number;
+  comments: DefectComment[];
+  draftId: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string;
+}
+
+export interface DefectDraft {
+  id: string;
+  projectId: string;
+  title: string;
+  source: string;
+  trigger: string;
+  status: "待确认" | "已转正" | "已取消";
+  caseId: string;
+  runId: string;
+  requirementId: string;
+  environment: string;
+  category: string;
+  detail: string;
+  evidence: Record<string, unknown>;
+  defectId?: string;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface DefectStats {
+  total: number;
+  open: number;
+  byStatus: Record<string, number>;
+  bySeverity: Record<string, number>;
+  overdue: number;
+  reopened: number;
+  draftsPending: number;
+}
+
+/* ============ 数据工厂（地基三） ============ */
+export interface DataField {
+  name: string;
+  type: "name" | "phone" | "email" | "seq" | "uuid" | "template" | "const";
+  value?: string;
+  prefix?: string;
+}
+
+export interface DataStep {
+  name: string;
+  method: "GET" | "POST" | "PUT" | "PATCH";
+  path: string;
+  body?: Record<string, unknown> | null;
+  extract?: { name: string; path: string }[];
+  save?: { path: string; deletePath?: string }[];
+}
+
+export interface DataTemplate {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string;
+  kind: "dataset" | "env-instance";
+  grade: "factory" | "masked" | "baseline";
+  envId: string;
+  count: number;
+  ttlHours: number;
+  fields: DataField[];
+  /** JSON Schema 造数（与 fields 二选一；根节点 type=object） */
+  jsonSchema?: Record<string, unknown>;
+  schemaColumns?: string[];
+  steps: DataStep[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DataSet {
+  id: string;
+  projectId: string;
+  kind: "dataset" | "env-instance";
+  name: string;
+  grade: string;
+  templateId: string;
+  runId: string;
+  taskId: string;
+  rowCount: number;
+  columns: string[];
+  rows: Record<string, unknown>[];
+  manifest?: { round: number; step: string; method: string; path: string; resourceId: string; deletePath: string }[];
+  residual?: { resourceId: string; reason: string }[];
+  reclaimed?: boolean;
+  reclaimedCount?: number;
+  createdAt: string;
+  ttlAt: string;
+}
+
+export interface LedgerEnv {
+  id: string;
+  projectId: string;
+  name: string;
+  baseUrl: string;
+  purpose: string;
+  owner: string;
+  baselineVersion: string;
+  hasCredentials: boolean;
+}
+
+/* ============ 变更影响（地基四 P0） ============ */
+export interface ImpactSnapshot {
+  id: string;
+  label: string;
+  repo: string;
+  fileCount: number;
+  truncated: boolean;
+  createdAt: string;
+}
+
+export interface ImpactApiItem {
+  apiId: string;
+  method: string;
+  path: string;
+  summary: string;
+  service: string;
+  entryPoint: string;
+  files: string[];
+  caseCount?: number;
+  /** 方法级命中：变更方法经调用链反查到本接口 */
+  methods?: ImpactMethodHit[];
+}
+
+export interface ImpactCase {
+  caseId: string;
+  title: string;
+  relatedApi: string;
+  apis: string[];
+  files: string[];
+  reason: string;
+}
+
+export interface ImpactResult {
+  runId: string;
+  mode: "git" | "snapshot";
+  label: string;
+  repo: string;
+  generatedAt: string;
+  changedTotal: number;
+  changed: { path: string; status: string }[];
+  matchedFiles: string[];
+  unmatchedFiles: string[];
+  affectedApis: ImpactApiItem[];
+  uncoveredApis: ImpactApiItem[];
+  recommendedCases: ImpactCase[];
+  risk: { level: "none" | "low" | "medium" | "high"; reasons: string[] };
+  boundaries: string[];
+  /** 方法级（git 模式且已生成调用图） */
+  methodLevel?: boolean;
+  changedMethods?: ChangedMethod[];
+  methodLevelNote?: string;
+  /** 跨仓库联动：其他后端服务对受影响接口的调用 */
+  crossSystemCallers?: LinkageLink[];
+  /** 调用受影响接口的前端文件 */
+  frontendImpacts?: LinkageLink[];
+  /** 若分析的是前端仓库：它调用的后端接口（需回归） */
+  calledApis?: LinkageLink[];
+  /** 受影响但没有测试保护的方法（静态估算） */
+  untestedAffectedMethods?: { method: string; file: string; line: number }[];
+  /** 用例↔代码关联命中的平台用例 */
+  codeLinkedCases?: { caseId: string; title: string; methodId: string; file: string }[];
+  analyzedRepo?: { id: string; name: string; system: string; role: RepoRole } | null;
+}
+
+/** 跨仓库联动的单条边（后端→后端 或 前端→后端） */
+export interface LinkageLink {
+  kind: "backend" | "frontend";
+  fromRepoId: string;
+  fromRepo: string;
+  fromSystem: string;
+  fromRole: RepoRole;
+  fromFile: string;
+  literal: string;
+  toRepo: string;
+  apiId: string;
+  method: string;
+  path: string;
+}
+
+export interface ImpactRun {
+  id: string;
+  mode: string;
+  repo: string;
+  baseRef: string;
+  snapshotId: string;
+  generatedAt: string;
+  actor: string;
+  summary: {
+    changedTotal: number;
+    affectedApis: number;
+    uncoveredApis: number;
+    recommendedCases: number;
+    risk: string;
+  };
+}
+
+/* ============ 仓库接入 ============ */
+export type RepoRole = "backend" | "frontend" | "other";
+
+export interface Repo {
+  id: string;
+  projectId: string;
+  name: string;
+  /** 所属系统（默认=仓库名） */
+  system: string;
+  /** 后端服务 / 前端工程 / 其他；影响分析据此决定联动方向 */
+  role: RepoRole;
+  url: string;
+  branch: string;
+  /** 平台托管克隆目录（绝对路径），克隆成功后自动绑定到项目 */
+  path: string;
+  status: "未克隆" | "克隆中" | "已就绪" | "失败";
+  commit: string;
+  error: string;
+  sizeMb: number;
+  createdBy: string;
+  createdAt: string;
+  lastSyncAt: string;
+}
+
+/* ============ 静态调用图（地基四 P1） ============ */
+export interface CallgraphStats {
+  classes: number;
+  methods: number;
+  edges: number;
+  ambiguousCalls: number;
+  testRefs: number;
+  testMatchedMethods: number;
+  truncated: boolean;
+  coverageNote: string;
+}
+
+export interface CallgraphSummary {
+  ready: boolean;
+  repo?: string;
+  generatedAt?: string;
+  stats?: CallgraphStats;
+  repos?: { repoId: string; name: string; repo: string; generatedAt: string; methods: number }[];
+  linkage?: { links: number; backendLinks: number; frontendLinks: number; scanNote?: string };
+}
+
+export interface ApiChainRow {
+  apiId: string;
+  method: string;
+  path: string;
+  summary: string;
+  service: string;
+  entryPoint: string;
+  chainSize: number;
+  covered: number;
+  ratio: number;
+  truncated?: boolean;
+  missing: boolean;
+}
+
+export interface ChainNode {
+  id: string;
+  klass: string;
+  name: string;
+  file: string;
+  line: number;
+  covered: boolean;
+  level: number;
+  callees: string[];
+}
+
+export interface ChainResult {
+  apiId?: string;
+  entry: string;
+  levels: ChainNode[][];
+  nodes: ChainNode[];
+  truncated: boolean;
+  coverage: { covered: number; total: number; ratio: number };
+}
+
+/** 方法级变更（git 模式） */
+export interface ChangedMethod {
+  id: string;
+  file: string;
+  change: "modified" | "deleted";
+}
+
+export interface ImpactMethodHit {
+  method: string;
+  file: string;
+  depth: number;
+  path: string[];
+}
+
+/* ============ 符号详情 / 调用关系 / 覆盖（对照代码分析手册） ============ */
+export interface SymbolDetail {
+  id: string;
+  klass: string;
+  name: string;
+  file: string;
+  line: number;
+  endLine?: number;
+  calls?: { name: string; recv: string }[];
+  resolved?: string[];
+  covered: boolean;
+  directTest: boolean;
+  testStatus: "direct" | "indirect" | "none";
+  callers: string[];
+  callees: string[];
+  fanIn: number;
+  sameNameDefs: string[];
+  sameNameCount: number;
+}
+
+export interface CallLevelNode {
+  id: string;
+  file: string;
+  line: number;
+  covered: boolean;
+  directTest: boolean;
+}
+
+export interface CallsRelation {
+  root: CallLevelNode;
+  up: CallLevelNode[][];
+  down: CallLevelNode[][];
+}
+
+export interface CoverageSummary {
+  repo: string;
+  generatedAt: string;
+  methods: number;
+  covered: number;
+  coveredRatio: number;
+  directTest: number;
+  directRatio: number;
+  apis: number;
+  apisCovered: number;
+  apisRatio: number;
+  untested: { id: string; file: string; line: number; fanIn: number }[];
+  untestedTotal: number;
+  files: { file: string; total: number; covered: number; ratio: number }[];
+  note: string;
+}
+
+export interface CaseCodeLink {
+  repoId: string;
+  repoName: string;
+  system: string;
+  methodId: string;
+  file: string;
+  linkedAt: string;
+  linkedBy: string;
+}
+
+export interface CallgraphRun {
+  id: string;
+  repoId: string;
+  repoName: string;
+  at: string;
+  stats: Record<string, number | boolean | string>;
+}
+
+/* ============ 安全扫描（对照代码分析手册第 5 章） ============ */
+export interface SecurityFinding {
+  fingerprint: string;
+  ruleId: string;
+  title: string;
+  severity: "high" | "medium" | "low";
+  category: string;
+  advice: string;
+  file: string;
+  line: number;
+  snippet: string;
+  method: string;
+  reachable: boolean;
+  testStatus: "direct" | "indirect" | "none";
+  critical: boolean;
+  tool?: string;
+  alsoReportedBy?: string[];
+}
+
+export interface SecurityToolStatus {
+  id: string;
+  name: string;
+  available: boolean;
+  detail: string;
+  count: number;
+  error: string;
+}
+
+export interface SecurityScan {
+  ready: boolean;
+  id: string;
+  repoId: string;
+  repoName: string;
+  generatedAt: string;
+  findings: SecurityFinding[];
+  ignoredCount: number;
+  stats: {
+    total: number;
+    critical: number;
+    bySeverity: Record<string, number>;
+    reachable: number;
+    untested: number;
+    dependencies: string;
+    note: string;
+    byTool?: Record<string, number>;
+    tools?: SecurityToolStatus[];
+  };
+}
+
+export interface SecurityIgnore {
+  fingerprint: string;
+  ruleId: string;
+  file: string;
+  line: number;
+  reason: string;
+  by: string;
+  at: string;
+}
+
+/* ============ 文件视图 / 热点（对照代码分析手册 3.1 / 3.7） ============ */
+export interface SourceFileNode {
+  path: string;
+  name: string;
+  dir: string;
+  isTest: boolean;
+  methods: number;
+}
+
+export interface FileTreeResult {
+  repoId: string;
+  repoName: string;
+  files: SourceFileNode[];
+  note: string;
+}
+
+export interface FileMethod {
+  id: string;
+  line: number;
+  endLine: number;
+  covered: boolean;
+  directTest: boolean;
+}
+
+export interface FileDetail {
+  path: string;
+  repoId: string;
+  repoName: string;
+  language: string;
+  lineCount: number;
+  lines: string[];
+  truncated: boolean;
+  methods: FileMethod[];
+  dependsOn: string[];
+  dependedBy: string[];
+  tests: string[];
+  note: string;
+}
+
+export interface HotspotMethod {
+  id: string;
+  file: string;
+  line: number;
+  covered: boolean;
+  fanIn: number;
+  callees: number;
+  length: number;
+}
+
+export interface Hotspots {
+  repoId: string;
+  repoName: string;
+  commitsWindow: number;
+  quadrant: { file: string; churn: number; fanIn: number; score: number }[];
+  mostCalled: HotspotMethod[];
+  mostCalling: HotspotMethod[];
+  longest: HotspotMethod[];
+  mostChanged: { file: string; churn: number }[];
+  deadCode: { id: string; file: string; line: number }[];
+  deadCodeTotal: number;
+  entryFunctions: HotspotMethod[];
+  entryLike: { id: string; file: string; line: number }[];
+  notes: Record<string, string>;
+}
+
+/* ============ 星图 / 模块依赖（对照代码分析手册 3.6） ============ */
+export interface GraphNode {
+  id: string;
+  file: string;
+  line: number;
+  covered: boolean;
+  directTest: boolean;
+  entry: boolean;
+  fanIn: number;
+}
+export interface GraphEdge {
+  source: string;
+  target: string;
+}
+export interface CodeGraph {
+  repoId: string;
+  repoName: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  stats: { nodes: number; edges: number; entries: number; totalNodes: number; truncated: boolean };
+  note: string;
+}
+export interface ModuleNode {
+  module: string;
+  methods: number;
+  files: number;
+}
+export interface ModuleDeps {
+  repoId: string;
+  repoName: string;
+  depth: number;
+  modules: ModuleNode[];
+  edges: { from: string; to: string; count: number }[];
+  cycles: string[][];
+  note: string;
+}
+
+/* ---------------- Skill Hub / MCP 市场 / 安全扫描 / L分级流程 ---------------- */
+export type SkillCategory = "spec" | "executor" | "tool" | "assertion" | "case_gen";
+export type LLevel = "L1" | "L2" | "L3";
+export type ScanVerdict = "passed" | "blocked" | "exempted";
+
+export interface HubSkill {
+  id: string; name: string; description: string;
+  category: SkillCategory; categoryLabel: string;
+  tags: string[]; lLevel: LLevel; visibility: string; ownerName: string;
+  currentVersion: string; riskLevel: string; scanStatus: string; onlineStatus: string;
+  rating: number; subscribeCount: number; invokeCount: number;
+  specDoc?: string; createdAt: string; updatedAt: string;
+}
+
+export interface SkillVersion {
+  id: string; skillId: string; version: string; tag: "beta" | "stable" | "archived";
+  rules: RuleDefinition[]; changelog: string;
+  scanReportId: string; scanVerdict: ScanVerdict; publishedBy: string; publishedAt: string;
+}
+
+export interface RuleDefinition {
+  ruleId: string; name: string; severity: "blocker" | "major" | "minor" | "suggest";
+  implementation: { type: "engine" | "prompt" | "assertion"; expression?: string; template?: string; expect?: string };
+  enabled?: boolean; suggestionTemplate?: string;
+}
+
+export interface ScanFinding {
+  vulnId: string; level: "critical" | "major" | "minor" | "info"; levelLabel: string;
+  type: string; title: string; detail: string; suggestion: string;
+  location: string; fingerprint: string; exempted: boolean;
+}
+
+export interface ScanReport {
+  id: string; scene: "skill_package" | "mcp_service" | "flow_content";
+  targetRef: Record<string, string>; targetKey: string;
+  verdict: ScanVerdict;
+  summary: { critical: number; major: number; minor: number; info: number };
+  findings: ScanFinding[]; scannerVersion: string; durationMs: number;
+  createdBy: string; createdAt: string;
+}
+
+export interface ScanExemption {
+  id: string; fingerprint: string; targetKey: string; reason: string;
+  applicant: string; approver: string; createdAt: string; expiresAt: string;
+}
+
+export interface Feedback {
+  id: string; targetType: string; targetId: string; userName: string;
+  rating: number; category: string; comment: string; status: string; createdAt: string;
+}
+
+export interface HubSkillDetail extends HubSkill {
+  versions: SkillVersion[]; scanReports: ScanReport[]; feedback: Feedback[];
+}
+
+export interface McpCapability { name: string; description: string; inputSchema: Record<string, unknown>; riskLevel: string }
+
+export interface McpService {
+  id: string; name: string; description: string; endpoint: string; protocol: string;
+  capabilities: McpCapability[]; dependencies: string[];
+  sla: { availability: number; maxLatencyMs: number };
+  riskTags: string[]; authType: string; credentialKeys: string[];
+  ownerName: string; visibility: string;
+  healthStatus: string; scanStatus: string; onlineStatus: string;
+  rating: number; subscribeCount: number; invokeCount: number;
+  lastCheck?: { reachable: boolean; latencyMs: number; detail: string };
+  createdAt: string; updatedAt: string;
+}
+
+export interface McpHealthLog { id: string; serviceId: string; result: string; latencyMs: number; detail: string; createdAt: string }
+export interface McpInvokeLog { id: string; serviceId: string; capability: string; callerType: string; caller: string; flowRunId: string; traceId: string; latencyMs: number; status: string; createdAt: string }
+
+export interface McpServiceDetail extends McpService {
+  healthLogs: McpHealthLog[]; scanReports: ScanReport[]; recentInvokes: McpInvokeLog[];
+}
+
+export interface SpecFlowNode {
+  nodeId: string; kind: "spec_skill" | "skill" | "mcp" | "human_review" | "condition" | "notification";
+  name: string; refId: string; refVersion: string;
+  config: Record<string, unknown>; forceHumanReview: boolean; onBlocker: string;
+}
+
+export interface FlowTemplate {
+  id: string; name: string; pipelineType: string; pipelineLabel: string;
+  lLevel: LLevel; nodes: SpecFlowNode[]; edges: { from: string; to: string }[];
+  l3Eligibility: { trialRuns: number; humanPassRate: number; eligible: boolean; missing?: string[] };
+  ownerName: string; runCount: number; createdAt: string; updatedAt: string;
+  levelChanges?: LevelChange[];
+}
+
+export interface LevelChange {
+  id: string; templateId: string; fromLevel: string; toLevel: string;
+  operator: string; reason: string; createdAt: string;
+}
+
+export interface RuleHit {
+  nodeId: string; skillId: string; passed: boolean; blocking: boolean; summary: string;
+  hits: { ruleId: string; ruleName: string; severity: string; message: string; suggestion: string }[];
+}
+
+export interface NodeResult { nodeId: string; name: string; status: string; message: string; traceId?: string }
+
+export interface Intervention {
+  nodeId: string; reason: string; operator: string; action: string; durationSec: number; createdAt: string;
+}
+
+export interface FlowRun {
+  id: string; templateId: string; templateName: string; lLevel: LLevel;
+  status: "running" | "paused_human" | "passed" | "failed" | "degraded";
+  input: string; inputScanReportId: string; inputScanVerdict: ScanVerdict;
+  specSnapshot: { kind: string; id: string; name: string; version: string; scanReportId?: string; onlineStatus?: string }[];
+  ruleHits: RuleHit[]; nodeResults: NodeResult[]; interventions: Intervention[];
+  currentNodeIndex: number; startedBy: string; startedAt: string; endedAt: string | null;
+  conclusion?: string;
+  trace?: { kind: string; id: string; name: string; version: string; onlineStatus?: string; scanVerdict?: string; scanSummary?: Record<string, number> }[];
+  mcpInvokes?: McpInvokeLog[];
+}
+
+export interface FlowDashboard {
+  totalRuns: number;
+  levelDist: Record<string, number>;
+  levelRatio: Record<string, number>;
+  autoPassRate: number; interventionRate: number;
+  topViolations: { rule: string; count: number; blocker: number; major: number; minor: number }[];
+  interventionReasons: { reason: string; count: number }[];
+  templateCount: number;
+}
+
+/* ---------------- 外部市场接入（skills.sh / mcpserverhub.com） ---------------- */
+export interface ExternalCatalogItem {
+  id: string; name: string; description: string; source: string;
+  imported: boolean; syncedFrom?: string;
+  category?: string; tags?: string[]; repo?: string; installs?: string; rules?: unknown[];
+  official?: boolean; endpoint?: string; protocol?: string; authType?: string;
+  capabilities?: McpCapability[]; riskTags?: string[];
+}
+
+export interface ExternalImportResult {
+  gate: string;
+  scanReport: ScanReport;
+  skill?: HubSkill;
+  service?: McpService;
+}
+
+export interface MarketRegistry {
+  id: string; type: "skill" | "mcp"; name: string; baseUrl: string; description: string;
+  enabled: boolean; syncMode: string; builtin: boolean;
+  lastSyncAt: string; lastSyncCount: number; lastSyncMode: string; lastSyncDetail: string;
+  createdAt: string;
+}
+
+export interface MarketSyncLog {
+  id: string; registryId: string; registryName: string; type: string;
+  mode: "online" | "offline_cache"; itemCount: number; detail: string;
+  operator: string; createdAt: string;
 }

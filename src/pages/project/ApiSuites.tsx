@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { apiTestApi } from "@/api";
+import { apiTestApi, tasksApi } from "@/api";
 import type { ApiSuite } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
@@ -7,19 +7,30 @@ import { copyText } from "@/lib/copy";
 import { Btn, Card, Field, Input, Modal, Table, Toolbar } from "@/components/ui";
 
 export function ApiSuites() {
-  const { data, setData } = useAsync(() => apiTestApi.suites(), [], [] as ApiSuite[]);
-  const { addTask, toast } = useApp();
+  const { data, setData, reload } = useAsync(() => apiTestApi.suites(), [], [] as ApiSuite[]);
+  const { setDockOpen, toast } = useApp();
   const [running, setRunning] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", cron: "0 2 * * *", count: "10" });
 
+  /** 真实执行（地基一 W2）：服务端后台任务驱动，等待终态后刷新套件结果 */
   const run = async (suite: ApiSuite) => {
     setRunning(suite.id);
-    addTask(`套件执行 · ${suite.name}`, "测试执行");
-    const updated = await apiTestApi.runSuite(suite.id);
-    setData(data.map((s) => (s.id === updated.id ? updated : s)));
-    setRunning(null);
-    toast(`套件「${suite.name}」执行完成`);
+    setDockOpen(true);
+    try {
+      const task = await apiTestApi.runSuite(suite.id);
+      const final = await tasksApi.waitDone(task.id);
+      if (final.status !== "已完成") {
+        toast(`套件「${suite.name}」执行未完成：${final.result ?? final.status}`);
+      } else {
+        toast(`套件「${suite.name}」执行完成：${final.result ?? ""}`);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "执行失败");
+    } finally {
+      setRunning(null);
+      reload();
+    }
   };
 
   const create = async () => {

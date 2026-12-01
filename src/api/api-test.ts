@@ -1,5 +1,5 @@
 import { del, get, post } from "./http";
-import type { ApiDefinitionInput, ApiEndpoint, ApiReport, ApiResponse, ApiSuite, Assertion, HttpMethod } from "./types";
+import type { AiAnalysis, ApiDefinitionInput, ApiEndpoint, ApiReport, ApiResponse, ApiSuite, Assertion, HttpMethod, Task } from "./types";
 
 export const apiTestApi = {
   definitions: () => get<ApiEndpoint[]>("/api-defs"),
@@ -18,6 +18,10 @@ export const apiTestApi = {
       "/api-defs/sample", { method, path }),
   suites: () => get<ApiSuite[]>("/api-suites"),
   createSuite: (input: { name: string; cron: string; count: number }) => post<ApiSuite>("/api-suites", input),
-  runSuite: (id: string) => post<ApiSuite>(`/api-suites/${encodeURIComponent(id)}/run`),
+  /** 真实执行套件（地基一 W2）：后台任务驱动，返回任务记录，进度在任务悬浮窗可见 */
+  runSuite: (id: string) => post<Task>(`/api-suites/${encodeURIComponent(id)}/run`),
   reports: () => get<ApiReport[]>("/api-reports"),
+  /** AI 失败归因（可选增强）：模型不可用时返回 unavailable，规则聚类不受影响 */
+  aiAnalysis: (reportId: string, refresh = false) =>
+    post<AiAnalysis>(`/api-reports/${encodeURIComponent(reportId)}/ai-analysis${refresh ? "?refresh=true" : ""}`),
 };

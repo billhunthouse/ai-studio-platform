@@ -7,7 +7,7 @@ import { Bars, Card, Stat, Table } from "@/components/ui";
 export function Overview() {
   const { projectId } = useApp();
   const { data: project } = useAsync<Project | null>(() => projectsApi.get(projectId).then((p) => p ?? null), [projectId], null);
-  const { data: tasks } = useAsync(() => tasksApi.history(), [], []);
+  const { data: tasks } = useAsync(() => tasksApi.list(), [], []);
 
   if (!project) return <div className="h-40 grid place-items-center text-xs text-ink-500">加载中…</div>;
 

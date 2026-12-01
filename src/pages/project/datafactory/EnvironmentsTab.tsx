@@ -1,0 +1,88 @@
+import { useState } from "react";
+import { dataFactoryApi } from "@/api";
+import type { LedgerEnv } from "@/api/types";
+import { useApp } from "@/store/app";
+import { Btn, Card, Field, Input, Modal, Table, Tag } from "@/components/ui";
+
+const EMPTY = {
+  name: "", baseUrl: "", purpose: "", owner: "", baselineVersion: "",
+  adminUser: "", adminPass: "", cPhone: "", cSms: "",
+};
+
+/** 环境台账：用途 / owner / 数据基线版本 / 凭证（密文落库）——对应 QA 文档 §4.6 */
+export function EnvironmentsTab({ envs, reload }: { envs: LedgerEnv[]; reload: () => void }) {
+  const { toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ ...EMPTY });
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    if (!form.name.trim() || !form.baseUrl.trim()) { toast("请填写名称与环境地址"); return; }
+    setBusy(true);
+    try {
+      const payload = Object.fromEntries(
+        Object.entries(form).map(([k, v]) => [k, v.trim() === "" ? undefined : v.trim()]),
+      );
+      await dataFactoryApi.saveEnvironment(payload as never);
+      setOpen(false);
+      setForm({ ...EMPTY });
+      reload();
+      toast("环境已登记（凭证加密存储）");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "保存失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (env: LedgerEnv) => {
+    if (!window.confirm(`删除环境「${env.name}」？`)) return;
+    await dataFactoryApi.removeEnvironment(env.id);
+    reload();
+    toast("环境已删除");
+  };
+
+  return (
+    <Card
+      title="环境台账"
+      extra={<Btn onClick={() => setOpen(true)}>登记环境</Btn>}
+    >
+      <Table
+        cols={["名称", "地址", "用途", "负责人", "数据基线", "凭证", "操作"]}
+        rows={envs.map((e) => [
+          e.name,
+          <span key="u" className="font-mono text-[11px]">{e.baseUrl}</span>,
+          e.purpose || "—",
+          e.owner || "—",
+          e.baselineVersion || "—",
+          <Tag key="c" t={e.hasCredentials ? "已配置" : "未配置"} c={e.hasCredentials ? "green" : "gray"} dot={false} />,
+          <Btn key="d" v="danger" onClick={() => void remove(e)}>删除</Btn>,
+        ])}
+      />
+      {envs.length === 0 && (
+        <div className="px-4 py-6 text-center text-xs text-ink-400">
+          尚未登记环境：未配置时执行器回落演示环境（127.0.0.1:8086）。
+        </div>
+      )}
+
+      <Modal open={open} title="登记被测环境" onClose={() => setOpen(false)}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="名称"><Input className="w-full" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label="地址（http/https）"><Input className="w-full" value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} placeholder="http://10.0.0.8:8080" /></Field>
+          <Field label="用途"><Input className="w-full" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="回归 / 预发验证" /></Field>
+          <Field label="负责人"><Input className="w-full" value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} /></Field>
+          <Field label="数据基线版本"><Input className="w-full" value={form.baselineVersion} onChange={(e) => setForm({ ...form, baselineVersion: e.target.value })} placeholder="v3" /></Field>
+          <div />
+          <Field label="管理端账号"><Input className="w-full" value={form.adminUser} onChange={(e) => setForm({ ...form, adminUser: e.target.value })} /></Field>
+          <Field label="管理端密码"><Input className="w-full" type="password" value={form.adminPass} onChange={(e) => setForm({ ...form, adminPass: e.target.value })} /></Field>
+          <Field label="C 端手机号"><Input className="w-full" value={form.cPhone} onChange={(e) => setForm({ ...form, cPhone: e.target.value })} /></Field>
+          <Field label="C 端验证码"><Input className="w-full" value={form.cSms} onChange={(e) => setForm({ ...form, cSms: e.target.value })} /></Field>
+        </div>
+        <div className="mt-4 flex items-center justify-between">
+          <span className="text-[10px] text-ink-400">凭证加密落库，列表不回显；留空的凭证项保持原值。</span>
+          <Btn v="primary" disabled={busy} onClick={() => void save()}>{busy ? "保存中…" : "保存"}</Btn>
+        </div>
+      </Modal>
+    </Card>
+  );
+}

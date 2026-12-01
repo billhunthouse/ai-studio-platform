@@ -1,4 +1,11 @@
 export * from "./types";
+export { defectsApi } from "./defects";
+export { dataFactoryApi } from "./data-factory";
+export { impactApi } from "./impact";
+export { reposApi } from "./repos";
+export { callgraphApi } from "./callgraph";
+export { securityApi } from "./security";
+export { codeviewsApi } from "./codeviews";
 export { projectsApi } from "./projects";
 export { dashboardApi } from "./dashboard";
 export { requirementsApi } from "./requirements";
@@ -20,3 +27,4 @@ export { agentEvalApi } from "./agent-eval";
 export { traceApi } from "./trace";
 export { prdApi } from "./prd";
 export type { PrdDoc, PrdResponse, PrdStatus } from "./prd";
+export { skillHubApi, mcpMarketApi, securityCenterApi, flowApi } from "./market";

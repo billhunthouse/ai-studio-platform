@@ -273,15 +273,8 @@ def revoke_key(key_id: str, user: User = Depends(get_current_user)) -> dict[str,
     return ok([item for item in store.all("apiKeys") if item.get("userId") in (None, user.id)])
 
 
-# ---------------- tasks / versions ----------------
-@router.get("/tasks")
-def list_tasks(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.all("taskHistory", pid))
-
-
-@router.get("/tasks/{task_id}")
-def get_task(task_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(must("taskHistory", task_id, pid))
+# ---------------- versions ----------------
+# 任务相关端点已迁移至 routers/tasks.py（地基一 W1：真实任务记录）
 
 
 @router.get("/versions")

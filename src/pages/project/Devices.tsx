@@ -7,7 +7,7 @@ import { Btn, Card, Stat, Tag } from "@/components/ui";
 
 export function Devices() {
   const { data, setData } = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
-  const { toast, addTask } = useApp();
+  const { toast } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
 
   const toggle = async (id: string) => {
@@ -48,7 +48,7 @@ export function Devices() {
             <div className="flex gap-2 mt-4 pt-3 border-t border-ink-100">
               <Btn v="ghost" disabled={busy === d.id} onClick={() => toggle(d.id)}>{d.status === "在线" ? "下线" : "上线"}</Btn>
               <Btn v="ghost" disabled={d.occupancy !== "执行中"} onClick={() => release(d.id)}>释放</Btn>
-              <Btn v="ghost" onClick={() => { addTask(`设备巡检 · ${d.name}`, "App"); toast("已触发设备巡检任务"); }}>巡检</Btn>
+              <Btn v="ghost" onClick={() => toast("自动巡检执行器尚未接入（地基一 W2），请手动检查设备状态")}>巡检</Btn>
             </div>
           </Card>
         ))}

@@ -3,24 +3,21 @@
 为什么要抽出来：
 - CLI（run_ui_batch.py）与接口（POST /ui/run-batch）如果各写一份编译/排序/执行逻辑，
   两边行为必然漂移（真实执行最怕这个）。这里保持单一实现。
-- 接口侧同步执行 100+ 条会 HTTP 超时，因此接口用后台线程跑本模块，前端轮询进度。
+- 接口侧同步执行 100+ 条会 HTTP 超时，因此接口经 task_runner 后台线程派发，前端轮询进度。
+- 地基一 W3：任务状态从进程内 JOBS 迁移到 tasks 集合持久化——服务重启后任务不消失，
+  进行中的批次由启动清扫如实标记为「服务重启中断」，而不是假装仍在运行。
 """
 from __future__ import annotations
 
 import re
-import threading
 import time
 from collections import defaultdict
-from pathlib import Path
 from typing import Any, Callable
 
+from . import task_runner
 from .store import store
 from .ui_step_compiler import compile_batch, to_playwright_script
 from .ui_executor import BrowserPool, run_compiled
-
-# 进程内任务表（单实例部署；多实例需换 Redis/DB）
-JOBS: dict[str, dict[str, Any]] = {}
-_JOBS_LOCK = threading.Lock()
 
 
 def _pay_id(url: str) -> str:
@@ -271,39 +268,97 @@ def execute_batch(
     return summary
 
 
-# ---------------------------------------------------------------- 后台任务
-def start_job(project_id: str, limit: int, max_write: int, delay_ms: int,
-              case_ids: list[str] | None = None, only_confirmed: bool = False) -> str:
-    """在后台线程启动批量执行（接口 100+ 条同步会超时）。返回 jobId。"""
-    job_id = f"UIJOB-{int(time.time() * 1000)}"
-    with _JOBS_LOCK:
-        JOBS[job_id] = {
-            "jobId": job_id, "projectId": project_id, "status": "running",
-            "startedAt": time.strftime("%Y/%m/%d %H:%M:%S"),
-            "index": 0, "total": limit, "current": "", "result": None, "error": "",
-        }
+# ---------------------------------------------------------------- 后台任务（tasks 集合持久化）
+def ui_batch_executor(task: dict, report) -> str:
+    """task_runner 执行器：批量真实执行，进度与结构化状态实时落任务记录。"""
+    pid = task["projectId"]
+    p = task.get("payload") or {}
 
-    def worker():
+    def on_progress(ev: dict) -> None:
+        total = max(1, ev["total"])
+        report(
+            10 + int(89 * ev["index"] / total),
+            None,
+            runtime={
+                "index": ev["index"], "total": ev["total"],
+                "current": f"{ev['caseId']} {ev['verdict']}",
+            },
+        )
+
+    summary = execute_batch(
+        pid,
+        limit=int(p.get("limit") or 20),
+        max_write=int(p.get("maxWrite") or 3),
+        delay_ms=int(p.get("delayMs") or 300),
+        case_ids=p.get("caseIds") or None,
+        progress=on_progress,
+        batch_id=task["id"],  # 批次记录与媒体目录沿用任务 ID，证据链统一
+        only_confirmed=bool(p.get("onlyConfirmed")),
+    )
+    task["output"] = summary  # finish 落库时一并持久化，轮询接口读取
+
+    # 执行失败自动提缺陷草稿（地基二两阶段提交：人工确认才转正，草稿不进统计；同因去重）
+    from . import defect_service
+    for f in summary.get("failures") or []:
         try:
-            def on_progress(p):
-                with _JOBS_LOCK:
-                    JOBS[job_id].update({"index": p["index"], "total": p["total"],
-                                         "current": f"{p['caseId']} {p['verdict']}"})
+            defect_service.create_draft(
+                pid,
+                title=f"{f.get('caseTitle') or f.get('caseId')} UI 执行失败",
+                source="执行失败",
+                trigger=task.get("trigger", "系统"),
+                case_id=f.get("caseId", ""),
+                run_id=task["id"],
+                detail=f.get("detail") or f.get("failedStep") or "",
+                evidence={"verdict": "失败", "screenshot": f.get("screenshot", ""),
+                          "finalUrl": f.get("finalUrl", ""), "pageObject": f.get("pageObject", "")},
+            )
+        except Exception:  # noqa: BLE001 —— 单条草稿失败不影响批次结果
+            continue
 
-            summary = execute_batch(project_id, limit=limit, max_write=max_write,
-                                    delay_ms=delay_ms, case_ids=case_ids, progress=on_progress,
-                                    batch_id=job_id, only_confirmed=only_confirmed)
-            with _JOBS_LOCK:
-                JOBS[job_id].update({"status": "finished", "result": summary, "current": ""})
-        except Exception as e:  # noqa: BLE001
-            with _JOBS_LOCK:
-                JOBS[job_id].update({"status": "failed", "error": str(e)[:400]})
-
-    threading.Thread(target=worker, name=f"ui-batch-{job_id}", daemon=True).start()
-    return job_id
+    return f"通过 {summary['passed']} / 失败 {summary['failed']} / 共 {summary['executed']} 条"
 
 
-def job_status(job_id: str) -> dict | None:
-    with _JOBS_LOCK:
-        job = JOBS.get(job_id)
-        return dict(job) if job else None
+def start_job(project_id: str, limit: int, max_write: int, delay_ms: int,
+              case_ids: list[str] | None = None, only_confirmed: bool = False,
+              trigger: str = "系统") -> str:
+    """派发批量执行任务（任务记录持久化，服务重启不丢失）。返回任务 ID。"""
+    task = task_runner.dispatch(
+        project_id,
+        f"WebUI 批量执行 · {limit} 条",
+        "WebUI",
+        trigger,
+        kind="ui_batch_run",
+        payload={
+            "limit": limit, "maxWrite": max_write, "delayMs": delay_ms,
+            "caseIds": case_ids, "onlyConfirmed": only_confirmed,
+        },
+    )
+    return task["id"]
+
+
+def job_status(job_id: str, project_id: str) -> dict | None:
+    """从任务记录还原轮询视图（保持原 JOBS 时代的响应结构，前端零改动）。"""
+    from . import tasks as task_service
+
+    task = task_service.get(project_id, job_id)
+    if not task:
+        return None
+    runtime = task.get("runtime") or {}
+    base = {
+        "jobId": job_id,
+        "projectId": project_id,
+        "startedAt": task.get("startedAt", ""),
+        "index": int(runtime.get("index") or 0),
+        "total": int(runtime.get("total") or (task.get("payload") or {}).get("limit") or 0),
+        "current": str(runtime.get("current") or ""),
+        "result": None,
+        "error": "",
+    }
+    if task.get("status") == task_service.STATUS_RUNNING:
+        return {**base, "status": "running"}
+    if task.get("status") == task_service.STATUS_DONE:
+        return {**base, "status": "finished", "result": task.get("output"), "current": ""}
+    return {**base, "status": "failed", "error": str(task.get("result") or "执行失败")}
+
+
+task_runner.register("ui_batch_run", ui_batch_executor)

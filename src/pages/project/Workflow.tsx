@@ -56,14 +56,13 @@ export function Workflow() {
   const run = async () => {
     if (nodes.length === 0) return;
     setRunning(true);
-    addTask(`工作流试运行 · ${name}`, "工作流");
     setStates(Object.fromEntries(nodes.map((n) => [n.id, "pending"])));
     for (const n of nodes) {
       setStates((s) => ({ ...s, [n.id]: "running" }));
       await new Promise((r) => setTimeout(r, 380));
       setStates((s) => ({ ...s, [n.id]: "success" }));
     }
-    await workflowApi.run(name, nodes);
+    await addTask(`工作流试运行 · ${name}`, "工作流", () => workflowApi.run(name, nodes));
     setRunning(false);
     toast("试运行完成，所有节点执行成功");
   };

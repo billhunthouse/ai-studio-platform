@@ -6,10 +6,11 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
-from ..auth import project_editor_scope, project_scope
+from ..auth import get_current_user, project_editor_scope, project_scope
 from ..config import settings
 from ..kb import delete_chunks, index_text, search
-from ..llm import LLMError, LLMUnavailable, chat_text
+from ..models import User
+from ..llm import LLMError, LLMUnavailable, chat_text, chat_with_tools
 from ..logic import now_label, uid, workflow_run
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
@@ -206,7 +207,10 @@ def save_chat_config(body: ChatConfigModel, _: str = Depends(project_scope)) -> 
 
 @router.post("/ai/conversations/{conversation_id}/messages")
 def send_message(
-    conversation_id: str, body: ChatSend, pid: str = Depends(project_scope)
+    conversation_id: str,
+    body: ChatSend,
+    pid: str = Depends(project_scope),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     conversation = store.get("conversations", conversation_id, pid)
     if not conversation:
@@ -237,8 +241,10 @@ def send_message(
         "回答时优先使用下方知识库片段；如果片段不足以回答，明确说明缺少什么，不要编造。"
         f"\n\n知识库片段：\n{context}"
     )
+    tool_traces: list[dict[str, Any]] = []
+    usage: dict[str, int] = {}
     try:
-        content, usage = chat_text(system, body.text, config.get("model"))
+        content, usage, tool_traces = _answer_with_tools(system, body.text, pid, user.name, config, tool_traces)
     except LLMUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
     except LLMError as exc:
@@ -251,7 +257,10 @@ def send_message(
             {"doc": hit["doc"], "chunk": f"段落 {hit['chunkIndex']}", "score": hit["score"]}
             for hit in hits
         ],
-        "toolCalls": [{"name": "knowledge.search", "args": f'{{"query":"{body.text[:80]}","top_k":5}}', "result": f"{len(hits)} chunks"}],
+        "toolCalls": (
+            [{"name": "knowledge.search", "args": f'{{"query":"{body.text[:80]}","top_k":5}}', "result": f"{len(hits)} chunks"}]
+            + tool_traces
+        ),
         "usage": usage,
     }
     conversation.setdefault("messages", []).extend([user_message, assistant_message])
@@ -260,6 +269,70 @@ def send_message(
         conversation["title"] = body.text[:16]
     store.put("conversations", conversation["id"], conversation)
     return ok({"conversationId": conversation["id"], "userMessage": user_message, "message": assistant_message})
+
+
+def _answer_with_tools(
+    system: str,
+    question: str,
+    pid: str,
+    operator: str,
+    config: dict[str, Any],
+    traces: list[dict[str, Any]],
+) -> tuple[str, dict[str, int], list[dict[str, Any]]]:
+    """对话主循环：模型可调用内建工具（地基二缺陷工具集），最多 3 轮。
+
+    - 工具异常作为结果回传给模型，由模型决定如何解释，不让对话整体失败；
+    - 每轮工具调用写入 trace（名称/参数/结果摘要），随消息落库可追溯；
+    - 模型不支持工具（无 tool_calls）时等价于普通对话。
+    """
+    import json
+
+    from .. import agent_tools
+
+    if not config.get("enableTools", True):
+        content, usage = chat_text(system, question, config.get("model"))
+        return content, usage, traces
+
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": system + "\n\n可用工具（需要时调用，不要编造工具结果）：\n" + agent_tools.tool_catalog_text()},
+        {"role": "user", "content": question},
+    ]
+    usage_total = {"prompt": 0, "completion": 0}
+    for round_no in range(3):
+        try:
+            result = chat_with_tools(messages, agent_tools.openai_specs(), config.get("model"))
+        except (LLMUnavailable, LLMError):
+            if round_no > 0:
+                raise  # 工具循环中途失败：交给上层按 LLM 错误处理
+            # 模型/网关不支持 function calling → 回退普通对话（既有行为不变）
+            content, usage = chat_text(system, question, config.get("model"))
+            return content, usage, traces
+        usage_total["prompt"] += result["usage"].get("prompt", 0)
+        usage_total["completion"] += result["usage"].get("completion", 0)
+        if not result["toolCalls"]:
+            return result["content"], usage_total, traces
+        assistant_message = result["rawMessage"]
+        messages.append(assistant_message)
+        for call in result["toolCalls"]:
+            try:
+                args = json.loads(call["arguments"] or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            try:
+                output = agent_tools.execute(call["name"], pid, operator, args)
+                payload = json.dumps(output, ensure_ascii=False)[:4000]
+                summary = "ok"
+            except HTTPException as exc:
+                payload = json.dumps({"error": str(exc.detail)}, ensure_ascii=False)
+                summary = f"error: {str(exc.detail)[:80]}"
+            traces.append({"name": call["name"], "args": json.dumps(args, ensure_ascii=False)[:300], "result": summary})
+            messages.append({"role": "tool", "tool_call_id": call["id"], "content": payload})
+    # 超过轮次上限：不再调用工具，要求模型基于已有结果作答
+    messages.append({"role": "user", "content": "请基于以上工具结果直接给出最终回答。"})
+    fallback = chat_with_tools(messages, [], config.get("model"))
+    usage_total["prompt"] += fallback["usage"].get("prompt", 0)
+    usage_total["completion"] += fallback["usage"].get("completion", 0)
+    return fallback["content"], usage_total, traces
 
 
 # ---------------- workflow ----------------

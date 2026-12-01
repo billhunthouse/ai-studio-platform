@@ -1,38 +1,36 @@
 import { useState } from "react";
-import { tasksApi } from "@/api";
 import type { Task } from "@/api/types";
-import { useAsync } from "@/hooks/useAsync";
 import { useApp, useTasks } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
 import { downloadText } from "@/lib/download";
 import { Btn, Card, Progress, Stat, Table, Toolbar } from "@/components/ui";
 import { DetailDrawer } from "@/components/business";
 
+/**
+ * 任务中心（地基一 W3）：只展示真实任务记录（tasks 集合，全局轮询数据源）。
+ * 历史演示数据（taskHistory 种子）不再混入——看到的每一条都有真实执行轨迹。
+ */
 export function TaskList() {
-  const { data: history } = useAsync(() => tasksApi.history(), [], [] as Task[]);
-  const { retryTask, removeTask, clearCompleted, addTask, toast } = useApp();
+  const { retryTask, removeTask, clearCompleted, toast } = useApp();
   const tasks = useTasks();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("全部状态");
   const [detail, setDetail] = useState<Task | null>(null);
 
-  const runtimeIds = new Set(tasks.map((t) => t.id));
-  const all = [...tasks, ...history];
-  const list = all.filter((t) => (status === "全部状态" || t.status === status) && (!query || t.name.includes(query) || t.type.includes(query)));
+  const list = tasks.filter((t) => (status === "全部状态" || t.status === status) && (!query || t.name.includes(query) || t.type.includes(query)));
 
   const retry = (task: Task) => {
-    if (runtimeIds.has(task.id)) retryTask(task.id);
-    else addTask(task.name, task.type);
-    toast("任务已重新提交");
+    // 仅支持登记了重放执行器的任务类型，其余后端返回 409 并由 store 统一提示
+    retryTask(task.id);
   };
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-4 gap-4">
-        <Stat label="任务总数" value={all.length} />
-        <Stat label="进行中" value={all.filter((t) => t.status === "进行中").length} />
-        <Stat label="已完成" value={all.filter((t) => t.status === "已完成").length} />
-        <Stat label="失败" value={all.filter((t) => t.status === "失败").length} />
+        <Stat label="任务总数" value={tasks.length} />
+        <Stat label="进行中" value={tasks.filter((t) => t.status === "进行中").length} />
+        <Stat label="已完成" value={tasks.filter((t) => t.status === "已完成").length} />
+        <Stat label="失败" value={tasks.filter((t) => t.status === "失败").length} />
       </div>
 
       <Card title="任务列表">
@@ -53,7 +51,7 @@ export function TaskList() {
             <>
               <Btn v="ghost" onClick={() => setDetail(list[i])}>详情</Btn>
               <Btn v="ghost" onClick={() => retry(list[i])}>重试</Btn>
-              {runtimeIds.has(list[i].id) && <Btn v="danger" onClick={() => { if (confirmDelete(list[i].name)) removeTask(list[i].id); }}>移除</Btn>}
+              <Btn v="danger" onClick={() => { if (confirmDelete(list[i].name)) removeTask(list[i].id); }}>移除</Btn>
             </>
           )}
         />

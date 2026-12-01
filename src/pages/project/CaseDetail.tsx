@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { testcasesApi, webuiApi } from "@/api";
+import { defectsApi, testcasesApi, webuiApi } from "@/api";
 import type { UiRunOneResult } from "@/api/webui";
-import type { CaseRunReport, TestCase } from "@/api/types";
+import type { CaseRunReport, Defect, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Field, Icon, Input, Modal, Select, Tag, Textarea } from "@/components/ui";
@@ -32,6 +32,8 @@ export function CaseDetail() {
   const { data: case_, setData } = useAsync<TestCase | null>(
     async () => (await testcasesApi.list()).find((c) => c.id === caseId) ?? null,
     [caseId], null);
+  // 关联缺陷（地基二）：按用例 ID 查询
+  const { data: defects } = useAsync(() => defectsApi.list({ caseId }), [caseId], [] as Defect[]);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
 
@@ -191,6 +193,18 @@ export function CaseDetail() {
                     {i > 0 && "、"}
                     <button onClick={() => navigate(`/project/${pid}/requirements/${rid}`)} className="text-brand-600 hover:text-brand-700">{rid}</button>
                   </span>
+                ))}
+              </div>
+            )}
+            {/* 关联缺陷（地基二）：执行失败自动提单并回链用例 */}
+            {defects.length > 0 && (
+              <div className="text-[11px] text-ink-500">
+                关联缺陷：
+                {defects.map((d) => (
+                  <button key={d.id} onClick={() => navigate(`/project/${pid}/tasks/defects`)}
+                    className="mr-2 inline-flex items-center gap-1 text-brand-600 hover:text-brand-700">
+                    <Tag t={`${d.id} ${d.status}`} c={d.status === "已关闭" ? "green" : d.severity === "P0" || d.severity === "P1" ? "red" : "amber"} dot={false} />
+                  </button>
                 ))}
               </div>
             )}

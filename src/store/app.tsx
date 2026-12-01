@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { projectsApi } from "@/api";
+import { projectsApi, tasksApi } from "@/api";
 import type { Project, RoleName } from "@/api/types";
 import { setActiveProjectId } from "@/api/http";
 import { useTaskPolling } from "@/hooks/useTaskPolling";
@@ -20,7 +20,8 @@ interface AppStore {
   isAdmin: boolean;
   setProjectId: (id: string) => void;
   refreshProjects: () => Promise<Project[]>;
-  addTask: (name: string, type?: string) => void;
+  /** 登记一个真实后台任务；传入 action 时跟踪其成败并回写任务记录，action 的异常会原样抛出 */
+  addTask: <T>(name: string, type?: string, action?: () => Promise<T>) => Promise<T | undefined>;
   retryTask: (id: string) => void;
   removeTask: (id: string) => void;
   clearCompleted: () => void;
@@ -48,7 +49,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [projectId, setProjectIdState] = useState(initialProject);
   const [dockOpen, setDockOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const { tasks, addTask, retryTask, removeTask, clearCompleted } = useTaskPolling();
+  const { tasks, reload: reloadTasks } = useTaskPolling(projectId);
 
   const toast = useCallback((message: string) => {
     const id = Date.now() + Math.random();
@@ -109,6 +110,56 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyProject(id);
   }, [applyProject]);
 
+  /** 登记真实任务记录；传入 action 时跟踪其成败并回写（异常原样抛出，由调用方处理） */
+  const addTask = useCallback(
+    async <T,>(name: string, type = "生成", action?: () => Promise<T>): Promise<T | undefined> => {
+      setDockOpen(true);
+      const record = await tasksApi.create(name, type);
+      void reloadTasks();
+      if (!action) return undefined;
+      try {
+        const result = await action();
+        await tasksApi.finish(record.id, true);
+        void reloadTasks();
+        return result;
+      } catch (err) {
+        await tasksApi
+          .finish(record.id, false, err instanceof Error ? err.message : "执行失败")
+          .catch(() => undefined);
+        void reloadTasks();
+        throw err;
+      }
+    },
+    [reloadTasks],
+  );
+
+  const retryTask = useCallback(
+    (id: string) => {
+      tasksApi
+        .retry(id)
+        .then(() => void reloadTasks())
+        .catch((err) => toast(err instanceof Error ? err.message : "重试失败"));
+    },
+    [reloadTasks, toast],
+  );
+
+  const removeTask = useCallback(
+    (id: string) => {
+      tasksApi
+        .remove(id)
+        .then(() => void reloadTasks())
+        .catch((err) => toast(err instanceof Error ? err.message : "移除失败"));
+    },
+    [reloadTasks, toast],
+  );
+
+  const clearCompleted = useCallback(() => {
+    tasksApi
+      .clearCompleted()
+      .then(() => void reloadTasks())
+      .catch((err) => toast(err instanceof Error ? err.message : "清理失败"));
+  }, [reloadTasks, toast]);
+
   const project = projects.find((item) => item.id === projectId);
   const projectRole = useMemo<RoleName | "">(() => {
     if (!project || !user) return "";
@@ -125,10 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isAdmin,
     setProjectId,
     refreshProjects,
-    addTask: (name, type) => {
-      addTask(name, type, user?.name ?? "当前用户");
-      setDockOpen(true);
-    },
+    addTask,
     retryTask,
     removeTask,
     clearCompleted,
@@ -136,7 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDockOpen,
     toasts,
     toast,
-  }), [projects, projectsReady, projectId, project, projectRole, isAdmin, setProjectId, refreshProjects, addTask, retryTask, removeTask, clearCompleted, dockOpen, toasts, toast, user]);
+  }), [projects, projectsReady, projectId, project, projectRole, isAdmin, setProjectId, refreshProjects, addTask, retryTask, removeTask, clearCompleted, dockOpen, toasts, toast]);
 
   if (user && !projectsReady) {
     return <div className="h-screen grid place-items-center bg-ink-100 text-xs text-ink-500">正在加载项目…</div>;

@@ -613,11 +613,21 @@ def git_sha(repo: Path) -> str:
         return ""
 
 
-def scan(repo: Path) -> tuple[list[TableFact], list[ApiFact], str]:
+def scan(repo: Path, only: set[str] | None = None) -> tuple[list[TableFact], list[ApiFact], str]:
+    """扫描仓库。only 非空时只处理变更文件（增量扫描，地基四 P0）。"""
     permit, _ = load_auth_rules(repo)
     tables, apis = [], []
+
+    def _selected(path: Path) -> bool:
+        if only is None:
+            return True
+        rel = path.relative_to(repo).as_posix()
+        return any(rel == o or rel.endswith("/" + o) or o.endswith("/" + rel) for o in only)
+
     for path in repo.rglob("*.java"):
         if "/test/" in str(path):
+            continue
+        if not _selected(path):
             continue
         if path.parent.name == "entity":
             fact = parse_entity(path, repo)
@@ -778,10 +788,24 @@ def main() -> None:
     ap.add_argument("--database-url", default="")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--actor", default="U-001", help="扫描发起人 user id（写审计）")
+    ap.add_argument("--changed-files", default="",
+                    help="增量扫描：变更文件（逗号分隔的相对路径，或一个逐行清单文件）")
     args = ap.parse_args()
 
     repo = Path(args.repo).resolve()
-    tables, apis, sha = scan(repo)
+    only: set[str] | None = None
+    if args.changed_files:
+        raw = args.changed_files
+        if Path(raw).is_file():
+            items = Path(raw).read_text(encoding="utf-8").splitlines()
+        else:
+            items = raw.split(",")
+        only = {item.strip().replace("\\", "/").lstrip("./") for item in items if item.strip()}
+        if not only:
+            raise SystemExit("--changed-files 为空")
+    tables, apis, sha = scan(repo, only=only)
+    if only is not None:
+        print(f"增量扫描：{len(only)} 个变更文件")
     print(f"实体 {len(tables)} 张表 / 接口 {len(apis)} 个 / commit {sha or '-'}")
     for a in apis[:6]:
         print(f"  {a.method:6} {a.path:48} {a.summary[:24]:24} "

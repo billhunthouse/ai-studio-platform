@@ -7,7 +7,8 @@ export type MenuItem = { key: string; label: string; tabs: MenuTab[] };
 export const MENUS: Record<Layer, MenuItem[]> = {
   global: [
     { key: "dashboard", label: "工作台", tabs: [{ label: "概览", path: "dashboard" }] },
-    { key: "skills", label: "技能市场", tabs: [{ label: "技能列表", path: "skills/list" }, { label: "MCP 工具", path: "skills/mcp" }] },
+    { key: "skills", label: "技能市场", tabs: [{ label: "技能市场", path: "skills/market" }, { label: "MCP 市场", path: "skills/mcp-market" }, { label: "技能列表", path: "skills/list" }, { label: "MCP 工具", path: "skills/mcp" }] },
+    { key: "security", label: "安全扫描", tabs: [{ label: "扫描报告", path: "security/scans" }] },
     { key: "mcp", label: "MCP 服务", tabs: [{ label: "服务列表", path: "mcp" }] },
     { key: "team", label: "团队管理", tabs: [{ label: "成员列表", path: "team/members" }, { label: "角色权限", path: "team/roles" }, { label: "项目分配", path: "team/assignments" }] },
     { key: "profile", label: "个人中心", tabs: [{ label: "个人信息", path: "profile/info" }, { label: "安全设置", path: "profile/security" }, { label: "我的资产", path: "profile/assets" }, { label: "API Key", path: "profile/keys" }] },
@@ -17,6 +18,12 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     { key: "requirements", label: "需求管理", tabs: [{ label: "需求列表", path: "requirements" }, { label: "需求覆盖率", path: "requirements-coverage" }, { label: "回归计划", path: "requirements-regression" }, { label: "需求详情", path: "requirements/:rid", hidden: true }] },
     { key: "trace", label: "需求字段列", tabs: [
       { label: "字段列表", path: "trace" },
+      { label: "变更影响", path: "trace/impact" },
+      { label: "调用链", path: "trace/callgraph" },
+      { label: "文件", path: "trace/files" },
+      { label: "热点", path: "trace/hotspots" },
+      { label: "星图", path: "trace/galaxy" },
+      { label: "安全扫描", path: "trace/security" },
       { label: "实体详情", path: "trace/entity", hidden: true },
     ] },
     { key: "testcases", label: "测试用例", tabs: [{ label: "用例列表", path: "testcases" }, { label: "AI 生成用例", path: "testcases/generate" }, { label: "用例评审", path: "testcases/review" }] },
@@ -24,8 +31,11 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     { key: "webui", label: "WebUI 自动化", tabs: [{ label: "用例脚本", path: "webui/scripts" }, { label: "执行记录", path: "webui/runs" }, { label: "批次详情", path: "webui/runs/:runId", hidden: true }, { label: "绑定体检", path: "webui/bindings" }, { label: "录制回放", path: "webui/recorder" }, { label: "元素库", path: "webui" }] },
     { key: "app", label: "App 自动化", tabs: [{ label: "设备管理", path: "app" }, { label: "UI Flow 编排", path: "app/flow" }, { label: "执行记录", path: "app/runs" }] },
     { key: "ai", label: "AI 助手", tabs: [{ label: "对话助手", path: "ai/chat" }, { label: "工作流编排器", path: "ai/workflow" }] },
+    { key: "flow", label: "流程规范", tabs: [{ label: "流程模板", path: "flow/templates" }, { label: "运行记录", path: "flow/runs" }, { label: "体系看板", path: "flow/dashboard" }] },
     { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回测试", path: "knowledge/recall" }, { label: "学习中心", path: "knowledge/learning" }] },
-    { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }] },
+    { key: "repos", label: "仓库接入", tabs: [{ label: "仓库列表", path: "repos" }] },
+    { key: "data", label: "数据工厂", tabs: [{ label: "环境台账", path: "data-factory/envs" }, { label: "造数模板", path: "data-factory/templates" }, { label: "造数任务", path: "data-factory/tasks" }, { label: "数据产出", path: "data-factory/datasets" }] },
+    { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "缺陷管理", path: "tasks/defects" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }] },
   ],
   admin: [
     { key: "models", label: "全局模型配置", tabs: [{ label: "模型供应商", path: "models/providers" }, { label: "模型路由规则", path: "models/routing" }, { label: "连接测试", path: "models/test" }] },

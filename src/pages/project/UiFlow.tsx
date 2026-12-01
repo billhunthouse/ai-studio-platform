@@ -51,8 +51,7 @@ export function UiFlow() {
 
   const run = async () => {
     if (nodes.length === 0) { toast("请先添加流程节点"); return; }
-    addTask("App Flow 执行 · 会员中心", "App");
-    await appAutoApi.execute("会员中心巡检", device);
+    await addTask("App Flow 执行 · 会员中心", "App", () => appAutoApi.execute("会员中心巡检", device));
     toast(`已在 ${device} 上执行完成`);
   };
 

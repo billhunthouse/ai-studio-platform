@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/api";
 import type { DashboardData } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Bars, Btn, Card, Icon, Select, Skeleton, Stat, Tag } from "@/components/ui";
+import { ProjectCreateModal } from "@/components/business";
 
 const STAT_META = [
   { icon: "folder" as const, hint: "当前可访问的项目" },
@@ -13,6 +15,7 @@ const STAT_META = [
 ];
 
 export function Dashboard() {
+  const [createOpen, setCreateOpen] = useState(false);
   const { data, loading, error, reload } = useAsync<DashboardData | null>(() => dashboardApi.get(), [], null);
   const navigate = useNavigate();
   const { projectId } = useApp();
@@ -111,7 +114,12 @@ export function Dashboard() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="我的项目" extra={<button onClick={() => navigate("/project/" + projectId + "/overview")} className="text-[11px] font-medium text-brand-600 hover:text-brand-700">进入项目</button>}>
+        <Card title="我的项目" extra={
+          <div className="flex items-center gap-3">
+            <button onClick={() => setCreateOpen(true)} className="text-[11px] font-medium text-brand-600 hover:text-brand-700">+ 新建项目空间</button>
+            {projectId && <button onClick={() => navigate("/project/" + projectId + "/overview")} className="text-[11px] font-medium text-brand-600 hover:text-brand-700">进入项目</button>}
+          </div>
+        }>
           <div className="space-y-1">
             {data.projects.map((project) => (
               <button key={project.id} onClick={() => navigate(`/project/${project.id}/overview`)} className="group flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-ink-50">
@@ -123,8 +131,15 @@ export function Dashboard() {
                 <Icon name="chevron-right" size={14} className="text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-500" />
               </button>
             ))}
+            <button onClick={() => setCreateOpen(true)}
+              className="flex w-full items-center gap-2 rounded-lg border border-dashed border-ink-200 px-2 py-2.5 text-left text-[11px] text-ink-500 transition-colors hover:border-brand-300 hover:text-brand-600">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink-50 text-[13px]">+</span>
+              新建项目空间（可关联代码仓库地址）
+            </button>
           </div>
         </Card>
+
+        <ProjectCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
 
         <Card title="待办任务" extra={<span className="text-[11px] text-ink-500">{data.todos.length} 项</span>}>
           <div className="space-y-1">

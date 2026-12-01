@@ -277,3 +277,59 @@ def heading_alignment(children: list[dict[str, Any]], headings: list[str]) -> in
         if score >= 0.2:
             aligned += 1
     return aligned
+
+
+def chat_with_tools(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    model: str | None = None,
+) -> dict[str, Any]:
+    """OpenAI 兼容的 function calling 调用。
+
+    返回 {"content": str, "toolCalls": [{"id","name","arguments"}], "usage": {...}, "rawMessage": {...}}。
+    模型服务不可达/报错时抛 LLMUnavailable / LLMError，由调用方降级。
+    """
+    if not settings.llm_api_key:
+        raise LLMUnavailable("未配置 LLM_API_KEY，无法执行 AI 对话")
+    payload: dict[str, Any] = {
+        "model": model or settings.llm_model,
+        "messages": messages,
+        "temperature": 0.2,
+    }
+    if tools:
+        payload["tools"] = tools
+        payload["tool_choice"] = "auto"
+    try:
+        response = httpx.post(
+            f"{settings.llm_base_url.rstrip('/')}/chat/completions",
+            headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+            json=payload,
+            timeout=settings.llm_timeout_seconds,
+        )
+    except httpx.HTTPError as exc:
+        raise LLMError(f"模型服务不可达：{exc}") from exc
+    if response.status_code >= 400:
+        raise LLMError(f"模型服务返回 {response.status_code}")
+    body = response.json()
+    try:
+        message = body["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMError("模型响应结构不正确") from exc
+    tool_calls = [
+        {
+            "id": str(call.get("id") or f"call_{index}"),
+            "name": str((call.get("function") or {}).get("name") or ""),
+            "arguments": str((call.get("function") or {}).get("arguments") or "{}"),
+        }
+        for index, call in enumerate(message.get("tool_calls") or [])
+    ]
+    usage = body.get("usage") or {}
+    return {
+        "content": str(message.get("content") or ""),
+        "toolCalls": tool_calls,
+        "rawMessage": message,
+        "usage": {
+            "prompt": int(usage.get("prompt_tokens") or 0),
+            "completion": int(usage.get("completion_tokens") or 0),
+        },
+    }

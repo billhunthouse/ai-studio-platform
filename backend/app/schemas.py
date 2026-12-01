@@ -323,14 +323,31 @@ class InviteAccept(BaseModel):
     password: str = Field(min_length=8)
 
 
+class RepoSpec(BaseModel):
+    """项目创建时随附的代码仓库（一个项目可关联多个工程）。"""
+    name: str = Field(min_length=1)
+    url: str = Field(min_length=1)
+    branch: str = "main"
+    # backend 后端服务 / frontend 前端工程 / other
+    role: Literal["backend", "frontend", "other"] = "backend"
+    system: str = ""
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1)
     description: str = ""
+    # git 地址（http(s)/ssh）或本地绝对路径，可选（兼容单仓库）
+    repoUrl: str = ""
+    repoPath: str = ""
+    # 多仓库：微服务上下游 / 前后端分离
+    repos: list[RepoSpec] = []
 
 
 class ProjectUpdate(BaseModel):
     name: str | None = None
     description: str | None = None
+    repoUrl: str | None = None
+    repoPath: str | None = None
     status: Literal["正常", "已归档"] | None = None
 
 
