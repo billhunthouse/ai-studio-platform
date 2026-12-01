@@ -12,6 +12,7 @@ __pycache__/
 .pytest_cache/
 .planning/
 backend/uploads/
+backend/data/repos/
 .DS_Store
 .vite/
 vite.config.*.timestamp-*
@@ -30,3 +31,7 @@ logs/
 /.plugins/
 /.opencode-skills/
 backend/scan_preview.json
+# 工具与 IDE 产物
+.idea/
+.workbuddy/
+package-lock.json

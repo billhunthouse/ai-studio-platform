@@ -65,11 +65,25 @@ alembic upgrade head
 alembic revision --autogenerate -m "change"
 ```
 
+## 安全扫描依赖（可选）
+
+代码「安全扫描」内置规则无需额外安装；第三方工具按服务器环境选择安装，未安装时页面会如实标注：
+
+```bash
+# 密钥扫描（必装可选其一，macOS：brew install gitleaks）
+gitleaks version            # 8.30+ 已验证
+# Python 安全（已在 requirements.txt）
+python -m bandit --version  # 1.9+
+# 多语言规则（可选）：opengrep 二进制；semgrep 需注意与本平台 mcp>=2 的依赖冲突
+```
+
+本地规则位于 `backend/security_rules/opengrep.yml`（离线可用，不访问规则仓库）。
+
 ## 安全边界
 
 - 生产环境必须设置强 `APP_SECRET`、`SEED_ADMIN_PASSWORD`，首次登录后修改管理员密码。
 - HTTPS 下设置 `COOKIE_SECURE=true`。
 - MCP 连接测试会执行本地命令，仅管理员可用；生产应放入受限容器/沙箱。
 - 知识库召回是关键词匹配，尚未接入 Embedding / Rerank。
-- 当前没有 Celery/Redis 执行队列、真实 Playwright/Airtest 执行器和邮件服务。
+- 当前没有 Celery/Redis 执行队列、Airtest 执行器和邮件服务；Playwright UI 执行器已接入（共享浏览器池）。
 - 文件存储在本地磁盘；多实例部署需替换为对象存储。

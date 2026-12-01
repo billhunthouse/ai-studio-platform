@@ -5,4 +5,5 @@ app.db
 .pytest_cache/
 .env
 uploads/
+data/repos/
 backups/
