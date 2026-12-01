@@ -36,6 +36,67 @@ ENV_HINTS = ("No module named", "ModuleNotFoundError", "ImportError while loadin
              "command not found", "Connection refused")
 OUTPUT_TAIL_CHARS = 8000
 
+# 运行时调用探针：在每条测试执行期间开启 profiler，记录仓库内的真实调用（含动态调用）
+PROBE_SOURCE = """import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+_root = Path.cwd().resolve()
+_calls = {}
+
+
+def _rel(name):
+    try:
+        path = Path(name).resolve()
+        if not path.is_file():  # 跳过 <frozen ...> 等虚拟文件
+            return ""
+        return path.relative_to(_root).as_posix()
+    except Exception:
+        return ""
+
+
+def _prof(frame, event, _arg):
+    if event != "call":
+        return
+    callee = frame.f_code
+    callee_file = _rel(callee.co_filename)
+    if not callee_file:
+        return
+    caller = frame.f_back
+    if caller is None:
+        return
+    caller_file = _rel(caller.f_code.co_filename)
+    if not caller_file:
+        return
+    key = (caller_file, caller.f_code.co_name, caller.f_lineno,
+           callee_file, callee.co_name, callee.co_firstlineno)
+    _calls[key] = _calls.get(key, 0) + 1
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item):
+    sys.setprofile(_prof)
+    try:
+        yield
+    finally:
+        sys.setprofile(None)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    out = os.environ.get("AST_RUNTIME_CALLS")
+    if not out:
+        return
+    data = [
+        {"callerFile": k[0], "callerFunc": k[1], "callerLine": k[2],
+         "calleeFile": k[3], "calleeFunc": k[4], "calleeLine": k[5], "count": v}
+        for k, v in _calls.items()
+    ]
+    Path(out).write_text(json.dumps(data))
+"""
+
 
 def get_config(pid: str) -> dict[str, Any]:
     doc = store.get(CONFIG, f"tc-{pid}", pid) or {}
@@ -126,16 +187,23 @@ def run_pytest(repo: dict[str, Any], timeout: int, report) -> dict[str, Any]:
         cov_path = Path(temp) / "coverage.json"
         report(20, "复制仓库到临时目录（不写入原仓库）")
         _copy_repo(src, work)
+        # 运行时调用探针放在仓库副本之外（避免进入覆盖率统计），通过 PYTHONPATH 注入
+        probe_dir = Path(temp) / "probe"
+        probe_dir.mkdir()
+        (probe_dir / "ast_runtime_probe.py").write_text(PROBE_SOURCE, encoding="utf-8")
+        runtime_path = Path(temp) / "runtime_calls.json"
         report(40, "运行 pytest（环境变量已清洗）")
         started = time.time()
         cmd = [sys.executable, "-m", "pytest", "-q", "--disable-warnings", "--maxfail=100",
+               "-p", "ast_runtime_probe",
                f"--cov={work}", f"--cov-report=json:{cov_path}"]
         out_file = Path(temp) / "pytest.log"
         timed_out = False
+        env = {**_scrubbed_env(), "PYTHONPATH": f"{probe_dir}:{work}", "AST_RUNTIME_CALLS": str(runtime_path)}
         with out_file.open("w", encoding="utf-8", errors="ignore") as handle:
             try:
                 proc = subprocess.run(cmd, cwd=str(work), stdout=handle, stderr=subprocess.STDOUT,
-                                      timeout=timeout, env=_scrubbed_env())
+                                      timeout=timeout, env=env)
                 rc = proc.returncode
             except subprocess.TimeoutExpired:
                 timed_out = True
@@ -146,11 +214,19 @@ def run_pytest(repo: dict[str, Any], timeout: int, report) -> dict[str, Any]:
         status, env_issues = ("timeout", []) if timed_out else _classify(rc, counts, output)
         if timed_out:
             env_issues = [f"超时（>{timeout}s）"]
-        report(85, f"解析结果：{status}（{counts['passed']} 通过 / {counts['failed']} 失败）")
+        runtime_calls: list[dict[str, Any]] = []
+        try:
+            if runtime_path.exists():
+                runtime_calls = json.loads(runtime_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            runtime_calls = []
+        report(85, f"解析结果：{status}（{counts['passed']} 通过 / {counts['failed']} 失败），"
+                   f"记录运行时调用 {len(runtime_calls)} 条")
         return {
             "status": status, "returnCode": rc, "counts": counts, "envIssues": env_issues,
             "coverage": _coverage(cov_path), "durationSeconds": duration,
             "outputTail": output[-OUTPUT_TAIL_CHARS:],
+            "runtimeCalls": runtime_calls,
         }
 
 
@@ -168,6 +244,18 @@ def run_executor(task: dict, report) -> str:
 
     report(10, f"仓库：{repo['name']}")
     result = run_pytest(repo, config["timeoutSeconds"], report)
+
+    # 运行时调用补图：合并进该仓库的调用图（静态看不到的动态调用在图上补齐并标记）
+    runtime_calls = result.pop("runtimeCalls", [])
+    runtime_summary: dict[str, Any] = {"observed": len(runtime_calls)}
+    try:
+        from . import callgraph
+
+        merged = callgraph.merge_runtime(pid, repo["id"], runtime_calls)
+        runtime_summary.update(merged)
+    except Exception as exc:  # noqa: BLE001 —— 补图失败不影响运行结果本身
+        runtime_summary["error"] = f"{type(exc).__name__}: {exc}"[:200]
+    result["runtime"] = runtime_summary
     seq = len(store.all(RUNS, pid)) + 1
     doc = {
         "id": f"TR-{seq}", "projectId": pid, "repoId": repo["id"], "repoName": repo.get("name", ""),
@@ -177,8 +265,10 @@ def run_executor(task: dict, report) -> str:
     for old in store.all(RUNS, pid)[:-20]:
         store.delete(RUNS, old["id"])
     cov = result.get("coverage") or {}
+    runtime = result.get("runtime") or {}
     return (f"{result['status']}：{result['counts']['passed']} 通过 / {result['counts']['failed']} 失败；"
-            f"行覆盖率 {cov.get('percent', 0)}%（{result['durationSeconds']}s）")
+            f"行覆盖率 {cov.get('percent', 0)}%（{result['durationSeconds']}s）；"
+            f"运行时调用 {runtime.get('observed', 0)} 条，补图新增边 {runtime.get('addedEdges', 0)} 条")
 
 
 def latest(pid: str, repo_id: str = "") -> dict[str, Any] | None:

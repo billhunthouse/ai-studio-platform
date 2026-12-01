@@ -225,6 +225,7 @@ export function TraceCallgraph() {
                       onClick={() => setSymbol({ open: true, methodId: node.id })}
                       className="flex w-full items-center gap-2 rounded border border-ink-100 px-2 py-1.5 text-left text-xs hover:border-brand-300">
                       <Tag t={node.covered ? "有测试" : "无测试"} c={node.covered ? "green" : "amber"} dot={false} />
+                      {node.runtimeOnly && <Tag t="运行时" c="blue" dot={false} />}
                       <span className="font-mono text-ink-700">{node.id}</span>
                       <span className="truncate text-[10px] text-ink-400" title={node.file}>
                         {node.file}:{node.line}

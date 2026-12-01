@@ -271,11 +271,7 @@ def scan_repo(root: Path) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- 图查询
 def reverse_index(methods: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
-    reverse: dict[str, list[str]] = defaultdict(list)
-    for method_id, method in methods.items():
-        for target in method.get("resolved", []):
-            reverse[target].append(method_id)
-    return reverse
+    return _reverse(methods)
 
 
 def chain(methods: dict[str, dict[str, Any]], entry_id: str, depth: int = MAX_DEPTH) -> dict[str, Any]:
@@ -294,17 +290,20 @@ def chain(methods: dict[str, dict[str, Any]], entry_id: str, depth: int = MAX_DE
         for method_id in frontier:
             method = methods[method_id]
             nodes.append({
-                "id": method_id, "klass": method["klass"], "name": method["name"],
+                "id": method_id, "klass": method.get("klass", ""), "name": method["name"],
                 "file": method["file"], "line": method["line"],
                 "covered": bool(method.get("covered")), "level": level,
                 "callees": method.get("resolved", []),
+                "runtimeCallees": method.get("runtimeResolved") or [],
+                "allCallees": all_targets(method),
+                "runtimeOnly": bool(method.get("runtimeOnly")),
             })
             if level < depth:
-                for target in method.get("resolved", []):
+                for target in all_targets(method):
                     if target not in seen and target in methods:
                         seen.add(target)
                         next_frontier.append(target)
-            elif any(t not in seen for t in method.get("resolved", [])):
+            elif any(t not in seen for t in all_targets(method)):
                 truncated = True
         levels.append(nodes)
         frontier = next_frontier
@@ -350,6 +349,7 @@ def save_graph(pid: str, repo: str, graph: dict[str, Any], *,
     doc = {
         "id": f"cg-{pid}-{repo_id}" if repo_id else f"cg-{pid}",
         "projectId": pid, "repo": repo, "repoId": repo_id, "repoName": repo_name,
+        "language": graph.get("language") or "java",
         "generatedAt": now_label(), "methods": graph["methods"], "stats": graph["stats"],
     }
     store.put(COLLECTION, doc["id"], doc)
@@ -475,6 +475,18 @@ def changed_methods(repo: Path, base_ref: str, head_ref: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- 任务执行器
+def _scan_language(root) -> tuple[dict[str, Any], str]:
+    """按仓库源码选择解析器：有 Java 用 Java 解析，否则 Python（AST）。"""
+    from . import py_graph
+
+    has_java = any(root.rglob("*.java"))
+    if has_java:
+        return scan_repo(root), "java"
+    if any(root.rglob("*.py")):
+        return py_graph.scan_repo(root), "python"
+    return scan_repo(root), "java"
+
+
 def scan_executor(task: dict, report) -> str:
     from . import impact as impact_service
     from . import linkage, repos as repos_service, task_runner  # noqa: F401
@@ -497,11 +509,12 @@ def scan_executor(task: dict, report) -> str:
             report(40, f"前端工程不做调用图，扫描接口引用：{root}")
             summaries.append(f"{repo['name']}（前端）：仅参与联动匹配")
         else:
-            report(15, f"解析 Java 源码：{repo['name']} → {root}")
-            graph = scan_repo(root)
+            report(15, f"解析源码：{repo['name']} → {root}")
+            graph, language = _scan_language(root)
+            graph["language"] = language
             save_graph(pid, str(root), graph, repo_id=repo["id"], repo_name=repo["name"])
             stats = graph["stats"]
-            summaries.append(f"{repo['name']}：方法 {stats['methods']} / 调用边 {stats['edges']}")
+            summaries.append(f"{repo['name']}（{language}）：方法 {stats['methods']} / 调用边 {stats['edges']}")
         report(80, "重建跨仓库联动关系")
         link_doc = rebuild_linkage()
         return "；".join(summaries) + f"；联动 {link_doc['stats']['links']} 条（后端 {link_doc['stats']['backendLinks']} / 前端 {link_doc['stats']['frontendLinks']}）"
@@ -521,19 +534,21 @@ def scan_executor(task: dict, report) -> str:
                 summaries.append(f"{repo['name']}（前端）")
                 continue
             try:
-                graph = scan_repo(root)
+                graph, language = _scan_language(root)
+                graph["language"] = language
             except Exception as exc:  # noqa: BLE001
                 summaries.append(f"{repo['name']} 失败：{exc}")
                 continue
             save_graph(pid, str(root), graph, repo_id=repo["id"], repo_name=repo["name"])
-            summaries.append(f"{repo['name']}：方法 {graph['stats']['methods']} / 边 {graph['stats']['edges']}")
+            summaries.append(f"{repo['name']}（{language}）：方法 {graph['stats']['methods']} / 边 {graph['stats']['edges']}")
         link_doc = rebuild_linkage()
         return "；".join(summaries) + f"；联动 {link_doc['stats']['links']} 条"
 
     # 兼容：直接扫描一个目录（不绑定仓库记录），联动仍按已登记仓库重建
     repo_path = impact_service.validate_repo(str(payload.get("repo")))
-    report(15, f"解析 Java 源码：{repo_path}")
-    graph = scan_repo(repo_path)
+    report(15, f"解析源码：{repo_path}")
+    graph, language = _scan_language(repo_path)
+    graph["language"] = language
     save_graph(pid, str(repo_path), graph)
     stats = graph["stats"]
     link_doc = rebuild_linkage()
@@ -549,10 +564,17 @@ _task_runner.register("callgraph_scan", scan_executor)
 
 
 # ---------------------------------------------------------------- 查询：符号 / 调用关系 / 路径 / 覆盖
+def all_targets(method: dict[str, Any]) -> list[str]:
+    """静态调用 + 运行时发现的调用（去重，静态优先）。"""
+    static = list(method.get("resolved") or [])
+    runtime = [t for t in (method.get("runtimeResolved") or []) if t not in static]
+    return static + runtime
+
+
 def _reverse(methods: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
     reverse: dict[str, list[str]] = defaultdict(list)
     for method_id, method in methods.items():
-        for target in method.get("resolved", []):
+        for target in all_targets(method):
             reverse[target].append(method_id)
     return reverse
 
@@ -569,10 +591,17 @@ def symbol_view(methods: dict[str, dict[str, Any]], method_id: str) -> dict[str,
         return None
     reverse = _reverse(methods)
     same_name = sorted(m for m in methods if methods[m]["name"] == method["name"] and m != method_id)
+    runtime_reverse: dict[str, list[str]] = defaultdict(list)
+    for mid, item in methods.items():
+        for target in item.get("runtimeResolved") or []:
+            runtime_reverse[target].append(mid)
     return {
         **method,
         "callers": sorted(reverse.get(method_id, [])),
         "callees": sorted(method.get("resolved", [])),
+        "runtimeCallees": sorted(method.get("runtimeResolved") or []),
+        "runtimeCallers": sorted(runtime_reverse.get(method_id, [])),
+        "runtimeOnly": bool(method.get("runtimeOnly")),
         "fanIn": len(reverse.get(method_id, [])),
         "testStatus": "direct" if method.get("directTest") else ("indirect" if method.get("covered") else "none"),
         "sameNameDefs": same_name[:10],
@@ -614,7 +643,7 @@ def calls_view(methods: dict[str, dict[str, Any]], method_id: str,
     for _ in range(down):
         nxt = []
         for current in frontier:
-            for callee in methods[current].get("resolved", []):
+            for callee in all_targets(methods[current]):
                 if callee in seen or callee not in methods:
                     continue
                 if not include_tests and is_test(methods[callee]):
@@ -653,7 +682,7 @@ def call_path(methods: dict[str, dict[str, Any]], start: str, goal: str,
             return path
         if len(path) > max_depth:
             continue
-        for target in methods[current].get("resolved", []):
+        for target in all_targets(methods[current]):
             if target not in visited and target in methods:
                 visited.add(target)
                 queue.append((target, [*path, target]))
@@ -702,3 +731,69 @@ def coverage_summary(methods: dict[str, dict[str, Any]], entries: dict[str, str]
         "files": file_rows,
         "note": "静态估算：测试代码对方法的引用（含三层调用），不执行代码；与真实行覆盖率不可直接比较",
     }
+
+
+# ---------------------------------------------------------------- 运行时调用补图（手册 4.2）
+def merge_runtime(pid: str, repo_id: str, edges: list[dict[str, Any]]) -> dict[str, Any]:
+    """把 pytest 运行期记录的真实调用合并进调用图。
+
+    - 跳过测试文件参与的边（测试不进入图）；
+    - 运行时才发现、静态图里没有的函数/边：节点标 `runtimeOnly`，调用方的 `runtimeResolved` 记录；
+    - 合并后 `resolved` 同步追加，保证调用链/影响分析的遍历自动利用运行时发现。
+    """
+    from .py_graph import _is_test_path
+
+    doc = get_graph(pid, repo_id)
+    if not doc:
+        raise RuntimeError("该仓库尚未生成调用图：请先在「调用链」页扫描")
+    methods: dict[str, dict[str, Any]] = doc.setdefault("methods", {})
+    by_file_name: dict[tuple[str, str], str] = {(m.get("file"), m.get("name")): mid for mid, m in methods.items()}
+
+    added_edges = 0
+    runtime_only_nodes = 0
+
+    def ensure(rel: str, func: str, line: int) -> str | None:
+        nonlocal runtime_only_nodes
+        if not rel or _is_test_path(rel):
+            return None
+        # 只接受仓库内的源码文件与真实函数名（排除 <frozen ...>、<module> 等虚拟帧）
+        if not rel.endswith((".py", ".java", ".kt")) or "<" in rel or not func or func.startswith("<"):
+            return None
+        found = by_file_name.get((rel, func))
+        if found:
+            return found
+        node_id = f"{rel}::{func}"
+        if node_id in methods:
+            return node_id
+        methods[node_id] = {
+            "id": node_id, "name": func, "qualname": func, "file": rel, "line": line,
+            "endLine": line, "resolved": [], "runtimeResolved": [],
+            "covered": False, "directTest": False, "runtimeOnly": True, "klass": "",
+        }
+        by_file_name[(rel, func)] = node_id
+        runtime_only_nodes += 1
+        return node_id
+
+    for edge in edges:
+        caller = ensure(str(edge.get("callerFile") or ""), str(edge.get("callerFunc") or ""),
+                        int(edge.get("callerLine") or 0))
+        callee = ensure(str(edge.get("calleeFile") or ""), str(edge.get("calleeFunc") or ""),
+                        int(edge.get("calleeLine") or 0))
+        if not caller or not callee or caller == callee:
+            continue
+        node = methods[caller]
+        runtime_list = node.setdefault("runtimeResolved", [])
+        if callee not in runtime_list:
+            runtime_list.append(callee)
+        if callee not in (node.get("resolved") or []):
+            added_edges += 1
+        # 运行时确实执行过 = 被测试走到（手册口径：实测优先于静态估算）
+        node["covered"] = True
+        methods[callee]["covered"] = True
+
+    stats = doc.setdefault("stats", {})
+    stats["runtimeEdges"] = int(stats.get("runtimeEdges") or 0) + added_edges
+    stats["edges"] = len({(mid, target) for mid, m in methods.items() for target in all_targets(m)})
+    store.put(COLLECTION, doc["id"], doc)
+    return {"addedEdges": added_edges, "runtimeOnlyNodes": runtime_only_nodes,
+            "observedEdges": len(edges)}

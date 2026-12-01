@@ -1037,6 +1037,8 @@ export interface ChainNode {
   covered: boolean;
   level: number;
   callees: string[];
+  runtimeOnly?: boolean;
+  runtimeCallees?: string[];
 }
 
 export interface ChainResult {
@@ -1077,6 +1079,10 @@ export interface SymbolDetail {
   testStatus: "direct" | "indirect" | "none";
   callers: string[];
   callees: string[];
+  /** 运行时记录的真实调用（静态分析看不到的动态调用） */
+  runtimeCallees: string[];
+  runtimeCallers: string[];
+  runtimeOnly: boolean;
   fanIn: number;
   sameNameDefs: string[];
   sameNameCount: number;
@@ -1504,4 +1510,10 @@ export interface TestRun {
     files: { file: string; percent: number; statements: number; covered: number }[];
   };
   outputTail: string;
+  runtime?: {
+    observed: number;
+    addedEdges?: number;
+    runtimeOnlyNodes?: number;
+    error?: string;
+  };
 }

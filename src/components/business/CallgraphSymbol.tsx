@@ -89,19 +89,41 @@ export function CallgraphSymbol({ open, repoId, methodId, onClose }: Props) {
       {symbol && (
         <div className="space-y-3">
           <div>
-            <div className="mb-1 text-[11px] font-medium text-ink-500">调用它的（{symbol.callers.length}）</div>
-            {symbol.callers.length === 0 && <div className="text-[11px] text-ink-400">没有调用方（可能是入口或疑似无用代码）</div>}
+            <div className="mb-1 text-[11px] font-medium text-ink-500">
+              调用它的（{symbol.callers.length}
+              {(symbol.runtimeCallers ?? []).filter((id) => !symbol.callers.includes(id)).length > 0
+                ? ` + ${(symbol.runtimeCallers ?? []).filter((id) => !symbol.callers.includes(id)).length} 运行时`
+                : ""}）
+            </div>
+            {(symbol.callers.length === 0 && (symbol.runtimeCallers ?? []).length === 0) && (
+              <div className="text-[11px] text-ink-400">没有调用方（可能是入口或疑似无用代码）</div>
+            )}
             <div className="flex flex-wrap gap-1">
               {symbol.callers.map((id) => (
                 <span key={id} className="rounded bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] text-ink-600">{id}</span>
               ))}
+              {(symbol.runtimeCallers ?? []).filter((id) => !symbol.callers.includes(id)).map((id) => (
+                <span key={`r-${id}`} className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] text-sky-700">
+                  {id}<span className="ml-1 text-[9px] text-sky-500">运行时</span>
+                </span>
+              ))}
             </div>
           </div>
           <div>
-            <div className="mb-1 text-[11px] font-medium text-ink-500">它调用的（{symbol.callees.length}）</div>
+            <div className="mb-1 text-[11px] font-medium text-ink-500">
+              它调用的（{symbol.callees.length}
+              {(symbol.runtimeCallees ?? []).filter((id) => !symbol.callees.includes(id)).length > 0
+                ? ` + ${(symbol.runtimeCallees ?? []).filter((id) => !symbol.callees.includes(id)).length} 运行时`
+                : ""}）
+            </div>
             <div className="flex flex-wrap gap-1">
               {symbol.callees.map((id) => (
                 <span key={id} className="rounded bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] text-ink-600">{id}</span>
+              ))}
+              {(symbol.runtimeCallees ?? []).filter((id) => !symbol.callees.includes(id)).map((id) => (
+                <span key={`r-${id}`} className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] text-sky-700">
+                  {id}<span className="ml-1 text-[9px] text-sky-500">运行时</span>
+                </span>
               ))}
             </div>
           </div>

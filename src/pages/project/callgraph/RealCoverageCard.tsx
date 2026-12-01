@@ -109,6 +109,15 @@ export function RealCoverageCard({ repoId }: { repoId: string }) {
             <Btn v="ghost" size="sm" onClick={() => setDetail(true)}>查看输出</Btn>
           </div>
 
+          {run.runtime && (
+            <div className="rounded border border-sky-200 bg-sky-50/40 p-2 text-[11px] text-sky-700">
+              运行时调用 {run.runtime.observed} 条，补图新增边 {run.runtime.addedEdges ?? 0} 条
+              {run.runtime.runtimeOnlyNodes ? `，运行时才发现函数 ${run.runtime.runtimeOnlyNodes} 个` : ""}
+              {run.runtime.error ? `（补图失败：${run.runtime.error}）` : ""}
+              <span className="text-sky-500">—— 静态分析看不到的动态调用已补进调用图，标为「运行时」</span>
+            </div>
+          )}
+
           {run.envIssues.length > 0 && (
             <div className="rounded border border-amber-200 bg-amber-50/40 p-2 text-[11px] text-amber-700">
               环境问题：{run.envIssues.join("；")}。这类失败记为「环境缺失」，不算被测代码的问题。
