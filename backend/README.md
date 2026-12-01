@@ -84,6 +84,8 @@ python -m bandit --version  # 1.9+
 - 生产环境必须设置强 `APP_SECRET`、`SEED_ADMIN_PASSWORD`，首次登录后修改管理员密码。
 - HTTPS 下设置 `COOKIE_SECURE=true`。
 - MCP 连接测试会执行本地命令，仅管理员可用；生产应放入受限容器/沙箱。
+- 「真实单测运行」默认关闭，由项目负责人在页面开启：只在临时副本中执行 pytest、
+  清洗环境变量（不带平台凭证）、限制超时；仅建议对信任仓库开启。
 - 知识库召回是关键词匹配，尚未接入 Embedding / Rerank。
 - 当前没有 Celery/Redis 执行队列、Airtest 执行器和邮件服务；Playwright UI 执行器已接入（共享浏览器池）。
 - 文件存储在本地磁盘；多实例部署需替换为对象存储。

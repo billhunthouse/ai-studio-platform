@@ -6,6 +6,7 @@ import { useApp } from "@/store/app";
 import { Btn, Card, Field, Input, Select, Stat, Table, Tag } from "@/components/ui";
 import { CallgraphSymbol, DetailDrawer } from "@/components/business";
 import { CaseCompareCard } from "./callgraph/CaseCompareCard";
+import { RealCoverageCard } from "./callgraph/RealCoverageCard";
 import { CoverageCard } from "./callgraph/CoverageCard";
 
 /** 静态调用图（地基四 P1）：接口 → 调用链 → 每步是否有测试（估算）。 */
@@ -142,6 +143,8 @@ export function TraceCallgraph() {
       </Card>
 
       <CoverageCard coverage={coverage} onOpenSymbol={(methodId) => setSymbol({ open: true, methodId })} />
+
+      <RealCoverageCard repoId={coverageRepoId} />
 
       <CaseCompareCard repoId={coverageRepoId} />
 

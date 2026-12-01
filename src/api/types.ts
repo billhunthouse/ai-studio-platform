@@ -1477,3 +1477,31 @@ export interface CaseCompare {
   unmatchedCases: { caseId: string; title: string; relatedApi: string; status: string; lastVerdict: string }[];
   note: string;
 }
+
+/* ============ 真实单测运行与行覆盖率（手册 4.2） ============ */
+export interface TestRunConfig {
+  enabled: boolean;
+  runner: string;
+  timeoutSeconds: number;
+  note: string;
+}
+
+export interface TestRun {
+  ready: boolean;
+  id: string;
+  repoId: string;
+  repoName: string;
+  runner: string;
+  status: "passed" | "failed" | "env-issue" | "timeout" | "no-tests";
+  finishedAt: string;
+  durationSeconds: number;
+  counts: { passed: number; failed: number; errors: number; skipped: number };
+  envIssues: string[];
+  coverage: {
+    percent: number;
+    statements: number;
+    coveredLines: number;
+    files: { file: string; percent: number; statements: number; covered: number }[];
+  };
+  outputTail: string;
+}

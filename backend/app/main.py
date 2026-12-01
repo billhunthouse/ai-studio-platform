@@ -13,7 +13,7 @@ from .audit import audit_middleware
 from .config import settings
 from .response import ok
 from . import external_market, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, prd, projects, repos, security, security_center, skill_hub, skills, tasks, testing, trace
+from .routers import admin, agent_eval, agent_tools, ai, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, trace
 from .seed import seed_all
 
 logger = logging.getLogger("ai-test-platform")
@@ -57,6 +57,7 @@ for router in (
     callgraph.router,
     case_links.router,
     security.router,
+    test_runs.router,
     codeviews.router,
     repos.router,
     agent_tools.router,

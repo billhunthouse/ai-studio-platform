@@ -72,3 +72,5 @@ def test_compare_repo_filter(app_client, admin_headers, tmp_path) -> None:
     assert data["repoName"] == "订单服务"
     assert data["stats"]["interfaces"] == 1          # 只保留该仓库调用图里的入口
     assert data["stats"]["withCases"] == 1
+    # 悬空判定基于全项目：TC-1/TC-2 匹配到其他仓库的接口，不算悬空；只有 TC-3 真悬空
+    assert {u["caseId"] for u in data["unmatchedCases"]} == {"TC-3"}

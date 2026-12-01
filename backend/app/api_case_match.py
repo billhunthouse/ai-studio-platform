@@ -61,21 +61,28 @@ def compare(pid: str, repo_id: str = "", db: Session | None = None) -> dict[str,
             repo_entry_points = set((graph.get("methods") or {}).keys())
             repo_name = graph.get("repoName") or ""
 
+    all_interfaces: list[dict[str, Any]] = []
     interfaces: list[dict[str, Any]] = []
     for row in apis:
+        item = {
+            "apiId": row.id, "method": row.method, "path": row.path,
+            "summary": row.summary, "service": row.service,
+            "repo": owner.get(row.id, ""), "entryPoint": entry.get(row.id, ""),
+        }
+        all_interfaces.append(item)
+        # 仓库过滤只影响「覆盖统计」，不影响「悬空用例」判定（悬空 = 全项目都找不到该接口）
         if repo_entry_points is not None:
             point = entry.get(row.id, "")
             if not point or point not in repo_entry_points:
                 continue
-        interfaces.append({
-            "apiId": row.id, "method": row.method, "path": row.path,
-            "summary": row.summary, "service": row.service,
-            "repo": owner.get(row.id, ""), "entryPoint": entry.get(row.id, ""),
-        })
+        interfaces.append(item)
 
     matchers: list[tuple[str, re.Pattern[str], dict[str, Any]]] = []
     for item in interfaces:
         matchers.append((item["method"].upper(), _path_regex(normalize_path(item["path"])), item))
+    all_matchers: list[tuple[str, re.Pattern[str]]] = [
+        (item["method"].upper(), _path_regex(normalize_path(item["path"]))) for item in all_interfaces
+    ]
 
     cases: list[dict[str, Any]] = []
     unmatched: list[dict[str, Any]] = []
@@ -89,10 +96,12 @@ def compare(pid: str, repo_id: str = "", db: Session | None = None) -> dict[str,
         cases.append(brief)
         method, path = key
         target = next((item for m, regex, item in matchers if m == method and regex.match(path)), None)
-        if target is None:
-            unmatched.append(brief)
-        else:
+        matches_any = target is not None or any(m == method and regex.match(path) for m, regex in all_matchers)
+        if target is not None:
             target.setdefault("cases", []).append(brief)
+        elif not matches_any:
+            # 只有全项目都找不到该接口才算悬空；匹配到其他仓库的接口不算
+            unmatched.append(brief)
 
     without_cases = [i for i in interfaces if not i.get("cases")]
     all_skipped = [
