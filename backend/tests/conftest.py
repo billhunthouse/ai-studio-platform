@@ -23,6 +23,9 @@ def prepare_database():
     import app.trace_models  # noqa: F401 - 追溯表（变更影响/追溯测试需要）
     from app.db import Base, engine
     from sqlalchemy import text
+    # requirement_prd 不在 ORM 元数据中，先删（外键依赖 requirements，否则 drop_all 失败）
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS requirement_prd CASCADE"))
     Base.metadata.drop_all(engine)
     # 追溯模型的 ENUM 以 create_type=False 声明（生产由 001-schema.sql 创建），测试库在此补齐
     with engine.begin() as conn:
