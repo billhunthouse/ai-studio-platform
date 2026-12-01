@@ -18,7 +18,11 @@ def test_tool_discovery(app_client, admin_headers) -> None:
     resp = app_client.get("/api/v1/agent/tools", headers=admin_headers)
     assert resp.status_code == 200, resp.text
     tools = resp.json()["data"]
-    assert {t["name"] for t in tools} == EXPECTED_TOOLS
+    names = {t["name"] for t in tools}
+    # 缺陷工具集是子集；代码分析工具（问代码）在 code_tools 中注册后总数会增加
+    assert EXPECTED_TOOLS <= names
+    assert {"search_symbol", "explain_method", "find_api", "list_untested_functions",
+            "search_source", "security_findings"} <= names
     by_name = {t["name"]: t for t in tools}
     # 写工具必须显式标记，供权限校验与 UI 提示
     assert by_name["create_defect_draft"]["scope"] == "write"

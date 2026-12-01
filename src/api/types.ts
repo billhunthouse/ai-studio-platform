@@ -1358,6 +1358,7 @@ export interface McpService {
   healthStatus: string; scanStatus: string; onlineStatus: string;
   rating: number; subscribeCount: number; invokeCount: number;
   lastCheck?: { reachable: boolean; latencyMs: number; detail: string };
+  externalRef?: { source: string; official?: boolean; externalId?: string };
   createdAt: string; updatedAt: string;
 }
 
@@ -1438,7 +1439,7 @@ export interface ExternalImportResult {
 
 export interface MarketRegistry {
   id: string; type: "skill" | "mcp"; name: string; baseUrl: string; description: string;
-  enabled: boolean; syncMode: string; builtin: boolean;
+  enabled: boolean; syncMode: string; builtin: boolean; deleted?: boolean;
   lastSyncAt: string; lastSyncCount: number; lastSyncMode: string; lastSyncDetail: string;
   createdAt: string;
 }
@@ -1447,4 +1448,32 @@ export interface MarketSyncLog {
   id: string; registryId: string; registryName: string; type: string;
   mode: "online" | "offline_cache"; itemCount: number; detail: string;
   operator: string; createdAt: string;
+}
+
+/* ============ 接口用例对照（手册 3.3） ============ */
+export interface CaseCompareInterface {
+  apiId: string;
+  method: string;
+  path: string;
+  summary: string;
+  service: string;
+  repo: string;
+  entryPoint: string;
+}
+export interface CaseCompare {
+  repoId: string;
+  repoName: string;
+  stats: {
+    interfaces: number;
+    withCases: number;
+    withoutCases: number;
+    allSkipped: number;
+    apiCases: number;
+    matchedCases: number;
+    unmatchedCases: number;
+  };
+  withoutCases: CaseCompareInterface[];
+  allSkippedInterfaces: CaseCompareInterface[];
+  unmatchedCases: { caseId: string; title: string; relatedApi: string; status: string; lastVerdict: string }[];
+  note: string;
 }

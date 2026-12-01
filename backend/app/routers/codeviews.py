@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from .. import codeviews
+from .. import api_case_match, codeviews
 from ..auth import project_scope
 from ..db import get_db
 from ..response import ok
@@ -37,6 +37,13 @@ def graph(repoId: str, limit: int = 600, pid: str = Depends(project_scope),
 def modules(repoId: str, depth: int = 1, pid: str = Depends(project_scope)) -> dict[str, Any]:
     """模块依赖：目录聚合 + 循环依赖。"""
     return ok(codeviews.module_deps(pid, repoId, depth=depth))
+
+
+@router.get("/cases-compare")
+def cases_compare(repoId: str = "", pid: str = Depends(project_scope),
+                  db: Session = Depends(get_db)) -> dict[str, Any]:
+    """接口用例对照：代码接口与平台 API 用例的覆盖/缺口/悬空引用。"""
+    return ok(api_case_match.compare(pid, repoId, db))
 
 
 @router.get("/hotspots")

@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import agent_tools
+from .. import agent_tools, code_tools  # noqa: F401 —— code_tools 注册「问代码」工具
 from ..auth import ROLE_ADMIN, ROLE_DEVELOPER, get_current_user, project_role, project_scope
 from ..db import get_db
 from ..models import User

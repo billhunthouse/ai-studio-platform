@@ -7,7 +7,14 @@ import { MODELS } from "@/config/constants";
 import { Btn, Drawer, Empty, Field, Input, Select, Tag, Textarea } from "@/components/ui";
 import { cx } from "@/lib/cx";
 
-const QUICK = ["生成用例", "生成脚本", "分析报错"];
+const QUICK = [
+  { label: "生成用例", text: "请帮我生成用例：" },
+  { label: "生成脚本", text: "请帮我生成脚本：" },
+  { label: "分析报错", text: "请帮我分析报错：" },
+  { label: "哪些流程没测试", text: "这个仓库有哪些主要业务流程，哪些还没有测试？" },
+  { label: "改方法影响面", text: "假设修改某个函数，会影响哪些接口和用例？请先用工具查清楚再回答。" },
+  { label: "当前安全问题", text: "当前最要紧的安全问题有哪些？" },
+];
 
 export function Chat() {
   const { data: conversations, setData: setConversations } = useAsync(() => aiApi.conversations(), [], [] as Conversation[]);
@@ -153,7 +160,7 @@ export function Chat() {
         </div>
 
         <div className="px-4 py-2 border-t border-ink-100 flex gap-2">
-          {QUICK.map((q) => <button key={q} onClick={() => { setInput(`请帮我${q}：`); }} className="px-2 py-1 rounded-full border border-ink-300 text-[11px] text-ink-600 hover:border-brand-500">{q}</button>)}
+          {QUICK.map((q) => <button key={q.label} onClick={() => { setInput(q.text); }} className="px-2 py-1 rounded-full border border-ink-300 text-[11px] text-ink-600 hover:border-brand-500">{q.label}</button>)}
         </div>
 
         <div className="flex gap-2 p-3 border-t border-ink-100">

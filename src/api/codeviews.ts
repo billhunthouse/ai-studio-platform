@@ -1,5 +1,5 @@
 import { get } from "./http";
-import type { CodeGraph, FileDetail, FileTreeResult, Hotspots, ModuleDeps } from "./types";
+import type { CaseCompare, CodeGraph, FileDetail, FileTreeResult, Hotspots, ModuleDeps } from "./types";
 
 const enc = encodeURIComponent;
 
@@ -13,4 +13,6 @@ export const codeviewsApi = {
     get<CodeGraph>(`/trace/codes/graph?repoId=${enc(repoId)}&limit=${limit}`),
   modules: (repoId: string, depth = 1) =>
     get<ModuleDeps>(`/trace/codes/modules?repoId=${enc(repoId)}&depth=${depth}`),
+  casesCompare: (repoId = "") =>
+    get<CaseCompare>(`/trace/codes/cases-compare?repoId=${enc(repoId)}`),
 };
