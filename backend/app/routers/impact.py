@@ -4,7 +4,9 @@
 - GET  /trace/impact/snapshots       快照列表（不含文件清单）
 - DELETE /trace/impact/snapshots/{id}
 - POST /trace/impact/analyze         执行分析（git diff 或 快照→当前目录），落一条 run
+- POST /trace/impact/radar           分析 + 雷达报告（受影响功能点/变更分类/回归建议/通知清单）
 - GET  /trace/impact/runs            历史分析记录（仅摘要）
+- GET  /trace/impact/runs/{run_id}   单条 run 全量回看（含 result 与 radar）
 """
 from __future__ import annotations
 
@@ -14,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import callgraph, impact, linkage, repos as repos_service
+from .. import callgraph, impact, linkage, radar, repos as repos_service
 from ..auth import get_current_user, project_editor_scope, project_scope
 from ..db import get_db
 from ..logic import now_label
@@ -66,17 +68,12 @@ def delete_snapshot(snapshot_id: str, pid: str = Depends(project_editor_scope)) 
     return ok(None)
 
 
-@router.post("/impact/analyze")
-def analyze_impact(
-    body: AnalyzeRequest,
-    pid: str = Depends(project_editor_scope),
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
+def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> dict[str, Any]:
     """分析变更对接口与用例的影响。结论为回归范围线索，不直接作为门禁阻断。
 
     多仓库项目可通过 repoId 指定被分析的仓库；结果会附带跨仓库联动影响
     （调用方后端服务、调用该接口的前端文件），以及（若分析的是前端）需要回归的后端接口。
+    返回完整结果（不含 runId，由调用方在 save_run 后补上）。
     """
     analyzed_repo: dict[str, Any] | None = None
     repo = None
@@ -165,6 +162,12 @@ def analyze_impact(
         "system": analyzed_repo.get("system"), "role": analyzed_repo.get("role"),
     }
 
+    # 系统拓扑联动：受影响接口所属服务的上下游系统（confirmed 拓扑边）
+    from .. import topology
+    affected_services = {a.get("service", "") for a in result["affectedApis"] + result["uncoveredApis"]}
+    affected_services.discard("")
+    result["topologyImpacts"] = topology.impacts_for_services(db, pid, affected_services)
+
     # 受影响但没有测试保护的方法（手册 4.6 的清单）
     affected_method_ids: list[str] = [m["id"] for m in (changed_methods or [])]
     for items in (method_hits or {}).values():
@@ -201,10 +204,8 @@ def analyze_impact(
                 seen_cases.add(case["id"])
                 break
     result["codeLinkedCases"] = linked_cases
-    run = impact.save_run(pid, body.model_dump(), result, user.name)
-    return ok({
+    return {
         **result,
-        "runId": run["id"],
         "mode": body.mode,
         "label": label,
         "repo": str(repo),
@@ -214,7 +215,46 @@ def analyze_impact(
             "静态分析无法覆盖反射/查表调用与纯配置改动，结论仅作回归范围线索",
             "受影响但无用例覆盖的接口单独列出，不混入回归推荐",
         ],
-    })
+    }
+
+
+@router.post("/impact/analyze")
+def analyze_impact(
+    body: AnalyzeRequest,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """变更影响分析（契约不变）：结果 + runId，历史仅存摘要。"""
+    result = _analyze_core(body, pid, user, db)
+    run = impact.save_run(pid, body.model_dump(), result, user.name)
+    return ok({**result, "runId": run["id"]})
+
+
+@router.post("/impact/radar")
+def analyze_radar(
+    body: AnalyzeRequest,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """变更影响雷达报告：analyze 全流程 + 受影响功能点/技术变更分类/回归分层/通知清单。
+
+    结果（含 radar 块）随 run 记录全量落库，支持历史回看。
+    """
+    result = _analyze_core(body, pid, user, db)
+    result["radar"] = radar.build_report(db, pid, result)
+    run = impact.save_run(pid, {**body.model_dump(), "kind": "radar"}, result, user.name)
+    return ok({**result, "runId": run["id"]})
+
+
+@router.get("/impact/runs/{run_id}")
+def get_run(run_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """单条分析记录回看。存量记录只存摘要（full=false），新记录带全量 result。"""
+    run = store.get(impact.RUNS, run_id, pid)
+    if not run:
+        raise HTTPException(404, "分析记录不存在")
+    return ok({**run, "full": bool(run.get("result"))})
 
 
 @router.get("/impact/runs")

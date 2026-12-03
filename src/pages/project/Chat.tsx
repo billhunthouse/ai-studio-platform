@@ -170,7 +170,7 @@ export function Chat() {
         </div>
       </section>
 
-            <Drawer open={toolsOpen} title="AI 助手可用工具" onClose={() => setToolsOpen(false)}>
+            <Drawer open={toolsOpen} title="可用工具" onClose={() => setToolsOpen(false)}>
         <div className="space-y-2">
           <p className="text-[11px] text-ink-500">
             模型在对话中按需调用；写操作一律走「缺陷草稿 → 人工确认」，且受状态机与项目权限约束。

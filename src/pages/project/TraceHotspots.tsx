@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { codeviewsApi, reposApi } from "@/api";
 import type { Hotspots, Repo } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -18,7 +19,8 @@ const TABS: { key: Tab; label: string }[] = [
 
 /** 热点（对照代码分析手册 3.7）：改动×依赖象限 + 六类清单。 */
 export function TraceHotspots() {
-  const { toast } = useApp();
+  const { toast, projectId } = useApp();
+  const navigate = useNavigate();
   const { data: repos } = useAsync(() => reposApi.list(), [], [] as Repo[]);
   const readyRepos = repos.filter((r) => r.status === "已就绪");
   const [repoId, setRepoId] = useState("");
@@ -135,7 +137,16 @@ export function TraceHotspots() {
           </>
         )}
         {!data && !loading && repoId && (
-          <div className="py-6 text-center text-xs text-ink-400">先到「调用链」页扫描该仓库，再查看热点</div>
+          <div className="py-6 text-center text-xs text-ink-400">
+            先到
+            <button
+              onClick={() => navigate(`/project/${projectId}/trace/callgraph?repoId=${encodeURIComponent(repoId)}`)}
+              className="mx-1 font-medium text-brand-600 underline-offset-2 hover:underline"
+            >
+              调用链
+            </button>
+            页扫描该仓库，再查看热点
+          </div>
         )}
       </Card>
     </div>

@@ -271,6 +271,17 @@ def send_message(
     return ok({"conversationId": conversation["id"], "userMessage": user_message, "message": assistant_message})
 
 
+def _tool_result_summary(name: str, output: Any) -> str:
+    """工具结果摘要：给对话里 toolCalls 回显用。编排类工具返回可读的 Skill 序列。"""
+    if name == "orchestrate_agents" and isinstance(output, dict):
+        plan = output.get("plan") or []
+        if plan:
+            seq = " → ".join(f"{p.get('skillName', p.get('skillId', ''))}" for p in plan)
+            way = "规则流水线" if output.get("routeWay") == "pipeline" else "LLM 路由"
+            return f"{way}：{seq}"
+    return "ok"
+
+
 def _answer_with_tools(
     system: str,
     question: str,
@@ -321,7 +332,7 @@ def _answer_with_tools(
             try:
                 output = agent_tools.execute(call["name"], pid, operator, args)
                 payload = json.dumps(output, ensure_ascii=False)[:4000]
-                summary = "ok"
+                summary = _tool_result_summary(call["name"], output)
             except HTTPException as exc:
                 payload = json.dumps({"error": str(exc.detail)}, ensure_ascii=False)
                 summary = f"error: {str(exc.detail)[:80]}"

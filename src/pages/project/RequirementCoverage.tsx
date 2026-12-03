@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { prdApi } from "@/api";
 import type { CoverGroupRow, PrdCoverage } from "@/api/prd";
 import { useAsync } from "@/hooks/useAsync";
+import { CoverageTrendCard } from "./requirement/CoverageTrendCard";
+import { traceApi } from "@/api";
 import { useApp } from "@/store/app";
 import { Btn, Card, Icon, Progress, Stat, Table, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
@@ -52,6 +54,7 @@ function GroupTable({ rows, keyName, label }: { rows: CoverGroupRow[]; keyName: 
 export function RequirementCoverage() {
   const { projectId } = useApp();
   const navigate = useNavigate();
+  const { data: orphans } = useAsync(() => traceApi.orphans().catch(() => null), [], null);
   const { data, loading } = useAsync<PrdCoverage | null>(
     () => prdApi.coverage().then((r) => r ?? null).catch(() => null), [projectId], null);
 
@@ -104,6 +107,7 @@ export function RequirementCoverage() {
 
       {/* 漏斗 + 质量 */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <CoverageTrendCard />
         <Card title="覆盖漏斗" extra={<span className="text-[10px] text-ink-400">需求 → 用例 → 执行 → 通过</span>}>
           <div className="space-y-3">
             {[
@@ -172,6 +176,37 @@ export function RequirementCoverage() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="按优先级" extra={<span className="text-[10px] text-ink-400">P0 缺口优先处理</span>}>
           <GroupTable rows={data.byPriority} keyName="priority" label="优先级" />
+        </Card>
+        <Card title="孤儿检测"
+          extra={<span className="text-[10px] text-ink-400">跑了但没有关联需求的用例 / 无需求可达的接口与代码</span>}>
+          {orphans ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  ["孤儿用例", orphans.stats.orphanCases, orphans.stats.totalCases, "执行过但无需求关联"],
+                  ["无需求接口", orphans.stats.orphanApis, orphans.stats.totalApis, "不在任何需求的追溯链"],
+                  ["孤立代码", orphans.stats.orphanCode, orphans.stats.totalCode, "所属接口无需求可达"],
+                ].map(([label, n, total, hint]) => (
+                  <div key={String(label)} className="rounded-lg border border-line px-3 py-2">
+                    <div className="text-[11px] text-ink-500">{label}</div>
+                    <div className="mt-1 text-[18px] font-semibold tabular-nums text-ink-900">{String(n)}<span className="ml-1 text-[11px] font-normal text-ink-400">/ {String(total)}</span></div>
+                    <div className="text-[10px] text-ink-400">{String(hint)}</div>
+                  </div>
+                ))}
+              </div>
+              {orphans.orphanCases.length > 0 && (
+                <div className="max-h-40 overflow-auto rounded-lg border border-line">
+                  {orphans.orphanCases.slice(0, 12).map((c) => (
+                    <div key={c.caseId} className="flex items-center gap-2 border-b border-ink-100 px-3 py-1.5 text-[11px] last:border-0">
+                      <span className="font-mono text-[10px] text-ink-400">{c.caseId}</span>
+                      <span className="min-w-0 flex-1 truncate text-ink-600">{c.title}</span>
+                      <span className="font-mono text-[10px] text-ink-400">{c.relatedApi}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : <span className="text-[11px] text-ink-400">加载中…</span>}
         </Card>
         <Card title="按业务域" extra={<span className="text-[10px] text-ink-400">定位覆盖洼地</span>}>
           <GroupTable rows={data.byDomain} keyName="domain" label="业务域" />

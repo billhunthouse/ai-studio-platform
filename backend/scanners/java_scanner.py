@@ -156,6 +156,7 @@ class ApiFact:
     response_type: str = ""
     body_type: str = ""
     body_fields: list[dict[str, Any]] = field(default_factory=list)
+    dynamic_hint: str = ""
     # 响应结构：page=分页(data.records/data.total)｜object=data 直接是对象｜empty=无 data
     response_shape: str = ""
     response_fields: list[dict[str, Any]] = field(default_factory=list)
@@ -461,6 +462,21 @@ def resolve_service_tables(repo: Path, svc_class: str, method: str | None = None
     return []
 
 
+# 静态断链模式（文件级证据）：这些调用形态静态解析拿不到真实链路
+_DYNAMIC_PATTERNS: list[tuple[str, str]] = [
+    (r"Class\.forName\(|\.invoke\(|Proxy\.newProxyInstance|ReflectionUtils", "反射/动态代理"),
+    (r"@Scheduled", "定时任务"),
+    (r"@KafkaListener|@RabbitListener|RocketMQMessageListener|@StreamListener", "MQ 消费"),
+    (r"@Async|CompletableFuture|ThreadPoolTaskExecutor", "异步调用"),
+]
+
+
+def detect_dynamic(text: str) -> str:
+    """文件含动态调用模式时返回中文提示（逗号分隔），无则空串。"""
+    labels = [label for pattern, label in _DYNAMIC_PATTERNS if re.search(pattern, text)]
+    return "、".join(labels)
+
+
 def parse_controller(path: Path, repo: Path, permit: list[str]) -> list[ApiFact]:
     text = path.read_text(encoding="utf-8", errors="ignore")
     cls = re.search(r"public\s+class\s+(\w+)", text)
@@ -473,6 +489,8 @@ def parse_controller(path: Path, repo: Path, permit: list[str]) -> list[ApiFact]
     module = path.parts[len(repo.parts)] if len(path.parts) > len(repo.parts) else ""
     service = MODULE_SERVICE.get(module, f"{module.replace('shang-', '')}-service")
     rel_path = str(path.relative_to(repo))
+    # 静态断链标记（文件级证据）：反射/动态代理/定时任务/MQ 消费/异步——这类调用静态解析拿不到
+    dynamic_hint = detect_dynamic(text)
 
     # 变量名 → 该 Service 声明的关联表（按方法取用，避免整个 Controller 的表全算到一个接口上）
     var_service: dict[str, str] = {var: cls for cls, var in SERVICE_FIELD_RE.findall(text)}
@@ -559,7 +577,7 @@ def parse_controller(path: Path, repo: Path, permit: list[str]) -> list[ApiFact]
             response_shape=resp_shape, response_fields=resp_fields,
             body_type=body_type,
             body_fields=parse_body_fields(repo, body_type) if body_type else [],
-            mapped_tables=used_tables,
+            mapped_tables=used_tables, dynamic_hint=dynamic_hint,
         ))
 
         # 同一方法挂多个 URL：复制其余端点，鉴权按各自路径重新判定
@@ -653,9 +671,12 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                 (run_id, project, "JAVA_ANNOTATION", repo_label, sha, actor))
 
             # 0) 重扫前清掉上一轮的扫描结论（人工登记的 HUMAN/SPEC 关系不动）
+            # 注意边界：只清本扫描器管辖的 api/code_artifact 源头关系；
+            # page→api 等前端扫描（vue_scanner）产生的 CODE_SCAN 关系不能误删
             cur.execute(
                 """DELETE FROM trace_relations
-                   WHERE project_id=%s AND source='CODE_SCAN'""", (project,))
+                   WHERE project_id=%s AND source='CODE_SCAN'
+                   AND src_type IN ('api','code_artifact')""", (project,))
             # 上一轮扫出来、这一轮已经不存在的接口/代码实体（例如解析规则修正后消失的
             # 伪端点 api:POST:/ ）必须一起清掉，否则统计里会留下永远无法解释的孤儿。
             keep_api = [a.id for a in apis]
@@ -732,15 +753,17 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                 cur.execute(
                     """INSERT INTO trace_code_artifacts
                        (id, project_id, repo, service, api_id, file_path, entry_point,
-                        commit_sha, status)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'active')
+                        commit_sha, status, dynamic_hint)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'active',%s)
                        ON CONFLICT (id) DO UPDATE
                          SET file_path = EXCLUDED.file_path,
                              entry_point = EXCLUDED.entry_point,
                              commit_sha = EXCLUDED.commit_sha,
-                             api_id = EXCLUDED.api_id""",
+                             api_id = EXCLUDED.api_id,
+                             dynamic_hint = EXCLUDED.dynamic_hint""",
                     (a.code_id, project, repo_label, a.service, a.id,
-                     a.file_path, f"{a.controller_class}#{a.controller_method}", sha))
+                     a.file_path, f"{a.controller_class}#{a.controller_method}", sha,
+                     a.dynamic_hint))
                 stats["codeArtifacts"] += 1
 
                 # 接口 → 实现代码
@@ -790,6 +813,8 @@ def main() -> None:
     ap.add_argument("--actor", default="U-001", help="扫描发起人 user id（写审计）")
     ap.add_argument("--changed-files", default="",
                     help="增量扫描：变更文件（逗号分隔的相对路径，或一个逐行清单文件）")
+    ap.add_argument("--topology", action=argparse.BooleanOptionalAction, default=True,
+                    help="同时扫描 Maven 模块拓扑（服务节点 + *-api 契约依赖边），默认开")
     args = ap.parse_args()
 
     repo = Path(args.repo).resolve()
@@ -810,6 +835,13 @@ def main() -> None:
     for a in apis[:6]:
         print(f"  {a.method:6} {a.path:48} {a.summary[:24]:24} "
               f"参数{len(a.params)} 表{len(a.mapped_tables)} 鉴权{a.auth}")
+
+    # 系统拓扑：Maven 模块 → 服务节点 + *-api 契约依赖边（只读 pom，幂等 upsert）
+    if args.topology:
+        from . import maven_topology
+        topo_stats = maven_topology.run(repo, args.project, args.database_url,
+                                        dry_run=args.dry_run)
+        print("拓扑写库完成：", topo_stats)
 
     if args.dry_run:
         out = Path("scan_preview.json")

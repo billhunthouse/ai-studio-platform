@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 import psycopg
 from dotenv import load_dotenv
@@ -28,7 +29,8 @@ CREATE INDEX IF NOT EXISTS idx_prd_project ON requirement_prd(project_id);
 
 def dsn() -> str:
     raw = os.environ.get("DATABASE_URL", "postgresql://ai:ai_local_password@127.0.0.1:55432/ai_test_platform")
-    return raw.replace("postgresql+psycopg2://", "postgresql://")
+    # DATABASE_URL 是 SQLAlchemy 形式（postgresql+psycopg://…），psycopg 直连需去掉 +driver 后缀
+    return re.sub(r"^postgresql\+[a-z0-9]+://", "postgresql://", raw)
 
 
 def main() -> None:

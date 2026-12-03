@@ -7,7 +7,7 @@ export type MenuItem = { key: string; label: string; tabs: MenuTab[] };
 export const MENUS: Record<Layer, MenuItem[]> = {
   global: [
     { key: "dashboard", label: "工作台", tabs: [{ label: "概览", path: "dashboard" }] },
-    { key: "skills", label: "技能市场", tabs: [{ label: "技能市场", path: "skills/market" }, { label: "MCP 市场", path: "skills/mcp-market" }, { label: "技能列表", path: "skills/list" }, { label: "MCP 工具", path: "skills/mcp" }] },
+    { key: "skills", label: "技能市场", tabs: [{ label: "技能市场", path: "skills/market" }, { label: "MCP 市场", path: "skills/mcp-market" }, { label: "技能列表", path: "skills/list" }, { label: "MCP 工具", path: "skills/mcp" }, { label: "Agent 管理", path: "skills/agents" }, { label: "内置 Skills", path: "skills/builtin" }] },
     { key: "security", label: "安全扫描", tabs: [{ label: "扫描报告", path: "security/scans" }] },
     { key: "mcp", label: "MCP 服务", tabs: [{ label: "服务列表", path: "mcp" }] },
     { key: "team", label: "团队管理", tabs: [{ label: "成员列表", path: "team/members" }, { label: "角色权限", path: "team/roles" }, { label: "项目分配", path: "team/assignments" }] },
@@ -18,6 +18,9 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     { key: "requirements", label: "需求管理", tabs: [{ label: "需求列表", path: "requirements" }, { label: "需求覆盖率", path: "requirements-coverage" }, { label: "回归计划", path: "requirements-regression" }, { label: "需求详情", path: "requirements/:rid", hidden: true }] },
     { key: "trace", label: "需求字段列", tabs: [
       { label: "字段列表", path: "trace" },
+      { label: "全景矩阵", path: "trace/panorama" },
+      { label: "系统拓扑", path: "trace/topology" },
+      { label: "图谱画布", path: "trace/graph" },
       { label: "变更影响", path: "trace/impact" },
       { label: "调用链", path: "trace/callgraph" },
       { label: "文件", path: "trace/files" },
@@ -26,11 +29,18 @@ export const MENUS: Record<Layer, MenuItem[]> = {
       { label: "安全扫描", path: "trace/security" },
       { label: "实体详情", path: "trace/entity", hidden: true },
     ] },
-    { key: "testcases", label: "测试用例", tabs: [{ label: "用例列表", path: "testcases" }, { label: "AI 生成用例", path: "testcases/generate" }, { label: "用例评审", path: "testcases/review" }] },
-    { key: "api", label: "API 测试", tabs: [{ label: "接口管理", path: "api" }, { label: "调试面板", path: "api/debug" }, { label: "套件与定时任务", path: "api/suites" }, { label: "执行报告", path: "api/reports" }] },
-    { key: "webui", label: "WebUI 自动化", tabs: [{ label: "用例脚本", path: "webui/scripts" }, { label: "执行记录", path: "webui/runs" }, { label: "批次详情", path: "webui/runs/:runId", hidden: true }, { label: "绑定体检", path: "webui/bindings" }, { label: "录制回放", path: "webui/recorder" }, { label: "元素库", path: "webui" }] },
+    { key: "testcases", label: "测试用例", tabs: [{ label: "用例列表", path: "testcases" }, { label: "生成用例", path: "testcases/generate" }, { label: "用例评审", path: "testcases/review" }] },
+    { key: "api", label: "API 测试", tabs: [{ label: "接口管理", path: "api" }, { label: "接口用例", path: "api/cases" }, { label: "调试面板", path: "api/debug" }, { label: "套件与定时任务", path: "api/suites" }, { label: "执行报告", path: "api/reports" }] },
+    { key: "webui", label: "WebUI 自动化", tabs: [{ label: "Web 用例", path: "webui/cases" }, { label: "用例脚本", path: "webui/scripts" }, { label: "执行记录", path: "webui/runs" }, { label: "批次详情", path: "webui/runs/:runId", hidden: true }, { label: "绑定体检", path: "webui/bindings" }, { label: "录制回放", path: "webui/recorder" }, { label: "元素库", path: "webui" }, { label: "前端覆盖率", path: "webui/coverage" }] },
+    { key: "unit", label: "单元测试", tabs: [
+      { label: "单元测试", path: "unit" },
+      { label: "运行记录", path: "unit/runs" },
+    ] },
+    { key: "mp", label: "小程序测试", tabs: [
+      { label: "小程序测试", path: "mp" },
+    ] },
     { key: "app", label: "App 自动化", tabs: [{ label: "设备管理", path: "app" }, { label: "UI Flow 编排", path: "app/flow" }, { label: "执行记录", path: "app/runs" }] },
-    { key: "ai", label: "AI 助手", tabs: [{ label: "对话助手", path: "ai/chat" }, { label: "工作流编排器", path: "ai/workflow" }] },
+    { key: "ai", label: "助手", tabs: [{ label: "对话助手", path: "ai/chat" }, { label: "工作流编排器", path: "ai/workflow" }] },
     { key: "flow", label: "流程规范", tabs: [{ label: "流程模板", path: "flow/templates" }, { label: "运行记录", path: "flow/runs" }, { label: "体系看板", path: "flow/dashboard" }] },
     { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回测试", path: "knowledge/recall" }, { label: "学习中心", path: "knowledge/learning" }] },
     { key: "repos", label: "仓库接入", tabs: [{ label: "仓库列表", path: "repos" }] },

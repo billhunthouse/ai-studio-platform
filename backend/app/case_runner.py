@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -39,6 +40,8 @@ class Env:
     admin_pass: str
     c_phone: str
     c_sms: str
+    db_url: str = ""  # 落库校验用的只读库连接（环境台账 credentials.dbUrl）
+    credential_error: str = ""  # 凭证解密/读取失败原因：DB 校验将不可用，运行结论需据此降级
 
 
 # 演示环境默认值（shang-pivot 演示库种子账号）。仅作未配置环境时的回落，
@@ -54,7 +57,9 @@ DEMO_ENV = Env(
 
 # ---------------------------------------------------------------- HTTP 基础
 def _call(method: str, path: str, token: str = "", body: dict | None = None,
-          query: str = "", env: Env = DEMO_ENV) -> tuple[int, dict]:
+          query: str = "", env: Env = DEMO_ENV,
+          extra_headers: dict[str, str] | None = None) -> tuple[int, dict, dict[str, str]]:
+    """真实调用目标环境。返回 (状态码, 响应体 dict, 响应头 dict)。"""
     url = f"{env.base_url}{path}{query}"
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
@@ -62,18 +67,22 @@ def _call(method: str, path: str, token: str = "", body: dict | None = None,
         req.add_header("Content-Type", "application/json")
     if token:
         req.add_header("Authorization", f"Bearer {token}")
+    for k, v in (extra_headers or {}).items():
+        req.add_header(k, v)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             text = r.read().decode("utf-8", "ignore")
-            return r.status, json.loads(text) if text.startswith("{") else {}
+            headers = {k.lower(): v for k, v in r.headers.items()}
+            return r.status, json.loads(text) if text.startswith("{") else {}, headers
     except urllib.error.HTTPError as e:
         text = e.read().decode("utf-8", "ignore")
+        headers = {k.lower(): v for k, v in (e.headers or {}).items()}
         try:
-            return e.code, json.loads(text)
+            return e.code, json.loads(text), headers
         except Exception:
-            return e.code, {}
+            return e.code, {}, headers
     except Exception as e:  # 连接失败等
-        return -1, {"msg": str(e)}
+        return -1, {"msg": str(e)}, {}
 
 
 # ---------------------------------------------------------------- 身份
@@ -86,7 +95,7 @@ class _Tokens:
     def admin(self, env: Env = DEMO_ENV) -> str:
         key = (env.base_url, "admin")
         if not self._cache.get(key):
-            _, d = _call("POST", "/admin/auth/login",
+            _, d, _h = _call("POST", "/admin/auth/login",
                          body={"username": env.admin_user, "password": env.admin_pass}, env=env)
             self._cache[key] = self._extract(d)
         return self._cache[key]
@@ -94,7 +103,7 @@ class _Tokens:
     def c(self, env: Env = DEMO_ENV) -> str:
         key = (env.base_url, "customer")
         if not self._cache.get(key):
-            _, d = _call("POST", "/api/auth/login",
+            _, d, _h = _call("POST", "/api/auth/login",
                          body={"phone": env.c_phone, "code": env.c_sms, "clientType": "web"}, env=env)
             self._cache[key] = self._extract(d)
         return self._cache[key]
@@ -114,6 +123,98 @@ TOKENS = _Tokens()
 
 
 # ---------------------------------------------------------------- 预期解析
+# ---------------------------------------------------------------- 断言引擎（分层，规范 §5）
+_SENSITIVE = re.compile(r"(password|passwd|token|secret)", re.I)
+_PHONE_KEY = re.compile(r"(phone|mobile)", re.I)
+
+
+def mask_value(value, key: str = ""):
+    """日志/证据脱敏：token/密码整值打码；手机号保留前后位（规范：敏感数据自动脱敏）。"""
+    if isinstance(value, dict):
+        return {k: mask_value(v, str(k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [mask_value(v, key) for v in value]
+    if isinstance(value, str):
+        if _PHONE_KEY.search(key) and re.fullmatch(r"1\d{9}", value):
+            return value[:3] + "****" + value[-4:]
+        if _SENSITIVE.search(key):
+            return "****"
+        if re.fullmatch(r"1\d{10}", value):
+            return value[:3] + "****" + value[-4:]
+        if len(value) > 24 and re.fullmatch(r"[A-Za-z0-9._\-]+", value):
+            return value[:6] + "****"
+    return value
+
+
+def json_path(data, expr: str):
+    """极简 JSONPath：$.a.b[0].c。任何解析失败返回 _MISSING。"""
+    cur = data
+    for part in expr.removeprefix("$.").split("."):
+        m = re.match(r"^([^\[\]]+)(?:\[(\d+)\])?$", part)
+        if not m:
+            return _MISSING
+        key, idx = m.group(1), m.group(2)
+        if not isinstance(cur, dict) or key not in cur:
+            return _MISSING
+        cur = cur[key]
+        if idx is not None:
+            if not isinstance(cur, list) or int(idx) >= len(cur):
+                return _MISSING
+            cur = cur[int(idx)]
+    return cur
+
+
+class _Missing:
+    def __repr__(self) -> str:
+        return "<不存在>"
+
+
+_MISSING = _Missing()
+
+
+def evaluate_assertions(assertions: list[dict], status: int, headers: dict[str, str],
+                        resp: dict, elapsed_ms: int) -> list[dict]:
+    """逐条断言判定（规范 §5 分层）：返回 [{type, expression, expected, actual, pass}]。"""
+    results = []
+    for a in assertions:
+        kind = str(a.get("type", ""))
+        expr = str(a.get("expression", "") or "")
+        expected = str(a.get("expected", "") or "")
+        actual: object = ""
+        ok = False
+        if kind == "状态码":
+            actual = str(status)
+            ok = str(status) == expected
+        elif kind == "JSONPath":
+            v = json_path(resp, expr)
+            actual = "<不存在>" if v is _MISSING else str(v)
+            ok = (v is not _MISSING) and str(v) == expected
+        elif kind == "响应字段存在":
+            v = json_path(resp, expr)
+            actual = "<不存在>" if v is _MISSING else "存在"
+            ok = v is not _MISSING and (expected != "非空" or v not in (None, "", []))
+        elif kind == "响应头包含":
+            actual = headers.get(expr.lower(), "<无该响应头>")
+            ok = expected.lower() in str(actual).lower()
+        elif kind == "被拒绝":
+            # 规范 §5：参数错误可能是 400+40000，也可能是 HTTP 200 + 业务错误码
+            code_v = resp.get("code")
+            rejected = (400 <= status < 500) or (status == 200 and str(code_v) not in ("0", "None"))
+            actual = f"HTTP {status} code={code_v}"
+            ok = rejected
+        elif kind == "响应体包含":
+            body_text = json.dumps(resp, ensure_ascii=False)
+            actual = body_text[:120]
+            ok = expected in body_text
+        elif kind == "响应时间":
+            limit = int("".join(ch for ch in expected if ch.isdigit()) or "500")
+            actual = f"{elapsed_ms}ms"
+            ok = elapsed_ms < limit
+        results.append({"type": kind, "expression": expr, "expected": expected,
+                        "actual": str(actual), "pass": ok})
+    return results
+
+
 def parse_expectation(expected: str) -> dict:
     """从预期文本提取机器可判定条件。"""
     exp: dict[str, Any] = {"http": None, "code": None, "dataNonEmpty": None}
@@ -158,6 +259,74 @@ def _judge(exp_http: Any, exp_code: Any, exp_data: Any, status: int, body: dict)
     return True, ""
 
 
+# ---------------------------------------------------------------- 运行结论评审
+def _has_db_check(case: dict) -> bool:
+    """用例是否声明了应执行的 DB 落库校验 SQL（说明性文字不算）。"""
+    sql = str(case.get("dbCheck") or "").strip()
+    return bool(re.match(r"^(select|with)\b", sql, re.I))
+
+
+def review_run(case: dict, *, env: Env, status: int, verdict: str, detail: str,
+               db_full: dict | None, request_ok: bool = True) -> dict:
+    """对自动化运行结果做二次评审，给出可信结论，杜绝「假通过」。
+
+    规则（任一命中即降级，不再以协议层「通过」作为最终结论）：
+      1. 请求未成功（status<0）：无法执行；
+      2. 用例声明 DB 校验 SQL，但环境凭证解密失败/未配 dbUrl 导致校验未执行：无法执行；
+         —— 这是最典型的假通过：HTTP 200 + code=0，但根本没查库证明落库。
+      3. DB 校验执行了但查询失败：无法执行；
+      4. DB 校验执行了、行数为 0：不符（落库断言本身 pass=False，已在断言里体现，这里固化结论）；
+      5. 其他：沿用协议层判定。
+
+    返回 {verdict, detail, checkpoints:[{layer,status,note}], needsAttention}。
+    """
+    checkpoints: list[dict] = [{
+        "layer": "协议层",
+        "status": "通过" if status > 0 and verdict == "通过" else ("失败" if status < 0 else verdict),
+        "note": f"HTTP {status}",
+    }]
+    final = verdict
+    reason = ""
+    needs_attention = False
+
+    if status < 0 or not request_ok:
+        final = "无法执行"
+        reason = f"请求未成功：{detail or f'HTTP {status}'}"
+    elif _has_db_check(case):
+        layer = {"layer": "落库校验", "status": "待执行", "note": ""}
+        if db_full is None:
+            # 用例要求查库，但没有结果：区分「未配置 dbUrl」与「凭证解密失败」
+            cred_err = getattr(env, "credential_error", "") or ""
+            reason = (cred_err or "环境未配置只读库连接 dbUrl，DB 落库校验未执行") + \
+                     "；HTTP 200 仅证明接口受理，不能证明数据落库，判定为无法执行（非通过）"
+            final = "无法执行"
+            needs_attention = True
+            layer["status"] = "未执行"
+            layer["note"] = cred_err or "未配置 dbUrl"
+        elif not db_full.get("ok"):
+            reason = f"DB 校验查询失败：{str(db_full.get('error'))[:120]}"
+            final = "无法执行"
+            needs_attention = True
+            layer["status"] = "失败"
+            layer["note"] = str(db_full.get("error"))[:160]
+        elif (db_full.get("rowCount") or 0) < 1:
+            reason = "DB 校验查询成功但命中 0 行：接口返回成功，未查到落库记录，判定为不符"
+            final = "不符"
+            needs_attention = True
+            layer["status"] = "失败"
+            layer["note"] = "查询命中 0 行"
+        else:
+            layer["status"] = "通过"
+            layer["note"] = f"命中 {db_full.get('rowCount')} 行"
+        checkpoints.append(layer)
+
+    if needs_attention:
+        checkpoints.append({"layer": "评审结论", "status": final, "note": reason})
+        detail = (detail + "；" if detail else "") + reason
+    return {"verdict": final, "detail": detail, "checkpoints": checkpoints,
+            "needsAttention": needs_attention, "reviewer": "自动运行评审"}
+
+
 # ---------------------------------------------------------------- 造数
 def _probe_id(path: str, env: Env = DEMO_ENV) -> str:
     """把 {id} 换成真实样本：取最近一个无占位符的资源列表接口第一条记录 id。"""
@@ -165,10 +334,16 @@ def _probe_id(path: str, env: Env = DEMO_ENV) -> str:
     if "{" in parent:  # /admin/orders/{id}/ship → 探测 /admin/orders
         parent = re.sub(r"\{[^}]+\}.*$", "", parent).rstrip("/")
     token = TOKENS.for_path(parent, env)
-    status, d = _call("GET", parent, token, query="?page=1&size=1", env=env)
-    if status != 200 or not isinstance(d.get("data"), dict):
+    status, d, _h = _call("GET", parent, token, query="?page=1&size=1", env=env)
+    if status != 200:
         return ""
-    records = d["data"].get("records") or d["data"].get("items") or []
+    data = d.get("data")
+    if isinstance(data, list):
+        records = data[:1]      # 部分接口直接返回数组（非分页包装）
+    elif isinstance(data, dict):
+        records = data.get("records") or data.get("items") or []
+    else:
+        return ""
     if records and isinstance(records[0], dict):
         for key in ("id", "afterSaleId", "orderId", "spuId", "userId", "roleId", "permissionId"):
             if key in records[0]:
@@ -176,8 +351,100 @@ def _probe_id(path: str, env: Env = DEMO_ENV) -> str:
     return ""
 
 
-def _sample_value(ftype: str, desc: str, name: str) -> Any:
-    """按字段类型/描述造一个合法值。"""
+def _env_prefix(env: Env | None) -> str:
+    """从环境 base_url 提取短标识，作为测试数据前缀（保证跨环境可区分）。"""
+    if not env or not env.base_url:
+        return "demo"
+    host = re.sub(r"^https?://", "", env.base_url).split(":")[0].split(".")[0]
+    return host or "demo"
+
+
+def _unique_suffix() -> str:
+    """生成时间戳后缀（纳秒级 + 短随机），保证同一次批量执行内也唯一。"""
+    ns = time.time_ns()
+    rand = ns % 100000
+    return f"{time.strftime('%m%d%H%M%S')}-{ns % 1000000:06d}-{rand:05d}"
+
+
+_SHORT_SEQ = 0  # 进程内递增序号：极短字段的后缀防碰撞
+
+
+def _base36(n: int) -> str:
+    """纳秒时间戳转 base36，短且词法有序，用作受限字段的唯一后缀。"""
+    alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
+    out = ""
+    while n:
+        n, r = divmod(n, 36)
+        out = alphabet[r] + out
+    return out or "0"
+
+
+def _norm_field(name: str) -> str:
+    """camelCase / snake_case 归一，用于按字段名匹配 DB 列长度。"""
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+def _field_max_length(field: dict | None, schema: dict | None) -> int | None:
+    """推导字段长度上限：接口契约 maxLength / 描述中的 varchar(N) / DB 列 varchar(N)，取最小。
+
+    DB 列长度由调用方（router）在 schema['fieldLimits'] 中按归一化字段名注入。
+    无任何来源时返回 None（不限制）。
+    """
+    f = field or {}
+    limits: list[int] = []
+    for key in ("maxLength", "max_length", "length", "max"):
+        v = f.get(key)
+        if isinstance(v, int) and 0 < v < 10000:
+            limits.append(v)
+    text = f"{f.get('description') or ''} {f.get('type') or ''}"
+    for pattern in (r"varchar\s*\(\s*(\d+)\s*\)", r"(?:长度|最多|不超过|最大)[^0-9]{0,6}(\d+)"):
+        for m in re.finditer(pattern, text, re.I):
+            limits.append(int(m.group(1)))
+    db_limits = ((schema or {}).get("fieldLimits") or {})
+    db_v = db_limits.get(_norm_field(f.get("name") or ""))
+    if isinstance(db_v, int) and 0 < db_v < 10000:
+        limits.append(db_v)
+    return min(limits) if limits else None
+
+
+def _unique_name(prefix: str, max_length: int | None) -> str:
+    """生成唯一名称；有长度上限时逐级压缩，但始终保留环境前缀与唯一后缀。
+
+    降级顺序：完整可读串 → 去中文修饰 → base36 纳秒 → 前缀缩写+唯一尾码。
+    这样即使 varchar(8) 这类极短字段也能保持环境可区分 + 全局唯一。
+    """
+    ns = time.time_ns()
+    readable = f"{time.strftime('%m%d%H%M%S')}-{ns % 1000000:06d}-{ns % 100000:05d}"
+    full = f"{prefix}-测试数据-{readable}"
+    if max_length is None or len(full) <= max_length:
+        return full
+    compact = f"{prefix}-{readable}"
+    if len(compact) <= max_length:
+        return compact
+    short = f"{prefix}-{_base36(ns)}"
+    if len(short) <= max_length:
+        return short
+    # 极短字段：用「纳秒高位 + 进程内递增序号」的 base36，末位足够分散，
+    # 避免连续两次调用因时间戳低位未变而生成相同值（见 _SHORT_SEQ）。
+    global _SHORT_SEQ
+    _SHORT_SEQ = (_SHORT_SEQ + 1) % (36 ** 4)
+    token = _base36((ns // 1000) % (36 ** 6) * (36 ** 4) + _SHORT_SEQ)
+    tail = token[-max_length:]
+    if prefix and max_length > 3:
+        keep = min(len(prefix), max_length - 4)
+        return f"{prefix[:keep]}-{tail}"[:max_length]
+    return tail[:max_length]
+
+
+def _sample_value(ftype: str, desc: str, name: str, env: Env | None = None,
+                  *, field: dict | None = None, schema: dict | None = None) -> Any:
+    """按字段类型/描述造一个合法值。
+
+    name/title/nick 等业务名称字段带「环境前缀 + 时间戳后缀」，保证测试数据唯一，
+    避免同名历史数据导致 DB 校验误命中旧记录（详见 db_check 落库回查）。
+    若字段声明了长度上限（接口 maxLength / DB varchar(n)），自动压缩中间修饰词，
+    保留环境前缀和唯一后缀（见 _unique_name）。
+    """
     enums = re.findall(r"[A-Z][A-Z_]{2,}", desc or "")
     if enums and re.search(r"[:：]", desc or ""):
         return enums[0]
@@ -187,10 +454,56 @@ def _sample_value(ftype: str, desc: str, name: str) -> Any:
         return True
     if ftype in ("List", "Array"):
         return []
-    return "测试数据" if any(k in name.lower() for k in ("name", "title", "nick")) else "test-case"
+    if any(k in name.lower() for k in ("name", "title", "nick")):
+        limit = _field_max_length(field or {"name": name, "type": ftype, "description": desc}, schema)
+        return _unique_name(_env_prefix(env), limit)
+    return "test-case"
 
 
-def build_body(schema: dict | None, negative: bool) -> dict:
+def attach_db_field_limits(schema: dict | None, project_id: str, db_session=None) -> dict | None:
+    """把项目表结构中 varchar(N) 列长度注入 schema['fieldLimits']（归一化字段名 → N）。
+
+    接口契约常不声明 maxLength，但 DB 列是 varchar(20)/varchar(32) 时超长会直接报 500，
+    造成用例「假失败」。这里按字段名跨表取最小长度，作为造数时的硬上限。
+    任何异常都降级为原 schema（长度信息缺失比阻断执行好）。
+    """
+    if not schema:
+        return schema
+    if db_session is None:
+        from ..db import SessionLocal
+        ctx = SessionLocal()
+    else:
+        ctx = None
+    session = ctx or db_session
+    try:
+        from sqlalchemy import select as _select
+        from ..trace_models import TraceTable
+        rows = session.scalars(
+            _select(TraceTable).where(TraceTable.project_id == project_id, TraceTable.status == "active")
+        ).all()
+        limits: dict[str, int] = {}
+        for row in rows:
+            for col in (row.columns or []):
+                m = re.search(r"varchar\s*\(\s*(\d+)\s*\)", str(col.get("type") or ""), re.I)
+                if not m:
+                    continue
+                key = _norm_field(str(col.get("name") or ""))
+                n = int(m.group(1))
+                if key and (key not in limits or n < limits[key]):
+                    limits[key] = n
+        if limits:
+            return {**schema, "fieldLimits": limits}
+        return schema
+    except Exception:  # noqa: BLE001 —— 元数据查询失败不应阻断用例执行
+        if ctx is not None:
+            ctx.close()
+        return schema
+    finally:
+        if ctx is not None:
+            ctx.close()
+
+
+def build_body(schema: dict | None, negative: bool, env: Env | None = None) -> dict:
     """从 trace_apis 的 bodyFields 构造请求体；negative=True 时构造缺参/非法体。"""
     fields = ((schema or {}).get("bodyFields")) or []
     if negative:
@@ -200,7 +513,8 @@ def build_body(schema: dict | None, negative: bool) -> dict:
         name = f.get("name") or ""
         if not f.get("required", False):
             continue
-        body[name] = _sample_value(f.get("type", "String"), f.get("description", ""), name)
+        body[name] = _sample_value(f.get("type", "String"), f.get("description", ""), name, env,
+                                   field=f, schema=schema)
     return body
 
 
@@ -227,7 +541,7 @@ def probe_sample(method: str, path: str, schema: dict | None, env: Env = DEMO_EN
         notes.append("列表类接口自动附加分页参数")
     body = None
     if method in ("POST", "PUT", "PATCH"):
-        body = build_body(schema, negative)
+        body = build_body(schema, negative, env)
         if body:
             notes.append("请求体已按接口契约必填字段自动构造")
         else:
@@ -266,33 +580,110 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
     # 请求体
     body = None
     if method in ("POST", "PUT", "PATCH"):
-        negative = bool(re.search(r"缺失|未传|不传|非法|为空|缺参", (case.get("title") or "") + (case.get("designMethod") or "")))
+        negative = bool(re.search(r"缺失|缺少|缺省|未传|不传|非法|为空|空提交|超长|缺参", (case.get("title") or "") + (case.get("designMethod") or "")))
         schema = schema_lookup(template_path, method) if schema_lookup else None
-        body = build_body(schema, negative)
-        if not body:
-            body = None if negative else None
+        body = build_body(schema, negative, env)
+        # 负向用例发空 JSON「{}」（缺必填字段）——完全无 body 会被部分框架判为畸形报文 500，
+        # 那属于服务端缺陷，不应混淆进「参数校验」用例的主路径
+        if not body and not negative:
+            body = None
+
+    # 契约未声明请求体字段（如 Map<String,Object>）且用例未补测试数据：明确无法执行，不臆造字段
+    if method in ("POST", "PUT", "PATCH") and body is None and case.get("needsTestData"):
+        return {"verdict": "无法执行",
+                "detail": "请求体字段未在契约中声明（如 Map 参数），请先补充测试数据后再执行",
+                "request": {"method": method, "path": path + query, "body": None},
+                "actual": {"http": 0, "code": None, "msg": "未发送请求（缺测试数据）", "dataPreview": ""},
+                "assertionResults": [], "execLog": ["× 已跳过：契约缺请求体字段，需人工补充测试数据"],
+                "traceId": "", "elapsedMs": 0}
 
     token = TOKENS.for_path(path, env)
-    status, resp = _call(method, path, token, body, query, env=env)
+    import uuid as _uuid
+    trace_id = f"aitp-{_uuid.uuid4().hex[:16]}"
+    no_token = "鉴权缺失" in (case.get("designMethod") or "")
+    started = time.perf_counter()
+    status, resp, resp_headers = _call(method, path, "" if no_token else token, body, query,
+                                       env=env, extra_headers={"X-Request-Id": trace_id})
+    # 401 且带了令牌：可能是缓存令牌被新登录踢下线（单点登录环境）——刷新令牌重试一次
+    if status == 401 and not no_token and token:
+        TOKENS._cache.pop((env.base_url, "admin" if not path.startswith("/api/") else "customer"), None)
+        token = TOKENS.for_path(path, env)
+        status, resp, resp_headers = _call(method, path, token, body, query,
+                                           env=env, extra_headers={"X-Request-Id": trace_id})
+    elapsed_ms = max(1, int((time.perf_counter() - started) * 1000))
+
+    # 执行日志（脱敏）：请求 → 响应 → 判定全过程
+    exec_log = [
+        f"→ {method} {path}{query}（traceId {trace_id}）",
+        f"  入参: {json.dumps(mask_value(body), ensure_ascii=False)[:200] if body is not None else '（无）'}",
+        f"← HTTP {status} · {elapsed_ms}ms · code={resp.get('code')} msg={str(resp.get('msg') or '')[:60]}",
+    ]
 
     exp = parse_expectation(case.get("expected") or "")
-    has_expectation = exp["http"] is not None or exp["code"] is not None
-    if has_expectation:
-        passed, reason = _judge(exp["http"], exp["code"], exp["dataNonEmpty"], status, resp)
-        verdict = "通过" if passed else "不符"
-        detail = "" if passed else reason
+    assertions = case.get("assertions") or []
+    assertion_results: list[dict] = []
+    # 中间件校验：用例带真实 SQL 且环境配置了只读库连接时，执行落库断言
+    from . import db_check
+    # 传完整响应对象：run_full 内部会从顶层或 data 字段提取创建接口返回的主键 id，
+    # 按 id 精确回查「本次写入」的行，避免同名历史数据误判
+    db_full = db_check.run_full(case, getattr(env, "db_url", "") or "",
+                                request_body=body, response_data=resp)
+    db_result = db_full["assertion"] if db_full else None
+    db_field_assertions = db_full.get("fieldAssertions") if db_full else []
+    if assertions:
+        # 断言分层驱动（规范 §5）：全部通过才算通过
+        assertion_results = evaluate_assertions(assertions, status, resp_headers, resp, elapsed_ms)
+        if db_result:
+            assertion_results.append(db_result)
+            assertion_results.extend(db_field_assertions or [])
+            exec_log.append(f"数据库校验：{db_result['actual']}"
+                            + (f"（字段一致 {len(db_field_assertions)} 项）" if db_field_assertions else ""))
+        failed = [r for r in assertion_results if not r["pass"]]
+        verdict = "通过" if not failed else "不符"
+        detail = "" if not failed else (
+            f"校验点未过 {len(failed)}/{len(assertion_results)}："
+            + "；".join(f"{r['type']} {r['expression']} 期望 {r['expected']} 实际 {r['actual']}" for r in failed[:2]))
+        exec_log.append(f"断言 {len(assertion_results) - len(failed)}/{len(assertion_results)} 通过")
     else:
-        verdict = "已执行"
-        detail = "用例预期无机器可判定条件，请人工核对响应"
+        has_expectation = exp["http"] is not None or exp["code"] is not None
+        if has_expectation:
+            passed, reason = _judge(exp["http"], exp["code"], exp["dataNonEmpty"], status, resp)
+            verdict = "通过" if passed else "不符"
+            detail = "" if passed else reason
+        else:
+            verdict = "已执行"
+            detail = "用例预期无机器可判定条件，请人工核对响应"
     if status == -1:
         verdict, detail = "无法执行", f"请求失败：{resp.get('msg', '网络错误')}"
+        exec_log.append(f"× 请求异常：{detail}")
+
+    # 运行结论评审：声明 DB 落库校验却未执行/查无记录时，杜绝「假通过」
+    review = review_run(case, env=env, status=status, verdict=verdict, detail=detail,
+                        db_full=db_full)
+    verdict, detail = review["verdict"], review["detail"]
+    if review["needsAttention"]:
+        exec_log.append(f"× 运行评审：{verdict} — {review['checkpoints'][-1]['note']}")
+    else:
+        exec_log.append("✓ 运行评审通过（协议层 + 落库校验口径一致）")
 
     return {
-        "verdict": verdict, "detail": detail,
-        "request": {"method": method, "path": path + query, "body": body},
+        "verdict": verdict, "detail": detail, "review": review,
+        "request": {"method": method, "path": path + query, "body": mask_value(body)},
         "actual": {
             "http": status, "code": resp.get("code"), "msg": str(resp.get("msg") or "")[:80],
-            "dataPreview": json.dumps(resp.get("data"), ensure_ascii=False)[:300] if resp.get("data") is not None else "",
+            "dataPreview": json.dumps(mask_value(resp.get("data")), ensure_ascii=False)[:300] if resp.get("data") is not None else "",
         },
         "expectation": {k: v for k, v in exp.items() if v is not None},
+        "assertionResults": assertion_results,
+        "execLog": exec_log,
+        "traceId": trace_id,
+        "elapsedMs": elapsed_ms,
+        # 详情页展示用：完整请求/响应 + DB 校验真实返回（已脱敏）
+        "request": {"method": method, "path": path + query,
+                    "query": query, "body": mask_value(body),
+                    "headers": {"Authorization": "Bearer ****" if token else ""}},
+        "response": {"http": status, "code": resp.get("code"),
+                     "msg": str(resp.get("msg") or "")[:200],
+                     "body": json.dumps(mask_value(resp), ensure_ascii=False)[:4000]},
+        "dbResult": db_full,
     }

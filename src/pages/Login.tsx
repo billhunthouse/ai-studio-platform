@@ -38,9 +38,9 @@ export function Login() {
     <div className="min-h-screen bg-ink-100 flex items-center justify-center p-6">
       <Card className="w-[400px]">
         <div className="flex items-center gap-2 mb-6">
-          <div className="w-8 h-8 rounded bg-brand-500 text-white grid place-items-center text-sm font-semibold">AI</div>
+          <div className="w-8 h-8 rounded bg-brand-500 text-white grid place-items-center text-sm font-semibold">测</div>
           <div>
-            <div className="text-base font-semibold">AI 测试开发平台</div>
+            <div className="text-base font-semibold">测试开发平台</div>
             <div className="text-[11px] text-ink-500">登录后访问项目空间</div>
           </div>
         </div>

@@ -13,10 +13,15 @@ import { CaseBindingModal } from "./CaseBindingModal";
 
 const EMPTY = { title: "", module: "会员", type: "正向", priority: "P1" as TestCase["priority"], precondition: "", steps: "", expected: "" };
 
-const CASE_TYPE_CN = { api: "API 测试", functional: "功能测试" } as const;
+const CASE_TYPE_CN: Record<string, string> = {
+  api: "API 测试", functional: "功能测试", unit: "单元测试", pytest: "单元测试", mp: "小程序", app: "App",
+};
 
-function caseTypeOf(c: TestCase): "api" | "functional" {
-  return c.caseType ?? (c.relatedApi ? "api" : "functional");
+type CaseKind = "api" | "functional";
+function caseTypeOf(c: TestCase): CaseKind {
+  if (c.caseType === "api") return "api";
+  // 单元/小程序/App 用例统一按「功能测试」形态展示，运行走各自执行器
+  return "functional";
 }
 
 /** 运行结果弹窗：API 用例展示请求/实际/判定；功能用例走人工执行面板。 */
@@ -368,6 +373,8 @@ export function CaseList() {
           <Btn v="secondary" size="sm" onClick={exportExcel}>导出 Excel</Btn>
           <Btn v="secondary" size="sm" onClick={() => fileRef.current?.click()}>导入 Excel</Btn>
           <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importExcel(file); e.target.value = ""; }} />
+          <Btn v="secondary" size="sm" onClick={() => navigate(`/project/${pid}/webui/bindings`)}
+            title="批量查看/确认用例与页面的绑定（未绑定的用例无法驱动浏览器执行）">绑定体检</Btn>
           <Btn size="sm" onClick={openCreate}>+ 新建用例</Btn>
         </Toolbar>
         {archivedCount > 0 && (

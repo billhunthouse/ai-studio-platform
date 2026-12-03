@@ -4,6 +4,8 @@ import type { HubSkill, HubSkillDetail } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { useAuth } from "@/store/auth";
+import { ExternalMarketPanel } from "@/components/business/ExternalMarketPanel";
+import { SkillMdPreview } from "@/components/business/SkillMdPreview";
 import { Btn, Card, Empty, Field, Input, Modal, Select, Tag, Textarea } from "@/components/ui";
 import { cx } from "@/lib/cx";
 
@@ -22,12 +24,15 @@ export function SkillMarket() {
     () => skillHubApi.list({ category: CATEGORY_CODE[category] ?? "", lLevel, keyword }),
     [category, lLevel, keyword], [] as HubSkill[]);
   const [detail, setDetail] = useState<HubSkillDetail | null>(null);
+  const [skillMdFor, setSkillMdFor] = useState<{ id: string; name: string } | null>(null);
   const [creating, setCreating] = useState(false);
+  const [externalOpen, setExternalOpen] = useState(false);
   const [form, setForm] = useState({ name: "", description: "", category: "executor", lLevel: "L1", visibility: "team", content: "", rules: "[]", specDoc: "" });
   const [feedback, setFeedback] = useState({ rating: 5, comment: "" });
   const { toast } = useApp();
   const { user } = useAuth();
   const canEdit = user?.role === "管理员" || user?.role === "开发者";
+  const isAdmin = user?.role === "管理员";
 
   const openDetail = async (id: string) => setDetail(await skillHubApi.detail(id));
 
@@ -48,6 +53,15 @@ export function SkillMarket() {
     catch (err) { toast(err instanceof Error ? err.message : "操作失败"); }
   };
 
+  const install = async (id: string) => {
+    try {
+      const r = await skillHubApi.install(id, "local");
+      toast("已下载到 " + r.file);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "下载失败（可能后端无写权限，可改用安装脚本）");
+    }
+  };
+
   return (
     <div>
       <div className="flex gap-2 mb-4 items-center">
@@ -58,6 +72,7 @@ export function SkillMarket() {
         <Select opts={["", "L1", "L2", "L3"]} value={lLevel} onChange={(e) => setLLevel(e.target.value)} className="h-7" />
         <div className="flex-1" />
         <Input placeholder="搜索名称/描述" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+        <Btn v="secondary" onClick={() => setExternalOpen(true)}>接入外部市场</Btn>
         {canEdit && <Btn onClick={() => setCreating(true)}>发布 Skill</Btn>}
       </div>
 
@@ -75,12 +90,17 @@ export function SkillMarket() {
                 <Tag t={s.lLevel} c={s.lLevel === "L3" ? "green" : s.lLevel === "L2" ? "amber" : "gray"} />
                 <Tag t={RISK_LABEL[s.riskLevel] ?? s.riskLevel} />
                 <Tag t={SCAN_LABEL[s.scanStatus] ?? s.scanStatus} dot={false} />
+                {s.id.startsWith("SK-builtin-") && <Tag t="平台内置" c="green" dot={false} />}
+                {s.tags.includes("外部导入") && <Tag t="外部导入" c="blue" dot={false} />}
               </div>
               <div className="flex justify-between items-center mt-3">
                 <span className="text-[11px] text-ink-500">
                   {s.currentVersion} · 订阅 {s.subscribeCount} · {s.rating ? `${s.rating} 分` : "暂无评分"}
                 </span>
-                <Btn v="ghost" onClick={() => void openDetail(s.id)}>详情</Btn>
+                <div className="flex gap-1">
+                  <Btn v="text" size="sm" onClick={() => void install(s.id)}>下载</Btn>
+                  <Btn v="ghost" onClick={() => void openDetail(s.id)}>详情</Btn>
+                </div>
               </div>
             </Card>
           ))}
@@ -88,7 +108,7 @@ export function SkillMarket() {
       )}
 
       {/* 发布向导 */}
-      <Modal open={creating} title="发布 Skill（提交后自动触发 AI 安全扫描）" onClose={() => setCreating(false)} width="max-w-2xl"
+      <Modal open={creating} title="发布 Skill（提交后自动触发安全扫描）" onClose={() => setCreating(false)} width="max-w-2xl"
         footer={<><Btn v="ghost" onClick={() => setCreating(false)}>取消</Btn><Btn onClick={() => void create()}>提交并扫描</Btn></>}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -126,26 +146,42 @@ export function SkillMarket() {
 
             {detail.specDoc && <div><div className="font-medium text-ink-700 mb-1">规范文档</div><pre className="bg-ink-50 rounded p-3 whitespace-pre-wrap max-h-32 overflow-auto">{detail.specDoc}</pre></div>}
 
-            <div>
-              <div className="font-medium text-ink-700 mb-2">版本列表</div>
-              <table className="w-full text-xs">
-                <thead><tr className="bg-ink-50 text-ink-500 text-left"><th className="px-2 py-1.5">版本</th><th className="px-2 py-1.5">标记</th><th className="px-2 py-1.5">扫描结论</th><th className="px-2 py-1.5">发布时间</th><th className="px-2 py-1.5">操作</th></tr></thead>
-                <tbody>
-                  {detail.versions.map((v) => (
-                    <tr key={v.id} className="border-t border-ink-100">
-                      <td className="px-2 py-1.5 font-mono">{v.version}{v.version === detail.currentVersion && " ←当前"}</td>
-                      <td className="px-2 py-1.5"><Tag t={VERSION_TAG_LABEL[v.tag]} c={v.tag === "stable" ? "green" : v.tag === "beta" ? "amber" : "gray"} /></td>
-                      <td className="px-2 py-1.5"><Tag t={{ passed: "通过", blocked: "阻断", exempted: "已豁免" }[v.scanVerdict] ?? v.scanVerdict} c={v.scanVerdict === "passed" ? "green" : v.scanVerdict === "blocked" ? "red" : "amber"} /></td>
-                      <td className="px-2 py-1.5 text-ink-500">{v.publishedAt.slice(0, 16).replace("T", " ")}</td>
-                      <td className="px-2 py-1.5">
-                        {canEdit && v.tag === "beta" && <Btn v="text" size="sm" onClick={() => void act(() => skillHubApi.tagVersion(detail.id, v.version, "stable"), "已标记稳定版")}>标记 stable</Btn>}
-                        {canEdit && v.tag === "stable" && v.version !== detail.currentVersion && <Btn v="text" size="sm" onClick={() => void act(() => skillHubApi.rollback(detail.id, v.version), "已回滚")}>回滚到此版</Btn>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {(() => {
+              const cur = detail.versions.find((v) => v.version === detail.currentVersion);
+              return cur?.content ? (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="font-medium text-ink-700">技能内容（当前版本 {cur.version}）</div>
+                    <span className="text-[11px] text-ink-400">{cur.publishedBy} · {cur.publishedAt.slice(0, 16).replace("T", " ")}</span>
+                  </div>
+                  <pre className="bg-ink-50 rounded p-3 whitespace-pre-wrap max-h-64 overflow-auto font-mono text-[11px] leading-relaxed">{cur.content}</pre>
+                  {cur.changelog && <div className="text-[11px] text-ink-500 mt-1">更新说明：{cur.changelog}</div>}
+                </div>
+              ) : null;
+            })()}
+
+            {isAdmin && (
+              <div>
+                <div className="font-medium text-ink-700 mb-2">版本列表</div>
+                <table className="w-full text-xs">
+                  <thead><tr className="bg-ink-50 text-ink-500 text-left"><th className="px-2 py-1.5">版本</th><th className="px-2 py-1.5">标记</th><th className="px-2 py-1.5">扫描结论</th><th className="px-2 py-1.5">发布时间</th><th className="px-2 py-1.5">操作</th></tr></thead>
+                  <tbody>
+                    {detail.versions.map((v) => (
+                      <tr key={v.id} className="border-t border-ink-100">
+                        <td className="px-2 py-1.5 font-mono">{v.version}{v.version === detail.currentVersion && " ←当前"}</td>
+                        <td className="px-2 py-1.5"><Tag t={VERSION_TAG_LABEL[v.tag]} c={v.tag === "stable" ? "green" : v.tag === "beta" ? "amber" : "gray"} /></td>
+                        <td className="px-2 py-1.5"><Tag t={{ passed: "通过", blocked: "阻断", exempted: "已豁免" }[v.scanVerdict] ?? v.scanVerdict} c={v.scanVerdict === "passed" ? "green" : v.scanVerdict === "blocked" ? "red" : "amber"} /></td>
+                        <td className="px-2 py-1.5 text-ink-500">{v.publishedAt.slice(0, 16).replace("T", " ")}</td>
+                        <td className="px-2 py-1.5">
+                          {canEdit && v.tag === "beta" && <Btn v="text" size="sm" onClick={() => void act(() => skillHubApi.tagVersion(detail.id, v.version, "stable"), "已标记稳定版")}>标记 stable</Btn>}
+                          {canEdit && v.tag === "stable" && v.version !== detail.currentVersion && <Btn v="text" size="sm" onClick={() => void act(() => skillHubApi.rollback(detail.id, v.version), "已回滚")}>回滚到此版</Btn>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {detail.versions.some((v) => v.rules.length > 0) && (
               <div>
@@ -157,7 +193,7 @@ export function SkillMarket() {
                       <tr key={r.ruleId} className="border-t border-ink-100">
                         <td className="px-2 py-1.5">{r.name}</td>
                         <td className="px-2 py-1.5"><Tag t={{ blocker: "阻断", major: "中危", minor: "低危", suggest: "建议" }[r.severity] ?? r.severity} c={r.severity === "blocker" ? "red" : r.severity === "major" ? "amber" : "gray"} /></td>
-                        <td className="px-2 py-1.5">{{ engine: "规则引擎", prompt: "AI 语义", assertion: "断言" }[r.implementation.type]}</td>
+                        <td className="px-2 py-1.5">{{ engine: "规则引擎", prompt: "语义提示", assertion: "断言" }[r.implementation.type]}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -178,6 +214,8 @@ export function SkillMarket() {
 
             <div className="flex gap-2 pt-2 border-t border-ink-100">
               {detail.onlineStatus === "online" && <Btn size="sm" onClick={() => void act(() => skillHubApi.subscribe(detail.id), "已订阅，凭证已生成")}>订阅引用</Btn>}
+              <Btn size="sm" v="secondary" onClick={() => setSkillMdFor({ id: detail.id, name: detail.name })}>生成 SKILL.md</Btn>
+              <Btn size="sm" onClick={() => void install(detail.id)}>下载</Btn>
               {canEdit && detail.onlineStatus !== "online" && <Btn size="sm" onClick={() => void act(() => skillHubApi.online(detail.id), "已上架")}>上架</Btn>}
               {canEdit && detail.onlineStatus === "online" && <>
                 <Btn size="sm" v="secondary" onClick={() => void act(() => skillHubApi.offline(detail.id, "soft"), "已软下架（存量引用继续可用）")}>软下架</Btn>
@@ -199,6 +237,9 @@ export function SkillMarket() {
           </div>
         )}
       </Modal>
+
+      {skillMdFor && <SkillMdPreview skillId={skillMdFor.id} skillName={skillMdFor.name} onClose={() => setSkillMdFor(null)} />}
+      {externalOpen && <ExternalMarketPanel kind="skill" onClose={() => setExternalOpen(false)} onImported={reload} />}
     </div>
   );
 }

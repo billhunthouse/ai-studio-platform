@@ -11,6 +11,7 @@ import { Icon, ToastStack, type IconName } from "@/components/ui";
 const MENU_ICONS: Record<string, IconName> = {
   dashboard: "dashboard",
   skills: "sparkles",
+  security: "shield",
   mcp: "server",
   team: "users",
   profile: "settings",
@@ -29,8 +30,9 @@ const MENU_ICONS: Record<string, IconName> = {
 };
 
 const PAGE_HINTS: Record<string, string> = {
-  dashboard: "统一查看项目健康度、待办与 AI 生成任务",
+  dashboard: "统一查看项目健康度、待办与生成任务",
   skills: "管理可复用的技能与 MCP 工具",
+  security: "全平台 Skill / MCP 安全扫描报告与阻断记录",
   mcp: "登记并测试外部 MCP 服务",
   team: "管理成员、角色与项目分配",
   profile: "管理个人资料、安全与访问密钥",
@@ -52,13 +54,13 @@ const PAGE_HINTS: Record<string, string> = {
 const SIDEBAR_GROUPS: Record<Layer, { label: string; keys: string[] }[]> = {
   global: [
     { label: "概览", keys: ["dashboard"] },
-    { label: "能力", keys: ["skills", "mcp"] },
+    { label: "能力", keys: ["skills", "security", "mcp"] },
     { label: "组织", keys: ["team"] },
     { label: "账户", keys: ["profile"] },
   ],
   project: [
     { label: "核心流程", keys: ["overview", "requirements", "trace", "testcases"] },
-    { label: "自动化", keys: ["api", "webui", "app"] },
+    { label: "自动化", keys: ["api", "webui", "unit", "mp", "app"] },
     { label: "智能与知识", keys: ["ai", "knowledge"] },
     { label: "交付", keys: ["repos", "data", "tasks"] },
   ],
@@ -99,7 +101,11 @@ export function AppShell({ layer }: { layer: Layer }) {
     if (target) goTab(target.tabs[0].path);
   };
 
-  const globalActive = layer === "global" ? menu.key : "";
+  // 顶栏已去重，跨层入口改由侧边栏底部提供：项目空间（有当前项目时）、管理后台（仅管理员）
+  const extraEntries: { label: string; icon: IconName; href: string }[] = [];
+  if (layer === "global" && projectId) extraEntries.push({ label: "项目空间", icon: "folder", href: `/project/${projectId}/overview` });
+  if (isAdmin && layer !== "admin") extraEntries.push({ label: "管理后台", icon: "settings", href: "/admin/models/providers" });
+
   const breadcrumb =
     layer === "project" ? `项目空间 / ${projectName} / ${menu.label}` : layer === "admin" ? `管理后台 / ${menu.label}` : `全局 / ${menu.label}`;
   const contextLabel = layer === "global" ? "全局工作空间" : layer === "project" ? projectName : "平台管理";
@@ -111,41 +117,9 @@ export function AppShell({ layer }: { layer: Layer }) {
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-500 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_4px_12px_rgba(45,91,255,0.35)]">
             <Icon name="sparkles" size={15} />
           </span>
-          <span className="text-[13px] font-semibold tracking-[-0.01em] text-white">AI 测试开发平台</span>
+          <span className="text-[13px] font-semibold tracking-[-0.01em] text-white">测试开发平台</span>
           <span className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-ink-300">Enterprise</span>
         </button>
-
-        <nav className="flex h-full items-stretch gap-0.5">
-          {globalMenus.map((item) => (
-            <button
-              key={item.key}
-              onClick={() => navigate(tabHref("global", projectId, item.tabs[0].path))}
-              className={cx(
-                "relative px-3 text-[12px] transition-colors",
-                globalActive === item.key ? "text-white" : "text-ink-300 hover:text-white",
-              )}
-            >
-              {item.label}
-              {globalActive === item.key && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-400" />}
-            </button>
-          ))}
-          <button
-            onClick={() => navigate(projectId ? `/project/${projectId}/overview` : "/dashboard")}
-            className={cx("relative px-3 text-[12px] transition-colors", layer === "project" ? "text-white" : "text-ink-300 hover:text-white")}
-          >
-            项目空间
-            {layer === "project" && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-400" />}
-          </button>
-          {isAdmin && (
-            <button
-              onClick={() => navigate("/admin/models/providers")}
-              className={cx("relative px-3 text-[12px] transition-colors", layer === "admin" ? "text-white" : "text-ink-300 hover:text-white")}
-            >
-              管理后台
-              {layer === "admin" && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-400" />}
-            </button>
-          )}
-        </nav>
 
         <div className="min-w-2 flex-1" />
         <div className="flex items-center gap-4">
@@ -199,11 +173,28 @@ export function AppShell({ layer }: { layer: Layer }) {
                 </div>
               </div>
             ))}
+            {extraEntries.length > 0 && (
+              <div className="pb-4">
+                <div className="px-2 pb-1.5 text-[10px] font-medium tracking-[0.12em] text-ink-400">其他入口</div>
+                <div className="space-y-0.5">
+                  {extraEntries.map((entry) => (
+                    <button
+                      key={entry.label}
+                      onClick={() => navigate(entry.href)}
+                      className="flex h-9 w-full items-center gap-2.5 rounded-lg border-l-2 border-transparent px-2.5 text-left text-[13px] text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900"
+                    >
+                      <Icon name={entry.icon} size={16} className="text-ink-400" />
+                      <span className="truncate">{entry.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="border-t border-ink-100 px-5 py-4 text-[10px] leading-5 text-ink-400">
             <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />服务正常</div>
-            <div className="mt-1">AI Test Platform · v1.0</div>
+            <div className="mt-1">测试开发平台 · v1.0</div>
           </div>
         </aside>
 

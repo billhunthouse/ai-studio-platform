@@ -52,7 +52,7 @@ class TraceApi(Base):
     internal_calls: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="active")
     source: Mapped[str] = mapped_column(
-        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER",
+        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER", "OTEL_RUNTIME",
                name="relation_source_enum", create_type=False), default="SPEC")
     spec_ref: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -64,6 +64,8 @@ class TraceApi(Base):
 class TraceCodeArtifact(Base):
     __tablename__ = "trace_code_artifacts"
 
+    # 静态断链标记：文件含反射/动态代理/定时任务/MQ/异步等模式时记录提示（动态链路需运行时补全）
+
     id: Mapped[str] = mapped_column(String(300), primary_key=True)
     project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     repo: Mapped[str] = mapped_column(String(150))
@@ -73,6 +75,7 @@ class TraceCodeArtifact(Base):
     entry_point: Mapped[str | None] = mapped_column(String(200))
     commit_sha: Mapped[str | None] = mapped_column(String(40), index=True)
     status: Mapped[str] = mapped_column(String(20), default="active")
+    dynamic_hint: Mapped[str] = mapped_column(String(300), default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
@@ -91,7 +94,7 @@ class TraceTable(Base):
     primary_key: Mapped[str | None] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(20), default="active")
     source: Mapped[str] = mapped_column(
-        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER",
+        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER", "OTEL_RUNTIME",
                name="relation_source_enum", create_type=False), default="SPEC")
     ddl_ref: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -122,7 +125,7 @@ class TraceRelation(Base):
     dst_id: Mapped[str] = mapped_column(String(300))
 
     source: Mapped[str] = mapped_column(
-        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER",
+        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER", "OTEL_RUNTIME",
                name="relation_source_enum", create_type=False), default="HUMAN")
     confidence: Mapped[int] = mapped_column(default=100)
     status: Mapped[str] = mapped_column(
@@ -205,3 +208,73 @@ class TraceAuditLog(Base):
     after_data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+
+
+# ---------------------------------------------------------------- 系统拓扑（知识图谱第二层）
+# 与实体级追溯图（五类实体 + trace_relations）分层共存：拓扑节点是系统/服务/前端应用，
+# 边带契约与 Topic 载荷。kind/link_type 用 String + 应用层校验（加协议类型不用迁移），
+# source/status 复用 relation_source_enum / relation_status_enum（create_type=False）。
+
+
+class TraceSystem(Base):
+    """拓扑节点：system / microservice / frontend_app / gateway。"""
+
+    __tablename__ = "trace_systems"
+
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)  # sys:{kind}:{name}
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    platform: Mapped[str] = mapped_column(String(20), default="")  # web/h5/mp/app（仅 frontend_app）
+    owner: Mapped[str] = mapped_column(String(80), default="")
+    repo: Mapped[str] = mapped_column(String(150), default="")
+    module: Mapped[str] = mapped_column(String(120), default="")  # Maven 模块名（microservice）
+    description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="active")  # 生命周期，不走审核流
+    source: Mapped[str] = mapped_column(
+        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER", "OTEL_RUNTIME",
+               name="relation_source_enum", create_type=False), default="HUMAN")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("project_id", "kind", "name", name="uq_trace_system"),
+    )
+
+
+class TraceSystemLink(Base):
+    """拓扑边：http_call / rpc / mq_pub / mq_sub / event / gateway_route / config_key / cross_db_read。
+
+    status 走与 trace_relations 相同的审核流（proposed→confirmed/rejected）：
+    扫描硬证据直接 confirmed，手工/推断登记进 proposed 待人审。
+    """
+
+    __tablename__ = "trace_system_links"
+
+    id = mapped_column(UUID(as_uuid=False), primary_key=True, server_default=func.gen_random_uuid())
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    src_id: Mapped[str] = mapped_column(String(160), ForeignKey("trace_systems.id", ondelete="CASCADE"))
+    dst_id: Mapped[str] = mapped_column(String(160), ForeignKey("trace_systems.id", ondelete="CASCADE"))
+    link_type: Mapped[str] = mapped_column(String(30), index=True)
+    contract: Mapped[str] = mapped_column(String(300), default="")  # 契约摘要：POST /api/...、Maven 坐标、Dubbo 接口名
+    topic: Mapped[str] = mapped_column(String(200), default="")  # MQ Topic / 事件名 / 配置中心 Key
+    evidence: Mapped[str] = mapped_column(String(500), default="")  # 证据：源码文件 / pom.xml / 登记说明
+    source: Mapped[str] = mapped_column(
+        SAEnum("SPEC", "CODE_SCAN", "DOC_PARSE", "HUMAN", "AI_INFER", "OTEL_RUNTIME",
+               name="relation_source_enum", create_type=False), default="HUMAN")
+    confidence: Mapped[int] = mapped_column(default=100)
+    status: Mapped[str] = mapped_column(
+        SAEnum("proposed", "confirmed", "stale", "rejected",
+               name="relation_status_enum", create_type=False), default="proposed")
+    confirmed_by: Mapped[str | None] = mapped_column(String(40), ForeignKey("users.id", ondelete="SET NULL"))
+    confirmed_at: Mapped[datetime | None] = mapped_column()
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("project_id", "src_id", "dst_id", "link_type", "contract",
+                         name="uq_trace_system_link"),
+        Index("idx_syslink_src", "project_id", "src_id", "status"),
+        Index("idx_syslink_dst", "project_id", "dst_id", "status"),
+    )

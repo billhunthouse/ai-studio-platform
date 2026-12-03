@@ -4,6 +4,8 @@ import type { McpService, McpServiceDetail } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { useAuth } from "@/store/auth";
+import { ExternalMarketPanel } from "@/components/business/ExternalMarketPanel";
+import { McpConfigPreview } from "@/components/business/McpConfigPreview";
 import { Btn, Card, Empty, Field, Input, Modal, Select, Tag, Textarea } from "@/components/ui";
 
 const HEALTH_LABEL: Record<string, string> = { healthy: "健康", degraded: "异常", down: "不可达", unknown: "未知" };
@@ -14,7 +16,9 @@ export function McpMarket() {
   const [keyword, setKeyword] = useState("");
   const { data, reload } = useAsync(() => mcpMarketApi.list({ keyword }), [keyword], [] as McpService[]);
   const [detail, setDetail] = useState<McpServiceDetail | null>(null);
+  const [configFor, setConfigFor] = useState<{ id: string; name: string } | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [externalOpen, setExternalOpen] = useState(false);
   const [invokeResult, setInvokeResult] = useState("");
   const [invokeForm, setInvokeForm] = useState({ capability: "", params: "{}" });
   const [form, setForm] = useState({ name: "", description: "", endpoint: "", protocol: "mcp-http", authType: "none", riskTags: "", capabilities: "[]", credential: "{}" });
@@ -47,6 +51,18 @@ export function McpMarket() {
     catch (err) { toast(err instanceof Error ? err.message : "操作失败"); }
   };
 
+  const install = async (id: string) => {
+    try {
+      const r = await mcpMarketApi.install(id);
+      const dir = r.settings?.file ?? r.file;
+      toast(r.settings?.overwritten
+        ? `已下载（同名服务 ${r.serverKey} 已更新）：${dir}`
+        : `已下载到 ${dir}`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "下载失败（可能后端无写权限，可改用安装脚本）");
+    }
+  };
+
   const invoke = async () => {
     if (!detail) return;
     let params;
@@ -63,6 +79,7 @@ export function McpMarket() {
       <div className="flex gap-2 mb-4">
         <div className="flex-1" />
         <Input placeholder="搜索服务名称/描述" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+        <Btn v="secondary" onClick={() => setExternalOpen(true)}>接入外部市场</Btn>
         {canEdit && <Btn onClick={() => setRegistering(true)}>注册 MCP 服务</Btn>}
       </div>
 
@@ -80,10 +97,15 @@ export function McpMarket() {
                 <Tag t={HEALTH_LABEL[s.healthStatus] ?? s.healthStatus} c={s.healthStatus === "healthy" ? "green" : s.healthStatus === "unknown" ? "gray" : "red"} />
                 <Tag t={SCAN_LABEL[s.scanStatus] ?? s.scanStatus} dot={false} />
                 {s.riskTags.slice(0, 2).map((t) => <Tag key={t} t={t} c="amber" dot={false} />)}
+                {s.id.startsWith("MCP-builtin-") && <Tag t="平台内置" c="green" dot={false} />}
+                {s.externalRef && !s.id.startsWith("MCP-builtin-") && <Tag t="外部导入" c="blue" dot={false} />}
               </div>
               <div className="flex justify-between items-center mt-3">
                 <span className="text-[11px] text-ink-500">SLA {s.sla.availability}% · 订阅 {s.subscribeCount} · 调用 {s.invokeCount}</span>
-                <Btn v="ghost" onClick={() => void openDetail(s.id)}>详情</Btn>
+                <div className="flex gap-1">
+                  <Btn v="text" size="sm" onClick={() => void install(s.id)}>下载</Btn>
+                  <Btn v="ghost" onClick={() => void openDetail(s.id)}>详情</Btn>
+                </div>
               </div>
             </Card>
           ))}
@@ -91,7 +113,7 @@ export function McpMarket() {
       )}
 
       {/* 注册向导 */}
-      <Modal open={registering} title="注册 MCP 服务（连通性自检 + AI 远程安全扫描双卡点）" onClose={() => setRegistering(false)} width="max-w-2xl"
+      <Modal open={registering} title="注册 MCP 服务（连通性自检 + 远程安全扫描双卡点）" onClose={() => setRegistering(false)} width="max-w-2xl"
         footer={<><Btn v="ghost" onClick={() => setRegistering(false)}>取消</Btn><Btn onClick={() => void register()}>提交注册</Btn></>}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -126,15 +148,34 @@ export function McpMarket() {
               <div className="bg-ink-50 rounded p-2"><div className="text-ink-500 text-[11px]">最近拨测</div>{detail.lastCheck ? `${detail.lastCheck.latencyMs}ms` : "—"}</div>
             </div>
 
+            <div className="bg-ink-50 rounded p-2 flex gap-2 items-start">
+              <span className="text-ink-500 text-[11px] shrink-0">服务地址</span>
+              <span className="font-mono text-ink-700 break-all">{detail.endpoint}</span>
+            </div>
+            <div className="flex gap-3 flex-wrap text-[11px] text-ink-500">
+              <span>负责人 {detail.ownerName || "—"}</span>
+              <span>可见范围 {detail.visibility}</span>
+              <span>评分 {detail.rating || "—"}</span>
+              <span>订阅 {detail.subscribeCount} · 调用 {detail.invokeCount}</span>
+              {detail.dependencies.length > 0 && <span>依赖 {detail.dependencies.join("、")}</span>}
+              {detail.credentialKeys.length > 0 && <span>凭证键 {detail.credentialKeys.join("、")}（值已加密）</span>}
+              {detail.externalRef && <span>来源 {detail.externalRef.source}</span>}
+            </div>
+
             <div>
               <div className="font-medium text-ink-700 mb-2">能力声明（{detail.capabilities.length}）</div>
               <table className="w-full text-xs">
-                <thead><tr className="bg-ink-50 text-ink-500 text-left"><th className="px-2 py-1.5">工具</th><th className="px-2 py-1.5">说明</th><th className="px-2 py-1.5">风险</th></tr></thead>
+                <thead><tr className="bg-ink-50 text-ink-500 text-left"><th className="px-2 py-1.5">工具</th><th className="px-2 py-1.5">说明</th><th className="px-2 py-1.5">入参 Schema</th><th className="px-2 py-1.5">风险</th></tr></thead>
                 <tbody>
                   {detail.capabilities.map((c) => (
-                    <tr key={c.name} className="border-t border-ink-100">
+                    <tr key={c.name} className="border-t border-ink-100 align-top">
                       <td className="px-2 py-1.5 font-mono">{c.name}</td>
                       <td className="px-2 py-1.5">{c.description}</td>
+                      <td className="px-2 py-1.5">
+                        {c.inputSchema && Object.keys(c.inputSchema).length > 0
+                          ? <pre className="text-[10px] text-ink-500 whitespace-pre-wrap break-all max-h-16 overflow-auto">{JSON.stringify(c.inputSchema)}</pre>
+                          : <span className="text-ink-400">—</span>}
+                      </td>
                       <td className="px-2 py-1.5"><Tag t={{ high: "高危", medium: "中危", low: "低危", info: "提示" }[c.riskLevel] ?? c.riskLevel} /></td>
                     </tr>
                   ))}
@@ -154,6 +195,21 @@ export function McpMarket() {
                 </div>
               ))}
             </div>
+
+            {detail.recentInvokes.length > 0 && (
+              <div>
+                <div className="font-medium text-ink-700 mb-2">调用审计（最近 {detail.recentInvokes.length} 条）</div>
+                {detail.recentInvokes.slice(0, 5).map((i) => (
+                  <div key={i.id} className="flex gap-2 py-1 border-t border-ink-100 items-center">
+                    <Tag t={i.status === "success" ? "成功" : "失败"} c={i.status === "success" ? "green" : "red"} />
+                    <span className="font-mono">{i.capability}</span>
+                    <span className="text-ink-500">{i.caller} · {i.latencyMs}ms · {i.callerType}</span>
+                    {i.flowRunId && <span className="text-ink-400">流程 {i.flowRunId}</span>}
+                    <span className="ml-auto text-ink-400 font-mono">{i.traceId}</span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div>
               <div className="font-medium text-ink-700 mb-2">扫描报告（{detail.scanReports.length}）</div>
@@ -178,7 +234,9 @@ export function McpMarket() {
               </div>
             )}
 
-            <div className="flex gap-2 pt-2 border-t border-ink-100">
+            <div className="flex gap-2 pt-2 border-t border-ink-100 flex-wrap">
+              <Btn size="sm" v="secondary" onClick={() => setConfigFor({ id: detail.id, name: detail.name })}>生成标准配置</Btn>
+              <Btn size="sm" onClick={() => void install(detail.id)}>下载</Btn>
               {detail.onlineStatus === "online" && <Btn size="sm" onClick={() => void act(() => mcpMarketApi.subscribe(detail.id), "已订阅，凭证已生成")}>订阅绑定</Btn>}
               {canEdit && detail.onlineStatus !== "online" && <Btn size="sm" onClick={() => void act(() => mcpMarketApi.online(detail.id), "已上架")}>上架</Btn>}
               {canEdit && detail.onlineStatus === "online" && <>
@@ -189,6 +247,9 @@ export function McpMarket() {
           </div>
         )}
       </Modal>
+
+      {externalOpen && <ExternalMarketPanel kind="mcp" onClose={() => setExternalOpen(false)} onImported={reload} />}
+      {configFor && <McpConfigPreview serviceId={configFor.id} serviceName={configFor.name} onClose={() => setConfigFor(null)} />}
     </div>
   );
 }

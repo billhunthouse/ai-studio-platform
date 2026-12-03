@@ -45,7 +45,7 @@ export function Health() {
         <div className="text-xs text-ink-600 space-y-1.5">
           <div>PostgreSQL / Redis / MinIO 为主库、缓存与对象存储；异常会阻断生成任务与报告下载。</div>
           <div>Celery Worker 数量决定并发生成能力；积压超过 50 会触发平台告警。</div>
-          <div>Playwright 节点与设备池仅影响自动化执行，不影响 AI 生成链路。</div>
+          <div>Playwright 节点与设备池仅影响自动化执行，不影响生成链路。</div>
         </div>
       </Card>
     </div>

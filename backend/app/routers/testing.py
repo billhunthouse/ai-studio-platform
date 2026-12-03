@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import secrets
 import socket
 import time
@@ -19,15 +20,21 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from .. import defect_service, environments, failure_analysis, failure_cluster, task_runner, tasks as task_service
-from ..auth import get_current_user, project_editor_scope, project_reviewer_scope, project_scope
+from .. import defect_service, environments, git_context, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
+from ..auth import (
+    ROLE_ADMIN, ROLE_REVIEWER,
+    get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
+)
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..excel import export_testcases, import_testcases
 from ..llm import LLMError, LLMUnavailable, extract_headings, generate_testcases, heading_alignment, local_split_requirements, relevance_coverage, split_requirements
 from ..logic import generate_artifact, next_numeric_id, now_label, parse_openapi, uid
 from ..case_engine_local import STRATEGY_CN, generate as local_generate
-from ..case_runner import TOKENS as case_runner_tokens, probe_sample, run_case as run_api_case
+from ..case_runner import (
+    TOKENS as case_runner_tokens, attach_db_field_limits,
+    probe_sample, run_case as run_api_case,
+)
 from ..models import Project, Requirement, RequirementFile, User
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
@@ -84,6 +91,8 @@ def requirement_public(requirement: Requirement, db: Session) -> dict[str, Any]:
         "version": requirement.version,
         "description": requirement.description,
         "docName": requirement.doc_name,
+        "domain": _domain_of(requirement, db),
+        "system": _system_of(requirement),
         "points": requirement.points or [],
         "prototype": requirement.prototype,
         "apiYaml": requirement.api_yaml,
@@ -105,6 +114,23 @@ def requirement_public(requirement: Requirement, db: Session) -> dict[str, Any]:
     }
 
 
+def _system_of(requirement: Requirement) -> str:
+    """所属系统/服务：挖掘需求从 doc_name 标记取（代码挖掘：{service}/{module}），文档需求留空。"""
+    import re as _re
+    m = _re.match(r"代码挖掘：([^/]+)/", requirement.doc_name or "")
+    return m.group(1) if m else ""
+
+
+def _domain_of(requirement: Requirement, db: Session) -> str:
+    """业务域：已还原 PRD 的 domain 列；未还原为空（前端显示未分组）。"""
+    from sqlalchemy import text as _text
+    row = db.execute(
+        _text("SELECT domain FROM requirement_prd WHERE requirement_id = :rid"),
+        {"rid": requirement.id},
+    ).fetchone()
+    return (row[0] or "") if row else ""
+
+
 def requirement_text(requirement: Requirement, db: Session) -> str:
     files = db.scalars(
         select(RequirementFile).where(RequirementFile.requirement_id == requirement.id)
@@ -120,9 +146,16 @@ def list_requirements(
     pid: str = Depends(project_scope), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     items = db.scalars(
-        select(Requirement).where(Requirement.project_id == pid).order_by(Requirement.created_at)
+        select(Requirement).where(Requirement.project_id == pid).order_by(Requirement.id)
     ).all()
-    return ok([requirement_public(item, db) for item in items])
+    # 来源徽标（仅文档/仅代码/文档+代码）：批量聚合一次，避免 N+1
+    from .. import doc_fusion
+    badges = doc_fusion.requirement_source_badges(db, pid)
+    impl_states = doc_fusion.requirement_impl_states(db, pid)
+    return ok([{**requirement_public(item, db),
+                "sourceBadge": badges.get(item.id, "未标注"),
+                "implState": impl_states.get(item.id, "未实现")}
+               for item in items])
 
 
 @router.get("/requirements/{requirement_id}")
@@ -135,6 +168,144 @@ def get_requirement(
     if not requirement:
         raise HTTPException(404, "需求不存在")
     return ok(requirement_public(requirement, db))
+
+
+# ---------------- 需求挖掘器（代码逆向需求骨架） ----------------
+class MineApplyRequest(BaseModel):
+    """要落库的模块（"service/module" 或 module key）；空 = 全部。空数组显式传表示不落任何。"""
+
+    moduleKeys: list[str] | None = None
+    # 是否同步生成用例（默认开）：按工程类型矩阵生成 功能/API/UI/单元/小程序/App 草稿
+    generateCases: bool = True
+    caseTypes: list[str] | None = None
+    limitPerType: int = 50
+
+
+@router.get("/requirements/mine/detect")
+def mine_detect(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """工程类型探测：返回项目内各仓库平台（backend/web/h5/mp/app）与可生成的用例类型。"""
+    from .. import project_detect
+    return ok(project_detect.detect_project(pid))
+
+
+@router.post("/requirements/mine/preview")
+def mine_preview(pid: str = Depends(project_scope), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """需求挖掘预览：从已扫描接口聚类出 系统→业务模块→功能点 草案树（不落库）。"""
+    from .. import req_miner
+    return ok(req_miner.mine(db, pid))
+
+
+def _app_repo_path(pid: str) -> str | None:
+    """取项目内第一个「已就绪且探测为 app 平台」的仓库本地路径；无则返回 None。"""
+    from .. import project_detect
+    from ..store import store as _store
+    for r in _store.all("repos", pid):
+        if r.get("status") != "已就绪" or not r.get("path"):
+            continue
+        path = str(r["path"])
+        try:
+            plats = project_detect.detect(path)
+        except Exception:  # noqa: BLE001
+            continue
+        if "app" in plats:
+            return path
+    return None
+
+
+@router.post("/requirements/mine-app/preview")
+def mine_app_preview(pid: str = Depends(project_scope), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """App 需求挖掘预览：从 App 仓库（手动/文档/features）逆向 功能模块→功能点 草案树（不落库）。"""
+    from .. import req_miner
+    path = _app_repo_path(pid)
+    if not path:
+        raise HTTPException(404, "未找到已就绪的 App 仓库（请先克隆并确认工程类型探测为 app）")
+    return ok(req_miner.mine_app(db, pid, path))
+
+
+@router.post("/requirements/mine-app/apply")
+def mine_app_apply(
+    body: MineApplyRequest,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """App 挖掘落库：功能模块→主需求（待评审）、功能点→子需求。幂等、走审核流。"""
+    from .. import req_miner
+    path = _app_repo_path(pid)
+    if not path:
+        raise HTTPException(404, "未找到已就绪的 App 仓库（请先克隆并确认工程类型探测为 app）")
+    result = req_miner.apply_app(db, pid, path, body.moduleKeys)
+    result["actor"] = user.name
+
+    # 同步生成用例（可选）：与 mine_apply 一致，按工程类型矩阵生成功能/App 用例草稿
+    if body.generateCases:
+        from sqlalchemy import select as _sel
+        wanted = set(body.moduleKeys or [])
+        mined = db.scalars(_sel(Requirement).where(
+            Requirement.project_id == pid,
+            Requirement.parent_id.is_(None),
+            Requirement.doc_name.like("功能挖掘：%"),
+        )).all()
+
+        def _match(doc: str, k: str) -> bool:
+            body_ = (doc or "").removeprefix("功能挖掘：")
+            return body_ == k or body_.split("/")[-1] == k
+
+        target_ids = [
+            r.id for r in mined
+            if not wanted or any(_match(r.doc_name or "", k) for k in wanted)
+        ]
+        try:
+            from .. import requirement_case_gen
+            result["caseGen"] = requirement_case_gen.generate_for_requirements(
+                db, pid, target_ids, body.caseTypes, max(1, min(body.limitPerType, 200)))
+            result["caseGen"]["requirements"] = len(target_ids)
+        except Exception as exc:  # noqa: BLE001
+            result["caseGen"] = {"error": str(exc)[:300], "created": 0}
+    return ok(result)
+
+
+
+@router.post("/requirements/mine/apply")
+def mine_apply(
+    body: MineApplyRequest,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """挖掘落库：模块→主需求（待评审）、功能点→子需求、需求→接口 proposed 关系（待确认）。
+
+    幂等：以 doc_name 标记业务键，重跑只同步功能点清单、补缺关系，不重复建需求。
+    """
+    from .. import req_miner, requirement_case_gen
+    result = req_miner.apply(db, pid, body.moduleKeys)
+    result["actor"] = user.name
+
+    # 同步生成用例：只对本次涉及的挖掘需求（moduleKeys 指定的模块）
+    if body.generateCases:
+        from sqlalchemy import select as _sel
+        wanted = set(body.moduleKeys or [])
+        mined = db.scalars(_sel(Requirement).where(
+            Requirement.project_id == pid,
+            Requirement.parent_id.is_(None),
+            Requirement.doc_name.like("代码挖掘：%"),
+        )).all()
+        def _match(doc: str, k: str) -> bool:
+            # moduleKeys 支持 "service/module" 与纯 module 两种写法
+            body_ = (doc or "").removeprefix("代码挖掘：")
+            return body_ == k or body_.split("/")[-1] == k
+
+        target_ids = [
+            r.id for r in mined
+            if not wanted or any(_match(r.doc_name or "", k) for k in wanted)
+        ]
+        try:
+            result["caseGen"] = requirement_case_gen.generate_for_requirements(
+                db, pid, target_ids, body.caseTypes, max(1, min(body.limitPerType, 200)))
+            result["caseGen"]["requirements"] = len(target_ids)
+        except Exception as exc:  # noqa: BLE001 —— 用例生成失败不回滚需求落库
+            result["caseGen"] = {"error": str(exc)[:300], "created": 0}
+    return ok(result)
 
 
 @router.post("/requirements")
@@ -253,8 +424,43 @@ def upload_requirements(
     requirement.doc_name = files[0].filename
     requirement.description = "\n\n".join(part for part in parsed_parts if part)[:20000]
     requirement.status = "已解析"
+    # 同名冲突检测：不自动合并，标注待人工确认（方案 1.2：不覆盖、不串数据）
+    from .. import doc_fusion
+    conflict = doc_fusion.find_title_conflict(db, pid, requirement.title, exclude_id=requirement.id)
+    if conflict:
+        requirement.description = (
+            f"⚠ 与 {conflict} 同名，未自动合并，请人工确认后处理。\n\n" + requirement.description
+        )
     db.commit()
-    return ok(requirement_public(requirement, db))
+    # 文档↔代码融合：解析文本里的接口字面量 → proposed 关系（异步不阻塞上传响应）
+    try:
+        fusion = doc_fusion.fuse_requirement(db, pid, requirement.id)
+    except Exception:  # noqa: BLE001 —— 融合失败不影响上传主流程
+        fusion = {"literals": 0, "matched": 0, "proposed": 0}
+    result = requirement_public(requirement, db)
+    result["fusion"] = fusion
+    if conflict:
+        result["titleConflict"] = conflict
+    return ok(result)
+
+
+@router.post("/requirements/{requirement_id}/fuse-docs")
+def fuse_requirement_docs(
+    requirement_id: str,
+    pid: str = Depends(project_editor_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """文档↔代码融合：从需求文档抽取接口字面量，匹配扫描接口生成 proposed 关系。"""
+    from .. import doc_fusion
+    requirement = db.get(Requirement, requirement_id)
+    if not requirement or requirement.project_id != pid:
+        raise HTTPException(404, "需求不存在")
+    result = doc_fusion.fuse_requirement(db, pid, requirement_id)
+    result["message"] = (
+        f"抽取接口字面量 {result['literals']} 个，命中扫描接口 {result['matched']} 处，"
+        f"新增待确认关系 {result['proposed']} 条"
+    )
+    return ok(result)
 
 
 @router.get("/requirements/{requirement_id}/files/{file_id}")
@@ -411,6 +617,17 @@ def _split_impl(requirement_id: str, pid: str, db: Session) -> dict[str, Any]:
     requirement.split_status = "待确认"
     requirement.split_proposal = {"children": children, "mode": mode}
     db.commit()
+    from ..agent_registry import record_agent_run
+    record_agent_run(
+        agent_id="agent-requirementreview",
+        skill_id="requirement-ambiguity",
+        tool_ids=["doc_parse"],
+        model_info={"mode": mode},
+        input_summary=f"需求拆分 {requirement_id}",
+        result_summary=f"提出 {len(children)} 个子需求（{mode}）",
+        status="ok",
+        human_review_status="pending",
+    )
     return requirement_public(requirement, db)
 
 
@@ -483,6 +700,10 @@ def confirm_split(
     parent.split_status = "已拆分"
     parent.split_proposal = {"children": [child.model_dump() for child in body.children]}
     db.commit()
+    from ..agent_registry import latest_agent_run, update_agent_run_review
+    run = latest_agent_run("agent-requirementreview", skill_id="requirement-ambiguity", requirement_id=requirement_id)
+    if run:
+        update_agent_run_review(run["id"], "approved")
     return ok(created)
 
 
@@ -499,6 +720,123 @@ def list_children(
         raise HTTPException(404, "需求不存在")
     children = db.scalars(select(Requirement).where(Requirement.parent_id == requirement_id)).all()
     return ok([requirement_public(item, db) for item in children])
+
+
+# ---------------- 需求质量评估（RequirementReview Agent） ----------------
+class ReviewScope(BaseModel):
+    """要评估的需求范围：单条 requirementId，或批量（空 = 评估项目全部 main 需求）。"""
+
+    requirementId: str | None = None
+    requirementIds: list[str] | None = None
+
+
+@router.post("/requirements/review")
+def review_requirements(
+    body: ReviewScope,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """需求质量评估入口：跑需求评审 Agent 的 4 个 Skill 维度，写回评估记录。
+
+    单条/批量均支持；每次评估独立留痕（agent_runs + requirement_reviews），
+    可单独重跑、单独重试，评估失败不阻塞其他需求。
+    """
+    from .. import requirement_review
+    from ..agent_registry import record_agent_run
+
+    # 解析目标需求
+    ids: list[str] = []
+    if body.requirementIds:
+        ids = list(body.requirementIds)
+    elif body.requirementId:
+        ids = [body.requirementId]
+    else:
+        ids = [
+            r.id
+            for r in db.scalars(
+                select(Requirement).where(Requirement.project_id == pid, Requirement.kind == "main")
+            ).all()
+        ]
+
+    results: list[dict[str, Any]] = []
+    for rid in ids:
+        requirement = db.scalar(
+            select(Requirement).where(Requirement.id == rid, Requirement.project_id == pid)
+        )
+        if not requirement:
+            results.append({"requirementId": rid, "status": "not_found"})
+            continue
+        text = requirement_text(requirement, db)
+        if len(text) < 20:
+            results.append(
+                {"requirementId": rid, "title": requirement.title, "status": "too_short"}
+            )
+            continue
+
+        try:
+            result = requirement_review.evaluate_requirement(requirement.title, text)
+            record = requirement_review.save_review(rid, pid, requirement.title, result)
+            record_agent_run(
+                agent_id="agent-requirementreview",
+                skill_id=",".join(d["skillId"] for d in requirement_review.REVIEW_DIMENSIONS),
+                tool_ids=["doc_parse", "rule_check"],
+                model_info={"mode": "ai"},
+                input_summary=f"需求评审 {rid}",
+                result_summary=(
+                    f"综合 {result['score']} 分（{result['grade']}），"
+                    f"问题 {result['stats']['total']} 项"
+                ),
+                status="ok",
+                human_review_status="pending",
+            )
+            results.append(
+                {
+                    "requirementId": rid,
+                    "title": requirement.title,
+                    "status": "ok",
+                    "review": requirement_review.to_compact(record),
+                }
+            )
+        except (LLMUnavailable, LLMError) as exc:
+            record_agent_run(
+                agent_id="agent-requirementreview",
+                skill_id=None,
+                tool_ids=["doc_parse", "rule_check"],
+                model_info={"mode": "ai"},
+                input_summary=f"需求评审 {rid}",
+                result_summary=f"评估失败：{exc}",
+                status="error",
+                human_review_status="pending",
+            )
+            results.append(
+                {"requirementId": rid, "title": requirement.title, "status": "error", "error": str(exc)}
+            )
+
+    return ok({"total": len(ids), "results": results})
+
+
+@router.get("/requirements/review/results")
+def review_results(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """查询项目下所有需求评估记录（最新在前，摘要不含完整维度明细）。"""
+    from .. import requirement_review
+
+    records = requirement_review.list_reviews(pid)
+    return ok([requirement_review.to_compact(r) for r in records])
+
+
+@router.get("/requirements/{requirement_id}/review")
+def requirement_review_result(
+    requirement_id: str,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """查询单条需求最新一次评估的完整结果。"""
+    from .. import requirement_review
+
+    record = requirement_review.latest_review(requirement_id, pid)
+    if not record:
+        raise HTTPException(404, "该需求暂无评估记录")
+    return ok(record)
 
 
 # ---------------- testcases ----------------
@@ -584,7 +922,8 @@ def run_testcase(
                 select(TraceApi).where(
                     TraceApi.project_id == pid, TraceApi.path == path, TraceApi.method == method)
             )
-            return (row.request_schema or None) if row else None
+            schema = (row.request_schema or None) if row else None
+            return attach_db_field_limits(schema, pid, db)
         except Exception:  # noqa: BLE001 —— 契约缺失不应让整批执行失败
             db.rollback()
             return None
@@ -602,9 +941,21 @@ def run_testcase(
         return ok({"mode": "manual", "lastRun": case["lastRun"], "case": case})
 
     # API 测试用例：真实执行（目标环境按项目解析，见 environments.get_env）
+    # 经执行器 SPI 选取插件（api/webui/pytest 可插拔），缺省回退内置 api 执行
+    from ..executors import registry
     env = environments.get_env(pid)
-    report = run_api_case(case, schema_lookup=schema_lookup, force=body.force, env=env)
-    report["mode"] = "api"
+    plugin = registry.for_case(case)
+    if plugin and plugin.key != "api":
+        try:
+            report = plugin.run(case, env=env, force=body.force, delay_ms=300)
+        except Exception as exc:  # noqa: BLE001 —— 插件异常转为执行失败，不 500
+            report = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
+        report["mode"] = plugin.key
+        report["executor"] = {"key": plugin.key, "label": plugin.label, "framework": plugin.framework}
+    else:
+        report = run_api_case(case, schema_lookup=schema_lookup, force=body.force, env=env)
+        report["mode"] = "api"
+        report["executor"] = {"key": "api", "label": "API 接口执行", "framework": "httpx"}
     # 执行失败自动提缺陷草稿（地基二两阶段提交：人工确认才转正，同因去重）
     if report.get("verdict") in ("不符", "无法执行"):
         defect_service.create_draft(
@@ -616,13 +967,32 @@ def run_testcase(
             requirement_id=case.get("requirementId", ""),
             environment=env.base_url,
             detail=report.get("detail", ""),
-            evidence={"verdict": report.get("verdict"), "http": (report.get("actual") or {}).get("http"),
-                      "code": (report.get("actual") or {}).get("code")},
+            evidence={
+                "verdict": report.get("verdict"),
+                "http": (report.get("actual") or {}).get("http"),
+                "code": (report.get("actual") or {}).get("code"),
+                "traceId": report.get("traceId", ""),
+                "execLog": report.get("execLog") or [],
+                # B3：git 分支/提交/作者 + 失败方法代码片段（敏感项目可通过配置关闭）
+                **git_context.failure_context(pid, case),
+            },
         )
     case["lastRun"] = {
         "at": now_label(), "mode": "api", "verdict": report.get("verdict", ""),
         "detail": report.get("detail", ""),
         "http": (report.get("actual") or {}).get("http"),
+        # 断言分层明细 + 执行日志 + 链路 ID（契约生成的用例才有断言）
+        "assertions": report.get("assertionResults") or [],
+        "execLog": report.get("execLog") or [],
+        "traceId": report.get("traceId", ""),
+        "elapsedMs": report.get("elapsedMs", 0),
+        "actual": report.get("actual"),
+        # 详情页展示：完整请求/响应 + DB 校验 SQL 与实际行
+        "request": report.get("request"),
+        "response": report.get("response"),
+        "dbResult": report.get("dbResult"),
+        # 运行结论评审（协议层 + 落库校验）：杜绝「HTTP 200 但没查库」的假通过
+        "review": report.get("review"),
     }
     store.put("testCases", case_id, case)
     report["lastRun"] = case["lastRun"]
@@ -802,6 +1172,17 @@ def _generate_cases_impl(
     drafts = [d for d in drafts if not wanted or d.get("type") in wanted] or drafts
 
     start = next_numeric_id(store.all("testCases", pid), "id", "TC")
+    from ..agent_registry import record_agent_run
+    record_agent_run(
+        agent_id="agent-testcasegeneration",
+        skill_id="test-case-generation",
+        tool_ids=["case_manage"],
+        model_info={"engine": engine_label},
+        input_summary=f"用例生成 需求 {body.requirementId or '手动输入'}",
+        result_summary=f"生成 {len(drafts)} 条用例草稿",
+        status="ok",
+        human_review_status="pending",
+    )
     return [
         {
             "id": f"TC-{start + index}",
@@ -882,7 +1263,84 @@ def review_case(
     if case:
         case["status"] = body.action
         store.put("testCases", case_id, case)
+    from ..agent_registry import record_agent_run, latest_agent_run, update_agent_run_review
+    # 用例评审本身是 TestAnalysis Agent 的一次调用
+    record_agent_run(
+        agent_id="agent-testanalysis",
+        skill_id="test-scope-analysis",
+        tool_ids=["req_parse"],
+        model_info={},
+        input_summary=f"用例评审 {case_id}",
+        result_summary=f"评审结论：{body.action}",
+        status="ok",
+        human_review_status="approved" if body.action == "通过" else "rejected",
+    )
+    # 若该用例由 AI 生成，联动把生成记录的审核状态同步（按需求 id 精确匹配）
+    if case and str(case.get("source", "")).startswith(("内部逻辑", "外部AI")):
+        rid = case.get("requirementId") or ""
+        gen_run = latest_agent_run(
+            "agent-testcasegeneration", skill_id="test-case-generation",
+            requirement_id=rid if rid else None,
+        )
+        if gen_run and gen_run.get("humanReviewStatus") == "pending":
+            update_agent_run_review(gen_run["id"], "approved" if body.action == "通过" else "rejected")
     return ok(store.all("reviews", pid))
+
+
+class CaseTransition(BaseModel):
+    to: str  # 待评审 / 通过 / 驳回
+    comment: str = ""
+
+
+@router.post("/testcases/{case_id}/transition")
+def transition_case(
+    case_id: str,
+    body: CaseTransition,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """用例状态直转（外层一键操作，不走编辑表单）：
+    提交评审（草稿/失败/驳回 → 待评审，自动建评审单）；通过/驳回（待评审 → 终态，评审者）。
+    """
+    case = must_doc("testCases", case_id, pid)
+    current = case.get("status", "草稿")
+    if body.to == "待评审":
+        if current not in ("草稿", "失败", "驳回", "通过"):
+            raise HTTPException(409, f"当前状态「{current}」不能提交评审")
+        case["status"] = "待评审"
+        case["updatedAt"] = now_label()
+        store.put("testCases", case_id, case)
+        if not store.get("reviews", case_id, pid):
+            store.put("reviews", case_id, {
+                "caseId": case_id, "projectId": pid, "title": case.get("title", ""),
+                "status": "待评审",
+                "comments": [{"id": uid("C"), "author": user.name,
+                              "content": body.comment or "提交评审", "time": now_label(),
+                              "action": "提交评审"}],
+            })
+        return ok({"status": "待评审"})
+    if body.to in ("通过", "驳回"):
+        if project_role(pid, user, db) not in (ROLE_ADMIN, ROLE_REVIEWER) and user.role != ROLE_ADMIN:
+            raise HTTPException(403, "仅评审者可通过/驳回用例")
+        if current != "待评审":
+            raise HTTPException(409, f"当前状态「{current}」不能评审（需先提交评审）")
+        review = store.get("reviews", case_id, pid) or {
+            "caseId": case_id, "projectId": pid, "title": case.get("title", ""),
+            "status": "待评审", "comments": [],
+        }
+        review["status"] = body.to
+        review.setdefault("comments", []).append({
+            "id": uid("C"), "author": user.name,
+            "content": body.comment or ("同意，覆盖完整" if body.to == "通过" else "请补充异常场景"),
+            "time": now_label(), "action": body.to,
+        })
+        store.put("reviews", case_id, review)
+        case["status"] = body.to if body.to == "通过" else "失败"
+        case["updatedAt"] = now_label()
+        store.put("testCases", case_id, case)
+        return ok({"status": case["status"]})
+    raise HTTPException(400, f"不支持的目标状态：{body.to}")
 
 
 @router.get("/testcases/export.xlsx")
@@ -969,6 +1427,205 @@ def import_api_defs(body: ImportYaml, pid: str = Depends(project_editor_scope)) 
         store.put("apiDefs", record["id"], record)
         added.append(record)
     return ok(added)
+
+
+@router.post("/api-defs/sync-trace")
+def sync_api_defs_from_trace(
+    pid: str = Depends(project_editor_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """把代码扫描出的接口（trace_apis）同步进接口管理。
+
+    - 项目隔离：只读本项目的 trace_apis，写入本项目的 apiDefs（X-Project-Id 作用域天然区分）；
+    - 幂等：按 method+path 去重，重扫后重跑只补新增接口；
+    - module 记服务归属（commerce-service 等），接口目录按服务分组；
+    - 状态「待调试」、来源「代码扫描」，与手工/导入的接口可区分。
+    """
+    apis = db.scalars(select(TraceApi).where(
+        TraceApi.project_id == pid, TraceApi.status == "active")).all()
+    existing = {(d.get("method", "").upper(), d.get("path", "")) for d in store.all("apiDefs", pid)}
+    created = 0
+    for a in apis:
+        key = (a.method.upper(), a.path)
+        if key in existing:
+            continue
+        machine_summary = re.match(r"^(GET|POST|PUT|DELETE|PATCH)\s+/", a.summary or "")
+        record = {
+            "id": uid("API"), "projectId": pid, "method": a.method.upper(), "path": a.path,
+            "summary": (a.summary or "") if not machine_summary else f"{a.method.upper()} {a.path}",
+            "status": "待调试", "source": "代码扫描",
+            "module": a.service or "未分组", "creator": "",
+            "traceId": a.id,
+        }
+        store.put("apiDefs", record["id"], record)
+        created += 1
+    return ok({"created": created, "skipped": len(apis) - created, "total": len(apis)})
+
+
+# ---------------- 接口用例：契约+需求驱动生成（订单模块试点） ----------------
+class ApiCaseGenRequest(BaseModel):
+    """生成接口用例：apiId 单个 / method+path 兜底定位 / module 按路径首段批量；run=true 生成后立即自检执行。"""
+
+    apiId: str = ""
+    method: str = ""
+    path: str = ""
+    module: str = ""
+    requirementId: str = ""
+    run: bool = True
+
+
+@router.post("/api-defs/generate-cases")
+def generate_api_cases(
+    body: ApiCaseGenRequest,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """契约+需求双驱动生成接口用例（草稿待评审），可立即自检执行。
+
+    断言分层（规范 §5）：状态码+响应头+业务码+结构关键字段，写接口附 DB 校验提示；
+    自检经执行器 SPI（api 插件）真实调用目标环境，逐项校验点结果写回用例 lastRun。
+    """
+    from .. import api_case_gen
+    from ..executors import registry
+
+    api = None
+    if body.apiId:
+        api = db.get(TraceApi, body.apiId)
+        if not api or api.project_id != pid:
+            raise HTTPException(404, "接口不存在")
+    elif body.method and body.path:
+        api = db.scalar(select(TraceApi).where(
+            TraceApi.project_id == pid, TraceApi.method == body.method.upper(),
+            TraceApi.path == body.path, TraceApi.status == "active"))
+        if not api:
+            raise HTTPException(404, "接口未在扫描资产中登记（先执行代码扫描）")
+    if api:
+        drafts = api_case_gen.gen_for_api(api, body.requirementId)
+    elif body.module:
+        drafts = api_case_gen.gen_for_module(db, pid, body.module)
+        # 按模块生成时自动挂到对应挖掘需求（doc_name「代码挖掘：{服务}/{模块}」），减少孤儿用例
+        if not body.requirementId:
+            from sqlalchemy import select as _sel
+            mined = db.scalars(_sel(Requirement).where(
+                Requirement.project_id == pid,
+                Requirement.parent_id.is_(None),
+                Requirement.doc_name.like(f"代码挖掘：%/{body.module}"),
+            )).all()
+            if mined:
+                body.requirementId = mined[0].id
+    else:
+        raise HTTPException(400, "apiId 或 module 必填其一")
+    if not drafts:
+        raise HTTPException(404, "未找到可生成的接口（检查模块名或扫描数据）")
+
+    # 落库：草稿待评审；同接口同标题去重（幂等重跑只补新）
+    existing = {(c.get("relatedApi"), c.get("title")) for c in store.all("testCases", pid)}
+    created: list[dict[str, Any]] = []
+    for draft in drafts:
+        key = (draft["relatedApi"], draft["title"])
+        if key in existing:
+            continue
+        case_id = f"TC-{next_numeric_id(store.all('testCases', pid), 'id', 'TC')}"
+        doc = {
+            "id": case_id, "projectId": pid, "module": draft.get("module") or "",
+            "title": draft["title"], "type": draft["kind"], "priority": draft["priority"],
+            "precondition": draft["precondition"], "steps": draft["steps"],
+            "expected": draft["expected"], "assertions": draft["assertions"],
+            "verify": draft.get("verify", ""), "dbCheck": draft.get("dbCheck", ""),
+            "caseType": "api", "relatedApi": draft["relatedApi"],
+            "requirementId": body.requirementId, "designMethod": draft["designMethod"],
+            "source": "契约生成", "owner": user.name, "status": "草稿",
+            "version": "v1", "updatedAt": now_label(),
+        }
+        store.put("testCases", case_id, doc)
+        created.append(doc)
+        existing.add(key)
+
+    # 自检执行（SPI api 插件）：逐项校验点写回 lastRun
+    runs: list[dict[str, Any]] = []
+    if body.run and created:
+        plugin = registry.get("api")
+        env = environments.get_env(pid)
+        with SessionLocal() as run_db:
+            def schema_lookup(path: str, method: str) -> dict[str, Any] | None:
+                row = run_db.scalar(select(TraceApi).where(
+                    TraceApi.project_id == pid, TraceApi.path == path,
+                    TraceApi.method == method.upper()))
+                return attach_db_field_limits((row.request_schema or None) if row else None, pid, run_db)
+
+            for case in created:
+                outcome = plugin.run(case, schema_lookup=schema_lookup, env=env)
+                case["lastRun"] = {
+                    "at": now_label(), "mode": "api", "verdict": outcome["verdict"],
+                    "detail": outcome.get("detail", ""), "http": (outcome.get("actual") or {}).get("http"),
+                    "assertions": outcome.get("assertionResults") or [],
+                    "execLog": outcome.get("execLog") or [],
+                    "traceId": outcome.get("traceId", ""),
+                    "elapsedMs": outcome.get("elapsedMs", 0),
+                    "request": outcome.get("request"),
+                    "response": outcome.get("response"),
+                    "dbResult": outcome.get("dbResult"),
+                    "review": outcome.get("review"),
+                }
+                store.put("testCases", case["id"], case)
+                runs.append({"caseId": case["id"], "title": case["title"],
+                             "verdict": outcome["verdict"], "detail": outcome.get("detail", ""),
+                             "assertions": outcome.get("assertionResults") or []})
+
+    # 自动评审门禁：强规则直接「通过」；自检失败或高风险进人工复查
+    from .. import case_gate
+    auto_approved = 0
+    for case in created:
+        verdict = case_gate.apply_gate(case)
+        case["gate"] = {"reasons": verdict["reasons"], "rules": verdict["passedRules"]}
+        run = next((r for r in runs if r["caseId"] == case["id"]), None)
+        if run and run["verdict"] != "通过":
+            case["status"] = "待评审"
+            case["reviewNote"] = f"自检未通过（{run['verdict']}），需人工复查"
+        if case["status"] == "通过":
+            auto_approved += 1
+        store.put("testCases", case["id"], case)
+
+    # C2：生成+自检后追加覆盖率趋势点
+    if runs:
+        try:
+            from .. import coverage_trend
+            coverage_trend.append_snapshot(pid, trigger="接口用例自检")
+        except Exception:  # noqa: BLE001
+            pass
+
+    from ..agent_registry import record_agent_run
+    record_agent_run(
+        agent_id="agent-automationscript",
+        skill_id="api-test-generation",
+        tool_ids=["pytest_gen"],
+        model_info={},
+        input_summary=f"API 用例生成 {body.apiId or body.module or ''}",
+        result_summary=f"生成 {len(created)} 条接口用例",
+        status="ok",
+        human_review_status="pending",
+    )
+
+    return ok({
+        "created": len(created),
+        "autoApproved": auto_approved,
+        "cases": [{"id": c["id"], "title": c["title"], "type": c["type"], "status": c["status"],
+                   "priority": c["priority"], "assertions": c["assertions"]} for c in created],
+        "runs": runs,
+        "message": f"生成 {len(created)} 条接口用例（草稿待评审）"
+                   + (f"，自检：通过 {sum(1 for r in runs if r['verdict'] == '通过')}/{len(runs)}" if runs else ""),
+    })
+
+
+@router.get("/api-defs/logs/tail")
+def api_platform_logs(lines: int = 80, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """平台侧后端日志 tail（接口执行报错时的排障附件；脱敏由写入侧保证）。"""
+    log_file = Path(__file__).resolve().parents[2] / "logs" / "backend.log"
+    if not log_file.exists():
+        return ok({"lines": [], "note": "暂无平台日志文件"})
+    content = log_file.read_text(encoding="utf-8", errors="ignore").splitlines()
+    return ok({"lines": content[-max(1, min(lines, 500)):], "file": log_file.name})
 
 
 def json_value(body: str, path: str) -> Any:
@@ -1136,13 +1793,21 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
                     select(TraceApi).where(
                         TraceApi.project_id == pid, TraceApi.path == path, TraceApi.method == method)
                 )
-                return (row.request_schema or None) if row else None
+                return attach_db_field_limits((row.request_schema or None) if row else None, pid, db)
             except Exception:  # noqa: BLE001 —— 契约缺失不应让整批执行失败
                 db.rollback()
                 return None
 
+        from ..executors import registry
         for index, case in enumerate(cases, start=1):
-            outcome = run_api_case(case, schema_lookup=schema_lookup, force=False, env=env)
+            plugin = registry.for_case(case)
+            if plugin and plugin.key != "api":
+                try:
+                    outcome = plugin.run(case, env=env)
+                except Exception as exc:  # noqa: BLE001
+                    outcome = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
+            else:
+                outcome = run_api_case(case, schema_lookup=schema_lookup, force=False, env=env)
             verdict = str(outcome.get("verdict", ""))
             if verdict in ("通过", "已执行"):
                 passed += 1
@@ -1159,6 +1824,7 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
             case["lastRun"] = {
                 "at": now_label(), "mode": "api", "verdict": verdict,
                 "detail": outcome.get("detail", ""), "http": http_status,
+                "review": outcome.get("review"),
             }
             store.put("testCases", case["id"], case)
             report(10 + int(89 * index / total), f"已执行 {index}/{total} · {case['id']} {verdict}")
@@ -1166,6 +1832,12 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
     elapsed = time.perf_counter() - started
     duration = f"{int(elapsed // 60)}m{int(elapsed % 60):02d}s" if elapsed >= 60 else f"{max(1, int(elapsed))}s"
     result_text = "成功" if failed == 0 else "失败"
+    # C2：套件执行后追加覆盖率趋势点（低于阈值时前端可看到告警）
+    try:
+        from .. import coverage_trend
+        coverage_trend.append_snapshot(pid, trigger=f"套件 {suite.get('name', suite_id)}")
+    except Exception:  # noqa: BLE001 —— 趋势记录失败不影响执行结果
+        pass
     # 失败聚类（纯规则，不调模型）：随报告落库，AI 归因（W4）只能在其上做解释
     clusters = failure_cluster.summarize(results)
     seq = len([r for r in store.all("reports", pid) if r.get("suiteId") == suite_id]) + 1
@@ -1266,6 +1938,22 @@ def analyze_report(
     return ok(result)
 
 
+# ---------------- 执行器插件（SPI） ----------------
+@router.get("/executors")
+def list_executors(_: str = Depends(project_scope)) -> dict[str, Any]:
+    """已注册的执行器插件清单（框架可插拔：api/webui/pytest，新增框架=新增插件文件）。"""
+    from ..executors import registry
+    plugins = registry.list_plugins()
+    return ok({
+        "items": plugins,
+        "stats": {
+            "total": len(plugins),
+            "available": sum(1 for p in plugins if p["available"]),
+        },
+        "note": "执行器采用插件 SPI：新框架（TestNG/BDD/Appium）注册插件即可接入，调用方无需改动",
+    })
+
+
 # ---------------- webui ----------------
 @router.get("/ui/pages")
 def list_ui_pages(pid: str = Depends(project_scope)) -> dict[str, Any]:
@@ -1305,9 +1993,16 @@ def list_ui_scripts(pid: str = Depends(project_scope)) -> dict[str, Any]:
 
 @router.post("/ui/scripts")
 def create_ui_script(body: ScriptCreate, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    # C3：平台产物安全扫描（AI 生成/自然语言生成的脚本落库前卡点）
+    from .. import artifact_scan
+    try:
+        scan = artifact_scan.assert_safe(body.name, body.content)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     script = {
         "id": uid("US"), "projectId": pid, "name": body.name, "framework": body.framework,
         "content": body.content, "updatedAt": now_label(), "status": "启用",
+        "scan": scan,
     }
     store.put("uiScripts", script["id"], script)
     return ok(script)
@@ -1315,7 +2010,12 @@ def create_ui_script(body: ScriptCreate, pid: str = Depends(project_editor_scope
 
 @router.put("/ui/scripts/{script_id}")
 def save_ui_script(script_id: str, body: ScriptUpdate, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    from .. import artifact_scan
     script = must_doc("uiScripts", script_id, pid)
+    try:
+        script["scan"] = artifact_scan.assert_safe(script.get("name", script_id), body.content)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     script["content"] = body.content
     script["updatedAt"] = now_label()
     store.put("uiScripts", script_id, script)
@@ -1602,6 +2302,57 @@ def ui_case_index(pid: str = Depends(project_scope)) -> dict[str, Any]:
         "writeFlows": sum(1 for x in items if x["writeFlow"]),
         "cases": items,
     })
+
+
+@router.post("/ui/nl-compile")
+def nl_compile(
+    body: dict[str, Any],
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """自然语言 → 关键字 IR → Playwright 脚本（B4）。
+
+    LLM 只做翻译（输出受白名单约束）；不可用或输出不合法时回退规则编译。
+    生成结果走既有编译/执行链路，不另起执行引擎。
+    """
+    from .. import nl_ir
+    from ..ui_step_compiler import to_playwright_script
+
+    title = str(body.get("title") or "自然语言用例")
+    steps = [str(s) for s in (body.get("steps") or [])]
+    result = nl_ir.compile_nl(title, steps)
+    env = environments.get_env(pid)
+    ir_case = {
+        "caseId": body.get("caseId") or "NL-DRAFT",
+        "caseTitle": title,
+        "module": body.get("module") or "",
+        "baseUrl": str(body.get("baseUrl") or env.base_url).rstrip("/"),
+        "steps": [
+            {"keyword": s["keyword"], "args": s["args"], "raw": s["raw"],
+             "confidence": s["confidence"], "note": s["note"],
+             "executable": s["keyword"] not in ("unknown", "design_check") and s["confidence"] in ("high", "medium")}
+            for s in result["irSteps"]
+        ],
+    }
+    try:
+        # to_playwright_script 只接受 StepIR 字段（executable 是派生属性，需剔除）
+        script_case = {**ir_case,
+                       "steps": [{k: v for k, v in s.items() if k != "executable"}
+                                 for s in ir_case["steps"]]}
+        script = to_playwright_script(script_case)
+    except Exception as exc:  # noqa: BLE001
+        script = f"# 脚本生成失败：{exc}"
+    from ..agent_registry import record_agent_run
+    record_agent_run(
+        agent_id="agent-automationscript",
+        skill_id="playwright-script-generation",
+        tool_ids=["playwright_gen"],
+        model_info={},
+        input_summary=f"自然语言生成脚本 {title}",
+        result_summary=f"生成 {len(result['irSteps'])} 步脚本",
+        status="ok",
+        human_review_status="pending",
+    )
+    return ok({**result, "irCase": ir_case, "script": script})
 
 
 # ---------------------------------------------------------------- 用例去重合并
@@ -2054,6 +2805,22 @@ def ui_run_one(body: UiRunOneRequest, pid: str = Depends(project_editor_scope)) 
         "at": now_label(), "mode": "ui", "verdict": verdict,
         "detail": f"UI 自动执行 {len(report['steps'])} 步 · 断言 {report['assertionsPassed']}/{report['assertions']}",
         "caseId": ir["caseId"],
+        # Web 执行证据持久化：逐步状态 / 断言 / 截图与视频（详情页无需重跑即可回看）
+        "pageObject": summary.get("pageObject", ""),
+        "finalUrl": report.get("finalUrl", ""),
+        "steps": [
+            {"index": st.get("index"), "raw": st.get("raw"), "keyword": st.get("keyword"),
+             "status": st.get("status"), "detail": st.get("detail", ""),
+             "screenshot": st.get("screenshot", "")}
+            for st in report["steps"]
+        ],
+        "uiAssertionCount": report["assertions"],
+        "assertionsPassed": report["assertionsPassed"],
+        "durationMs": report["durationMs"],
+        "screenshot": report.get("screenshot", ""),
+        "stepShots": media["steps"],
+        "videoUrl": media["videoUrl"],
+        "runId": run_id,
     }
     store.put("testCases", body.caseId, case)
 
@@ -2194,6 +2961,109 @@ def clear_recorder_steps(pid: str = Depends(project_editor_scope)) -> dict[str, 
     return ok([])
 
 
+# ---------------- 前端代码覆盖率（C4） ----------------
+class FeCoverageBody(BaseModel):
+    """采集前端覆盖率：routes 为空时取项目已登记页面里匹配该 baseUrl 的路由（最多 10 条）。"""
+
+    baseUrl: str = ""
+    routes: list[str] = []
+    waitMs: int = 2500
+
+
+@router.post("/webui/frontend-coverage")
+def start_frontend_coverage(
+    body: FeCoverageBody,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    """启动前端覆盖率采集（后台线程；Playwright sync API 需独立线程）。"""
+    from .. import frontend_coverage
+
+    base = (body.baseUrl or ui_page_objects.BASE_URL).rstrip("/")
+    routes = [r for r in body.routes if r.strip()][:10]
+    if not routes:
+        # 默认取页面实体里同端口的 3 个代表性路由
+        limit = 3
+        routes = [p["path"] for p in _pages_for_base(pid, base)][:limit]
+    if not routes:
+        raise HTTPException(400, "缺少路由：请填写页面路径（如 /cart）或确认已登记页面实体")
+    run_id = frontend_coverage.run_async(pid, base, routes, max(500, min(body.waitMs, 8000)))
+    return ok({"runId": run_id, "baseUrl": base, "routes": routes,
+               "message": f"已启动前端覆盖率采集（{len(routes)} 个路由），完成后在列表中查看"})
+
+
+def _pages_for_base(pid: str, base: str) -> list[dict[str, str]]:
+    """页面实体 → 路由：id 形如 page:{system}:{route}，system 含 admin 的归管理端。"""
+    from ..store import store as _store
+
+    out = []
+    for p in _store.all("trace_pages", pid):
+        parts = str(p.get("id", "")).split(":", 2)
+        if len(parts) < 3:
+            continue
+        system, route = parts[1], parts[2]
+        is_admin = "admin" in system.lower()
+        base_is_admin = "5173" in base
+        if is_admin == base_is_admin:
+            out.append({"system": system, "path": route})
+    return out
+
+
+@router.get("/webui/frontend-coverage/runs")
+def list_frontend_coverage(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import frontend_coverage
+    items = frontend_coverage.list_runs(pid)
+    return ok({"items": items, "runs": len(items)})
+
+
+# ---------------- 小程序测试（接入位 + 环境检测） ----------------
+@router.get("/mp/status")
+def mp_status(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """小程序测试环境：检测到的 mp 工程 + CLI 可用性 + 用例数（不伪造执行能力）。"""
+    import shutil
+
+    from .. import project_detect
+    from ..executors import registry
+
+    detection = project_detect.detect_project(pid)
+    mp_repos = [r for r in detection["byRepo"] if "mp" in r["platforms"]]
+    cli_env = __import__("os").environ.get("MINIPROGRAM_CLI", "")
+    cli_path = cli_env or shutil.which("miniprogram-ci") or ""
+    plugin = registry.get("mp")
+    cases = [c for c in store.all("testCases", pid)
+             if not c.get("archived") and c.get("caseType") == "mp"]
+    return ok({
+        "projects": mp_repos,
+        "cli": {"configured": bool(cli_path), "path": cli_path,
+                "hint": "需安装微信开发者工具（开启服务端口）并配置 MINIPROGRAM_CLI 与 appid"},
+        "executor": {"key": "mp", "available": bool(plugin and plugin.available())},
+        "cases": {"total": len(cases),
+                  "executed": sum(1 for c in cases if (c.get("lastRun") or {}).get("verdict"))},
+    })
+
+
+@router.post("/mp/run/{case_id}")
+def mp_run(case_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """小程序用例执行入口：环境未就绪时返回明确指引（不伪造执行结果）。"""
+    from ..executors import registry
+
+    case = must_doc("testCases", case_id, pid)
+    plugin = registry.get("mp")
+    if not plugin:
+        raise HTTPException(500, "小程序执行器未注册")
+    if not plugin.available():
+        return ok({
+            "verdict": "无法执行",
+            "detail": "小程序自动化环境未就绪：需微信开发者工具 CLI（MINIPROGRAM_CLI）与 appid",
+            "hint": [
+                "安装微信开发者工具并开启「安全设置 → 服务端口」",
+                "设置环境变量 MINIPROGRAM_CLI 指向 cli 可执行文件",
+                "在「仓库接入」登记小程序工程的 appid",
+            ],
+        })
+    outcome = plugin.run(case)
+    return ok(outcome)
+
+
 # ---------------- app automation ----------------
 @router.get("/app/devices")
 def list_devices(_: str = Depends(project_scope)) -> dict[str, Any]:
@@ -2249,6 +3119,22 @@ def run_app_flow(body: AppRunRequest, pid: str = Depends(project_editor_scope)) 
     }
     store.put("appRuns", run["id"], run)
     return ok(run)
+
+
+# ---------------- 平台产物安全扫描（C3） ----------------
+class ArtifactScanBody(BaseModel):
+    kind: str = "script"   # script / package / document
+    name: str = ""
+    content: str = ""
+
+
+@router.post("/security/scan-artifact")
+def scan_artifact(body: ArtifactScanBody, _: str = Depends(project_scope)) -> dict[str, Any]:
+    """扫描平台产物（AI 生成脚本、上传包内文本、文档）：高危阻断 / 中危警告。"""
+    from .. import artifact_scan
+    report = artifact_scan.scan_text(body.name or body.kind, body.content)
+    report["kind"] = body.kind
+    return ok(report)
 
 
 # ---------------- 任务重放注册（地基一 W1：服务端重试入口） ----------------

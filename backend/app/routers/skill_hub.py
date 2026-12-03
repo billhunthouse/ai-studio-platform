@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import external_market, linkage_ops, security_scanner
+from .. import external_market, linkage_ops, security_scanner, skillmd
 from ..auth import ROLE_ADMIN, ROLE_DEVELOPER, get_current_user, require_roles
 from ..models import User
 from ..response import ok
@@ -292,6 +292,36 @@ def import_external(external_id: str, user: User = Depends(require_roles(ROLE_AD
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return ok(result)
+
+
+@router.get("/{skill_id}/skill.md")
+def export_skill_md(skill_id: str, mode: str = "auto", _: User = Depends(get_current_user)) -> dict[str, Any]:
+    """把 Skill 转换为 Anthropic SKILL.md。mode=auto|local|ai（ai 不可用时自动回退 local）。"""
+    if mode not in ("auto", "local", "ai"):
+        raise HTTPException(400, "mode 必须是 auto/local/ai")
+    skill = _must(skill_id)
+    versions = _versions_of(skill_id)
+    current = next((v for v in versions if v.get("version") == skill.get("currentVersion")), None)
+    if current is None and versions:
+        current = versions[-1]
+    return ok(skillmd.build_skill_md(skill, current, force_mode=mode))
+
+
+@router.post("/{skill_id}/install")
+def install_skill_to_claude(skill_id: str, mode: str = "local", _: User = Depends(get_current_user)) -> dict[str, Any]:
+    """生成 SKILL.md 并安装到本机 ~/.claude/skills/<slug>/SKILL.md，供 Claude Code 直接加载。"""
+    if mode not in ("auto", "local", "ai"):
+        raise HTTPException(400, "mode 必须是 auto/local/ai")
+    skill = _must(skill_id)
+    versions = _versions_of(skill_id)
+    current = next((v for v in versions if v.get("version") == skill.get("currentVersion")), None)
+    if current is None and versions:
+        current = versions[-1]
+    doc = skillmd.build_skill_md(skill, current, force_mode=mode)
+    slug = doc["filename"][:-3] if doc["filename"].endswith(".md") else doc["filename"]
+    from .. import install_util
+    installed = install_util.install_skill(slug, doc["content"])
+    return ok({**installed, "filename": doc["filename"], "version": doc["version"]})
 
 
 @router.post("/{skill_id}/feedback")

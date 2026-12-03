@@ -98,9 +98,9 @@ export function TemplatesTab({ templates, envs, reload }: { templates: DataTempl
         fields: (draft.fields ?? []).map((f) => ({ name: f.name, type: f.type, value: f.value ?? "" })),
       }));
       setAiConflicts(draft.conflicts ?? []);
-      toast("AI 草稿已填入表单，请核对后保存");
+      toast("草稿已填入表单，请核对后保存");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "AI 草稿生成失败");
+      toast(err instanceof Error ? err.message : "草稿生成失败");
     }
   };
 
@@ -152,7 +152,7 @@ export function TemplatesTab({ templates, envs, reload }: { templates: DataTempl
       <Modal open={open} title={form.id ? `编辑模板 · ${form.name}` : "新建造数模板"} onClose={() => setOpen(false)}>
         <div className="space-y-3">
           <div className="rounded-lg border border-ink-100 p-2.5">
-            <div className="mb-2 text-[11px] font-medium text-ink-600">AI 生成草稿（先生成、再核对、后保存）</div>
+            <div className="mb-2 text-[11px] font-medium text-ink-600">生成草稿（先生成、再核对、后保存）</div>
             <div className="flex gap-2">
               <Input className="flex-1" value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)}
                 placeholder="例如：生成 20 个用户档案，姓名、手机号、邮箱属于同一个人" />

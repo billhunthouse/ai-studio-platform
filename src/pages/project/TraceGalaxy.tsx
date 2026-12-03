@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { codeviewsApi, reposApi } from "@/api";
 import type { CodeGraph, ModuleDeps, Repo } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -10,7 +11,8 @@ import { ModuleGraph } from "./codefiles/ModuleGraph";
 
 /** 星图与模块依赖（对照代码分析手册 3.6）。 */
 export function TraceGalaxy() {
-  const { toast } = useApp();
+  const { toast, projectId } = useApp();
+  const navigate = useNavigate();
   const { data: repos } = useAsync(() => reposApi.list(), [], [] as Repo[]);
   const readyRepos = repos.filter((r) => r.status === "已就绪");
   const [repoId, setRepoId] = useState("");
@@ -100,7 +102,16 @@ export function TraceGalaxy() {
         )}
 
         {!loading && repoId && !graph && !modules && (
-          <div className="py-6 text-center text-xs text-ink-400">先到「调用链」页扫描该仓库，再查看星图/模块依赖</div>
+          <div className="py-6 text-center text-xs text-ink-400">
+            先到
+            <button
+              onClick={() => navigate(`/project/${projectId}/trace/callgraph?repoId=${encodeURIComponent(repoId)}`)}
+              className="mx-1 font-medium text-brand-600 underline-offset-2 hover:underline"
+            >
+              调用链
+            </button>
+            页扫描该仓库，再查看星图/模块依赖
+          </div>
         )}
       </Card>
 

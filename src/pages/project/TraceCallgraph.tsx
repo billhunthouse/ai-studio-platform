@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { callgraphApi, reposApi, tasksApi } from "@/api";
 import type { ApiChainRow, CallgraphSummary, ChainNode, ChainResult, CoverageSummary, LinkageLink, Repo } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -8,6 +9,7 @@ import { CallgraphSymbol, DetailDrawer } from "@/components/business";
 import { CaseCompareCard } from "./callgraph/CaseCompareCard";
 import { RealCoverageCard } from "./callgraph/RealCoverageCard";
 import { CoverageCard } from "./callgraph/CoverageCard";
+import { layerOf, LAYER_LEGEND } from "./callgraph/layer";
 
 /** 静态调用图（地基四 P1）：接口 → 调用链 → 每步是否有测试（估算）。 */
 export function TraceCallgraph() {
@@ -21,6 +23,9 @@ export function TraceCallgraph() {
   const [repo, setRepo] = useState("");
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<(ChainResult & ApiChainRow) | null>(null);
+  // 从「热点 / 星图」页跳转携带 ?repoId=，定位到对应仓库
+  const [searchParams] = useSearchParams();
+  const targetRepoId = searchParams.get("repoId") ?? "";
   // 覆盖估算（按仓库）与符号详情抽屉
   const backendRepos = repos.filter((r) => r.status === "已就绪" && r.role !== "frontend");
   const [coverageRepoId, setCoverageRepoId] = useState("");
@@ -36,12 +41,22 @@ export function TraceCallgraph() {
     if (boundRepoPath && !repo) setRepo(boundRepoPath);
   }, [boundRepoPath]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 携带 ?repoId= 跳转时，优先定位到该仓库，保证「热点/星图 → 调用链」关联正确
+  useEffect(() => {
+    if (!targetRepoId) return;
+    const target = repos.find((r) => r.id === targetRepoId);
+    if (target?.path) setRepo(target.path);
+    if (target) setCoverageRepoId(target.id);
+  }, [targetRepoId, repos]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const scan = async () => {
     if (!repo.trim()) { toast("请填写 Java 仓库目录（绝对路径）"); return; }
     setBusy(true);
     setDockOpen(true);
     try {
-      const task = await callgraphApi.scan({ repo: repo.trim() });
+      // 若填写的路径对应某个已就绪仓库，带上 repoId 让后端精确关联
+      const matchRepo = repos.find((r) => r.path === repo.trim());
+      const task = await callgraphApi.scan({ repo: repo.trim(), repoId: matchRepo?.id });
       const final = await tasksApi.waitDone(task.id);
       if (final.status === "已完成") {
         toast(`调用图已生成：${final.result ?? ""}`);
@@ -216,27 +231,40 @@ export function TraceCallgraph() {
       >
         {detail && (
           <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5 rounded border border-ink-100 bg-ink-50/50 px-2 py-1.5 text-[10px] text-ink-500">
+              <span>分层图例：</span>
+              {LAYER_LEGEND.map((l) => (
+                <Tag key={l.role} t={l.label} c={l.tone} dot={false} />
+              ))}
+              <span className="ml-auto text-ink-400">按类名启发式标注</span>
+            </div>
             {detail.levels.map((level, index) => (
               <div key={index}>
-                <div className="mb-1 text-[11px] font-medium text-ink-500">第 {index} 层</div>
+                <div className="mb-1 text-[11px] font-medium text-ink-500">
+                  {index === 0 ? "入口层（Controller）" : `第 ${index} 层调用`}
+                </div>
                 <div className="space-y-1">
-                  {level.map((node: ChainNode) => (
-                    <button key={node.id}
-                      onClick={() => setSymbol({ open: true, methodId: node.id })}
-                      className="flex w-full items-center gap-2 rounded border border-ink-100 px-2 py-1.5 text-left text-xs hover:border-brand-300">
-                      <Tag t={node.covered ? "有测试" : "无测试"} c={node.covered ? "green" : "amber"} dot={false} />
-                      {node.runtimeOnly && <Tag t="运行时" c="blue" dot={false} />}
-                      <span className="font-mono text-ink-700">{node.id}</span>
-                      <span className="truncate text-[10px] text-ink-400" title={node.file}>
-                        {node.file}:{node.line}
-                      </span>
-                    </button>
-                  ))}
+                  {level.map((node: ChainNode) => {
+                    const ly = layerOf(node);
+                    return (
+                      <button key={node.id}
+                        onClick={() => setSymbol({ open: true, methodId: node.id })}
+                        className="flex w-full items-center gap-2 rounded border border-ink-100 px-2 py-1.5 text-left text-xs hover:border-brand-300">
+                        <Tag t={ly.label} c={ly.tone} dot={false} />
+                        <Tag t={node.covered ? "有测试" : "无测试"} c={node.covered ? "green" : "amber"} dot={false} />
+                        {node.runtimeOnly && <Tag t="运行时" c="blue" dot={false} />}
+                        <span className="font-mono text-ink-700">{node.name}</span>
+                        <span className="truncate font-mono text-[10px] text-ink-400" title={node.file}>
+                          {node.klass}.java:{node.line}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))}
             <div className="text-[10px] text-ink-400">
-              「有测试」为静态估算（src/test 中对方法名的引用）；真实行覆盖率需隔离执行环境，当前未启用。
+              「有测试」为静态估算（src/test 中对方法名的引用）；真实行覆盖率需隔离执行环境，当前未启用。分层标签按类名启发式推断，可能存在误判。
             </div>
           </div>
         )}

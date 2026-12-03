@@ -57,12 +57,21 @@ export function TraceCenter() {
     return m;
   }, [meta.items]);
 
-  // 需求字段列表：按需求编号索引各层关联情况
+  // 需求字段列表：按需求编号索引各层关联情况；仅主需求平铺，子需求折叠为计数
   const matrixMap = useMemo(() => {
     const m: Record<string, typeof matrix.rows[number]> = {};
     (matrix?.rows ?? []).forEach((r) => { m[r.id] = r; });
     return m;
   }, [matrix]);
+
+  const mainReqs = useMemo(() => (reqList ?? []).filter((r) => !r.parentId), [reqList]);
+  const subCount = useMemo(() => {
+    const c: Record<string, number> = {};
+    (reqList ?? []).forEach((r) => {
+      if (r.parentId) c[r.parentId] = (c[r.parentId] ?? 0) + 1;
+    });
+    return c;
+  }, [reqList]);
 
   useEffect(() => {
     if (!selectedReq && reqList?.length) setSelectedReq(reqList[0].id);
@@ -121,13 +130,18 @@ export function TraceCenter() {
             <Stat label="待复核 stale" value={overview?.staleRelationCount ?? "--"} />
           </div>
           <Card title="需求字段列表"
-            extra={<span className="text-[11px] text-ink-400">点击任意行进入需求详情</span>}>
+            extra={<span className="text-[11px] text-ink-400">仅主需求（功能点子需求在需求详情查看）· 点击任意行进入需求详情</span>}>
             <Table
               cols={["标题", "优先级", "状态", "负责人", "版本", "页面", "接口", "代码", "表"]}
-              rows={(reqList ?? []).map((r) => {
+              rows={(mainReqs ?? []).map((r) => {
                 const m = matrixMap[r.id];
                 return [
-                  r.title,
+                  <span className="inline-flex items-center gap-1.5">
+                    {r.title}
+                    {(subCount[r.id] ?? 0) > 0 && (
+                      <span className="rounded bg-ink-100 px-1.5 py-0.5 text-[10px] text-ink-500">{subCount[r.id]} 功能点</span>
+                    )}
+                  </span>,
                   <Tag t={r.priority} c={r.priority === "P0" ? "red" : r.priority === "P1" ? "amber" : "blue"} />,
                   r.status,
                   r.owner || "—",
@@ -136,7 +150,7 @@ export function TraceCenter() {
                 ];
               })}
               onRowClick={(i) => {
-                const r = reqList?.[i];
+                const r = mainReqs?.[i];
                 if (r) navigate(`/project/${projectId}/requirements/${r.id}`);
               }}
             />

@@ -149,10 +149,23 @@ export const webuiApi = {
     post<UiElement>("/ui/elements", input),
   removeElement: (id: string) => del<null>(`/ui/elements/${encodeURIComponent(id)}`),
   scripts: () => get<UiScript[]>("/ui/scripts"),
+  /** 自然语言 → IR → Playwright 脚本（LLM 不可用时后端自动回退规则编译） */
+  nlCompile: (input: { title: string; steps: string[]; module?: string; baseUrl?: string }) =>
+    post<{
+      engine: "llm" | "rules" | "none";
+      irSteps: Array<{ keyword: string; args: Record<string, unknown>; raw: string; confidence: string; note: string }>;
+      warnings: string[];
+      script: string;
+    }>("/ui/nl-compile", input),
   saveScript: (id: string, content: string) => put<UiScript>(`/ui/scripts/${encodeURIComponent(id)}`, { content }),
   createScript: (name: string, content: string, framework = "Playwright + POM") =>
     post<UiScript>("/ui/scripts", { name, content, framework }),
   runs: () => get<UiRunsPayload>("/ui/runs"),
+  /** 前端代码覆盖率：启动采集（后台线程） */
+  feCoverageStart: (input: { baseUrl?: string; routes?: string[]; waitMs?: number }) =>
+    post<{ runId: string; baseUrl: string; routes: string[]; message: string }>("/webui/frontend-coverage", input),
+  /** 前端覆盖率采集历史 */
+  feCoverageRuns: () => get<{ items: FeCoverageRun[]; runs: number }>("/webui/frontend-coverage/runs"),
   batchDetail: (id: string) => get<UiBatchDetail>(`/ui/batches/${encodeURIComponent(id)}`),
   mediaStats: () => get<UiMediaUsage>("/ui/media-stats"),
   execute: (scriptId: string, browser = "Chromium") => post<UiRun>("/ui/runs", { scriptId, browser }),
@@ -242,3 +255,19 @@ export const webuiApi = {
   addRecorderStep: (step: Omit<RecorderStep, "id">) => post<RecorderStep[]>("/ui/recorder", step),
   clearRecorder: () => del<RecorderStep[]>("/ui/recorder"),
 };
+
+
+/** 前端覆盖率采集记录 */
+export interface FeCoverageFile {
+  file: string; used: number; total: number; pct: number;
+}
+export interface FeCoveragePage {
+  route: string; url: string; error: string; pct: number; fileCount: number; files: FeCoverageFile[];
+}
+export interface FeCoverageRun {
+  id: string; at: string; baseUrl: string;
+  pages: FeCoveragePage[];
+  files: FeCoverageFile[];
+  summary: { pages: number; files: number; coveredFiles: number; avgPct: number };
+  error?: string;
+}

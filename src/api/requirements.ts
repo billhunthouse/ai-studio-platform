@@ -31,4 +31,40 @@ export const requirementsApi = {
     get<{ filename: string; text: string; parseStatus: string }>(
       `/requirements/${encodeURIComponent(requirementId)}/files/${encodeURIComponent(fileId)}/text`,
     ),
+  /** 需求挖掘器：预览（不落库） */
+  minePreview: () => post<MinePreview>("/requirements/mine/preview", {}),
+  /** 需求挖掘器：工程类型探测（backend/web/h5/mp/app 与可生成用例类型） */
+  mineDetect: () => get<{
+    platforms: string[]; caseTypes: string[];
+    byRepo: Array<{ repoId: string; name: string; role: string; system: string; path: string; platforms: string[] }>;
+  }>("/requirements/mine/detect"),
+  /** 需求挖掘器：落库（moduleKeys 空/缺省 = 全部模块；幂等；可同步生成用例） */
+  mineApply: (moduleKeys?: string[], opts?: { generateCases?: boolean; caseTypes?: string[]; limitPerType?: number }) =>
+    post<{
+      modulesCreated: number; modulesUpdated: number; featuresCreated: number;
+      relationsProposed: number; message: string;
+      caseGen?: { created: number; byType: Record<string, number>; skipped: number;
+                  platforms: string[]; requirements: number; error?: string };
+    }>("/requirements/mine/apply", {
+      moduleKeys: moduleKeys ?? null,
+      generateCases: opts?.generateCases ?? true,
+      caseTypes: opts?.caseTypes ?? null,
+      limitPerType: opts?.limitPerType ?? 50,
+    }),
 };
+
+/** 需求挖掘预览：系统 → 业务模块 → 功能点 */
+export interface MinePreview {
+  systems: Array<{
+    service: string;
+    modules: Array<{
+      key: string; title: string; service: string; apiCount: number;
+      exists: boolean; existingId: string;
+      features: Array<{
+        spine: string; title: string; role: string;
+        apis: Array<{ id: string; method: string; path: string; summary: string }>;
+      }>;
+    }>;
+  }>;
+  stats: { apis: number; modules: number; features: number; existingModules: number };
+}

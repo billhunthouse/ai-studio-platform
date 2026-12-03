@@ -23,7 +23,7 @@ STRATEGY_CN = {
 def _parse_prd(prd_doc: dict[str, Any] | None) -> dict[str, Any]:
     """把 PRD 文档拍平成生成用例所需的结构。"""
     if not prd_doc:
-        return {"rules": [], "neg": [], "apis": [], "ac": [], "features": [], "columns": []}
+        return {"rules": [], "neg": [], "apis": [], "ac": [], "features": [], "columns": [], "domain": ""}
     s = prd_doc.get("sections", {})
     return {
         "rules": [r.get("text", "") for r in s.get("businessRules", [])],

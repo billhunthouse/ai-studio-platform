@@ -506,9 +506,9 @@ def entity_detail_full(entity_type: str, entity_id: str,
                     TraceCodeArtifact.id.in_([r["id"] for r in down if r["type"] == "code_artifact"] or [""])),
             )).all()
         ]
-        extra["tables"] = [{"id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
+        extra["tables"] = [{"type": "table", "id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
                            for r in down if r["type"] == "table"]
-        extra["pages"] = [{"id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
+        extra["pages"] = [{"type": "page", "id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
                           for r in up if r["type"] == "page"]
         extra["implemented"] = bool(extra["implementations"])
 
@@ -534,24 +534,27 @@ def entity_detail_full(entity_type: str, entity_id: str,
                         "status": req.status, "owner": req.owner_name or "",
                         "description": (req.description or "")[:600],
                     })
-        extra["apis"] = [{"id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
+        extra["apis"] = [{"type": "api", "id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
                          for r in down if r["type"] == "api"]
-        extra["tables"] = [{"id": r["id"], "name": r["name"]}
+        extra["tables"] = [{"type": "table", "id": r["id"], "name": r["name"]}
                            for r in _walk(db, pid, etype, eid, 3, reverse=False) if r["type"] == "table"]
 
     elif etype == "code_artifact":
-        extra["apis"] = [{"id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
+        extra["apis"] = [{"type": "api", "id": r["id"], "name": r["name"], "subtitle": r["subtitle"]}
                          for r in up if r["type"] == "api"]
-        extra["tables"] = [{"id": r["id"], "name": r["name"]} for r in down if r["type"] == "table"]
+        extra["tables"] = [{"type": "table", "id": r["id"], "name": r["name"]} for r in down if r["type"] == "table"]
         extra["filePath"] = obj.file_path
         extra["entryPoint"] = obj.entry_point
 
     elif etype == "requirement":
-        extra["pages"] = [{"id": r["id"], "name": r["name"]} for r in down if r["type"] == "page"]
+        extra["pages"] = [{"type": "page", "id": r["id"], "name": r["name"]} for r in down if r["type"] == "page"]
         reach = _reachable_layers(_relation_graph(db, pid), eid, 4)
         extra["layerCounts"] = {k: len(v) for k, v in reach.items()}
 
-    return ok({"entity": base, "entityType": etype,
+    # 来源徽标：该实体所有关系的来源集合（仅代码 / 文档+代码 等）
+    from .. import doc_fusion
+    sources = doc_fusion.entity_sources(db, pid, etype, eid)
+    return ok({"entity": base, "entityType": etype, "sources": sources,
                "relations": {"upstream": up, "downstream": down}, "extra": extra})
 
 
@@ -788,6 +791,66 @@ def impact_backward(entity_type: str, entity_id: str, max_hops: int = 3,
                "upstreamRequirements": reqs, "allAffectedCount": len(result), "items": result})
 
 
+@router.get("/panorama")
+def panorama(requirement_id: str, pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    """全景追踪矩阵：需求 → 功能点/规则（PRD）→ 页面 → 接口（契约字段）→ 代码 → 表（字段）→ 用例。"""
+    from .. import panorama as pano
+    return ok(pano.build(db, pid, requirement_id))
+
+
+class OtelSpan(BaseModel):
+    """OTel 运行时 span（简化版接入位）：调用方服务 + 被调接口。"""
+    callerService: str
+    method: str = ""
+    path: str
+    count: int = 1
+
+
+class OtelSpansIn(BaseModel):
+    spans: list[OtelSpan]
+
+
+@router.post("/otel/spans")
+def otel_spans(body: OtelSpansIn, pid: str = Depends(project_editor_scope),
+               db: Session = Depends(get_db)):
+    """OTel 运行时链路接入位：span → 服务间 http_call 拓扑边（OTEL_RUNTIME，proposed 待确认）。
+
+    补静态分析的盲区（反射/动态代理/异步/MQ 产生的真实调用）。
+    被调接口按路径匹配 trace_apis；两端服务节点缺失时兜底补建。
+    """
+    from .. import topology as topo
+
+    accepted = created = skipped = 0
+    api_rows = db.scalars(select(TraceApi).where(TraceApi.project_id == pid)).all()
+    by_path: dict[str, list[TraceApi]] = {}
+    for a in api_rows:
+        from ..linkage import normalize_path
+        by_path.setdefault(normalize_path(a.path), []).append(a)
+
+    for span in body.spans:
+        targets = by_path.get(span.path.split("?")[0].rstrip("/")) or []
+        if not targets:
+            skipped += 1
+            continue
+        for api in targets:
+            accepted += 1
+            # 两端服务节点兜底
+            src = topo._upsert_node(db, pid, "microservice", span.callerService, "OTEL_RUNTIME",
+                                    description="由 OTel span 补建的调用方服务")
+            dst = topo._upsert_node(db, pid, "microservice", api.service or "unknown", "OTEL_RUNTIME",
+                                    description="由 OTel span 补建的被调方服务")
+            db.flush()
+            if topo._upsert_link(
+                    db, pid, src.id, dst.id, "http_call",
+                    f"{(span.method or '').upper()} {api.path}".strip(),
+                    f"OTel span（运行时观测 ×{span.count}）", "OTEL_RUNTIME", "proposed",
+                    note="运行时链路观测，静态扫描未覆盖的调用，待确认"):
+                created += 1
+    db.commit()
+    return ok({"accepted": accepted, "created": created, "skipped": skipped,
+               "message": f"接收 {len(body.spans)} 个 span，新建待确认拓扑边 {created} 条"})
+
+
 # ---------- 总览 / 矩阵 / 审计 ----------
 TRACE_LAYERS = ("page", "api", "code_artifact", "table")
 
@@ -857,6 +920,188 @@ def overview(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
         "layerCoverage": per_layer,
         "gaps": gaps,
         "pendingRelationCount": pending, "staleRelationCount": stale,
+    })
+
+
+@router.get("/graph")
+def graph_view(limit: int = 500, include_pending: bool = False,
+               pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    """图谱画布数据：全项目一张图（读时组装）。
+
+    两层合一：
+    - 实体层：confirmed 追溯关系（需求/页面/接口/代码/表）；
+    - 系统层：拓扑节点（微服务/前端应用/网关/系统）+ 拓扑边（http_call/rpc/mq 等）；
+    - 跨层归属边（BELONGS_TO，合成）：接口/代码 → 所属微服务，页面 → 所属前端应用。
+    limit 为节点上限（超出按度数截断，truncated=true 告知前端）。
+    """
+    rels = db.scalars(select(TraceRelation).where(
+        TraceRelation.project_id == pid, TraceRelation.status == "confirmed")).all()
+
+    degree: dict[tuple[str, str], int] = {}
+    sources: dict[tuple[str, str], set[str]] = {}
+    for r in rels:
+        for key in ((r.src_type, r.src_id), (r.dst_type, r.dst_id)):
+            degree[key] = degree.get(key, 0) + 1
+            sources.setdefault(key, set()).add(r.source)
+
+    # 系统拓扑层：节点全部纳入（数量小），边按 include_pending 控制
+    from ..trace_models import TraceSystem, TraceSystemLink
+    sys_nodes = db.scalars(select(TraceSystem).where(
+        TraceSystem.project_id == pid, TraceSystem.status == "active")).all()
+    link_q = select(TraceSystemLink).where(TraceSystemLink.project_id == pid)
+    if not include_pending:
+        link_q = link_q.where(TraceSystemLink.status == "confirmed")
+    else:
+        link_q = link_q.where(TraceSystemLink.status != "rejected")
+    sys_links = db.scalars(link_q).all()
+
+    # 度排序截断（实体层）
+    keys = sorted(degree, key=lambda k: -degree[k])[: max(1, limit)]
+    keep = set(keys)
+    truncated = len(degree) > len(keep)
+
+    # 覆盖率着色数据：按接口聚合关联用例的执行结果（relatedApi 双通道：relatedApi 字符串 + codeLinks 不适用）
+    from ..store import store as _store
+    cases = [c for c in _store.all("testCases", pid) if not c.get("archived")]
+    cov_by_api: dict[str, dict[str, int]] = {}
+    for c in cases:
+        related = str(c.get("relatedApi") or "").strip().upper()
+        if not related:
+            continue
+        last = (c.get("lastRun") or {}).get("verdict")
+        slot = cov_by_api.setdefault(related, {"cases": 0, "passed": 0, "executed": 0})
+        slot["cases"] += 1
+        if last:
+            slot["executed"] += 1
+            if last in ("通过", "已执行"):
+                slot["passed"] += 1
+
+    def api_coverage(obj: Any) -> dict[str, Any] | None:
+        if obj is None:
+            return None
+        key = f"{getattr(obj, 'method', '').upper()} {getattr(obj, 'path', '')}".strip().upper()
+        slot = cov_by_api.get(key)
+        if not slot:
+            return {"status": "uncovered", "cases": 0, "passed": 0}
+        if slot["passed"] > 0:
+            status = "covered"
+        elif slot["executed"] > 0:
+            status = "partial"
+        else:
+            status = "partial"  # 有用例但未执行，同样提示关注
+        return {"status": status, **slot}
+
+    nodes = []
+    for t, i in keys:
+        m, _ = ENTITY_MAP.get(t, (None, ""))
+        obj = db.get(m, i) if m else None
+        nodes.append({
+            "id": f"{t}:{i}", "type": t, "rawId": i,
+            "name": _entity_name(t, obj) if obj else i,
+            "subtitle": _entity_subtitle(t, obj),
+            "service": getattr(obj, "service", "") or "",
+            "sources": sorted(sources.get((t, i), set())),
+            "degree": degree[(t, i)],
+            "coverage": api_coverage(obj) if t == "api" else None,
+        })
+    # 系统层节点（id 即 sys:{kind}:{name}，天然唯一）
+    sys_id_set = set()
+    for s in sys_nodes:
+        sys_id_set.add(s.id)
+        nodes.append({
+            "id": s.id, "type": s.kind, "rawId": s.id,
+            "name": s.name, "subtitle": s.description or s.module,
+            "service": s.name, "sources": [s.source],
+            "degree": 0,
+        })
+    node_ids = {n["id"] for n in nodes}
+
+    edges = [
+        {"source": f"{r.src_type}:{r.src_id}", "target": f"{r.dst_type}:{r.dst_id}",
+         "relType": r.rel_type, "evidence": r.source, "status": "confirmed"}
+        for r in rels
+        if f"{r.src_type}:{r.src_id}" in node_ids and f"{r.dst_type}:{r.dst_id}" in node_ids
+    ]
+    for l in sys_links:
+        if l.src_id in node_ids and l.dst_id in node_ids:
+            edges.append({"source": l.src_id, "target": l.dst_id, "relType": l.link_type,
+                          "evidence": l.source, "status": l.status})
+
+    # 跨层归属边（合成）：接口/代码 → 所属微服务节点；页面 → 所属前端应用节点
+    for n in list(nodes):
+        if n["type"] in ("api", "code_artifact") and n["service"]:
+            dst = f"sys:microservice:{n['service']}"
+            if dst in node_ids:
+                edges.append({"source": n["id"], "target": dst, "relType": "BELONGS_TO",
+                              "evidence": "CODE_SCAN", "status": "confirmed"})
+        elif n["type"] == "page":
+            parts = n["rawId"].split(":")
+            if len(parts) >= 2:
+                dst = f"sys:frontend_app:{parts[1]}"
+                if dst in node_ids:
+                    edges.append({"source": n["id"], "target": dst, "relType": "BELONGS_TO",
+                                  "evidence": "CODE_SCAN", "status": "confirmed"})
+
+    return ok({"nodes": nodes, "edges": edges, "truncated": truncated,
+               "stats": {"nodes": len(nodes), "edges": len(edges),
+                         "systemNodes": len(sys_nodes), "systemLinks": len(sys_links)}})
+
+
+@router.get("/orphans")
+def orphans(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    """孤儿检测：执行过但没有关联任何需求的用例 + 无需求可达的代码资产。
+
+    - 孤儿用例：有 lastRun（跑过）却没有 requirementId / relatedRequirementIds；
+    - 孤儿代码：code_artifact 未被任何「有需求可达」的接口实现（孤立实现）；
+    - 孤儿接口：active 接口没有任何需求可达（未纳入任何需求的追溯链）。
+    """
+    from ..store import store as _store
+
+    cases = [c for c in _store.all("testCases", pid) if not c.get("archived")]
+    orphan_cases = [
+        {"caseId": c["id"], "title": c.get("title", ""), "verdict": (c.get("lastRun") or {}).get("verdict", ""),
+         "relatedApi": c.get("relatedApi", "")}
+        for c in cases
+        if (c.get("lastRun") or {}).get("verdict")
+        and not (c.get("requirementId") or (c.get("relatedRequirementIds") or []))
+    ]
+
+    # 需求可达集合：需求 → 多跳 BFS
+    reqs = db.scalars(select(Requirement).where(Requirement.project_id == pid)).all()
+    adj = _relation_graph(db, pid)
+    reachable_api: set[str] = set()
+    reachable_code: set[str] = set()
+    for r in reqs:
+        found = _reachable_layers(adj, r.id)
+        reachable_api |= found.get("api", set())
+        reachable_code |= found.get("code_artifact", set())
+
+    apis = db.scalars(select(TraceApi).where(
+        TraceApi.project_id == pid, TraceApi.status == "active")).all()
+    orphan_apis = [
+        {"apiId": a.id, "method": a.method, "path": a.path, "service": a.service}
+        for a in apis if a.id not in reachable_api
+    ]
+
+    artifacts = db.scalars(select(TraceCodeArtifact).where(
+        TraceCodeArtifact.project_id == pid, TraceCodeArtifact.status == "active")).all()
+    orphan_code = [
+        {"artifactId": a.id, "entryPoint": a.entry_point or "", "filePath": a.file_path,
+         "apiId": a.api_id or "", "service": a.service}
+        for a in artifacts
+        if a.id not in reachable_code and (a.api_id or "") not in reachable_api
+    ]
+
+    return ok({
+        "orphanCases": orphan_cases,
+        "orphanApis": orphan_apis,
+        "orphanCode": orphan_code,
+        "stats": {
+            "orphanCases": len(orphan_cases),
+            "orphanApis": len(orphan_apis),
+            "orphanCode": len(orphan_code),
+            "totalCases": len(cases), "totalApis": len(apis), "totalCode": len(artifacts),
+        },
     })
 
 

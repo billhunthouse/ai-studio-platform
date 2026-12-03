@@ -5,7 +5,8 @@ import type { UiScript } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Input, Modal, Tag } from "@/components/ui";
-import { MonacoEditor } from "@/components/business";
+import { NlScriptModal } from "./webui/NlScriptModal";
+import { MonacoEditor, StepShotsGallery } from "@/components/business";
 import { cx } from "@/lib/cx";
 
 type CompileDetail = {
@@ -62,6 +63,7 @@ export function UiScripts() {
   const [targetId, setTargetId] = useState("");
   const [allowWrite, setAllowWrite] = useState(false);
   const [onlyConfirmed, setOnlyConfirmed] = useState(false);
+  const [nlOpen, setNlOpen] = useState(false);
   const [one, setOne] = useState<UiRunOneResult | null>(null);
   const [oneRunning, setOneRunning] = useState(false);
   const [shotOpen, setShotOpen] = useState(false);
@@ -438,6 +440,7 @@ export function UiScripts() {
             {compiling ? "编译中…" : "编译功能测试用例"}
           </Btn>
           <Btn v="secondary" size="sm" onClick={() => void compile(true)} disabled={compiling}>重新编译全部</Btn>
+          <Btn v="secondary" size="sm" onClick={() => setNlOpen(true)}>自然语言生成脚本</Btn>
           <span className="mx-1 h-4 w-px bg-line" />
           <span className="text-[11px] text-ink-500">条数</span>
           <Input className="w-16" value={String(limit)} onChange={(e) => setLimit(Number(e.target.value) || 1)} />
@@ -661,11 +664,14 @@ export function UiScripts() {
         </Card>
       </div>
 
-      <Modal open={shotOpen} title={`执行截图 · ${one?.caseId ?? ""}`} width="max-w-5xl"
+      <Modal open={shotOpen} title={`执行截图 · ${one?.caseId ?? ""}（${one?.stepShots.length ?? 0} 张）`} width="max-w-5xl"
         onClose={() => setShotOpen(false)} footer={<Btn v="ghost" onClick={() => setShotOpen(false)}>关闭</Btn>}>
-        {one && one.stepShots.length > 0
-          ? <img src={one.stepShots[one.stepShots.length - 1].url} alt="执行截图" className="w-full rounded-lg border border-line" />
-          : <Empty text="本次执行没有截图" />}
+        <StepShotsGallery
+          shots={one?.stepShots ?? []}
+          steps={one?.steps}
+          videoUrl={one?.videoUrl}
+          emptyText="本次执行没有截图"
+        />
         {one?.screenshot && <div className="mt-2 break-all font-mono text-[10px] text-ink-400">{one.screenshot}</div>}
       </Modal>
 
@@ -685,6 +691,7 @@ export function UiScripts() {
           <div className="text-[11px] text-ink-500">自定义脚本可自由编辑；编译生成的脚本遵循关键字驱动规范，可保存后复用。</div>
         </div>
       </Modal>
+      <NlScriptModal open={nlOpen} onClose={() => setNlOpen(false)} onSaved={() => void reload()} />
     </div>
   );
 }

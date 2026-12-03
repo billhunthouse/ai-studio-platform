@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { apiTestApi } from "@/api";
+import { apiTestApi, testcasesApi } from "@/api";
+import type { ApiCaseGenResult } from "@/api/api-test";
 import type { ApiEndpoint, HttpMethod } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
-import { Btn, Card, Field, Input, Modal, Select, Table, Textarea, Toolbar } from "@/components/ui";
+import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
 import { cx } from "@/lib/cx";
 
 const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "DELETE", "PATCH"];
@@ -26,6 +27,9 @@ paths:
 
 export function ApiManage() {
   const { data, setData, loading } = useAsync(() => apiTestApi.definitions(), [], [] as ApiEndpoint[]);
+  const { data: caseList, reload: reloadCases } = useAsync(() => testcasesApi.list().catch(() => []), [], []);
+  const [genResult, setGenResult] = useState<ApiCaseGenResult | null>(null);
+  const [genBusy, setGenBusy] = useState("");
   const { projectId, toast } = useApp();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -39,6 +43,11 @@ export function ApiManage() {
 
   const modules = ["全部", ...Array.from(new Set(data.map((d) => d.module)))];
   const list = data.filter((d) => (module === "全部" || d.module === module) && (!query || d.path.includes(query) || d.summary.includes(query)));
+  // 每个接口的关联用例数（relatedApi = "METHOD path"）
+  const caseCount = new Map<string, number>();
+  for (const c of caseList) {
+    if (c.relatedApi) caseCount.set(c.relatedApi, (caseCount.get(c.relatedApi) ?? 0) + 1);
+  }
   const importedCount = data.filter((d) => d.source === "AI 导入" || d.source === "OpenAPI 导入").length;
 
   const create = async () => {
@@ -63,6 +72,37 @@ export function ApiManage() {
     }
   };
 
+  /** 契约驱动生成接口用例（草稿待评审）+ 自检执行 */
+  const genCases = async (d: ApiEndpoint) => {
+    setGenBusy(d.id);
+    try {
+      const r = await apiTestApi.generateCases({ apiId: d.traceId ?? "", method: d.method, path: d.path, run: true });
+      setGenResult(r);
+      reloadCases();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "生成失败");
+    } finally {
+      setGenBusy("");
+    }
+  };
+
+  const [syncing, setSyncing] = useState(false);
+  /** 把代码扫描的接口（trace_apis）同步进接口管理：幂等，按服务分组 */
+  const syncTrace = async () => {
+    setSyncing(true);
+    try {
+      const r = await apiTestApi.syncTrace();
+      setData(await apiTestApi.definitions());
+      toast(r.created > 0
+        ? `已同步 ${r.created} 个扫描接口（跳过已有 ${r.skipped} 个），按服务分组展示`
+        : `没有新增：${r.total} 个扫描接口均已在列表中`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "同步失败");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const remove = async (id: string) => {
     const target = data.find((x) => x.id === id);
     if (!confirmDelete(target?.path ?? id)) return;
@@ -84,15 +124,20 @@ export function ApiManage() {
         </Card>
         <Card className="col-span-3">
           <Toolbar placeholder="搜索路径/名称" onSearch={setQuery} filters={<span />}>
+            <Btn v="secondary" size="sm" loading={syncing} onClick={() => void syncTrace()}
+              title="把代码扫描出的接口加载进来（幂等，按服务分组，仅当前项目）">同步扫描接口</Btn>
             <Btn v="secondary" size="sm" onClick={() => setImportOpen(true)}>导入 OpenAPI</Btn>
             <Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>
           </Toolbar>
           <Table
-            cols={["方法", "路径", "名称", "状态", "创建人"]}
+            cols={["方法", "路径", "名称", "用例", "状态", "创建人"]}
             rows={list.map((d) => [
               d.method,
               <code key="p">{d.path}</code>,
               d.summary,
+              <span key="c" className="tabular-nums text-[11px] text-ink-500">
+                {caseCount.get(`${d.method} ${d.path}`) ?? 0} 条
+              </span>,
               d.status,
               d.creator,
             ])}
@@ -101,6 +146,9 @@ export function ApiManage() {
             emptyAction={<Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>}
             actions={(i) => (
               <>
+                <Btn v="secondary" size="sm" loading={genBusy === list[i].id}
+                  title="按接口契约生成校验点用例（草稿待评审）并立即自检执行"
+                  onClick={() => void genCases(list[i])}>生成用例</Btn>
                 <Btn v="secondary" size="sm" onClick={() => navigate(`/project/${projectId}/api/debug?path=${encodeURIComponent(list[i].path)}&method=${list[i].method}`)}>调试</Btn>
                 <Btn v="danger" size="sm" onClick={() => remove(list[i].id)}>删除</Btn>
               </>
@@ -124,6 +172,54 @@ export function ApiManage() {
         <Field label="OpenAPI 3.0 YAML" hint="仅解析 paths 下的接口定义，已存在的同方法同路径会跳过">
           <Textarea className="w-full h-72 font-mono text-[11px]" value={yaml} onChange={(e) => setYaml(e.target.value)} placeholder="粘贴 OpenAPI 3.0 文档…" spellCheck={false} />
         </Field>
+      </Modal>
+
+      {/* 用例生成 + 自检结果 */}
+      <Modal open={!!genResult} title="接口用例生成 · 自检结果" onClose={() => setGenResult(null)} width="max-w-3xl">
+        {genResult && (
+          <div className="space-y-3">
+            <div className="rounded-lg bg-ink-50 px-3 py-2 text-[12px] text-ink-700">{genResult.message}</div>
+            <div className="max-h-[55vh] space-y-2 overflow-auto">
+              {genResult.cases.map((c) => {
+                const run = genResult.runs.find((r) => r.caseId === c.id);
+                return (
+                  <div key={c.id} className="rounded-lg border border-line px-3 py-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[10px] text-ink-400">{c.id}</span>
+                      <span className="text-[12px] font-medium text-ink-800">{c.title}</span>
+                      <Tag t={c.type} dot={false} />
+                      <Tag t={c.priority} dot={false} />
+                      {run && <Tag t={run.verdict} dot={false} />}
+                    </div>
+                    {/* 校验点（生成即具体可见） */}
+                    <div className="mt-1.5 space-y-0.5 pl-1">
+                      {c.assertions.map((a, i) => {
+                        const r = run?.assertions?.[i];
+                        return (
+                          <div key={i} className="flex items-center gap-1.5 font-mono text-[10px] text-ink-600">
+                            {run && (
+                              <span className={r?.pass ? "text-emerald-600" : "text-rose-600"}>
+                                {r?.pass ? "✓" : "✗"}
+                              </span>
+                            )}
+                            <span className="text-ink-400">{a.type}</span>
+                            <span>{a.expression !== "-" ? a.expression : ""}</span>
+                            <span className="text-ink-500">期望 {a.expected}</span>
+                            {run && !r?.pass && <span className="text-rose-600">实际 {r?.actual}</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {run && run.verdict !== "通过" && run.detail && (
+                      <div className="mt-1.5 rounded bg-rose-50 px-2 py-1 text-[10px] text-rose-700">{run.detail}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="text-[10px] text-ink-400">用例状态为「草稿」，前往 测试用例 → 用例评审 通过后进入正式库</div>
+          </div>
+        )}
       </Modal>
     </div>
   );

@@ -50,9 +50,9 @@ export function ApiReports() {
     try {
       const analysis = await apiTestApi.aiAnalysis(reportId, refresh);
       setDetail((current) => (current && current.id === reportId ? { ...current, aiAnalysis: analysis } : current));
-      if (analysis.status === "unavailable") toast(`AI 归因暂不可用：${analysis.reason}`);
+      if (analysis.status === "unavailable") toast(`归因分析暂不可用：${analysis.reason}`);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "AI 归因失败");
+      toast(err instanceof Error ? err.message : "归因分析失败");
     } finally {
       setAnalyzing(false);
     }
@@ -128,10 +128,10 @@ export function ApiReports() {
             {detail.failures.length > 0 && (
               <div className="rounded-lg border border-ink-100 p-3">
                 <div className="flex items-center justify-between mb-2">
-                  <div className="text-xs font-medium">AI 归因分析（可选增强）</div>
+                  <div className="text-xs font-medium">归因分析（可选增强）</div>
                   {(!detail.aiAnalysis || detail.aiAnalysis.status !== "ok") && (
                     <Btn v="ghost" disabled={analyzing} onClick={() => void runAnalysis(detail.id)}>
-                      {analyzing ? "分析中…" : detail.aiAnalysis ? "重新生成" : "生成 AI 归因"}
+                      {analyzing ? "分析中…" : detail.aiAnalysis ? "重新生成" : "生成归因分析"}
                     </Btn>
                   )}
                   {detail.aiAnalysis?.status === "ok" && (

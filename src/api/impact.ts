@@ -17,5 +17,17 @@ export const impactApi = {
     headRef?: string;
     snapshotId?: string;
   }) => post<ImpactResult>("/trace/impact/analyze", input),
+  /** 分析 + 雷达报告（受影响功能点/变更分类/回归分层/通知清单） */
+  radar: (input: {
+    mode: "git" | "snapshot" | "function";
+    methodId?: string;
+    repo?: string;
+    repoId?: string;
+    baseRef?: string;
+    headRef?: string;
+    snapshotId?: string;
+  }) => post<ImpactResult>("/trace/impact/radar", input),
   runs: () => get<ImpactRun[]>("/trace/impact/runs"),
+  /** 单条记录全量回看（存量记录可能只有摘要，full=false） */
+  run: (id: string) => get<ImpactRun>(`/trace/impact/runs/${encodeURIComponent(id)}`),
 };

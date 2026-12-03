@@ -35,7 +35,7 @@ def prepare_database():
             "CREATE TYPE entity_type_enum AS ENUM ('requirement','page','api','code_artifact','table')",
             "CREATE TYPE relation_type_enum AS ENUM ('SPLITS_INTO','TRIGGERS','EXPOSED_BY',"
             "'READS_WRITES','CROSS_DB_READ','DERIVED_FROM')",
-            "CREATE TYPE relation_source_enum AS ENUM ('SPEC','CODE_SCAN','DOC_PARSE','HUMAN','AI_INFER')",
+            "CREATE TYPE relation_source_enum AS ENUM ('SPEC','CODE_SCAN','DOC_PARSE','HUMAN','AI_INFER','OTEL_RUNTIME')",
             "CREATE TYPE relation_status_enum AS ENUM ('proposed','confirmed','stale','rejected')",
         ):
             conn.execute(text(ddl))

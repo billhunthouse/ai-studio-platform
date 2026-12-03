@@ -88,9 +88,13 @@ class BrowserPool:
                 try:
                     self._browser = self._pw.chromium.launch(headless=self.headless)
                 except Exception:
-                    self._pw.stop()
-                    self._pw = None
-                    raise
+                    # Playwright 自带浏览器未安装时回退系统 Chrome（本地/CI 常见）
+                    try:
+                        self._browser = self._pw.chromium.launch(headless=self.headless, channel="chrome")
+                    except Exception:
+                        self._pw.stop()
+                        self._pw = None
+                        raise
             self._last_used = time.time()
             browser = self._browser
             opts: dict[str, Any] = {"viewport": {"width": 1440, "height": 900}}

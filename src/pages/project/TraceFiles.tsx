@@ -31,6 +31,9 @@ export function TraceFiles() {
 
   useEffect(() => {
     if (!repoId) { setTree(null); setDetail(null); return; }
+    // 切换仓库先清空旧文件，避免用上一个仓库的路径去请求
+    setPath("");
+    setDetail(null);
     setLoading(true);
     codeviewsApi.files(repoId)
       .then((doc) => {

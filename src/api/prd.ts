@@ -1,4 +1,4 @@
-import { get, post } from "./http";
+import { download, get, patch, post, put } from "./http";
 
 /** 产品文档 AGENT 还原出的 PRD（10 章节） */
 export interface PrdDoc {
@@ -243,7 +243,21 @@ export const prdApi = {
   get: (id: string) => get<PrdResponse>(`/prd/${encodeURIComponent(id)}`),
   status: () => get<PrdStatus>("/prd/status"),
   coverage: () => get<PrdCoverage>("/prd/coverage"),
+  coverageTrend: () => get<{
+    items: Array<{ at: string; trigger: string; requirementCoverage: number; verifiedCoverage: number; casePassRate: number; casesTotal: number }>;
+    threshold: number | null;
+    latest: { requirementCoverage: number; verifiedCoverage: number; casePassRate: number } | null;
+  }>("/prd/coverage/trend"),
+  coverageSnapshot: () => post<{ alert: { message: string } | null }>("/prd/coverage/snapshot", {}),
+  setCoverageThreshold: (coverageThreshold: number | null) =>
+    put<{ coverageThreshold: number | null }>("/prd/coverage/threshold", { coverageThreshold }),
   regenerate: () => post<{ message: string; output: string }>("/prd/regenerate", {}),
+  /** 按《需求文档规范》v2 模板导出 Markdown */
+  exportMd: (id: string) => download(`/prd/${encodeURIComponent(id)}/export.md`),
+  /** 验收标准勾选持久化：{AC-01: true}（未知 id 后端忽略） */
+  checkAcceptance: (id: string, checks: Record<string, boolean>) =>
+    patch<{ updated: number; checkedTotal: number; total: number }>(
+      `/prd/${encodeURIComponent(id)}/acceptance`, { checks }),
   regressionPlan: () => get<PrdRegressionPlan>("/prd/regression-plan"),
   planCases: (batchId: string, limit = 60) =>
     get<{ batch: PlanBatch; items: PlanCase[]; total: number; truncated: boolean }>(

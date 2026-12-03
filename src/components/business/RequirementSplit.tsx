@@ -22,7 +22,7 @@ export function RequirementSplit({ requirement, onUpdated }: { requirement: Requ
       const proposal = updated.splitProposal?.children ?? [];
       setChildren(proposal.map((child) => ({ ...child, points: child.points ?? [] })));
       setOpen(true);
-      toast(proposal.length ? `AI 提出 ${proposal.length} 个子需求，请确认` : "未返回子需求");
+      toast(proposal.length ? `已提出 ${proposal.length} 个子需求，请确认` : "未返回子需求");
     } catch (err) {
       toast(err instanceof Error ? err.message : "拆分失败");
     } finally {
@@ -56,11 +56,11 @@ export function RequirementSplit({ requirement, onUpdated }: { requirement: Requ
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
         <span className="text-ink-500">拆分状态</span>
         <Tag t={requirement.splitStatus || "未拆分"} c={requirement.splitStatus === "已拆分" ? "green" : requirement.splitStatus === "拆分失败" ? "red" : "amber"} />
-        {requirement.splitProposal && <Tag t={requirement.splitProposal.mode === "local" ? "本地结构拆分" : "AI 拆分"} c={requirement.splitProposal.mode === "local" ? "amber" : "blue"} />}
+        {requirement.splitProposal && <Tag t={requirement.splitProposal.mode === "local" ? "本地结构拆分" : "模型拆分"} c={requirement.splitProposal.mode === "local" ? "amber" : "blue"} />}
         {requirement.splitStatus === "待确认" && (requirement.splitProposal?.children?.length ?? 0) > 0 ? (
           <Btn v="secondary" size="sm" onClick={openProposal}>查看拆分草案</Btn>
         ) : (
-          <Btn v="secondary" size="sm" loading={busy} onClick={split}>{busy ? "拆分中…" : "AI 拆分主/子需求"}</Btn>
+          <Btn v="secondary" size="sm" loading={busy} onClick={split}>{busy ? "拆分中…" : "拆分主/子需求"}</Btn>
         )}
       </div>
 

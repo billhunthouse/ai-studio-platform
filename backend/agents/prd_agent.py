@@ -45,6 +45,7 @@ def collect_evidence(cur, req_id: str) -> dict[str, list[dict[str, Any]]]:
 
     关系方向：requirement-SPLITS_INTO->page-TRIGGERS->api
               api-EXPOSED_BY->code_artifact, api/code-READS_WRITES->table
+    子需求（功能点）额外继承父需求的页面层：页面是模块级资产，功能点不各自挂页面。
     """
     # 现场 BFS（正向邻接）：从需求出发多跳遍历，保证每条需求的 PRD 都基于最新关联
     cur.execute(
@@ -56,9 +57,20 @@ def collect_evidence(cur, req_id: str) -> dict[str, list[dict[str, Any]]]:
     for src_id, _src_type, dst_id, dst_type, rel in cur.fetchall():
         adj[src_id].append((dst_id, dst_type, rel))
 
+    # 子需求继承：父需求的页面关系并入起点集合（仅页面，不继承接口/代码——功能点有自己的接口）
+    cur.execute("SELECT parent_id FROM requirements WHERE id=%s", (req_id,))
+    row = cur.fetchone()
+    parents = [row[0]] if row and row[0] else []
+
     out = defaultdict(list)
     seen = {req_id}
     queue = [(req_id, 0)]
+    for parent in parents:
+        for dst_id, dst_type, rel in adj.get(parent, []):
+            if dst_type == "page" and dst_id not in seen:
+                seen.add(dst_id)
+                out["page"].append({"id": dst_id, "hop": 1, "rel_type": rel})
+                queue.append((dst_id, 1))  # 页面下游接口一并可达
     while queue:
         node, hop = queue.pop(0)
         if hop >= 5:

@@ -74,6 +74,17 @@ def analyze_report(report: dict[str, Any]) -> dict[str, Any]:
     }, ensure_ascii=False)
     raw = chat_json(SYSTEM_PROMPT, prompt)
     cleaned, conflicts = _sanitize(raw, clusters)
+    from .agent_registry import record_agent_run
+    record_agent_run(
+        agent_id="agent-executiondiagnosis",
+        skill_id="bug-root-cause-analysis",
+        tool_ids=["log_parse"],
+        model_info={},
+        input_summary=f"失败归因 {report.get('name', '')}",
+        result_summary=f"归因 {len(cleaned['categories'])} 类失败" + (f"，冲突 {len(conflicts)}" if conflicts else ""),
+        status="ok",
+        human_review_status="pending",
+    )
     return {
         "status": "ok",
         "generatedAt": now_label(),

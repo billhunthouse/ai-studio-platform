@@ -18,6 +18,117 @@ export interface TraceRelation {
   validToRelease?: string | null;
 }
 
+/** 系统拓扑（知识图谱第二层：系统/服务/前端应用间的拓扑） */
+export interface TopologyNode {
+  id: string;
+  kind: "system" | "microservice" | "frontend_app" | "gateway";
+  kindLabel: string;
+  name: string;
+  platform: string;
+  owner: string;
+  repo: string;
+  module: string;
+  description: string;
+  status: string;
+  source: string;
+  stats?: { apiCount: number; tableCount: number };
+}
+
+export interface TopologyLink {
+  id: string;
+  srcId: string;
+  dstId: string;
+  linkType: string;
+  linkLabel: string;
+  contract: string;
+  topic: string;
+  evidence: string;
+  source: string;
+  confidence: number;
+  status: string;
+  note: string;
+  srcName?: string;
+  dstName?: string;
+}
+
+export interface TopologyGraph {
+  nodes: TopologyNode[];
+  links: TopologyLink[];
+  stats: {
+    nodes: number; links: number;
+    byKind: Record<string, number>; byLinkType: Record<string, number>;
+    pendingLinks: number;
+  };
+}
+
+export interface TopologyNeighbors {
+  node: TopologyNode;
+  upstream: Array<{ link: TopologyLink; node: TopologyNode }>;
+  downstream: Array<{ link: TopologyLink; node: TopologyNode }>;
+}
+
+export interface DataLineageItem {
+  tableId: string;
+  table: string;
+  database: string;
+  services: Array<{ service: string; apiCount: number }>;
+  crossService: boolean;
+}
+
+/** 全景追踪矩阵：需求→功能点/规则→页面→接口（契约）→代码→表（字段）→用例 */
+export interface PanoramaCase {
+  id: string;
+  title: string;
+  priority: string;
+  status: string;
+  /** 关联通道：接口关联 / 代码关联 / 需求关联 */
+  via: string;
+}
+
+export interface PanoramaNode {
+  type: "requirement" | "page" | "api" | "code_artifact" | "table";
+  id: string;
+  relType: string;
+  name: string;
+  subtitle: string;
+  missing: boolean;
+  /** true = 图中已展开过的回边占位，不再展开 */
+  ref: boolean;
+  /** true = 子需求沿父级继承的页面（页面是模块级资产） */
+  inherited?: boolean;
+  children: PanoramaNode[];
+  /** api 节点：契约字段透传 */
+  contract?: {
+    auth: string; service: string;
+    params: Array<Record<string, unknown>>;
+    bodyFields: Array<Record<string, unknown>>;
+  };
+  /** api/需求节点：三通道聚合的用例 */
+  cases?: PanoramaCase[];
+  /** table 节点：字段透传 */
+  columns?: Array<{ name: string; type: string; nullable: boolean; primaryKey: boolean; comment: string }>;
+}
+
+export interface PanoramaFeature {
+  id: string;
+  name: string;
+  kind: string;
+  rules: string[];
+  relatedApis: string[];
+  matchedApiIds: string[];
+}
+
+export interface Panorama {
+  requirement: { id: string; title: string; priority: string; status: string; owner: string };
+  hasPrd: boolean;
+  features: PanoramaFeature[];
+  businessRules: Array<{ text: string; evidence: string }>;
+  tree: PanoramaNode;
+  stats: { pages: number; apis: number; codeArtifacts: number; tables: number; cases: number; uncoveredApis: number };
+  /** 页面缺口语义：""=有页面；infra=接口型模块（无页面属正常）；missing=真缺口 */
+  pageGap: string;
+}
+
 export interface TraceOverview {
   requirementTotal: number;
   coverageRate: number;
@@ -97,6 +208,8 @@ export interface ApiParam {
 /** 实体详情聚合接口（后端 /trace/detail） */
 export interface TraceDetail {
   entityType: string;
+  /** 实体关系来源集合（CODE_SCAN/DOC_PARSE/HUMAN/AI_INFER/SPEC），决定来源徽标 */
+  sources?: string[];
   entity: Record<string, unknown>;
   relations: { upstream: TraceLink[]; downstream: TraceLink[] };
   extra: {
@@ -134,6 +247,46 @@ export interface TraceDetail {
 export const traceApi = {
   overview: () => get<TraceOverview>("/trace/overview"),
   matrix: () => get<{ columns: string[]; rows: MatrixRow[] }>("/trace/matrix"),
+  /** 孤儿检测：执行过但无需求关联的用例 / 无需求可达的接口与代码 */
+  orphans: () => get<{
+    orphanCases: Array<{ caseId: string; title: string; verdict: string; relatedApi: string }>;
+    orphanApis: Array<{ apiId: string; method: string; path: string; service: string }>;
+    orphanCode: Array<{ artifactId: string; entryPoint: string; filePath: string; apiId: string; service: string }>;
+    stats: { orphanCases: number; orphanApis: number; orphanCode: number; totalCases: number; totalApis: number; totalCode: number };
+  }>("/trace/orphans"),
+  /** 图谱画布：全项目 confirmed 关系图（节点含类型/服务/来源，边含关系类型） */
+  graph: (limit = 500) => get<{
+    nodes: Array<{ id: string; type: string; rawId: string; name: string; subtitle: string;
+                   service: string; sources: string[]; degree: number }>;
+    edges: Array<{ source: string; target: string; relType: string; evidence: string; status?: string }>;
+    truncated: boolean; stats: { nodes: number; edges: number };
+  }>(`/trace/graph?limit=${limit}`),
+  panorama: (requirementId: string) =>
+    get<Panorama>(`/trace/panorama?requirement_id=${encodeURIComponent(requirementId)}`),
+  topology: (opts?: { includePending?: boolean; kind?: string; linkType?: string }) => {
+    const qs = new URLSearchParams();
+    if (opts?.includePending === false) qs.set("include_pending", "false");
+    if (opts?.kind) qs.set("kind", opts.kind);
+    if (opts?.linkType) qs.set("link_type", opts.linkType);
+    const s = qs.toString();
+    return get<TopologyGraph>(`/trace/topology${s ? `?${s}` : ""}`);
+  },
+  topologyNeighbors: (systemId: string) =>
+    get<TopologyNeighbors>(`/trace/topology/neighbors?system_id=${encodeURIComponent(systemId)}`),
+  topologySync: () =>
+    post<{ nodes: number; links: number; skipped: number }>("/trace/topology/sync", {}),
+  registerSystem: (body: { kind: string; name: string; platform?: string; owner?: string; repo?: string; module?: string; description?: string }) =>
+    post<TopologyNode>("/trace/topology/systems", body),
+  registerSystemLink: (body: { srcId: string; dstId: string; linkType: string; contract?: string; topic?: string; evidence?: string; note?: string }) =>
+    post<{ status: string; message: string }>("/trace/topology/links", body),
+  pendingSystemLinks: () =>
+    get<{ total: number; items: TopologyLink[] }>("/trace/topology/links/pending"),
+  confirmSystemLink: (id: string) => post<{ status: string }>(`/trace/topology/links/${encodeURIComponent(id)}/confirm`, {}),
+  rejectSystemLink: (id: string, reason = "") =>
+    post<{ status: string }>(`/trace/topology/links/${encodeURIComponent(id)}/reject`, { reason }),
+  dataLineage: () =>
+    get<{ items: DataLineageItem[]; stats: { tables: number; crossServiceTables: number } }>(
+      "/trace/topology/data-lineage"),
   pending: (status = "proposed") => get<{
     total: number; staleCount: number; items: TraceRelation[];
   }>(`/trace/relations/pending?status=${encodeURIComponent(status)}`),

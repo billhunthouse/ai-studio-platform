@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -281,6 +282,33 @@ def regression_plan_run_status(job_id: str, pid: str = Depends(project_scope)) -
     return ok(job)
 
 
+class ThresholdBody(BaseModel):
+    coverageThreshold: float | None = None
+
+
+@router.get("/coverage/trend")
+def coverage_trend(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """覆盖率趋势（每次执行后自动追加；cap 90 点）+ 当前阈值。"""
+    from .. import coverage_trend as trend
+    return ok(trend.list_trend(pid))
+
+
+@router.post("/coverage/snapshot")
+def coverage_snapshot(pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """手动采集一个覆盖率快照；低于阈值时返回 alert。"""
+    from .. import coverage_trend as trend
+    return ok(trend.append_snapshot(pid, trigger="manual"))
+
+
+@router.put("/coverage/threshold")
+def set_coverage_threshold(body: ThresholdBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """设置需求覆盖率阈值（百分比，null 清除告警）。"""
+    from .. import coverage_trend as trend
+    if body.coverageThreshold is not None and not (0 <= body.coverageThreshold <= 100):
+        raise HTTPException(400, "阈值需在 0~100 之间")
+    return ok(trend.set_threshold(pid, body.coverageThreshold))
+
+
 @router.get("/{requirement_id}")
 def get_prd(
     requirement_id: str,
@@ -308,19 +336,105 @@ def get_prd(
     })
 
 
+@router.get("/{requirement_id}/export.md")
+def export_prd_markdown(
+    requirement_id: str,
+    pid: str = Depends(project_scope),
+    db: Session = Depends(get_db),
+) -> Response:
+    """按《需求文档规范》v2 模板把 PRD 导出为 Markdown（供评审/归档）。"""
+    from sqlalchemy import text
+
+    from .. import prd_export
+
+    row = db.execute(
+        text(
+            "SELECT doc FROM requirement_prd "
+            "WHERE requirement_id = :rid AND project_id = :pid"
+        ),
+        {"rid": requirement_id, "pid": pid},
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "该需求尚未还原，请运行产品文档 AGENT")
+    md = prd_export.render_markdown(row[0], requirement_id)
+    return Response(
+        content=md.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{requirement_id}-prd.md"'},
+    )
+
+
+class AcceptanceCheckin(BaseModel):
+    """验收标准勾选：{AC-01: true, AC-02: false}。未知 id 忽略。"""
+
+    checks: dict[str, bool]
+
+
+@router.patch("/{requirement_id}/acceptance")
+def check_acceptance(
+    requirement_id: str,
+    body: AcceptanceCheckin,
+    pid: str = Depends(project_editor_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """验收标准勾选持久化：checked 写回 doc.sections.acceptance[]（评审勾选项可追溯）。"""
+    import json
+
+    from sqlalchemy import text
+
+    row = db.execute(
+        text("SELECT doc FROM requirement_prd WHERE requirement_id = :rid AND project_id = :pid"),
+        {"rid": requirement_id, "pid": pid},
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "该需求尚未还原，请运行产品文档 AGENT")
+    doc = row[0]
+    acceptance = (doc.get("sections") or {}).get("acceptance") or []
+    known = {a.get("id") for a in acceptance}
+    updated = 0
+    for item in acceptance:
+        ac_id = item.get("id")
+        if ac_id in body.checks and ac_id in known:
+            value = bool(body.checks[ac_id])
+            if bool(item.get("checked")) != value:
+                item["checked"] = value
+                updated += 1
+    if updated:
+        db.execute(
+            text(
+                "UPDATE requirement_prd SET doc = CAST(:doc AS jsonb), updated_at = now() "
+                "WHERE requirement_id = :rid AND project_id = :pid"
+            ),
+            {"doc": json.dumps(doc, ensure_ascii=False), "rid": requirement_id, "pid": pid},
+        )
+        db.commit()
+    return ok({
+        "updated": updated,
+        "checkedTotal": sum(1 for a in acceptance if a.get("checked")),
+        "total": len(acceptance),
+    })
+
+
 @router.post("/regenerate")
 def regenerate(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    """触发 AGENT 重新还原（供界面手动刷新）。"""
+    """触发 AGENT 重新还原（供界面手动刷新）。
+
+    串行跑两段：prd_agent（v1 事实还原）→ prd_rewrite（v2 规范化补齐
+    NFR/数据字典/质量门禁等章节）。只跑 v1 会把 v2 章节覆盖丢失。
+    """
     import subprocess
     import sys
     from pathlib import Path
 
     # prd.py 位于 backend/app/routers/，parents[2] 才是 backend 根目录
     backend_dir = Path(__file__).resolve().parents[2]
-    proc = subprocess.run(
-        [sys.executable, "-m", "agents.prd_agent"],
-        cwd=backend_dir, capture_output=True, text=True, timeout=120,
-    )
-    if proc.returncode != 0:
-        raise HTTPException(500, f"AGENT 运行失败：{proc.stderr[-500:]}")
-    return ok({"message": "PRD 已重新生成", "output": proc.stdout[-1000:]})
+    outputs: list[str] = []
+    for module, stage in (("agents.prd_agent", "事实还原"), ("agents.prd_rewrite", "规范化补齐")):
+        proc = subprocess.run(
+            [sys.executable, "-m", module],
+            cwd=backend_dir, capture_output=True, text=True, timeout=300,
+        )
+        if proc.returncode != 0:
+            raise HTTPException(500, f"{stage} AGENT 运行失败：{proc.stderr[-500:]}")
+        outputs.append(proc.stdout[-500:])
+    return ok({"message": "PRD 已重新生成（含规范化 v2 章节）", "output": "\n".join(outputs)})

@@ -159,3 +159,24 @@ mcp_invoke_log(id, service_id, capability, caller_type, caller_id,
 - 全局层新增「MCP 市场」（或并入技能市场二级 Tab）：服务卡片列表（健康状态 `Tag`、风险标签、评分）→ 详情（能力列表、SLA、健康曲线、扫描结论）→ 订阅绑定弹窗
 - 注册向导：接入信息 → 凭证 → 自检进度 → 扫描进度 → 上架结果
 - 管理端：网关流量观测面板（QPS/错误率/熔断事件）
+
+---
+
+## 六、外部市场接入与内置目录
+
+### 6.1 注册中心与内置资源
+- 默认注册中心 `mcpserverhub.com`（`https://mcpserverhub.com/api/servers`）；可新增自定义目录地址、启停、同步，同步失败自动回退平台离线精选目录并留同步日志
+- 默认内置 6 个最流行 MCP 服务（启动时幂等 seed，已扫描通过并上架）：`GitHub MCP`、`Sequential Thinking`、`Brave Search`、`Fetch`、`Postgres`、`Filesystem`
+- 内置资源由「平台内置」持有、`public` 可见，健康状态初始为 `unknown`（等待首次拨测），详情页可查看能力声明、SLA、拨测记录与扫描报告
+
+### 6.2 stdio 服务的扫描适配
+外部目录中大量官方实现为本地 stdio 服务（`npx://`、`uvx://`），不存在可探测的 HTTP 端点。扫描器对这类协议走**依赖供应链静态检查**：记录 info 级「跳过远程探测」，依赖未固定版本时输出 minor 级提示，不再误报「非法 HTTP 地址」中危项；HTTPS 服务仍执行原有的接口鉴权、敏感返回与 TLS 证书检查。
+
+### 6.3 一键导入链路
+外部目录项 → 按 `externalId` 判重 → 调用 Scanner Agent 做远程/供应链安全扫描 → 高危阻断 → 通过后写入 `mcpServices`、上架并绑定扫描报告资产；stdio 服务标记 `health=unknown`，跳过拨测，后续由健康巡检任务接管。
+导入产物与手工注册共用同一套自检、拨测、软/硬下架、网关代理与链路追溯能力。
+
+### 6.4 接口与前端
+- `GET /mcp/market/external/catalog?keyword=`、`POST /mcp/market/external/import/{externalId}`
+- 注册中心统一走 `/market/registries*`（与 Skill 市场共用一套注册中心与同步日志）
+- 前端：`McpMarket` 页「接入外部市场」→ 共享组件 `ExternalMarketPanel`；服务卡片以「平台内置」「外部导入」Tag 区分来源

@@ -17,6 +17,8 @@ const Dashboard = page(() => import("@/pages/global/Dashboard"), "Dashboard");
 const Skills = page(() => import("@/pages/global/Skills"), "Skills");
 const SkillMarket = page(() => import("@/pages/global/SkillMarket"), "SkillMarket");
 const McpMarket = page(() => import("@/pages/global/McpMarket"), "McpMarket");
+const Agents = page(() => import("@/pages/global/Agents"), "Agents");
+const BuiltinSkills = page(() => import("@/pages/global/BuiltinSkills"), "BuiltinSkills");
 const SecurityCenter = page(() => import("@/pages/global/SecurityCenter"), "SecurityCenter");
 const McpServers = page(() => import("@/pages/global/McpServers"), "McpServers");
 const TeamMembers = page(() => import("@/pages/global/TeamMembers"), "TeamMembers");
@@ -39,6 +41,9 @@ const TraceSecurity = page(() => import("@/pages/project/TraceSecurity"), "Trace
 const TraceFiles = page(() => import("@/pages/project/TraceFiles"), "TraceFiles");
 const TraceHotspots = page(() => import("@/pages/project/TraceHotspots"), "TraceHotspots");
 const TraceGalaxy = page(() => import("@/pages/project/TraceGalaxy"), "TraceGalaxy");
+const PanoramaPage = page(() => import("@/pages/project/trace/PanoramaPage"), "PanoramaPage");
+const TopologyPage = page(() => import("@/pages/project/trace/TopologyPage"), "TopologyPage");
+const GraphCanvasPage = page(() => import("@/pages/project/trace/GraphCanvasPage"), "GraphCanvasPage");
 const Repos = page(() => import("@/pages/project/Repos"), "Repos");
 const CaseList = page(() => import("@/pages/project/CaseList"), "CaseList");
 const CaseDetail = page(() => import("@/pages/project/CaseDetail"), "CaseDetail");
@@ -49,6 +54,11 @@ const ApiDebug = page(() => import("@/pages/project/ApiDebug"), "ApiDebug");
 const ApiSuites = page(() => import("@/pages/project/ApiSuites"), "ApiSuites");
 const ApiReports = page(() => import("@/pages/project/ApiReports"), "ApiReports");
 const ElementLibrary = page(() => import("@/pages/project/ElementLibrary"), "ElementLibrary");
+const ApiCases = page(() => import("@/pages/project/ApiCases"), "ApiCases");
+const UnitTests = page(() => import("@/pages/project/UnitTests"), "UnitTests");
+const MiniProgram = page(() => import("@/pages/project/MiniProgram"), "MiniProgram");
+const WebCases = page(() => import("@/pages/project/WebCases"), "WebCases");
+const UiCoverage = page(() => import("@/pages/project/UiCoverage"), "UiCoverage");
 const UiScripts = page(() => import("@/pages/project/UiScripts"), "UiScripts");
 const Recorder = page(() => import("@/pages/project/Recorder"), "Recorder");
 const UiRuns = page(() => import("@/pages/project/UiRuns"), "UiRuns");
@@ -101,6 +111,8 @@ export function AppRouter() {
           <Route path="skills/mcp" element={<Skills />} />
           <Route path="skills/market" element={<SkillMarket />} />
           <Route path="skills/mcp-market" element={<McpMarket />} />
+          <Route path="skills/agents" element={<Agents />} />
+          <Route path="skills/builtin" element={<BuiltinSkills />} />
           <Route path="security/scans" element={<SecurityCenter />} />
           <Route path="mcp" element={<Admin><McpServers /></Admin>} />
           <Route path="team/members" element={<Admin><TeamMembers /></Admin>} />
@@ -120,6 +132,9 @@ export function AppRouter() {
           <Route path="requirements-coverage" element={<RequirementCoverage />} />
           <Route path="requirements-regression" element={<RequirementRegressionPlan />} />
           <Route path="trace" element={<TraceCenter />} />
+          <Route path="trace/panorama" element={<PanoramaPage />} />
+          <Route path="trace/topology" element={<TopologyPage />} />
+          <Route path="trace/graph" element={<GraphCanvasPage />} />
           <Route path="trace/entity" element={<TraceEntity />} />
           <Route path="trace/impact" element={<TraceImpact />} />
           <Route path="trace/callgraph" element={<TraceCallgraph />} />
@@ -132,11 +147,16 @@ export function AppRouter() {
           <Route path="testcases/generate" element={<CaseGenerate />} />
           <Route path="testcases/review" element={<CaseReview />} />
           <Route path="api" element={<ApiManage />} />
+          <Route path="api/cases" element={<ApiCases />} />
           <Route path="api/debug" element={<ApiDebug />} />
           <Route path="api/suites" element={<ApiSuites />} />
           <Route path="api/reports" element={<ApiReports />} />
           <Route path="webui" element={<ElementLibrary />} />
+          <Route path="unit" element={<UnitTests />} />
+          <Route path="mp" element={<MiniProgram />} />
+          <Route path="webui/cases" element={<WebCases />} />
           <Route path="webui/scripts" element={<UiScripts />} />
+          <Route path="webui/coverage" element={<UiCoverage />} />
           <Route path="webui/recorder" element={<Recorder />} />
           <Route path="webui/runs" element={<UiRuns />} />
           <Route path="webui/runs/:runId" element={<UiRunBatch />} />

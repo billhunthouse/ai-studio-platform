@@ -12,8 +12,8 @@ from fastapi.responses import JSONResponse
 from .audit import audit_middleware
 from .config import settings
 from .response import ok
-from . import external_market, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, trace
+from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
+from .routers import admin, agent_eval, agent_tools, ai, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, pipeline as pipeline_router, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
 
 logger = logging.getLogger("ai-test-platform")
@@ -29,6 +29,12 @@ async def lifespan(_: FastAPI):
             logger.info("市场内置资源已初始化：新增 %d 个 Skill / MCP", added)
     except Exception as exc:  # noqa: BLE001
         logger.warning("市场内置资源初始化失败（不影响服务启动）：%s", exc)
+    try:
+        registry_added = agent_registry.ensure_builtin_registry()
+        if registry_added:
+            logger.info("Agent/Skill 注册表已初始化：新增 %d 个内置资源", registry_added)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Agent/Skill 注册表初始化失败（不影响服务启动）：%s", exc)
     interrupted = task_runner.mark_interrupted()
     if interrupted:
         logger.warning("服务重启，%d 个进行中任务已标记为中断", interrupted)
@@ -73,11 +79,15 @@ for router in (
     skills.router,
     tasks.router,
     trace.router,
+    topology.router,
     security_center.router,
     skill_hub.router,
     mcp_market.router,
     flow_specs.router,
     market_registry.router,
+    agent_registry.router,
+    orchestrator.router,
+    pipeline_router.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

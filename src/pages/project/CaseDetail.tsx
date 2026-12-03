@@ -1,16 +1,50 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { defectsApi, testcasesApi, webuiApi } from "@/api";
+import { apiTestApi, defectsApi, testcasesApi, webuiApi } from "@/api";
 import type { UiRunOneResult } from "@/api/webui";
-import type { CaseRunReport, Defect, TestCase } from "@/api/types";
+import type { CaseRunReport, Defect, RunReview, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Field, Icon, Input, Modal, Select, Tag, Textarea } from "@/components/ui";
+import { StepShotsGallery } from "@/components/business";
 
 const CASE_TYPE_CN = { api: "API 测试", functional: "功能测试" } as const;
-const caseTypeOf = (c: TestCase): "api" | "functional" => c.caseType ?? (c.relatedApi ? "api" : "functional");
+const caseTypeOf = (c: TestCase): "api" | "functional" => {
+  if (c.caseType === "api") return "api";
+  return "functional";
+};
+const CASE_KIND_LABEL: Record<string, string> = {
+  api: "API 测试", functional: "功能测试", unit: "单元测试", pytest: "单元测试", mp: "小程序", app: "App",
+};
 const verdictTone = (v?: string) =>
   v === "通过" ? "green" : v === "不符" || v === "失败" ? "red" : v === "跳过" || v === "阻塞" ? "amber" : "blue";
+
+/** 运行结论评审卡：分层展示协议层/落库校验结论，标出假通过风险 */
+function RunReviewCard({ review }: { review?: RunReview }) {
+  if (!review?.checkpoints?.length) return null;
+  return (
+    <div className="rounded-lg border border-line bg-ink-50/60 px-3 py-2">
+      <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-ink-500">
+        运行结论评审
+        <Tag t={review.verdict} c={verdictTone(review.verdict)} dot={false} />
+        {review.needsAttention && <span className="text-rose-600">检出校验缺口，原「通过」结论已修正</span>}
+        <span className="font-normal text-ink-400">{review.reviewer}</span>
+      </div>
+      <div className="space-y-0.5">
+        {review.checkpoints.map((cp, i) => (
+          <div key={i} className="flex items-center gap-2 text-[10px]">
+            <span className={cp.status === "通过" ? "text-emerald-600" : cp.status === "失败" || cp.status === "未执行" ? "text-rose-600" : "text-ink-400"}>
+              {cp.status === "通过" ? "✓" : cp.status === "失败" || cp.status === "未执行" ? "✗" : "·"}
+            </span>
+            <span className="w-16 shrink-0 text-ink-500">{cp.layer}</span>
+            <span className="font-medium text-ink-700">{cp.status}</span>
+            <span className="break-all text-ink-500">{cp.note}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 type FormState = {
   title: string; module: string; type: string; priority: string; status: string; version: string;
@@ -28,7 +62,7 @@ const toForm = (c: TestCase): FormState => ({
 export function CaseDetail() {
   const { pid = "ecommerce", caseId = "" } = useParams<{ pid: string; caseId: string }>();
   const navigate = useNavigate();
-  const { toast } = useApp();
+  const { toast, projectRole, isAdmin } = useApp();
   const { data: case_, setData } = useAsync<TestCase | null>(
     async () => (await testcasesApi.list()).find((c) => c.id === caseId) ?? null,
     [caseId], null);
@@ -39,6 +73,21 @@ export function CaseDetail() {
 
   // 运行状态（API / 人工）
   const [report, setReport] = useState<CaseRunReport | null>(null);
+  const [platformLogs, setPlatformLogs] = useState<string[]>([]);
+  const [logLoading, setLogLoading] = useState(false);
+
+  /** 失败时附加平台侧后台日志（排障附件） */
+  const loadPlatformLogs = async () => {
+    setLogLoading(true);
+    try {
+      const r = await apiTestApi.logTail(60);
+      setPlatformLogs(r.lines);
+    } catch {
+      setPlatformLogs(["（平台日志读取失败）"]);
+    } finally {
+      setLogLoading(false);
+    }
+  };
   const [running, setRunning] = useState(false);
   const [force, setForce] = useState(false);
   const [manualVerdict, setManualVerdict] = useState<"通过" | "失败" | "阻塞" | null>(null);
@@ -48,6 +97,8 @@ export function CaseDetail() {
   const [uiBusy, setUiBusy] = useState(false);
   const [uiForce, setUiForce] = useState(false);
   const [uiShotOpen, setUiShotOpen] = useState(false);
+  const [lastRunShotOpen, setLastRunShotOpen] = useState(false);
+  const [transiting, setTransiting] = useState(false);
 
   if (!case_) return <Card><div className="py-16 text-center text-xs text-ink-400">用例不存在或已删除</div></Card>;
   const c = case_;
@@ -74,6 +125,20 @@ export function CaseDetail() {
       toast("用例已保存");
     } catch (e) {
       toast(e instanceof Error ? e.message : "保存失败");
+    }
+  };
+
+  /** 状态直转：提交评审 / 通过 / 驳回 */
+  const transition = async (to: string) => {
+    setTransiting(true);
+    try {
+      const r = await testcasesApi.transition(c.id, to);
+      setData({ ...c, status: r.status });
+      toast(r.status === "待评审" ? "已提交评审" : r.status === "通过" ? "评审已通过" : "已驳回");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "操作失败");
+    } finally {
+      setTransiting(false);
     }
   };
 
@@ -145,7 +210,9 @@ export function CaseDetail() {
               <Field label="模块"><Input className="w-full" value={form.module} onChange={(e) => setForm({ ...form, module: e.target.value })} /></Field>
               <Field label="用例类型"><Select opts={["正向", "边界", "异常", "安全"]} className="w-full" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} /></Field>
               <Field label="优先级"><Select opts={["P0", "P1", "P2"]} className="w-full" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} /></Field>
-              <Field label="状态"><Select opts={["草稿", "待评审", "通过", "失败"]} className="w-full" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} /></Field>
+              <Field label="状态" hint="状态由外层评审操作流转，不在此编辑">
+                <div className="pt-1.5"><Tag t={c.status} dot={false} /></div>
+              </Field>
               <Field label="测试类型" hint="决定能否自动运行">
                 <Select opts={["API 测试", "功能测试"]} className="w-full"
                   value={CASE_TYPE_CN[form.caseType]}
@@ -163,7 +230,11 @@ export function CaseDetail() {
         ) : (
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-ink-100 pt-4">
             {info("优先级", <Tag t={c.priority} c={c.priority === "P0" ? "red" : "amber"} />)}
-            {info("状态", <Tag t={c.status} c={c.status === "通过" ? "green" : c.status === "失败" ? "red" : "amber"} />)}
+            {info("状态", <span className="inline-flex flex-wrap items-center gap-1.5">
+              <Tag t={c.status} c={c.status === "通过" ? "green" : c.status === "失败" ? "red" : "amber"} />
+              {c.autoReviewed && <Tag t="自动评审通过" c="green" dot={false} />}
+            </span>)}
+            {c.reviewNote && info("评审说明", <span className="text-[11px] leading-5 text-ink-500">{c.reviewNote}</span>)}
             {info("用例类型", c.type)}
             {info("版本", <span className="font-mono">{c.version}</span>)}
             {info("来源", c.source)}
@@ -171,6 +242,30 @@ export function CaseDetail() {
             {info("更新时间", <span className="font-mono text-[11px]">{c.updatedAt}</span>)}
             {c.designMethod && info("设计方法", c.designMethod)}
           </dl>
+        )}
+
+        {/* 状态直转（一键操作，不走编辑表单）：提交评审 / 通过 / 驳回 */}
+        {!editing && (
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-ink-100 pt-3">
+            {(c.status === "草稿" || c.status === "失败") && (
+              <Btn size="sm" className="flex-1" loading={transiting}
+                onClick={() => void transition("待评审")}>提交评审</Btn>
+            )}
+            {c.status === "待评审" && (isAdmin || projectRole === "评审者" || projectRole === "管理员") && (
+              <>
+                <Btn size="sm" className="flex-1" loading={transiting}
+                  onClick={() => void transition("通过")}>评审通过</Btn>
+                <Btn v="danger" size="sm" className="flex-1" loading={transiting}
+                  onClick={() => void transition("驳回")}>驳回</Btn>
+              </>
+            )}
+            {c.status === "待评审" && !(isAdmin || projectRole === "评审者" || projectRole === "管理员") && (
+              <span className="text-[10px] text-ink-400">等待评审者处理</span>
+            )}
+            {c.status === "通过" && (
+              <span className="text-[10px] text-emerald-600">评审已通过，用例生效</span>
+            )}
+          </div>
         )}
 
         {!editing && (
@@ -239,6 +334,134 @@ export function CaseDetail() {
                   </label>
                 )}
               </div>
+              {/* 最近一次执行（持久化在用例上的验证数据，无需重跑即可查看） */}
+              {!report && c.lastRun && (
+                <div className="space-y-2 rounded-lg border border-line px-3 py-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-semibold text-ink-500">最近一次执行</span>
+                    <Tag t={c.lastRun.verdict} c={verdictTone(c.lastRun.verdict)} dot={false} />
+                    <span className="text-[10px] text-ink-400">{c.lastRun.at}</span>
+                    {c.lastRun.traceId && <span className="font-mono text-[10px] text-ink-400">traceId {c.lastRun.traceId}</span>}
+                    {c.lastRun.elapsedMs ? <span className="text-[10px] text-ink-400">{c.lastRun.elapsedMs}ms</span> : null}
+                    {c.lastRun.http ? <span className="text-[10px] text-ink-400">HTTP {c.lastRun.http}</span> : null}
+                  </div>
+                  <RunReviewCard review={c.lastRun.review} />
+                  {(c.lastRun.assertions?.length ?? 0) > 0 && (
+                    <div className="space-y-0.5">
+                      <div className="text-[10px] font-medium text-ink-500">
+                        校验点（{c.lastRun.assertions!.filter((a) => a.pass).length}/{c.lastRun.assertions!.length} 通过）
+                      </div>
+                      {c.lastRun.assertions!.map((a, i) => (
+                        <div key={i} className="flex items-center gap-2 font-mono text-[10px]">
+                          <span className={a.pass ? "text-emerald-600" : "text-rose-600"}>{a.pass ? "✓" : "✗"}</span>
+                          <span className="w-20 shrink-0 text-ink-400">{a.type}</span>
+                          <span className="text-ink-600">{a.expression !== "-" ? `${a.expression} ` : ""}期望 {a.expected}</span>
+                          {!a.pass && <span className="text-rose-600">实际 {a.actual}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {/* 请求与返回（持久化快照，已脱敏） */}
+                  {(c.lastRun.request || c.lastRun.response) && (
+                    <div className="grid gap-2 md:grid-cols-2">
+                      {c.lastRun.request && (
+                        <div className="rounded-lg border border-line px-3 py-2">
+                          <div className="mb-1 text-[10px] font-semibold text-ink-500">请求</div>
+                          <code className="block break-all font-mono text-[11px] text-ink-800">
+                            {c.lastRun.request.method} {c.lastRun.request.path}
+                          </code>
+                          {c.lastRun.request.body != null && (
+                            <pre className="mt-1 max-h-28 overflow-auto rounded bg-ink-50 p-2 font-mono text-[10px] whitespace-pre-wrap">
+                              {JSON.stringify(c.lastRun.request.body, null, 2)}
+                            </pre>
+                          )}
+                          {c.lastRun.request.headers && Object.values(c.lastRun.request.headers).some(Boolean) && (
+                            <div className="mt-1 font-mono text-[10px] text-ink-400">
+                              {Object.entries(c.lastRun.request.headers).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ")}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {c.lastRun.response && (
+                        <div className="rounded-lg border border-line px-3 py-2">
+                          <div className="mb-1 text-[10px] font-semibold text-ink-500">返回结果</div>
+                          <div className="flex gap-3 font-mono text-[11px] text-ink-800">
+                            <span>HTTP {c.lastRun.response.http}</span>
+                            <span>code={c.lastRun.response.code ?? "—"}</span>
+                          </div>
+                          {c.lastRun.response.msg && <div className="text-[10px] text-ink-500">{c.lastRun.response.msg}</div>}
+                          {c.lastRun.response.body && (
+                            <pre className="mt-1 max-h-28 overflow-auto rounded bg-ink-50 p-2 font-mono text-[10px] whitespace-pre-wrap">
+                              {c.lastRun.response.body}
+                            </pre>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {/* DB 校验：SQL + 真实返回行列 */}
+                  {c.lastRun.dbResult && (
+                    <div className="rounded-lg border border-line px-3 py-2">
+                      <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold text-ink-500">
+                        DB 校验
+                        <Tag t={c.lastRun.dbResult.ok ? "查询成功" : "查询失败"} c={c.lastRun.dbResult.ok ? "green" : "red"} dot={false} />
+                        <span className="font-normal text-ink-400">{c.lastRun.dbResult.rowCount} 行</span>
+                      </div>
+                      <code className="block break-all rounded bg-ink-50 px-2 py-1 font-mono text-[10px] text-ink-700">
+                        {c.lastRun.dbResult.sql}
+                      </code>
+                      {c.lastRun.dbResult.error
+                        ? <div className="mt-1 text-[10px] text-rose-600">{c.lastRun.dbResult.error}</div>
+                        : c.lastRun.dbResult.rows.length > 0 && (
+                          <div className="mt-1 overflow-auto">
+                            <table className="w-full text-[10px]">
+                              <thead>
+                                <tr className="bg-ink-50 text-ink-500">
+                                  {c.lastRun.dbResult.columns.map((col) => <th key={col} className="px-2 py-1 text-left font-medium">{col}</th>)}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {c.lastRun.dbResult.rows.slice(0, 5).map((row, ri) => (
+                                  <tr key={ri} className="border-t border-ink-100">
+                                    {row.map((cell, ci) => <td key={ci} className="px-2 py-1 font-mono text-ink-700">{cell ?? "NULL"}</td>)}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      {c.lastRun.dbResult.lookup?.ok && (
+                        <div className="mt-1.5 border-t border-ink-100 pt-1.5">
+                          <div className="text-[10px] font-medium text-ink-500">按返回 id 回查（证明本次写入）</div>
+                          <code className="mt-0.5 block break-all font-mono text-[10px] text-ink-600">{c.lastRun.dbResult.lookup.sql}</code>
+                          {c.lastRun.dbResult.lookup.rows.length > 0 && (
+                            <table className="mt-1 w-full text-[10px]">
+                              <thead>
+                                <tr className="bg-ink-50 text-ink-500">
+                                  {c.lastRun.dbResult.lookup.columns.map((col) => <th key={col} className="px-2 py-1 text-left font-medium">{col}</th>)}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {c.lastRun.dbResult.lookup.rows.slice(0, 2).map((row, ri) => (
+                                  <tr key={ri} className="border-t border-ink-100">
+                                    {row.map((cell, ci) => <td key={ci} className="px-2 py-1 font-mono text-ink-700">{cell ?? "NULL"}</td>)}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {(c.lastRun.execLog?.length ?? 0) > 0 && (
+                    <pre className="max-h-24 overflow-auto whitespace-pre-wrap rounded bg-ink-50 p-2 font-mono text-[10px] leading-4 text-ink-600">
+                      {c.lastRun.execLog!.join("\n")}
+                    </pre>
+                  )}
+                  {c.lastRun.detail && <div className="text-[10px] text-rose-600">{c.lastRun.detail}</div>}
+                </div>
+              )}
               {report && (
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
@@ -246,6 +469,7 @@ export function CaseDetail() {
                     <Tag t={report.verdict ?? "—"} c={verdictTone(report.verdict)} dot={false} />
                     <span className="text-[11px] text-ink-500">{report.detail}</span>
                   </div>
+                  <RunReviewCard review={report.review} />
                   <div className="grid gap-2 md:grid-cols-2">
                     <div className="rounded-lg border border-line px-3 py-2">
                       <div className="mb-1 text-[10px] font-semibold text-ink-500">请求</div>
@@ -266,6 +490,79 @@ export function CaseDetail() {
                       )}
                     </div>
                   </div>
+                  {/* 校验点逐项（断言分层） */}
+                  {(report.assertionResults?.length ?? 0) > 0 && (
+                    <div className="rounded-lg border border-line px-3 py-2">
+                      <div className="mb-1.5 text-[10px] font-semibold text-ink-500">
+                        校验点（{report.assertionResults!.filter((a) => a.pass).length}/{report.assertionResults!.length} 通过）
+                        {report.traceId && <span className="ml-2 font-mono font-normal text-ink-400">traceId {report.traceId}</span>}
+                        {report.elapsedMs ? <span className="ml-2 font-normal text-ink-400">{report.elapsedMs}ms</span> : null}
+                      </div>
+                      <div className="space-y-0.5">
+                        {report.assertionResults!.map((a, i) => (
+                          <div key={i} className="flex items-center gap-2 font-mono text-[10px]">
+                            <span className={a.pass ? "text-emerald-600" : "text-rose-600"}>{a.pass ? "✓" : "✗"}</span>
+                            <span className="w-20 shrink-0 text-ink-400">{a.type}</span>
+                            <span className="text-ink-600">{a.expression !== "-" ? `${a.expression} ` : ""}期望 {a.expected}</span>
+                            {!a.pass && <span className="text-rose-600">实际 {a.actual}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {/* DB 校验（运行结果） */}
+                  {report.dbResult && (
+                    <div className="rounded-lg border border-line px-3 py-2">
+                      <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold text-ink-500">
+                        DB 校验
+                        <Tag t={report.dbResult.ok ? "查询成功" : "查询失败"} c={report.dbResult.ok ? "green" : "red"} dot={false} />
+                        <span className="font-normal text-ink-400">{report.dbResult.rowCount} 行</span>
+                      </div>
+                      <code className="block break-all rounded bg-ink-50 px-2 py-1 font-mono text-[10px] text-ink-700">{report.dbResult.sql}</code>
+                      {report.dbResult.error
+                        ? <div className="mt-1 text-[10px] text-rose-600">{report.dbResult.error}</div>
+                        : report.dbResult.rows.length > 0 && (
+                          <div className="mt-1 overflow-auto">
+                            <table className="w-full text-[10px]">
+                              <thead>
+                                <tr className="bg-ink-50 text-ink-500">
+                                  {report.dbResult.columns.map((col: string) => <th key={col} className="px-2 py-1 text-left font-medium">{col}</th>)}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {report.dbResult.rows.slice(0, 5).map((row: string[], ri: number) => (
+                                  <tr key={ri} className="border-t border-ink-100">
+                                    {row.map((cell: string | null, ci: number) => <td key={ci} className="px-2 py-1 font-mono text-ink-700">{cell ?? "NULL"}</td>)}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                    </div>
+                  )}
+                  {/* 执行日志（脱敏）+ 失败时平台日志 */}
+                  {(report.execLog?.length ?? 0) > 0 && (
+                    <div className="rounded-lg border border-line px-3 py-2">
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="text-[10px] font-semibold text-ink-500">执行日志（脱敏）</span>
+                        {report.verdict !== "通过" && (
+                          <button onClick={() => void loadPlatformLogs()}
+                            className="text-[10px] text-brand-600 hover:text-brand-700">
+                            {logLoading ? "加载中…" : "附加平台后台日志"}
+                          </button>
+                        )}
+                      </div>
+                      <pre className="max-h-24 overflow-auto whitespace-pre-wrap font-mono text-[10px] leading-4 text-ink-600">
+                        {report.execLog!.join("\n")}
+                      </pre>
+                      {platformLogs.length > 0 && (
+                        <pre className="mt-1.5 max-h-32 overflow-auto rounded bg-ink-900 p-2 font-mono text-[10px] leading-4 text-emerald-300">
+                          {platformLogs.join("\n")}
+                        </pre>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -333,6 +630,39 @@ export function CaseDetail() {
                   </div>
                 )}
               </div>
+              {/* 最近一次 Web 自动执行（持久化证据：步骤/断言/截图/视频，无需重跑） */}
+              {!uiReport && c.lastRun?.mode === "ui" && (
+                <div className="mt-2 space-y-2 rounded bg-white px-2 py-2">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="font-semibold text-ink-500">最近一次 Web 执行</span>
+                    <Tag t={c.lastRun.verdict} dot={false}
+                      c={c.lastRun.verdict === "通过" ? "green" : c.lastRun.verdict === "失败" ? "red" : "amber"} />
+                    <span className="text-ink-500">步骤 {(c.lastRun.steps ?? []).filter((x) => x.status === "passed").length}/{(c.lastRun.steps ?? []).length}</span>
+                    <span className="text-ink-500">断言 {c.lastRun.assertionsPassed ?? 0}/{c.lastRun.uiAssertionCount ?? 0}</span>
+                    {c.lastRun.durationMs ? <span className="text-ink-500">耗时 {(c.lastRun.durationMs / 1000).toFixed(1)}s</span> : null}
+                    <span className="text-[10px] text-ink-400">{c.lastRun.at}</span>
+                  </div>
+                  {c.lastRun.pageObject && <div className="font-mono text-[10px] text-ink-400">Page Object：{c.lastRun.pageObject}</div>}
+                  {c.lastRun.finalUrl && <div className="break-all font-mono text-[10px] text-ink-400">最终页面：{c.lastRun.finalUrl}</div>}
+                  <div className="max-h-40 space-y-0.5 overflow-auto">
+                    {(c.lastRun.steps ?? []).map((st, i) => (
+                      <div key={i} className="flex items-center gap-2 text-[11px]">
+                        <span className={st.status === "passed" ? "text-emerald-600" : st.status === "failed" ? "text-rose-600" : "text-amber-600"}>
+                          {st.status === "passed" ? "✓" : st.status === "failed" ? "✗" : "·"}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-ink-700" title={st.raw}>{st.raw}</span>
+                        {st.detail && <span className="shrink-0 text-[10px] text-ink-400">{st.detail}</span>}
+                      </div>
+                    ))}
+                  </div>
+                  {((c.lastRun.stepShots ?? []).length > 0 || c.lastRun.videoUrl) && (
+                    <button type="button" onClick={() => setLastRunShotOpen(true)}
+                      className="text-[10px] text-brand-600 underline decoration-dotted">
+                      查看执行截图与视频（{(c.lastRun.stepShots ?? []).length} 张{c.lastRun.videoUrl ? " + 视频" : ""}）
+                    </button>
+                  )}
+                </div>
+              )}
               <p className="text-[11px] leading-5 text-ink-500">功能测试用例：请按步骤在系统页面上人工操作，逐项确认后记录执行结论。</p>
               <ol className="space-y-1.5">
                 {c.steps.map((s, i) => (
@@ -392,16 +722,24 @@ export function CaseDetail() {
         </div>
       </div>
 
-      <Modal open={uiShotOpen} title={`执行截图 · ${c.id}`} width="max-w-5xl" onClose={() => setUiShotOpen(false)}
+      <Modal open={uiShotOpen} title={`执行截图 · ${c.id}（${uiReport?.stepShots.length ?? 0} 张）`} width="max-w-5xl" onClose={() => setUiShotOpen(false)}
         footer={<Btn v="ghost" onClick={() => setUiShotOpen(false)}>关闭</Btn>}>
-        {uiReport && uiReport.stepShots.length > 0
-          ? (
-            <div className="space-y-2">
-              <img src={uiReport.stepShots[uiReport.stepShots.length - 1].url} alt="UI 执行截图" className="w-full rounded-lg border border-line" />
-              {uiReport.videoUrl && <video src={uiReport.videoUrl} controls className="w-full rounded-lg border border-line bg-ink-950" />}
-            </div>
-          )
-          : <div className="py-10 text-center text-xs text-ink-400">本次执行没有截图</div>}
+        <StepShotsGallery
+          shots={uiReport?.stepShots ?? []}
+          steps={uiReport?.steps}
+          videoUrl={uiReport?.videoUrl}
+        />
+      </Modal>
+
+      {/* 持久化证据（无需重跑）：最近一次 UI 执行的截图 + 视频 */}
+      <Modal open={lastRunShotOpen} title={`执行截图与视频 · ${c.id}（${(c.lastRun?.stepShots ?? []).length} 张）`}
+        width="max-w-5xl" onClose={() => setLastRunShotOpen(false)}
+        footer={<Btn v="ghost" onClick={() => setLastRunShotOpen(false)}>关闭</Btn>}>
+        <StepShotsGallery
+          shots={c.lastRun?.stepShots ?? []}
+          steps={c.lastRun?.steps}
+          videoUrl={c.lastRun?.videoUrl}
+        />
       </Modal>
     </div>
   );

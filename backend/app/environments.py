@@ -24,13 +24,22 @@ def get_env(pid: str) -> Env:
         doc = docs[0] if docs else None
     if not doc:
         return DEMO_ENV
-    creds = decrypt_json(doc.get("credentials"))
+    credential_error = ""
+    try:
+        creds = decrypt_json(doc.get("credentials"))
+    except Exception as exc:  # noqa: BLE001 —— 旧密钥/损坏凭证不应阻断执行，回退默认身份
+        creds = {}
+        # 关键：凭证解密失败会让 dbUrl 丢失，DB 落库校验被静默跳过 -> 假通过。
+        # 显式暴露原因，供运行评审降级结论（不能判「通过」）。
+        credential_error = f"环境凭证解密失败（{type(exc).__name__}），请重新保存环境凭证以启用 DB 校验"
     return Env(
         base_url=str(doc.get("baseUrl") or DEMO_ENV.base_url).rstrip("/"),
         admin_user=str(creds.get("adminUser") or DEMO_ENV.admin_user),
         admin_pass=str(creds.get("adminPass") or DEMO_ENV.admin_pass),
         c_phone=str(creds.get("cPhone") or DEMO_ENV.c_phone),
         c_sms=str(creds.get("cSms") or DEMO_ENV.c_sms),
+        db_url=str(creds.get("dbUrl") or ""),
+        credential_error=credential_error,
     )
 
 
@@ -109,11 +118,18 @@ def get_env_by_id(pid: str, env_id: str) -> Env | None:
     doc = store.get(COLLECTION, env_id, pid)
     if not doc:
         return None
-    creds = decrypt_json(doc.get("credentials"))
+    credential_error = ""
+    try:
+        creds = decrypt_json(doc.get("credentials"))
+    except Exception as exc:  # noqa: BLE001 —— 旧密钥/损坏凭证不应阻断执行，回退默认身份
+        creds = {}
+        credential_error = f"环境凭证解密失败（{type(exc).__name__}），请重新保存环境凭证以启用 DB 校验"
     return Env(
         base_url=str(doc.get("baseUrl") or DEMO_ENV.base_url).rstrip("/"),
         admin_user=str(creds.get("adminUser") or DEMO_ENV.admin_user),
         admin_pass=str(creds.get("adminPass") or DEMO_ENV.admin_pass),
         c_phone=str(creds.get("cPhone") or DEMO_ENV.c_phone),
         c_sms=str(creds.get("cSms") or DEMO_ENV.c_sms),
+        db_url=str(creds.get("dbUrl") or ""),
+        credential_error=credential_error,
     )

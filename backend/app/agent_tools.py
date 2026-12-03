@@ -167,6 +167,26 @@ def _add_defect_comment(pid: str, operator: str, args: dict[str, Any]) -> dict[s
     return defect_service.add_comment(pid, defect_id, author=operator, text=text)
 
 
+# ---------------------------------------------------------------- 主控编排
+def _orchestrate_agents(pid: str, _operator: str, args: dict[str, Any]) -> dict[str, Any]:
+    """把任务交给主控 Agent 编排：按需加载并组合专业 Skill，返回编排计划。"""
+    task = _str(args, "task")
+    if not task:
+        raise HTTPException(400, "缺少 task")
+    from . import orchestrator
+
+    result = orchestrator.run_orchestration(task, _int(args, "maxSkills", 3, 1, 5))
+    # 只回传对模型作答有用的摘要，不塞入完整 SKILL.md（省 token）
+    return {
+        "routeWay": result["routeWay"],
+        "plan": [
+            {"skillId": p["skillId"], "skillName": p["skillName"], "agentId": p["agentId"]}
+            for p in result["plan"]
+        ],
+        "agentRunId": result["agentRunId"],
+    }
+
+
 # ---------------------------------------------------------------- 注册
 def _schema(properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": required or [], "additionalProperties": False}
@@ -219,6 +239,14 @@ register(Tool(
     "add_defect_comment", "给缺陷添加备注",
     _schema({"defectId": {"type": "string"}, "text": {"type": "string"}}, ["defectId", "text"]),
     _add_defect_comment, scope="write", tags=("缺陷",),
+))
+register(Tool(
+    "orchestrate_agents", "把测试任务交给主控 Agent 编排，按需加载并组合专业 Skill（返回编排计划：选中的 Skill 序列与对应专业 Agent）",
+    _schema({
+        "task": {"type": "string", "description": "要编排的测试任务描述"},
+        "maxSkills": {"type": "integer", "minimum": 1, "maximum": 5},
+    }, ["task"]),
+    _orchestrate_agents, tags=("编排",),
 ))
 
 

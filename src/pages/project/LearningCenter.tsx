@@ -256,7 +256,7 @@ export function LearningCenter() {
                 接口管理
               </Link>
               <Link className="block py-1 text-brand-600 hover:underline" to={`/project/${pid}/ai/chat`}>
-                问 AI 助手
+                问助手
               </Link>
             </div>
           </Card>

@@ -4,7 +4,7 @@ import type { ApiSuite } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { copyText } from "@/lib/copy";
-import { Btn, Card, Field, Input, Modal, Table, Toolbar } from "@/components/ui";
+import { Btn, Card, Field, Input, Modal, Table, Tag, Toolbar } from "@/components/ui";
 
 export function ApiSuites() {
   const { data, setData, reload } = useAsync(() => apiTestApi.suites(), [], [] as ApiSuite[]);
@@ -12,6 +12,7 @@ export function ApiSuites() {
   const [running, setRunning] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", cron: "0 2 * * *", count: "10" });
+  const { data: exec } = useAsync(() => apiTestApi.executors().catch(() => null), [], null);
 
   /** 真实执行（地基一 W2）：服务端后台任务驱动，等待终态后刷新套件结果 */
   const run = async (suite: ApiSuite) => {
@@ -73,6 +74,31 @@ export function ApiSuites() {
           </div>
         </div>
       </Modal>
+
+      {/* 执行器插件（SPI）：框架可插拔，展示已注册能力 */}
+      <Card title="执行器插件"
+        extra={<span className="text-[10px] text-ink-400">
+          {exec ? `${exec.stats.available}/${exec.stats.total} 可用 · ${exec.note}` : ""}
+        </span>}>
+        <div className="grid gap-2 md:grid-cols-3">
+          {(exec?.items ?? []).map((p) => (
+            <div key={p.key} className="rounded-lg border border-line px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className={`h-1.5 w-1.5 rounded-full ${p.available ? "bg-emerald-500" : "bg-ink-300"}`} />
+                <span className="text-[12px] font-medium text-ink-800">{p.label}</span>
+                <Tag t={p.framework} c="gray" dot={false} />
+              </div>
+              <div className="mt-1 text-[10px] leading-4 text-ink-500">{p.desc}</div>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {p.caseTypes.map((t) => (
+                  <span key={t} className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[9px] text-ink-600">{t}</span>
+                ))}
+                {!p.available && <span className="text-[9px] text-amber-600">依赖缺失，暂不可用</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
     </>
   );
 }

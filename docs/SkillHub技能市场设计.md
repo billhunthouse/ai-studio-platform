@@ -222,3 +222,37 @@ skill_invoke_log(id, skill_id, version, caller_type, caller_id,
                  flow_run_id, latency_ms, status, created_at)
 skill_feedback(id, skill_id, user_id, rating, comment, created_at)
 ```
+
+---
+
+## 八、外部市场接入与内置目录
+
+### 8.1 能力目标
+平台不闭门造车：可对接外部 Skill 目录（参考 skills.sh），检索、预览、一键导入到平台市场；同时默认内置 6 个最流行的 Skill，开箱即用。
+
+### 8.2 注册中心
+- 默认内置注册中心 `skills.sh`（`https://www.skills.sh/api/skills`），另有 `mcpserverhub.com` 服务于 MCP 市场
+- 支持自定义注册中心：名称、类型（skill/mcp）、目录数据地址（返回 JSON 数组）、启停、删除（内置不可删）
+- 同步（`POST /market/registries/{id}/sync`）：在线拉取并归一化字段；网络异常 / 非 JSON / 空数据 → **自动回退平台离线精选目录**，写 `marketSyncLogs` 留痕，不阻断导入
+- 同步结果写入 `marketCatalogCache`，目录检索接口按 id 合并覆盖内置精选，支持 `keyword` 过滤
+
+### 8.3 默认内置 6 个 Skill（启动时幂等 seed）
+| 名称 | 分类 | 来源 | 说明 |
+| --- | --- | --- | --- |
+| pentest-skills | 执行类 | skills.sh | 安全相关：渗透测试标准化流程（重点内置） |
+| code-review | 规范类 | skills.sh | 代码评审规则集（含 3 条 RuleDefinition） |
+| frontend-design | 工具类 | skills.sh | 前端设计生成 |
+| web-design-guidelines | 规范类 | skills.sh | Web 设计准则（含 2 条规则） |
+| prototype | 工具类 | skills.sh | 快速原型 |
+| find-skills | 工具类 | skills.sh | 技能检索 |
+
+内置资源统一由「平台内置」持有、`public` 可见、1.0.0 stable、已生成扫描报告并上架；详情页可查看版本、规则与报告。
+
+### 8.4 一键导入链路
+外部目录项 → 判重（按 `externalId`，避免同一 repo 下多个技能互相误判）→ 构建 SKILL.md 内容 → 调用统一 Scanner Agent 扫描 → 高危阻断（`scan_blocked`，落草稿）→ 通过则自动标记 `stable` 并上架，生成版本与扫描报告资产，`tags` 标注「外部导入」。
+导入产物与手工发布共用同一套生命周期、版本治理、下架降级与追溯链路。
+
+### 8.5 接口与前端
+- `GET /hub/skills/external/catalog?keyword=`、`POST /hub/skills/external/import/{externalId}`
+- `GET/POST /market/registries`、`PUT/DELETE /market/registries/{id}`、`POST .../{id}/sync`、`GET /market/registries/sync-logs`
+- 前端：`SkillMarket` 页「接入外部市场」→ 共享组件 `ExternalMarketPanel`（目录 / 注册中心双视图）；市场卡片以「平台内置」「外部导入」Tag 区分来源

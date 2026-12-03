@@ -175,6 +175,18 @@ async def verify_agent(
             },
             "trace": trace,
         })
+    from ..agent_registry import record_agent_run
+    passed_count = sum(1 for item in results if item["passed"])
+    record_agent_run(
+        agent_id="agent-aievaluation",
+        skill_id="agent-evaluation",
+        tool_ids=["model_call", "eval_engine"],
+        model_info={},
+        input_summary="Agent 评测探针验证",
+        result_summary=f"{passed_count}/{len(results)} 探针通过",
+        status="ok",
+        human_review_status="pending",
+    )
     return ok({
         "passed": health_ok and all(item["passed"] for item in results),
         "health": health,

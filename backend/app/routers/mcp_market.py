@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import external_market, linkage_ops, security_scanner
+from .. import external_market, linkage_ops, mcp_config, security_scanner
 from ..auth import ROLE_ADMIN, ROLE_DEVELOPER, get_current_user, require_roles
 from ..crypto import encrypt_json
 from ..models import User
@@ -166,6 +166,34 @@ def service_detail(service_id: str, _: User = Depends(get_current_user)) -> dict
     reports = security_scanner.reports_for(f"mcp_service:{service_id}")
     invokes = [i for i in reversed(store.all(INVOKE)) if i.get("serviceId") == service_id][:50]
     return ok({**_public(svc), "healthLogs": health_logs, "scanReports": reports, "recentInvokes": invokes})
+
+
+@router.get("/services/{service_id}/config")
+def service_config(service_id: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
+    """把 MCP 服务确定性转换为标准客户端 mcpServers 配置（凭证仅占位符，不泄露）。"""
+    svc = _must(service_id)
+    return ok(mcp_config.build_mcp_config(svc))
+
+
+@router.post("/services/{service_id}/install")
+def install_service_to_claude(service_id: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
+    """生成 MCP 配置：写 ~/.claude/mcp/<filename>，并合并 mcpServers 进 ~/.claude/settings.json。"""
+    svc = _must(service_id)
+    doc = mcp_config.build_mcp_config(svc)
+    servers = mcp_config.build_mcp_servers(svc)
+    server_key = next(iter(servers["mcpServers"]))
+    server_body = servers["mcpServers"][server_key]
+    from .. import install_util
+    notes = [
+        f"MCP 服务：{server_key}",
+        f"transport：{doc.get('transport', '')}",
+        "已合并进 ~/.claude/settings.json 的 mcpServers 字段，Claude Code 重启后即可识别；",
+        "如使用 Claude Desktop，也请同步把该段配置粘贴进 claude_desktop_config.json 的 mcpServers。",
+        "凭证以环境变量占位符呈现，请按服务文档填入真实值，勿泄露。",
+    ]
+    installed = install_util.install_mcp(doc["filename"], doc["content"], notes)
+    merged = install_util.merge_mcp_settings(server_key, server_body)
+    return ok({**installed, "settings": merged, "filename": doc["filename"], "serverKey": server_key})
 
 
 @router.post("/services/{service_id}/health-check")

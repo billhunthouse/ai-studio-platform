@@ -118,6 +118,13 @@ def compile_step(raw: str) -> StepIR:
             target = groups[-1] if groups else text
             return StepIR(keyword, {"target": target, "locator": _locator_for(target)}, text, confidence=confidence)
         if keyword == "fill":
+            # 句式补充：①在X输入框输入 Y  ②输入 X Y（字段 值）
+            m0 = re.match(r"在\s*(.+?)(?:输入框|框|栏)?\s*(?:输入|填写|录入|键入)\s*(.+)$", text) \
+                or re.match(r"(?:输入|填写|录入|键入)\s*([^\s，,]+)\s+([^\s].*)$", text)
+            if m0 and m0.group(1).strip() and m0.group(2).strip():
+                target, value = m0.group(1).strip(), m0.group(2).strip()
+                return StepIR("fill", {"target": target, "locator": _locator_for(target),
+                                       "value": value}, text, confidence="high")
             # "输入正确账号密码" 这类只有描述、无明确字段/值的，降级为需补全
             m2 = re.match(r"(输入|填写|录入|键入)\s*(.+?)\s*(?:到|在|为)\s*(.+)", text)
             if not m2:
@@ -275,8 +282,14 @@ def to_playwright_script(ir_case: dict) -> str:
         kw, a = ir.keyword, ir.args
         if kw == "nav":
             tgt = str(a.get("target", ""))
-            url = f'BASE + {tgt!r}' if tgt.startswith("/") else (tgt or "BASE")
-            lines.append(f"    page.goto({url}, wait_until='domcontentloaded', timeout=15000)")
+            if tgt.startswith("/"):
+                lines.append(f"    page.goto(BASE + {tgt!r}, wait_until='domcontentloaded', timeout=15000)")
+            elif tgt.startswith(("http://", "https://")):
+                lines.append(f"    page.goto({tgt!r}, wait_until='domcontentloaded', timeout=15000)")
+            else:
+                # 中文页面描述无法直接映射为路径：停留首页并提示补全（避免生成非法 Python）
+                lines.append(f"    # 导航目标「{tgt}」未解析为路径，停留在首页；请补充如 /login")
+                lines.append("    page.goto(BASE, wait_until='domcontentloaded', timeout=15000)")
         elif kw == "click":
             lines.append(f"    page.locator({a.get('locator', '')!r}).first.click(timeout=6000)")
         elif kw == "fill":

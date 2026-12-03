@@ -59,6 +59,14 @@ export interface Requirement {
   version: string;
   description: string;
   docName?: string;
+  /** 业务域（业务模块四级树第 1 层），缺失归入「未分组」 */
+  domain?: string;
+  /** 所属系统（业务模块四级树第 2 层），缺失归入「未分组」 */
+  system?: string;
+  /** 来源徽标（后端聚合）：仅文档 / 仅代码 / 文档+代码 / 未标注 */
+  sourceBadge?: string;
+  /** 实现状态（后端聚合，子需求级）：已实现 / 未实现 / 文档未覆盖 */
+  implState?: string;
   points: string[];
   createdAt: string;
   updatedAt: string;
@@ -109,6 +117,8 @@ export interface ApiEndpoint {
   source: string;
   module: string;
   creator: string;
+  /** 关联的扫描资产 id（trace_apis），同步扫描接口时写入 */
+  traceId?: string;
 }
 
 export interface CheckItem {
@@ -151,10 +161,64 @@ export interface TestCase {
   relatedApi?: string;
   testData?: string;
   dbCheck?: string;
+  /** 判定依据（规范：每条断言必须能指回来源） */
+  verify?: string;
   /** 测试类型：api=API 测试用例（可自动运行）；functional=功能测试用例（人工执行） */
-  caseType?: "api" | "functional";
+  caseType?: "api" | "functional" | "unit" | "pytest" | "mp" | "app";
+  /** 自动评审说明（门禁结论） */
+  reviewNote?: string;
+  autoReviewed?: boolean;
+  /** 单元用例关联的代码方法 */
+  methodId?: string;
   /** 最近一次运行/执行结果 */
-  lastRun?: { at: string; mode: string; verdict: string; detail?: string; http?: number; note?: string; executor?: string };
+  lastRun?: { at: string; mode: string; verdict: string; detail?: string; http?: number; note?: string; executor?: string;
+    /** 逐项校验点结果（断言分层） */
+    assertions?: AssertionResult[];
+    /** 执行过程日志（脱敏） */
+    execLog?: string[];
+    traceId?: string; elapsedMs?: number;
+    /** 请求快照（方法/路径/入参，已脱敏） */
+    request?: { method: string; path: string; query?: string; body?: unknown; headers?: Record<string, string> } | null;
+    /** 响应快照（HTTP/业务码/响应体，已脱敏） */
+    response?: { http: number; code?: number | null; msg?: string; body?: string } | null;
+    /** DB 校验：SQL 与实际返回行列 */
+    dbResult?: DbCheckResult | null;
+    /** 运行结论评审：协议层 + 落库校验综合结论（防假通过） */
+    review?: RunReview;
+    /** Web 执行证据（mode=ui） */
+    pageObject?: string; finalUrl?: string; durationMs?: number; screenshot?: string; videoUrl?: string; runId?: string;
+    assertionsPassed?: number;
+    uiAssertionCount?: number;
+    stepShots?: Array<{ index?: number; name: string; url: string }>;
+    steps?: Array<{ index?: number; raw: string; keyword?: string; status?: string; detail?: string; screenshot?: string }>;
+  };
+}
+
+/** 运行结论评审：综合协议断言与落库校验，杜绝「HTTP 200 但没查库」的假通过 */
+export interface RunReview {
+  verdict: string;
+  detail: string;
+  checkpoints: Array<{ layer: string; status: string; note: string }>;
+  needsAttention: boolean;
+  reviewer: string;
+}
+
+/** 落库校验结果（只读 SQL + 实际返回） */
+export interface DbCheckResult {
+  sql: string; ok: boolean; error?: string;
+  columns: string[]; rows: string[][]; rowCount: number;
+  assertion?: AssertionResult;
+  /** 按创建接口返回的 id 回查该行（证明本次写入落库） */
+  lookup?: { sql: string; ok: boolean; error?: string; columns: string[]; rows: string[][] } | null;
+}
+
+/** 逐项校验点结果（接口用例断言分层） */
+export interface AssertionResult {
+  type: string;
+  expression: string;
+  expected: string;
+  actual: string;
+  pass: boolean;
 }
 
 export interface CaseRunReport {
@@ -164,6 +228,16 @@ export interface CaseRunReport {
   request?: { method: string; path: string; body?: unknown };
   actual?: { http: number; code?: number; msg?: string; dataPreview?: string };
   expectation?: Record<string, unknown>;
+  /** 逐项校验点结果（断言分层） */
+  assertionResults?: AssertionResult[];
+  /** 执行过程日志（脱敏） */
+  execLog?: string[];
+  traceId?: string;
+  elapsedMs?: number;
+  response?: { http: number; code?: number | null; msg?: string; body?: string } | null;
+  dbResult?: DbCheckResult | null;
+  /** 运行结论评审 */
+  review?: RunReview;
   lastRun?: TestCase["lastRun"];
   message?: string;
   case?: TestCase;
@@ -344,6 +418,67 @@ export interface Skill {
   prompt?: string;
   source?: string;
   params: { name: string; type: string; required: boolean; desc: string }[];
+}
+
+export interface AgentRegistry {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  description: string;
+  responsibilities: string[];
+  skills: string[];
+  tools: string[];
+  version: string;
+  model_info?: { provider?: string; model?: string; temperature?: number };
+  status?: string;
+  source?: string;
+  skill_count?: number;
+  tool_count?: number;
+}
+
+export interface BuiltinSkill {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  skill_md?: string;
+  schema?: { input?: unknown; output?: unknown };
+  rules?: { ruleId?: string; name?: string; severity?: string; implementation?: { type?: string } }[];
+  examples?: { positive?: unknown[]; negative?: unknown[] };
+  tools?: string[];
+  quality_checks?: string[];
+  sample_tasks?: string[];
+  version?: string;
+  source?: string;
+}
+
+export interface AgentRun {
+  id: string;
+  agentId: string;
+  skillId?: string | null;
+  toolIds?: string[];
+  modelInfo?: Record<string, unknown>;
+  inputSummary?: string;
+  resultSummary?: string;
+  status?: string;
+  humanReviewStatus?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface OrchestratePlanItem {
+  skillId: string;
+  skillName: string;
+  agentId?: string | null;
+}
+
+export interface OrchestrateResult {
+  routeWay: string;
+  selectedSkills: string[];
+  plan: OrchestratePlanItem[];
+  executionBriefs: { id: string; name: string; category: string; skill_md?: string; rules?: unknown[] }[];
+  agentRunId: string;
 }
 
 export interface McpServer {
@@ -935,6 +1070,35 @@ export interface ImpactResult {
   /** 用例↔代码关联命中的平台用例 */
   codeLinkedCases?: { caseId: string; title: string; methodId: string; file: string }[];
   analyzedRepo?: { id: string; name: string; system: string; role: RepoRole } | null;
+  /** 系统拓扑联动：受影响服务的上下游系统（confirmed 拓扑边） */
+  topologyImpacts?: Array<{
+    systemId: string; name: string; kind: string; owner: string;
+    linkType: string; contract: string; direction: "upstream" | "downstream";
+  }>;
+  /** 雷达报告（POST /trace/impact/radar 或全量 run 回看时存在） */
+  radar?: RadarReport;
+}
+
+/** 变更影响雷达报告：受影响功能点 / 技术变更分类 / 回归分层建议 / 通知清单 */
+export interface RadarReport {
+  affectedFeatures: {
+    requirements: Array<{
+      id: string; title: string; owner: string; priority: string; status: string;
+      apiIds: string[]; features: Array<{ id: string; name: string }>;
+    }>;
+    pages: Array<{ id: string; name: string; owner: string; apiIds: string[] }>;
+  };
+  changeGroups: Array<{
+    kind: "apiContract" | "ddl" | "code" | "config" | "frontend" | "unmatched";
+    label: string;
+    files: Array<{ path: string; status: string; matched: boolean }>;
+  }>;
+  regression: {
+    tiers: Array<{ tier: string; cases: Array<{ caseId: string; title: string; priority: string; reason: string }> }>;
+    gaps: Array<{ apiId: string; api: string; summary: string; suggestion: string }>;
+    planHint: string;
+  };
+  notifications: Array<{ target: string; role: string; matter: string; reason: string }>;
 }
 
 /** 跨仓库联动的单条边（后端→后端 或 前端→后端） */
@@ -955,11 +1119,16 @@ export interface LinkageLink {
 export interface ImpactRun {
   id: string;
   mode: string;
+  /** analyze / radar */
+  kind?: string;
   repo: string;
   baseRef: string;
   snapshotId: string;
   generatedAt: string;
   actor: string;
+  /** GET /impact/runs/{id} 回看时携带：全量结果与「是否含全量」标记 */
+  result?: ImpactResult;
+  full?: boolean;
   summary: {
     changedTotal: number;
     affectedApis: number;
@@ -1314,6 +1483,7 @@ export interface HubSkill {
 
 export interface SkillVersion {
   id: string; skillId: string; version: string; tag: "beta" | "stable" | "archived";
+  content: string;
   rules: RuleDefinition[]; changelog: string;
   scanReportId: string; scanVerdict: ScanVerdict; publishedBy: string; publishedAt: string;
 }
@@ -1353,6 +1523,12 @@ export interface HubSkillDetail extends HubSkill {
   versions: SkillVersion[]; scanReports: ScanReport[]; feedback: Feedback[];
 }
 
+export interface SkillMdExport {
+  filename: string; content: string; version: string; generatedAt: string;
+  mode: "local" | "ai"; model?: string; originalPrompt?: string;
+  parsed?: { questions: number; steps: number; formulas: number; constraints: number; outputReqs: number };
+}
+
 export interface McpCapability { name: string; description: string; inputSchema: Record<string, unknown>; riskLevel: string }
 
 export interface McpService {
@@ -1373,6 +1549,11 @@ export interface McpInvokeLog { id: string; serviceId: string; capability: strin
 
 export interface McpServiceDetail extends McpService {
   healthLogs: McpHealthLog[]; scanReports: ScanReport[]; recentInvokes: McpInvokeLog[];
+}
+
+export interface McpConfigExport {
+  filename: string; content: string; serverKey: string; transport: string;
+  notes: string[]; generatedAt: string;
 }
 
 export interface SpecFlowNode {

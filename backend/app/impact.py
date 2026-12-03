@@ -340,9 +340,13 @@ def save_run(pid: str, payload: dict[str, Any], result: dict[str, Any], actor: s
     seq = len(store.all(RUNS, pid)) + 1
     doc = {
         "id": f"IMP-{seq}", "projectId": pid, "mode": payload.get("mode"),
+        "kind": payload.get("kind", "analyze"),
         "repo": payload.get("repo"), "baseRef": payload.get("baseRef", ""),
         "snapshotId": payload.get("snapshotId", ""), "generatedAt": now_label(),
         "actor": actor,
+        # 全量结果（含雷达报告的 radar 块）随 run 落库，支持历史回看；
+        # documents 集合为 JSONB，体积可控（变更清单已在 analyze 内限量）
+        "result": result,
         "summary": {
             "changedTotal": result["changedTotal"],
             "affectedApis": len(result["affectedApis"]) + len(result["uncoveredApis"]),

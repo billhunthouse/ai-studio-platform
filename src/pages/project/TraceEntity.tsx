@@ -12,14 +12,6 @@ const TYPE_LABEL: Record<string, string> = {
   code_artifact: "实现代码", table: "数据表",
 };
 
-const TYPE_HINT: Record<string, string> = {
-  requirement: "需求本身与其拆解出的功能页面",
-  page: "一个功能页面会调用哪些接口、最终落到哪些表",
-  api: "接口契约、实现代码与上下游实体",
-  code_artifact: "一个 Controller 入口方法，以及它所属的接口",
-  table: "表结构、字段定义，以及谁在读写它",
-};
-
 function authLabel(v: string) {
   if (v === "public") return "公开访问";
   if (v.startsWith("login:")) return `需登录（${v.slice(6)}）`;
@@ -36,10 +28,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function LinkList({ items, pid, empty }: { items: TraceLink[]; pid: string; empty: string }) {
-  if (!items.length) return <div className="px-1 py-4 text-[12px] text-ink-400">{empty}</div>;
+  // 防御：缺 type 的条目不可链接（历史数据/接口返回缺字段时不再产生 type=undefined 的错误页）
+  const valid = items.filter((x) => x.type && x.id);
+  if (!valid.length) return <div className="px-1 py-4 text-[12px] text-ink-400">{empty}</div>;
   return (
     <div className="divide-y divide-ink-100">
-      {items.map((x) => (
+      {valid.map((x) => (
         <Link key={`${x.type}-${x.id}`} to={traceHref(x.type, x.id, pid)}
           className="group flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
           <span className="w-16 shrink-0 text-[10px] text-ink-400">{TYPE_LABEL[x.type] ?? x.type}</span>
@@ -121,7 +115,6 @@ export function TraceEntity() {
               {String(e.status ?? "") === "active" && <Tag t="有效" c="green" />}
             </div>
             <p className="mt-1 font-mono text-[11px] text-ink-400">{id}</p>
-            <p className="mt-2 text-[12px] text-ink-500">{TYPE_HINT[type]}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             {type === "page" && extra.requirementDetail && (
@@ -294,7 +287,10 @@ export function TraceEntity() {
                     <Tag t={extra.requirementDetail.status} c="gray" />
                   </div>
                   <p className="mt-2 text-[12px] leading-6 text-ink-600">
-                    {extra.requirementDetail.description || "（暂无描述）"}
+                    {/* 挖掘需求的模板化描述只保留第一句事实 */}
+                    {(extra.requirementDetail.description?.startsWith("由需求挖掘器")
+                      ? extra.requirementDetail.description.split("。")[0] + "。"
+                      : extra.requirementDetail.description) || "（暂无描述）"}
                   </p>
                   <div className="mt-2 text-[11px] text-ink-400">负责人：{extra.requirementDetail.owner || "未指派"}</div>
                 </Card>
@@ -326,6 +322,17 @@ export function TraceEntity() {
               <Row label="最近提交">
                 <span className="font-mono text-[11px] text-ink-600">{String(e.commit_sha ?? "—")}</span>
               </Row>
+              {Boolean(e.dynamic_hint) && (
+                <Row label="静态断链">
+                  <div>
+                    <Tag t="静态断链" c="amber" dot={false} />
+                    <span className="ml-2 text-[11px] leading-5 text-amber-700">
+                      该文件含{String(e.dynamic_hint)}：这类调用静态解析拿不到，
+                      可通过「OTel 链路接入」（POST /trace/otel/spans）补全真实调用。
+                    </span>
+                  </div>
+                </Row>
+              )}
             </Card>
           )}
 

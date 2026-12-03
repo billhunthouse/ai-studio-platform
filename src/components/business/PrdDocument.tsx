@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { prdApi } from "@/api/prd";
 import type { PrdDoc } from "@/api/prd";
-import { Card, Icon, Tag, Table } from "@/components/ui";
+import { useApp } from "@/store/app";
+import { Card, Icon, Modal, Tag, Table } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { traceHref } from "@/lib/traceLinks";
 
@@ -41,15 +43,6 @@ function Evidence({ text }: { text: string }) {
   return <span className="ml-2 text-[10px] text-ink-400" title={text}>〔{text}〕</span>;
 }
 
-function KV({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-lg border border-line bg-ink-50/40 px-3 py-2">
-      <div className="text-[10px] font-medium text-ink-500">{label}</div>
-      <div className="mt-0.5 text-[12px] leading-5 text-ink-700">{children}</div>
-    </div>
-  );
-}
-
 const TYPE_CN: Record<string, { label: string; tone: "green" | "red" | "amber" | "blue" | "gray" }> = {
   positive: { label: "正向", tone: "green" },
   negative: { label: "负向", tone: "red" },
@@ -57,17 +50,54 @@ const TYPE_CN: Record<string, { label: string; tone: "green" | "red" | "amber" |
   checklist: { label: "清单", tone: "blue" },
 };
 
-export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
+export function PrdDocument({ doc, domain, coverage, generatedAt, projectId, requirementId }: {
   doc: PrdDoc; domain: string; coverage: number; generatedAt: string; projectId?: string;
+  /** 传入后验收标准勾选会持久化到后端（不传则仅本地勾选，刷新丢失） */
+  requirementId?: string;
 }) {
   const s = doc.sections;
   const navigate = useNavigate();
+  const { toast } = useApp();
   const [expandedTable, setExpandedTable] = useState<string | null>(null);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  /** 覆盖与缺口：多实体层的实体选择器（点击卡片弹出，逐个跳转） */
+  const [layerPicker, setLayerPicker] = useState<{
+    layer: string; entities: Array<{ id: string; name: string }>;
+  } | null>(null);
 
   const goEntity = (type: string, id: string) => {
     if (!projectId) return;
     navigate(traceHref(type, id, projectId));
+  };
+
+  /** 验收标准点击跳转：用例列表按本需求过滤，只展示关联用例 */
+  const caseLinkable = !!projectId && !!requirementId;
+  const goCases = () => {
+    if (!caseLinkable) return;
+    navigate(`/project/${projectId}/testcases?requirement=${encodeURIComponent(requirementId!)}`);
+  };
+
+  /** 追溯矩阵：按层跳转到对应模块页面（需求/用例层带上本需求上下文） */
+  const traceRowHref = (layer: string): string | null => {
+    if (!projectId) return null;
+    const rid = encodeURIComponent(requirementId ?? "");
+    if (/用例|case/i.test(layer)) return `/project/${projectId}/testcases?requirement=${rid}`;
+    if (/需求|requirement/i.test(layer)) return `/project/${projectId}/trace/panorama?requirementId=${rid}`;
+    if (/页面|page/i.test(layer)) return `/project/${projectId}/webui`;
+    if (/接口|api/i.test(layer)) return `/project/${projectId}/api`;
+    if (/代码|code|artifact/i.test(layer)) return `/project/${projectId}/trace/files`;
+    if (/数据表|table|schema/i.test(layer)) return `/project/${projectId}/trace/topology`;
+    return null;
+  };
+
+  /** AC 勾选：本地乐观更新；有 requirementId 时持久化，失败回滚 */
+  const toggleAc = (acId: string, value: boolean) => {
+    setChecked((prev) => ({ ...prev, [acId]: value }));
+    if (!requirementId) return;
+    prdApi.checkAcceptance(requirementId, { [acId]: value }).catch((e: unknown) => {
+      setChecked((prev) => ({ ...prev, [acId]: !value }));
+      toast(e instanceof Error ? e.message : "勾选保存失败");
+    });
   };
 
   let seq = 0;
@@ -89,22 +119,12 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
             规范化 · {new Date(generatedAt).toLocaleString("zh-CN")}
           </span>
         </div>
-        <p className="mt-2 text-[11px] leading-5 text-ink-500">
-          按《需求文档规范》组织：范围、角色、术语、NFR、数据字典、异常七类、依赖假设与质量门禁齐备；
-          验收标准为 Given-When-Then 并标注四级断言锚点；接口/字段/代码入口均来自真实扫描，不臆造。
-        </p>
       </div>
 
       {/* 1 文档信息 */}
       {s.docInfo && (
         <Section no={no()} title="文档信息" subtitle={`${s.docInfo.docId} · ${s.docInfo.version}`}>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <KV label="版本 / 上一版">{s.docInfo.version} ← {s.docInfo.previousVersion || "—"}</KV>
-            <KV label="作者">{s.docInfo.author}</KV>
-            <KV label="评审人">{s.docInfo.reviewers.join("、") || "—"}</KV>
-            <KV label="状态">{s.docInfo.status}</KV>
-          </div>
-          <div className="mt-3">
+          <div>
             <div className="mb-1.5 text-[11px] font-semibold text-ink-700">变更记录</div>
             <Table
               cols={["版本", "日期", "作者", "变更摘要"]}
@@ -153,46 +173,83 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
               <p className="mt-1 text-[12px] leading-5 text-amber-900">{s.overview.consequence}</p>
             </div>
           )}
+          {/* 精简合并：术语表 / 用户故事 / 业务流程与状态机不再单独成章，紧凑并入概述 */}
+          {s.userStories.length > 0 && (
+            <div>
+              <div className="text-[11px] font-semibold text-ink-700">用户故事（{s.userStories.length} 条）</div>
+              <div className="mt-1 space-y-1">
+                {s.userStories.map((us, i) => {
+                  const benefit = (us.benefit || "").trim();
+                  const meaningful = benefit.length > 0 && !/按需求描述实现对应能力/.test(benefit);
+                  return (
+                    <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-1.5">
+                      <Tag t={us.role} c="gray" dot={false} />
+                      <span className="text-[12px] font-medium text-ink-800">{us.want}</span>
+                      {meaningful && <span className="text-[11px] text-ink-500">→ {benefit}</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {s.flows.length > 0 && (
+            <div>
+              <div className="text-[11px] font-semibold text-ink-700">业务流程</div>
+              <div className="mt-1 rounded-lg border border-brand-100 bg-brand-50/40 px-3 py-2">
+                {s.flows.map((f, i) => (
+                  <div key={i} className="font-mono text-[11px] leading-5 text-ink-700">→ {f}</div>
+                ))}
+              </div>
+            </div>
+          )}
+          {s.stateMachine && s.stateMachine.length > 0 && (
+            <div>
+              <div className="text-[11px] font-semibold text-ink-700">状态机（{s.stateMachine.length} 条迁移）</div>
+              <div className="mt-1 space-y-0.5">
+                {s.stateMachine.map((m, i) => (
+                  <div key={i} className="font-mono text-[10px] leading-4 text-ink-600">
+                    {m.from} — {m.event} → <span className="font-medium text-brand-600">{m.to}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {s.glossary && s.glossary.length > 0 && (
+            <div>
+              <div className="text-[11px] font-semibold text-ink-700">术语（{s.glossary.length} 个）</div>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {s.glossary.map((g) => (
+                  <span key={g.term} title={g.definition}
+                    className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[10px] text-ink-700">
+                    {g.term}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* 业务规则并入概述（原独立章节已删除） */}
+          {s.businessRules.length > 0 && (
+            <div>
+              <div className="text-[11px] font-semibold text-ink-700">业务规则（{s.businessRules.length} 条）</div>
+              <div className="mt-1 space-y-1">
+                {s.businessRules.map((r, i) => (
+                  <div key={i} className="flex gap-2 rounded-lg border border-line px-3 py-1.5">
+                    <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded bg-ink-100 text-[9px] font-bold text-ink-600">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="text-[12px] leading-5 text-ink-700">{r.text}</span>
+                      <Evidence text={r.evidence} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </Section>
 
-      {/* 3 范围 */}
-      {s.scope && (
-        <Section no={no()} title="范围" subtitle="In Scope / Out of Scope">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-3 py-2.5">
-              <div className="mb-1.5 text-[11px] font-semibold text-emerald-800">本次包含</div>
-              <ul className="space-y-1">
-                {s.scope.inScope.map((x, i) => (
-                  <li key={i} className="flex gap-1.5 text-[11px] leading-5 text-emerald-900">
-                    <span className="text-emerald-600">✓</span>{x}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-lg border border-rose-200 bg-rose-50/40 px-3 py-2.5">
-              <div className="mb-1.5 text-[11px] font-semibold text-rose-800">本次不做</div>
-              <ul className="space-y-1">
-                {s.scope.outOfScope.map((x, i) => (
-                  <li key={i} className="flex gap-1.5 text-[11px] leading-5 text-rose-900">
-                    <span className="text-rose-500">✕</span>{x}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          {s.scope.assumptions.length > 0 && (
-            <div className="mt-3">
-              <div className="mb-1.5 text-[11px] font-semibold text-ink-700">前提假设</div>
-              <ul className="space-y-1">
-                {s.scope.assumptions.map((x, i) => (
-                  <li key={i} className="text-[11px] leading-5 text-ink-600">· {x}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Section>
-      )}
+      {/* 范围章节已按精简要求移除（In/Out of Scope 数据仍在 doc 中，供导出使用） */}
 
       {/* 4 角色与权限 */}
       {s.roles && s.roles.length > 0 && (
@@ -209,153 +266,28 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
         </Section>
       )}
 
-      {/* 5 术语表 */}
-      {s.glossary && s.glossary.length > 0 && (
-        <Section no={no()} title="术语表" subtitle={`${s.glossary.length} 个术语`} defaultOpen={false}>
-          <Table
-            cols={["术语", "定义", "别名", "禁止使用"]}
-            rows={s.glossary.map((g) => [
-              <span className="font-mono text-[11px] font-medium text-ink-800">{g.term}</span>,
-              <span className="text-[11px] leading-5 text-ink-600">{g.definition}</span>,
-              <span className="text-[10px] text-ink-500">{g.aliases.join("、") || "—"}</span>,
-              <span className="text-[10px] text-rose-600">{g.forbidden.join("、") || "—"}</span>,
-            ])}
-          />
-        </Section>
-      )}
+      {/* 术语表 / 用户故事 / 业务流程与状态机已精简合并进「需求概述」，不再单独成章 */}
 
-      {/* 6 用户故事 */}
-      <Section no={no()} title="用户故事" subtitle={`${s.userStories.length} 条`} defaultOpen={false}>
-        <div className="space-y-2">
-          {s.userStories.map((us, i) => (
-            <div key={i} className="rounded-lg border border-line bg-ink-50/40 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Tag t={us.role} c="gray" dot={false} />
-                <span className="text-[12px] font-medium text-ink-800">{us.want}</span>
-              </div>
-              <p className="mt-1.5 text-[11px] leading-5 text-ink-500">{us.as_json}</p>
-            </div>
-          ))}
-        </div>
-      </Section>
+      {/* 功能规格（FR）不在详情页渲染：与用户故事内容重复，且其前置/异常/关联接口
+          已由验收标准、异常与边界、接口清单等章节承载；features 数据仍保留在 doc 中，
+          供全景矩阵「功能点高亮」、雷达报告「受影响功能点」与导出 MD 使用 */}
 
-      {/* 7 功能规格 */}
-      <Section no={no()} title="功能规格" subtitle={`${s.features.length} 条 FR`}>
-        <div className="space-y-2">
-          {s.features.map((f) => (
-            <div key={f.id} className="rounded-lg border border-line px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] font-semibold text-brand-500">{f.id}</span>
-                <span className="text-[12px] font-semibold text-ink-800">{f.name}</span>
-                {f.role && <Tag t={f.role} c="gray" dot={false} />}
-                {f.kind === "constraint" && <Tag t="约束类" c="blue" dot={false} />}
-              </div>
-              <p className="mt-1 text-[11px] leading-5 text-ink-600">{f.behavior}</p>
-              {f.preconditionDetail ? (
-                <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
-                  <KV label="数据前置">{f.preconditionDetail.data}</KV>
-                  <KV label="权限前置">{f.preconditionDetail.permission}</KV>
-                  <KV label="环境前置">{f.preconditionDetail.env}</KV>
-                </div>
-              ) : (
-                <div className="mt-2 text-[10px] text-ink-500">前置：{f.precondition}</div>
-              )}
-              {f.trigger && <div className="mt-1.5 text-[10px] text-ink-500">触发：{f.trigger}</div>}
-              {f.rules && f.rules.length > 0 && (
-                <ul className="mt-1.5 space-y-0.5">
-                  {f.rules.map((r, i) => (
-                    <li key={i} className="text-[11px] leading-5 text-ink-600">R{i + 1}. {r}</li>
-                  ))}
-                </ul>
-              )}
-              {f.postcondition && (
-                <div className="mt-1.5 rounded bg-emerald-50/60 px-2 py-1 text-[10px] leading-5 text-emerald-800">
-                  后置：{f.postcondition}
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-ink-500">
-                <span>入口：{Array.isArray(f.entry) ? f.entry.join(" / ") : f.entry}</span>
-                {f.relatedApis && f.relatedApis.length > 0 && (
-                  <span className="font-mono">接口：{f.relatedApis.join("、")}</span>
-                )}
-                {f.relatedData && f.relatedData.length > 0 && (
-                  <span className="font-mono">数据：{f.relatedData.join("、")}</span>
-                )}
-              </div>
-              {f.exceptions && f.exceptions.length > 0 && (
-                <div className="mt-1.5 border-t border-dashed border-ink-100 pt-1.5">
-                  <div className="text-[10px] font-medium text-ink-500">异常分支</div>
-                  <ul className="mt-0.5 space-y-0.5">
-                    {f.exceptions.map((e, i) => (
-                      <li key={i} className="text-[10px] leading-5 text-amber-800">· {e}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      {/* 8 业务流程与状态机 */}
-      {(s.stateMachine?.length || s.flows.length > 0) && (
-        <Section no={no()} title="业务流程与状态机"
-          subtitle={s.stateMachine?.length ? `${s.stateMachine.length} 条迁移` : `${s.flows.length} 条流程`}>
-          {s.flows.length > 0 && (
-            <div className="mb-3 rounded-lg border border-brand-100 bg-brand-50/40 px-4 py-3">
-              <div className="mb-1.5 text-[11px] font-semibold text-brand-700">主流程</div>
-              {s.flows.map((f, i) => (
-                <div key={i} className="font-mono text-[11px] leading-6 text-ink-700">→ {f}</div>
-              ))}
-            </div>
-          )}
-          {s.stateMachine && s.stateMachine.length > 0 && (
-            <Table
-              cols={["当前状态", "事件", "目标状态", "触发者", "副作用", "非法迁移处理"]}
-              rows={s.stateMachine.map((m) => [
-                <span className="font-mono text-[10px] text-ink-700">{m.from}</span>,
-                <span className="text-[11px] text-ink-700">{m.event}</span>,
-                <span className="font-mono text-[10px] font-medium text-brand-600">{m.to}</span>,
-                <span className="text-[10px] text-ink-500">{m.actor}</span>,
-                <span className="text-[10px] leading-4 text-ink-600">{m.effect}</span>,
-                <span className="text-[10px] leading-4 text-rose-700">{m.illegal}</span>,
-              ])}
-            />
-          )}
-        </Section>
-      )}
-
-      {/* 9 业务规则 */}
-      <Section no={no()} title="业务规则" subtitle={`${s.businessRules.length} 条`} defaultOpen={false}>
-        <div className="space-y-2">
-          {s.businessRules.map((r, i) => (
-            <div key={i} className="flex gap-2 rounded-lg border border-line px-4 py-2.5">
-              <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded bg-ink-100 text-[9px] font-bold text-ink-600">
-                {i + 1}
-              </span>
-              <div className="min-w-0">
-                <span className="text-[12px] leading-5 text-ink-700">{r.text}</span>
-                <Evidence text={r.evidence} />
-              </div>
-            </div>
-          ))}
-          {s.businessRules.length === 0 && (
-            <div className="text-[11px] text-ink-400">源码中未见该需求的明确业务规则。</div>
-          )}
-        </div>
-      </Section>
+      {/* 业务规则已并入「需求概述」，不再单独成章 */}
 
       {/* 10 验收标准（GWT） */}
-      <Section no={no()} title="验收标准" subtitle={`${s.acceptance.length} 项 · Given-When-Then`}>
+      <Section no={no()} title="验收标准" subtitle={`${s.acceptance.length} 项 · Given-When-Then${caseLinkable ? " · 点击查看本需求关联用例" : ""}`}>
         <div className="space-y-2">
           {s.acceptance.map((a) => {
             const isChecked = checked[a.id] ?? a.checked;
             const t = a.type ? TYPE_CN[a.type] : undefined;
             return (
-              <div key={a.id} className={cx("rounded-lg border px-3 py-2.5",
-                isChecked ? "border-emerald-200 bg-emerald-50/40" : "border-line")}>
+              <div key={a.id} onClick={caseLinkable ? goCases : undefined}
+                title={caseLinkable ? "跳转到用例列表，仅展示与本需求关联的用例" : undefined}
+                className={cx("rounded-lg border px-3 py-2.5",
+                  isChecked ? "border-emerald-200 bg-emerald-50/40" : "border-line",
+                  caseLinkable && "cursor-pointer transition-colors hover:border-brand-300 hover:bg-brand-50/40")}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button onClick={() => setChecked({ ...checked, [a.id]: !isChecked })}
+                  <button onClick={(e) => { e.stopPropagation(); toggleAc(a.id, !isChecked); }}
                     className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px]",
                       isChecked ? "border-emerald-500 bg-emerald-500 text-white" : "border-ink-300")}>
                     {isChecked ? "✓" : ""}
@@ -369,6 +301,7 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
                   {(a.anchors?.length ?? 0) < 2 && (
                     <Tag t="锚点不足" c="red" dot={false} />
                   )}
+                  {caseLinkable && <Icon name="arrow-right" size={12} className="ml-auto shrink-0 text-ink-400" />}
                 </div>
                 {a.given ? (
                   <div className="mt-2 space-y-0.5 pl-6">
@@ -410,48 +343,7 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
         </Section>
       )}
 
-      {/* 12 数据字典 */}
-      {s.dataDictionary && s.dataDictionary.tables.length > 0 && (
-        <Section no={no()} title="数据字典" subtitle={`${s.dataDictionary.tables.length} 张表 · 字段级约束`} defaultOpen={false}>
-          <div className="space-y-2">
-            {s.dataDictionary.tables.map((t) => (
-              <div key={t.table} className="rounded-lg border border-line">
-                <button onClick={() => setExpandedTable(expandedTable === t.table ? null : t.table)}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left hover:bg-ink-50/40">
-                  <Icon name="database" size={14} className="text-ink-400" />
-                  <code className="font-mono text-[11px] font-semibold text-ink-800">{t.table}</code>
-                  <span className="text-[10px] text-ink-400">{t.fieldCount} 字段</span>
-                  <Icon name={expandedTable === t.table ? "chevron-down" : "chevron-right"} size={12}
-                    className="ml-auto text-ink-400" />
-                </button>
-                {expandedTable === t.table && (
-                  <div className="border-t border-ink-100 px-4 py-3">
-                    <Table
-                      cols={["字段", "类型", "必填", "唯一", "脱敏", "说明"]}
-                      rows={t.fields.map((f) => [
-                        <code className="font-mono text-[11px] text-ink-700">{f.name}</code>,
-                        <code className="font-mono text-[10px] text-ink-500">{f.type}</code>,
-                        f.required ? "是" : "否",
-                        f.unique ? "是" : "—",
-                        f.masked ? "是" : "—",
-                        <span className="text-[10px] text-ink-500">{f.note || (f.audit ? "审计字段" : "—")}</span>,
-                      ])}
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          {s.dataDictionary.invariants.length > 0 && (
-            <div className="mt-3 rounded-lg border border-brand-100 bg-brand-50/40 px-3 py-2.5">
-              <div className="mb-1 text-[11px] font-semibold text-brand-700">不变式（并发场景必须成立）</div>
-              {s.dataDictionary.invariants.map((x, i) => (
-                <div key={i} className="font-mono text-[10px] leading-5 text-ink-700">{x}</div>
-              ))}
-            </div>
-          )}
-        </Section>
-      )}
+      {/* 数据字典章节已按精简要求移除（字段级明细仍可从「数据模型」与导出 MD 获取） */}
 
       {/* 13 异常与边界 */}
       <Section no={no()} title="异常与边界" subtitle={`${s.exceptions.filter((e) => e.covered).length} 条 / 7 类`} defaultOpen={false}>
@@ -609,8 +501,11 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
               </>
             );
             return linkable ? (
-              <button key={layer} onClick={() => goEntity(layer, entities[0].id)}
-                title={`跳转：${entities[0].name}`}
+              <button key={layer}
+                onClick={() => entities.length === 1
+                  ? goEntity(layer, entities[0].id)
+                  : setLayerPicker({ layer, entities })}
+                title={entities.length === 1 ? `跳转：${entities[0].name}` : `查看全部 ${entities.length} 个实体`}
                 className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50/40 px-3 py-2.5 text-left transition-colors hover:border-emerald-300 hover:bg-emerald-50">
                 {body}
               </button>
@@ -627,11 +522,14 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
 
       {/* 19 追溯矩阵 */}
       {tb && (
-        <Section no={no()} title="追溯矩阵" subtitle={`链路 ${tb.layerCoverage}% · 用例 ${tb.caseVerified}/${tb.caseCount} 已验证`} defaultOpen={false}>
+        <Section no={no()} title="追溯矩阵" subtitle={`链路 ${tb.layerCoverage}% · 用例 ${tb.caseVerified}/${tb.caseCount} 已验证 · 点击行跳转到对应模块`} defaultOpen={false}>
           <Table
             cols={["层", "数量", "实体 / 说明", "状态"]}
             rows={tb.rows.map((r) => [
-              <span className="text-[11px] font-medium text-ink-800">{r.layer}</span>,
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-800">
+                {r.layer}
+                {traceRowHref(r.layer) && <Icon name="arrow-right" size={12} className="text-brand-500" />}
+              </span>,
               <span className="tabular-nums text-[11px] text-ink-600">{r.count}</span>,
               <span className="block max-w-[420px] truncate font-mono text-[10px] text-ink-500"
                 title={r.items.join("、")}>
@@ -639,6 +537,10 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
               </span>,
               <Tag t={r.status} c={r.status === "缺失" ? "red" : r.status === "已验证" || r.status === "已关联" ? "green" : "amber"} dot={false} />,
             ])}
+            onRowClick={(i) => {
+              const href = traceRowHref(tb.rows[i].layer);
+              if (href) navigate(href);
+            }}
           />
         </Section>
       )}
@@ -704,6 +606,24 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId }: {
           <div className="text-[11px] text-ink-400">该需求无独立代码实现。</div>
         )}
       </Section>
+
+      {/* 覆盖层多实体选择器：一层多个实体时逐个跳转 */}
+      {layerPicker && (
+        <Modal open title={`${LAYER_CN[layerPicker.layer]} · ${layerPicker.entities.length} 个实体`}
+          onClose={() => setLayerPicker(null)} width="max-w-md">
+          <div className="max-h-[50vh] space-y-1 overflow-auto">
+            {layerPicker.entities.map((e) => (
+              <button key={e.id}
+                onClick={() => { setLayerPicker(null); goEntity(layerPicker.layer, e.id); }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[12px] text-ink-700 hover:bg-brand-50">
+                <Icon name="chevron-right" size={12} className="shrink-0 text-ink-300" />
+                <span className="min-w-0 flex-1 truncate">{e.name}</span>
+                <span className="shrink-0 font-mono text-[10px] text-ink-400">{e.id.split(":").pop()}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

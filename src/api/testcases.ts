@@ -37,6 +37,9 @@ export const testcasesApi = {
   run: (id: string, opts?: { force?: boolean; manualVerdict?: "通过" | "失败" | "阻塞"; manualNote?: string }) =>
     post<CaseRunReport>(`/testcases/${encodeURIComponent(id)}/run`, opts ?? {}),
   reviewQueue: () => get<CaseReviewItem[]>("/testcases/reviews"),
+  /** 状态直转（外层一键操作）：提交评审（草稿/失败→待评审）、通过/驳回（评审者） */
+  transition: (id: string, to: string, comment = "") =>
+    post<{ status: string }>(`/testcases/${encodeURIComponent(id)}/transition`, { to, comment }),
   review: (caseId: string, action: "通过" | "驳回", comment: string) =>
     post<CaseReviewItem[]>(`/testcases/reviews/${encodeURIComponent(caseId)}`, { action, comment }),
   exportXlsx: () => download("/testcases/export.xlsx"),

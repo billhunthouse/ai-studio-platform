@@ -6,12 +6,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Field, Input, Select, Stat, Table, Tag } from "@/components/ui";
 import { DetailDrawer } from "@/components/business";
-import { ImpactCodeLinkedNote, ImpactLinkageSections, ImpactUntestedMethods } from "./impact/ImpactSections";
-
-const RISK_COLOR: Record<string, "green" | "gray" | "amber" | "red"> = {
-  none: "gray", low: "green", medium: "amber", high: "red",
-};
-const RISK_LABEL: Record<string, string> = { none: "无影响", low: "低", medium: "中", high: "高" };
+import { ImpactResultCard, RISK_COLOR, RISK_LABEL } from "./impact/ImpactResultCard";
 
 /** 变更影响分析（地基四 P0）：变更文件 → 受影响接口 → 应重跑用例。 */
 export function TraceImpact() {
@@ -36,7 +31,11 @@ export function TraceImpact() {
   const boundRepoPath = projects.find((p) => p.id === projectId)?.repoPath ?? "";
   // 有已登记仓库时优先按仓库分析（服务端解析路径）；否则兼容手填目录
   useEffect(() => {
-    if (readyRepos.length > 0 && !repoId) setRepoId(readyRepos[0].id);
+    if (readyRepos.length > 0 && !repoId) {
+      // 变更影响的主场景是后端代码变更：默认优先后端仓库，前端仓库按需手选
+      const backend = readyRepos.find((r) => r.role === "backend");
+      setRepoId((backend ?? readyRepos[0]).id);
+    }
   }, [readyRepos.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (boundRepoPath && !repo && !repoId) setRepo(boundRepoPath);
@@ -66,7 +65,7 @@ export function TraceImpact() {
     if (mode === "snapshot" && !snapshotId) { toast("请先选择或采集基线快照"); return; }
     setBusy(true);
     try {
-      const res = await impactApi.analyze({
+      const res = await impactApi.radar({
         mode,
         methodId: mode === "function" ? methodId.trim() : undefined,
         repoId: repoId || undefined,
@@ -77,10 +76,28 @@ export function TraceImpact() {
       });
       setResult(res);
       reloadRuns();
-      toast(`分析完成：受影响接口 ${res.affectedApis.length + res.uncoveredApis.length} 个，推荐回归 ${res.recommendedCases.length} 条`);
+      toast(`雷达报告已生成：受影响接口 ${res.affectedApis.length + res.uncoveredApis.length} 个，推荐回归 ${res.recommendedCases.length} 条`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "分析失败");
       setDockOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** 历史记录回看：全量 run 直接复用结果区；存量摘要-only 记录提示重新分析 */
+  const viewRun = async (runId: string) => {
+    setBusy(true);
+    try {
+      const run = await impactApi.run(runId);
+      if (!run.full || !run.result) {
+        toast("该记录为历史摘要（未存全量结果），请重新分析生成雷达报告");
+        return;
+      }
+      setResult({ ...run.result, runId: run.id });
+      toast(`已载入 ${run.id} 的分析结果`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "读取失败");
     } finally {
       setBusy(false);
     }
@@ -148,7 +165,7 @@ export function TraceImpact() {
           )}
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <Btn v="primary" disabled={busy} onClick={() => void analyze()}>{busy ? "分析中…" : "分析变更影响"}</Btn>
+          <Btn v="primary" disabled={busy} onClick={() => void analyze()}>{busy ? "分析中…" : "分析并生成雷达报告"}</Btn>
           {mode === "snapshot" && (
             <span className="text-[10px] text-ink-400">
               适用于没有 git 历史的仓库：先采集基线 → 开发改动后再次分析，平台对比文件哈希得出变更集。
@@ -157,97 +174,7 @@ export function TraceImpact() {
         </div>
       </Card>
 
-      {result && (
-        <>
-          <div className="grid grid-cols-4 gap-4">
-            <Stat label="变更文件" value={result.changedTotal} />
-            <Stat label="受影响接口" value={result.affectedApis.length + result.uncoveredApis.length} />
-            <Stat label="推荐回归用例" value={result.recommendedCases.length} />
-            <Stat label="风险等级" value={RISK_LABEL[result.risk.level]} />
-          </div>
-
-          <Card title={`分析结果 · ${result.runId}（${result.label}${result.analyzedRepo ? ` · ${result.analyzedRepo.system || result.analyzedRepo.name}` : ""}）`}
-            extra={<div className="flex items-center gap-2">
-              {result.methodLevel && <Tag t="方法级" c="blue" dot={false} />}
-              <Tag t={`风险 ${RISK_LABEL[result.risk.level]}`} c={RISK_COLOR[result.risk.level]} dot={false} />
-            </div>}>
-            <div className="mb-3 flex flex-wrap gap-1.5">
-              {result.risk.reasons.map((r) => <Tag key={r} t={r} c="gray" dot={false} />)}
-            </div>
-            {result.methodLevelNote && (
-              <div className="mb-3 rounded-lg bg-ink-50 px-3 py-2 text-[11px] text-ink-600">{result.methodLevelNote}</div>
-            )}
-            {(result.changedMethods ?? []).length > 0 && (
-              <div className="mb-4">
-                <div className="mb-1.5 text-xs font-medium">变更方法（{result.changedMethods!.length}）</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {result.changedMethods!.map((m) => (
-                    <Tag key={m.id} t={`${m.id}${m.change === "deleted" ? "（已删除）" : ""}`}
-                      c={m.change === "deleted" ? "gray" : "blue"} dot={false} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="mb-4">
-              <div className="mb-1.5 text-xs font-medium">应重跑用例（{result.recommendedCases.length}）</div>
-              <Table
-                cols={["用例", "标题", "关联接口", "入选理由"]}
-                rows={result.recommendedCases.map((c) => [c.caseId, c.title, c.relatedApi, c.reason])}
-              />
-              {result.recommendedCases.length === 0 && (
-                <div className="px-2 py-3 text-xs text-ink-400">没有可重跑的关联用例：受影响接口均未被用例覆盖，需人工确认回归范围。</div>
-              )}
-            </div>
-
-            <ImpactCodeLinkedNote result={result} />
-            <ImpactUntestedMethods result={result} />
-            <ImpactLinkageSections result={result} />
-
-            <div className="mb-4">
-              <div className="mb-1.5 text-xs font-medium">有测试覆盖的受影响接口（{result.affectedApis.length}）</div>
-              <Table
-                cols={["接口", "摘要", "入口", "命中文件", "方法级路径"]}
-                rows={result.affectedApis.map((a) => [
-                  `${a.method} ${a.path}`, a.summary, a.entryPoint || "—", a.files.join("、"),
-                  (a.methods ?? []).length
-                    ? `${a.methods!.map((m) => m.method).join("、")}（${a.methods![0].depth} 层）`
-                    : "—",
-                ])}
-              />
-            </div>
-
-            {result.uncoveredApis.length > 0 && (
-              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
-                <div className="mb-1.5 text-xs font-medium text-amber-700">
-                  未覆盖的受影响接口（{result.uncoveredApis.length}）——建议补用例，不计入回归推荐
-                </div>
-                <Table
-                  cols={["接口", "摘要", "入口", "方法级路径"]}
-                  rows={result.uncoveredApis.map((a) => [
-                    `${a.method} ${a.path}`, a.summary, a.entryPoint || "—",
-                    (a.methods ?? []).length ? a.methods!.map((m) => m.method).join("、") : "—",
-                  ])}
-                />
-              </div>
-            )}
-
-            {result.unmatchedFiles.length > 0 && (
-              <div className="mb-4">
-                <div className="mb-1.5 text-xs font-medium">未匹配到代码产物的变更文件（{result.unmatchedFiles.length}）</div>
-                <pre className="max-h-40 overflow-auto rounded bg-ink-50 p-2 text-[11px] text-ink-600">{result.unmatchedFiles.join("\n")}</pre>
-              </div>
-            )}
-
-            <div className="rounded-lg bg-ink-50 p-3 text-[11px] text-ink-500">
-              <div className="mb-1 font-medium text-ink-600">分析边界（必读）</div>
-              <ul className="list-disc pl-4 space-y-0.5">
-                {result.boundaries.map((b) => <li key={b}>{b}</li>)}
-              </ul>
-            </div>
-          </Card>
-        </>
-      )}
+      {result && <ImpactResultCard result={result} />}
 
       <div className="grid grid-cols-2 gap-4">
         <Card title="基线快照">
@@ -263,13 +190,14 @@ export function TraceImpact() {
 
         <Card title="分析历史">
           <Table
-            cols={["ID", "模式", "变更/接口/用例", "风险", "时间"]}
+            cols={["ID", "模式", "变更/接口/用例", "风险", "时间", ""]}
             rows={runs.map((r) => [
               r.id,
               r.mode === "git" ? "git 提交" : r.mode === "function" ? "按函数" : "快照对比",
               `${r.summary.changedTotal} / ${r.summary.affectedApis} / ${r.summary.recommendedCases}`,
               <Tag key="r" t={RISK_LABEL[r.summary.risk] ?? r.summary.risk} c={RISK_COLOR[r.summary.risk] ?? "gray"} dot={false} />,
               r.generatedAt,
+              <Btn key="v" v="secondary" size="sm" disabled={busy} onClick={() => void viewRun(r.id)}>查看</Btn>,
             ])}
           />
           {runs.length === 0 && <div className="px-2 py-4 text-xs text-ink-400">暂无分析记录</div>}
