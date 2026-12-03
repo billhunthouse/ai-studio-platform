@@ -18,6 +18,11 @@ export function getAccessToken() {
   return accessToken;
 }
 
+/** 供 SSE 等原生 fetch 场景复用当前项目上下文（EventSource/fetch 流需手工带 Header）。 */
+export function getActiveProjectId() {
+  return activeProjectId;
+}
+
 export function setActiveProjectId(projectId: string | null) {
   activeProjectId = projectId;
 }

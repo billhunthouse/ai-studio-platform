@@ -129,7 +129,7 @@ def test_chat_tool_loop(app_client, admin_headers, monkeypatch) -> None:
         return {"content": "当前共 3 个缺陷。", "toolCalls": [], "rawMessage": {"role": "assistant", "content": "当前共 3 个缺陷。"},
                 "usage": {"prompt": 12, "completion": 6}}
 
-    monkeypatch.setattr("app.routers.ai.chat_with_tools", fake_chat_with_tools)
+    monkeypatch.setattr("app.react_runtime.chat_with_tools", fake_chat_with_tools)
 
     created = app_client.post("/api/v1/ai/conversations", headers=admin_headers, json={}).json()["data"]
     conversation_id = created.get("id") if isinstance(created, dict) else created
@@ -163,7 +163,7 @@ def test_chat_tool_error_is_fed_back(app_client, admin_headers, monkeypatch) -> 
         return {"content": "该缺陷不存在。", "toolCalls": [], "rawMessage": {"role": "assistant", "content": "该缺陷不存在。"},
                 "usage": {"prompt": 1, "completion": 1}}
 
-    monkeypatch.setattr("app.routers.ai.chat_with_tools", fake_chat_with_tools)
+    monkeypatch.setattr("app.react_runtime.chat_with_tools", fake_chat_with_tools)
     created = app_client.post("/api/v1/ai/conversations", headers=admin_headers, json={}).json()["data"]
     conversation_id = created.get("id") if isinstance(created, dict) else created
     resp = app_client.post(f"/api/v1/ai/conversations/{conversation_id}/messages",

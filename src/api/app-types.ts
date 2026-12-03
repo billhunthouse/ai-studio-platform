@@ -1,0 +1,307 @@
+/** App 自动化专用类型：独立文件，避免与其他任务的 types.ts 改动互相覆盖。 */
+
+/* ============ 资源与流程（P0） ============ */
+export type DeviceKind = "真机" | "模拟器" | "云测机器";
+
+export interface Device {
+  id: string;
+  name: string;
+  os: string;
+  resolution: string;
+  status: string;
+  occupancy: string;
+  kind?: DeviceKind;
+  group?: string;
+  platformName?: string;
+  automationName?: string;
+  executor?: "maestro-local" | "appium" | "simulated";
+  nodeId?: string;
+  udid?: string;
+  serverUrl?: string;
+  cloudProvider?: string;
+  lastHeartbeat?: string;
+  currentRun?: string;
+  remaining?: string;
+  battery?: number;
+  remark?: string;
+}
+
+export type FlowLocatorStrategy = "语义定位" | "图像识别" | "坐标";
+export type FlowAssertLayer = "UI" | "接口/DB" | "埋点/日志";
+
+export interface FlowNode {
+  id: string;
+  type: string;
+  label: string;
+  config: string;
+  params?: Record<string, string>;
+  locatorStrategy?: FlowLocatorStrategy;
+  assertionLayer?: FlowAssertLayer;
+  timeoutMs?: number;
+  retry?: number;
+  confidence?: "high" | "medium" | "low";
+  note?: string;
+}
+
+export interface AppRunStep {
+  index: number;
+  name: string;
+  type: string;
+  status: "通过" | "失败" | "跳过";
+  duration: string;
+  /** 单条用例执行返回的原始步骤描述 / 执行详情 */
+  raw?: string;
+  detail?: string;
+  keyword?: string;
+  locator?: string;
+  assertion?: string;
+  note?: string;
+  screenshotUrl?: string;
+  hierarchyUrl?: string;
+  logUrl?: string;
+  traceUrl?: string;
+  failureCategory?: string;
+  healSuggestion?: string;
+}
+
+export interface AppRunEvidence {
+  screenshots?: string[];
+  video?: string;
+  videoUrl?: string;
+  hierarchy?: string[];
+  deviceLog?: string;
+  trace?: string;
+  note?: string;
+  adapter?: string;
+  compatibility?: AppCompatSnapshot;
+}
+
+export interface AppCompatSnapshot {
+  os: string;
+  resolution: string;
+  rom: string;
+  language: string;
+  network: string;
+  appVersion: string;
+  packageName: string;
+  strategy: string;
+  fallbackReason?: string;
+}
+
+export interface AppRun {
+  id: string;
+  flow: string;
+  device: string;
+  result: string;
+  time: string;
+  duration: string;
+  caseId?: string;
+  deviceId?: string;
+  irSteps?: AppIrStep[];
+  kind?: "单条" | "批次";
+  caseCount?: number;
+  passRate?: string;
+  operator?: string;
+  failureCategory?: string;
+  status?: string;
+  progress?: number;
+  taskId?: string;
+  flaky?: boolean;
+  steps?: AppRunStep[];
+  evidence?: AppRunEvidence;
+}
+
+/* ============ 阶段 A：功能用例生成预览 ============ */
+export type AppIrKeyword =
+  | "launch" | "click" | "input" | "swipe" | "wait"
+  | "image" | "assert" | "screenshot" | "design_check";
+
+export type AppIrConfidence = "high" | "medium" | "low";
+
+export interface AppIrStep {
+  index: number;
+  raw: string;
+  keyword: AppIrKeyword;
+  args: Record<string, string>;
+  confidence: AppIrConfidence;
+  note?: string;
+}
+
+export interface AppGeneratePreview {
+  caseId?: string;
+  title: string;
+  engine: "llm" | "rules" | "none";
+  irSteps: AppIrStep[];
+  warnings: string[];
+  script: string;
+  framework?: "Maestro" | "Appium";
+}
+
+/* ============ 执行器环境探测与单条执行 ============ */
+export interface AppEnvCheck {
+  key: string;
+  label: string;
+  ok: boolean;
+  hint: string;
+}
+export interface AppEnvironment {
+  ready: boolean;
+  checks: AppEnvCheck[];
+  serverUrl: string;
+  adbPath: string;
+  devicesOnline: number;
+  reason: string;
+}
+export interface AppCaseRunResult {
+  caseId: string;
+  runId?: string;
+  verdict: "通过" | "失败" | "无法执行" | "草稿";
+  detail?: string;
+  environment?: AppEnvironment;
+  preview?: AppGeneratePreview;
+  steps?: AppRunStep[];
+  caps?: Record<string, unknown>;
+  device?: Device;
+}
+
+/* ============ 阶段 B：脚本编译与用例入库 ============ */
+export interface AppScanFinding {
+  rule: string;
+  severity: "high" | "medium";
+  line: number;
+  message: string;
+  excerpt: string;
+}
+
+export interface AppScanReport {
+  verdict: "passed" | "warned" | "blocked";
+  findings: AppScanFinding[];
+  stats: { high: number; medium: number };
+}
+
+export interface AppCompileResult {
+  title: string;
+  framework: "Maestro" | "Appium" | "Airtest兜底";
+  script: string;
+  scan: AppScanReport;
+  warnings: string[];
+}
+
+export interface AppCase {
+  id: string;
+  title: string;
+  sourceCaseId?: string;
+  irSteps: AppIrStep[];
+  script: string;
+  framework: string;
+  scan: AppScanReport;
+  status: "草稿" | "已确认" | "已隔离";
+  note?: string;
+  flaky?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/* ============ 阶段 C：执行与 SSE ============ */
+export interface AppRunEvent {
+  type: "start" | "step" | "log" | "done" | "error" | "heartbeat";
+  runId: string;
+  message?: string;
+  step?: AppRunStep;
+  progress?: number;
+  run?: AppRun;
+  at?: string;
+}
+
+export interface AppStartResult {
+  run: AppRun;
+  taskId: string;
+  adapter: string;
+}
+
+/* ============ 阶段 D：治理 ============ */
+export interface AppCompatCell {
+  key: string;
+  label: string;
+  devices: number;
+  runs: number;
+  passed: number;
+  failed: number;
+  covered: boolean;
+}
+
+export interface AppFailureStat {
+  category: string;
+  count: number;
+  owner: string;
+}
+
+export interface AppFlakyItem {
+  caseId: string;
+  title: string;
+  flips: number;
+  isolated: boolean;
+  lastResults: string[];
+}
+
+export interface AppBaseline {
+  id: string;
+  caseId: string;
+  title: string;
+  device: string;
+  resolution: string;
+  screenshotUrl: string;
+  hash: string;
+  tolerance: number;
+  ignoreRegions: string;
+  createdAt: string;
+}
+
+export interface AppHealSuggestion {
+  stepIndex: number;
+  reason: string;
+  candidates: { strategy: string; value: string; confidence: number }[];
+  applied: boolean;
+}
+
+export interface AppGovernance {
+  matrix: AppCompatCell[];
+  failures: AppFailureStat[];
+  flaky: AppFlakyItem[];
+  baselines: AppBaseline[];
+  total: { cases: number; runs: number; passed: number; failed: number; flaky: number };
+}
+
+/* ============ Maestro 本地节点与设备面板 ============ */
+export interface AppPairCode {
+  code: string;
+  expiresInSeconds: number;
+  name: string;
+}
+
+export interface AppLocalNodePair {
+  nodeId: string;
+  token: string;
+  device: Device;
+}
+
+export interface AppPanelCommand {
+  id: string;
+  nodeId: string;
+  deviceId: string;
+  projectId: string;
+  type: "screenshot" | "hierarchy" | "click" | "input" | "assert";
+  payload: Record<string, unknown>;
+  status: "排队中" | "执行中" | "已完成" | "超时";
+  result?: {
+    status: "通过" | "失败";
+    error: string;
+    durationMs?: number;
+    artifacts?: {
+      screenshot?: { name: string; contentBase64: string };
+      hierarchy?: { text: string };
+      log?: { text: string };
+    };
+  };
+  error?: string;
+}

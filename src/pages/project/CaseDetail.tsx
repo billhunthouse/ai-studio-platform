@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { apiTestApi, defectsApi, testcasesApi, webuiApi } from "@/api";
+import { apiTestApi, appAutoApi, defectsApi, testcasesApi, webuiApi } from "@/api";
 import type { UiRunOneResult } from "@/api/webui";
+import type { AppCaseRunResult, AppEnvironment, Device } from "@/api/app-types";
 import type { CaseRunReport, Defect, RunReview, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
@@ -18,6 +19,27 @@ const CASE_KIND_LABEL: Record<string, string> = {
 };
 const verdictTone = (v?: string) =>
   v === "通过" ? "green" : v === "不符" || v === "失败" ? "red" : v === "跳过" || v === "阻塞" ? "amber" : "blue";
+
+type ExecutorItem = {
+  key: string; label: string; framework: string; desc: string; caseTypes: string[]; available: boolean;
+  environment?: {
+    ready: boolean; reason: string; serverUrl: string;
+    checks: Array<{ key: string; label: string; ok: boolean; hint: string }>;
+  };
+};
+type ExecutorInfo = {
+  items: ExecutorItem[]; platforms: string[]; defaultKey: string | null;
+  recommendations: Record<string, string | null>;
+};
+
+/** 按用例类型 + 项目探测推荐，选中当前应使用的执行器（不硬编码）。 */
+const pickExecutorKey = (info: ExecutorInfo | null, c: TestCase): string => {
+  const fallback = caseTypeOf(c) === "api" ? "api" : "webui";
+  if (!info) return fallback;
+  const recommended = info.recommendations[caseTypeOf(c)] ?? info.defaultKey ?? fallback;
+  // 推荐的执行器没注册时才回退，保证下拉里一定选得到
+  return info.items.some((p) => p.key === recommended) ? recommended : fallback;
+};
 
 /** 运行结论评审卡：分层展示协议层/落库校验结论，标出假通过风险 */
 function RunReviewCard({ review }: { review?: RunReview }) {
@@ -68,6 +90,9 @@ export function CaseDetail() {
     [caseId], null);
   // 关联缺陷（地基二）：按用例 ID 查询
   const { data: defects } = useAsync(() => defectsApi.list({ caseId }), [caseId], [] as Defect[]);
+  // 执行器清单 + 项目平台探测（数据驱动，不再写死 Playwright）
+  const { data: execInfo } = useAsync(() => apiTestApi.executors().catch(() => null), [pid], null as ExecutorInfo | null);
+  const { data: devices } = useAsync(() => appAutoApi.devices().catch(() => []), [pid], [] as Device[]);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
 
@@ -99,11 +124,24 @@ export function CaseDetail() {
   const [uiShotOpen, setUiShotOpen] = useState(false);
   const [lastRunShotOpen, setLastRunShotOpen] = useState(false);
   const [transiting, setTransiting] = useState(false);
+  // App 执行器（Maestro）：草稿预览 + 真机执行；环境缺失时如实展示，不伪造
+  const [executorKey, setExecutorKey] = useState<string | null>(null);
+  const [appResult, setAppResult] = useState<AppCaseRunResult | null>(null);
+  const [appBusy, setAppBusy] = useState(false);
+  const [appDeviceId, setAppDeviceId] = useState("");
+  const [appPreviewOpen, setAppPreviewOpen] = useState(false);
 
   if (!case_) return <Card><div className="py-16 text-center text-xs text-ink-400">用例不存在或已删除</div></Card>;
   const c = case_;
   const isApi = caseTypeOf(c) === "api";
   const isDelete = !!report?.request?.method?.startsWith("DELETE");
+  // 当前执行器：用户选择优先，否则按项目平台 + 用例类型推荐
+  const activeKey = executorKey ?? pickExecutorKey(execInfo, c);
+  const activeExec = execInfo?.items.find((p) => p.key === activeKey);
+  const isAppExec = activeKey === "app";
+  const appEnv = activeExec?.environment;
+  const selectedAppDevice = devices.find((d) => d.id === appDeviceId);
+  const appDeviceKind = selectedAppDevice?.kind ?? "真机";
 
   const startEdit = () => { setForm(toForm(c)); setEditing(true); };
 
@@ -175,6 +213,35 @@ export function CaseDetail() {
       toast(e instanceof Error ? e.message : "UI 自动化执行失败");
     } finally {
       setUiBusy(false);
+    }
+  };
+
+  /** App 用例：默认生成 Maestro 草稿预览；环境齐备时可发起真机/模拟器执行 */
+  const runApp = async (executeOnDevice: boolean) => {
+    setAppBusy(true);
+    try {
+      const r = await appAutoApi.runCase(c.id, {
+        executeOnDevice,
+        deviceId: appDeviceId || undefined,
+        delayMs: 300,
+      });
+      setAppResult(r);
+      if (r.preview) setAppPreviewOpen(true);
+      if (executeOnDevice && r.verdict !== "无法执行") {
+        setData({ ...c, lastRun: {
+          at: new Date().toLocaleString("zh-CN", { hour12: false }).slice(0, 16),
+          mode: "ui", verdict: r.verdict, executor: "Maestro",
+        } });
+        toast(`Maestro 执行完成：${r.verdict}`);
+      } else if (executeOnDevice) {
+        toast(`无法执行：${r.detail ?? "环境未就绪"}`);
+      } else {
+        toast(`已生成 Maestro 草稿：${r.preview?.irSteps?.length ?? 0} 步`);
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "App 执行失败");
+    } finally {
+      setAppBusy(false);
     }
   };
 
@@ -570,23 +637,109 @@ export function CaseDetail() {
             <div className="space-y-3 text-xs">
               <div className="rounded-lg border border-brand-100 bg-brand-50/40 px-3 py-2">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-brand-700">Playwright UI 自动化 · 单条真实执行</span>
-                  <div className="flex items-center gap-2">
-                    <label className="flex items-center gap-1.5 text-[10px] text-ink-600">
+                  <span className="text-[11px] font-semibold text-brand-700">
+                    {activeExec ? `${activeExec.label} · 单条执行` : "执行器加载中…"}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-1 text-[10px] text-ink-500">
+                      执行器
+                      <select className="h-7 rounded border border-line bg-white px-1.5 text-[10px] text-ink-700"
+                        value={activeKey}
+                        onChange={(e) => { setExecutorKey(e.target.value); setUiReport(null); setAppResult(null); }}>
+                        {(execInfo?.items ?? []).filter((p) => p.caseTypes.some((t) => t === caseTypeOf(c) || t === "functional")).map((p) => (
+                          <option key={p.key} value={p.key} disabled={!p.available}>
+                            {p.label}{p.available ? "" : "（环境未就绪）"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {execInfo?.platforms?.length ? (
+                      <span className="text-[10px] text-ink-400">项目平台：{execInfo.platforms.join(" / ")}</span>
+                    ) : null}
+                  </div>
+                </div>
+                <p className="text-[10px] leading-4 text-ink-500">
+                  {activeExec?.desc ?? "按项目探测平台推荐执行器，可手动切换。"}
+                  {isAppExec
+                    ? " 默认生成 Maestro 脚本草稿；环境齐备时可发起真机/模拟器执行，逐步留存截图与页面层级。"
+                    : " 把中文步骤按关键字展开为真实操作，逐步执行并返回状态、断言与截图。"}
+                </p>
+                {/* App 执行器：环境未就绪如实提示 + 草稿预览入口 */}
+                {isAppExec && (
+                  <div className="mt-2 space-y-2">
+                    {appEnv && !appEnv.ready && (
+                      <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] leading-4 text-amber-700">
+                        真机执行环境未就绪：{appEnv.reason || appEnv.checks.filter((x) => !x.ok).map((x) => x.hint).join("；")}
+                        <div className="mt-0.5 text-amber-600">草稿预览仍可用；补齐依赖后再执行。</div>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Btn v="secondary" size="sm" onClick={() => void runApp(false)} disabled={appBusy}>
+                        {appBusy ? "生成中…" : "生成 Maestro 草稿"}
+                      </Btn>
+                      <select className="h-8 rounded border border-line bg-white px-2 text-[10px] text-ink-700"
+                        value={appDeviceId} onChange={(e) => setAppDeviceId(e.target.value)}>
+                        <option value="">默认设备（真机/已配置模拟器）</option>
+                        {(["真机", "模拟器", "云测机器"] as const).map((kind) => {
+                          const group = devices.filter((d) => (d.kind ?? "真机") === kind);
+                          return group.length ? (
+                            <optgroup key={kind} label={kind}>
+                              {group.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.name} · {d.os}{d.status === "在线" ? "" : "（离线）"}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ) : null;
+                        })}
+                      </select>
+                      <Btn size="sm" onClick={() => void runApp(true)} disabled={appBusy || !appEnv?.ready}>
+                        {appBusy ? "执行中…" : appDeviceKind === "真机" ? "真机执行" : "设备执行"}
+                      </Btn>
+                      {selectedAppDevice && appDeviceKind !== "真机" && (
+                        <span className="w-full text-[10px] leading-4 text-amber-700">
+                          {appDeviceKind}：{selectedAppDevice.remark || "请确认设备/服务端已就绪"}；未就绪时不会伪造通过
+                        </span>
+                      )}
+                      {appResult && (
+                        <Tag t={appResult.verdict} dot={false}
+                          c={appResult.verdict === "通过" ? "green" : appResult.verdict === "失败" ? "red" : appResult.verdict === "草稿" ? "blue" : "amber"} />
+                      )}
+                      {appResult?.preview && (
+                        <button type="button" className="text-[10px] text-brand-600 underline" onClick={() => setAppPreviewOpen(true)}>
+                          查看草稿（{appResult.preview.irSteps.length} 步）
+                        </button>
+                      )}
+                    </div>
+                    {appResult && appResult.verdict !== "草稿" && appResult.steps && appResult.steps.length > 0 && (
+                      <div className="overflow-hidden rounded border border-line bg-white">
+                        {appResult.steps.map((s) => (
+                          <div key={s.index} className="flex items-start gap-2 border-b border-line/60 px-2 py-1 text-[10px] last:border-0">
+                            <span className="w-4 shrink-0 font-mono text-ink-400">{s.index}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-ink-800">{s.raw ?? s.name}</span>
+                              {(s.detail ?? s.note) && <span className="text-ink-400">{s.detail ?? s.note}</span>}
+                            </span>
+                            <span className={s.status === "通过" ? "text-green-600" : s.status === "失败" ? "text-red-600" : "text-amber-600"}>{s.status}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {/* Web UI 执行器：保留原有真实执行入口 */}
+                {!isAppExec && (
+                  <>
+                    <label className="mt-2 flex items-center gap-1.5 text-[10px] text-ink-600">
                       <input type="checkbox" className="accent-brand-600" checked={uiForce} onChange={(e) => setUiForce(e.target.checked)} />
                       允许真实写操作（下单/支付）
                     </label>
                     <Btn v="secondary" size="sm" onClick={runUi} disabled={uiBusy}>
                       {uiBusy ? "执行中…" : "运行这条用例的 UI 步骤"}
                     </Btn>
-                  </div>
-                </div>
-                <p className="text-[10px] leading-4 text-ink-500">
-                  把上面的中文步骤按关键字（nav / click / fill / select / assert）展开成真实操作，
-                  在尚品汇（127.0.0.1:5174）上逐步执行，步骤间 300ms，返回每步状态、业务断言、最终页面与截图。
-                  执行脚本可在「Web UI 自动化 → 用例脚本」查看与导出。
-                </p>
-                {uiBusy && <div className="mt-2 text-[10px] text-ink-500">真实浏览器执行中，通常 5~15 秒…</div>}
+                    {uiBusy && <div className="mt-2 text-[10px] text-ink-500">真实浏览器执行中，通常 5~15 秒…</div>}
+                  </>
+                )}
                 {uiReport && (
                   <div className="mt-2 space-y-2 rounded bg-white px-2 py-2">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -740,6 +893,35 @@ export function CaseDetail() {
           steps={c.lastRun?.steps}
           videoUrl={c.lastRun?.videoUrl}
         />
+      </Modal>
+
+      {/* Maestro 脚本草稿预览（IR + 脚本，明确标注未真机执行） */}
+      <Modal open={appPreviewOpen} title={`Maestro 脚本草稿 · ${c.id}`} width="max-w-4xl"
+        onClose={() => setAppPreviewOpen(false)}
+        footer={<Btn v="ghost" onClick={() => setAppPreviewOpen(false)}>关闭</Btn>}>
+        <div className="space-y-3">
+          <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-700">
+            这是 Maestro 脚本草稿（未真机执行）。定位不确定处已标注，确认前请人工核对；环境齐备后点「真机执行」。
+          </div>
+          {appResult?.preview?.warnings?.length ? (
+            <div className="rounded border border-line bg-ink-50 px-2 py-1.5 text-[10px] leading-4 text-ink-600">
+              {appResult.preview.warnings.map((w, i) => <div key={i}>· {w}</div>)}
+            </div>
+          ) : null}
+          <div className="overflow-hidden rounded border border-line">
+            {(appResult?.preview?.irSteps ?? []).map((s) => (
+              <div key={s.index} className="flex items-center gap-2 border-b border-line/60 px-2 py-1 text-[10px] last:border-0">
+                <span className="w-5 shrink-0 font-mono text-ink-400">{s.index}</span>
+                <Tag t={s.keyword} c="blue" dot={false} />
+                <span className="min-w-0 flex-1 truncate text-ink-700">{s.raw}</span>
+                {s.note && <span className="shrink-0 text-amber-600">{s.note}</span>}
+              </div>
+            ))}
+          </div>
+          <pre className="max-h-56 overflow-auto rounded bg-ink-900 p-3 font-mono text-[10px] leading-4 text-emerald-300">
+            {appResult?.preview?.script ?? ""}
+          </pre>
+        </div>
       </Modal>
     </div>
   );

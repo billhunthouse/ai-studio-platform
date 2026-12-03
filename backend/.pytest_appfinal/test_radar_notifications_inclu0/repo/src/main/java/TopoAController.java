@@ -1,0 +1,1 @@
+class TopoAController { void g() {} }

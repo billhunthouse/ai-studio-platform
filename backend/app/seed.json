@@ -662,7 +662,11 @@
         "os": "Android 14",
         "resolution": "1080×2400",
         "status": "在线",
-        "occupancy": "空闲"
+        "occupancy": "空闲",
+        "group": "核心机型",
+        "lastHeartbeat": "1 分钟前",
+        "battery": 86,
+        "remark": "已安装会员中心 v2.31"
       },
       {
         "id": "D-2",
@@ -670,7 +674,13 @@
         "os": "iOS 17",
         "resolution": "1179×2556",
         "status": "在线",
-        "occupancy": "执行中"
+        "occupancy": "执行中",
+        "group": "核心机型",
+        "lastHeartbeat": "刚刚",
+        "currentRun": "会员中心巡检",
+        "remaining": "42s",
+        "battery": 72,
+        "remark": "当前任务由 刘舒 占用"
       },
       {
         "id": "D-3",
@@ -678,7 +688,11 @@
         "os": "Android 13",
         "resolution": "1080×2400",
         "status": "离线",
-        "occupancy": "-"
+        "occupancy": "-",
+        "group": "低端机型",
+        "lastHeartbeat": "2 小时前",
+        "battery": 45,
+        "remark": "离线后不可分配"
       },
       {
         "id": "D-4",
@@ -686,7 +700,57 @@
         "os": "Android 13",
         "resolution": "1080×2340",
         "status": "在线",
-        "occupancy": "空闲"
+        "occupancy": "空闲",
+        "group": "低端机型",
+        "lastHeartbeat": "3 分钟前",
+        "battery": 91,
+        "remark": "可用于兼容矩阵"
+      },
+      {
+        "id": "D-EMU-ANDROID",
+        "name": "Android 模拟器（emulator-5554）",
+        "os": "Android 14",
+        "resolution": "1080×2400",
+        "kind": "模拟器",
+        "group": "模拟器",
+        "platformName": "Android",
+        "automationName": "UiAutomator2",
+        "udid": "emulator-5554",
+        "serverUrl": "",
+        "status": "在线",
+        "occupancy": "空闲",
+        "remark": "本机 x86_64 模拟器 app-test-api34（Android 14 / API 34），adb emulator-5554"
+      },
+      {
+        "id": "D-EMU-IOS",
+        "name": "iOS 模拟器（iPhone Simulator）",
+        "os": "iOS 17",
+        "resolution": "1179×2556",
+        "kind": "模拟器",
+        "group": "模拟器",
+        "platformName": "iOS",
+        "automationName": "XCUITest",
+        "udid": "booted",
+        "serverUrl": "",
+        "status": "离线",
+        "occupancy": "-",
+        "remark": "未检测到 iOS Simulator：在 Xcode 中启动模拟器后重试"
+      },
+      {
+        "id": "D-CLOUD-ANDROID",
+        "name": "云测机器（Android 云真机）",
+        "os": "Android 13",
+        "resolution": "1080×2340",
+        "kind": "云测机器",
+        "group": "云测机器",
+        "platformName": "Android",
+        "automationName": "UiAutomator2",
+        "udid": "",
+        "serverUrl": "",
+        "cloudProvider": "",
+        "status": "离线",
+        "occupancy": "-",
+        "remark": "未配置云测地址：设置 CLOUD_APPIUM_URL 为云测 Appium Hub 地址后可用"
       }
     ],
     "flowNodes": [
@@ -694,25 +758,51 @@
         "id": "F-1",
         "type": "启动 App",
         "label": "打开会员中心",
-        "config": "package=com.demo.member"
+        "config": "package=com.demo.member, wait=1500",
+        "params": {
+          "package": "com.demo.member",
+          "wait": "1500"
+        },
+        "timeoutMs": 15000,
+        "retry": 0
       },
       {
         "id": "F-2",
         "type": "图像识别",
         "label": "识别“我的”Tab",
-        "config": "template=tab_mine.png, threshold=0.92"
+        "config": "template=tab_mine.png, threshold=0.92",
+        "params": {
+          "template": "tab_mine.png",
+          "threshold": "0.92"
+        },
+        "locatorStrategy": "图像识别",
+        "timeoutMs": 5000,
+        "retry": 1
       },
       {
         "id": "F-3",
         "type": "点击",
         "label": "点击“我的”",
-        "config": "x=540, y=2280"
+        "config": "x=540, y=2280",
+        "params": {
+          "value": "x=540, y=2280"
+        },
+        "locatorStrategy": "坐标",
+        "timeoutMs": 3000,
+        "retry": 1
       },
       {
         "id": "F-4",
         "type": "断言",
         "label": "断言昵称可见",
-        "config": "ocr=会员昵称"
+        "config": "ocr=会员昵称",
+        "params": {
+          "expected": "会员昵称",
+          "actual": "会员昵称"
+        },
+        "assertionLayer": "UI",
+        "timeoutMs": 3000,
+        "retry": 0
       }
     ],
     "appRuns": [
@@ -722,7 +812,57 @@
         "device": "Pixel 7",
         "result": "成功",
         "time": "今天 09:30",
-        "duration": "1m12s"
+        "duration": "1m12s",
+        "kind": "单条",
+        "caseCount": 1,
+        "passRate": "100%",
+        "operator": "刘舒",
+        "failureCategory": "-",
+        "steps": [
+          {
+            "index": 1,
+            "name": "打开会员中心",
+            "type": "启动 App",
+            "status": "通过",
+            "duration": "3.2s",
+            "assertion": "包名 com.demo.member 已启动"
+          },
+          {
+            "index": 2,
+            "name": "识别“我的”Tab",
+            "type": "图像识别",
+            "status": "通过",
+            "duration": "1.8s",
+            "locator": "模板 tab_mine.png · 0.92"
+          },
+          {
+            "index": 3,
+            "name": "点击“我的”",
+            "type": "点击",
+            "status": "通过",
+            "duration": "0.6s",
+            "locator": "语义 id=mine_tab"
+          },
+          {
+            "index": 4,
+            "name": "断言昵称可见",
+            "type": "断言",
+            "status": "通过",
+            "duration": "0.4s",
+            "assertion": "UI · 会员昵称"
+          }
+        ],
+        "evidence": {
+          "screenshots": [
+            "步骤 1 · 启动完成",
+            "步骤 2 · 我的 Tab",
+            "步骤 4 · 昵称可见"
+          ],
+          "video": "AR-1.mp4",
+          "hierarchy": "android.widget.TextView[id=member_nick] text=会员昵称",
+          "deviceLog": "09:30:12 AppLaunch ok\n09:30:15 Assert passed",
+          "trace": "GET /api/member/profile 200"
+        }
       },
       {
         "id": "AR-2",
@@ -730,7 +870,49 @@
         "device": "iPhone 15",
         "result": "失败",
         "time": "今天 08:10",
-        "duration": "2m04s"
+        "duration": "2m04s",
+        "kind": "批次",
+        "caseCount": 12,
+        "passRate": "92%",
+        "operator": "刘舒",
+        "failureCategory": "脚本问题",
+        "steps": [
+          {
+            "index": 1,
+            "name": "启动支付页",
+            "type": "启动 App",
+            "status": "通过",
+            "duration": "2.9s",
+            "assertion": "包名 com.demo.pay 已启动"
+          },
+          {
+            "index": 2,
+            "name": "点击确认支付",
+            "type": "点击",
+            "status": "失败",
+            "duration": "5.0s",
+            "locator": "坐标 x=540, y=2280",
+            "note": "坐标在 1179×2556 分辨率上偏移，未命中按钮；建议改为语义定位 id=pay_confirm"
+          },
+          {
+            "index": 3,
+            "name": "断言支付成功",
+            "type": "断言",
+            "status": "跳过",
+            "duration": "-",
+            "assertion": "UI · 支付成功"
+          }
+        ],
+        "evidence": {
+          "screenshots": [
+            "失败现场 · 点击未命中",
+            "页面层级高亮区域"
+          ],
+          "video": "AR-2-fail.mp4",
+          "hierarchy": "XCUIElementTypeButton[name=确认支付] y=1960",
+          "deviceLog": "08:12:31 Tap at (540,2280) no target\n08:12:36 Step timeout 5000ms",
+          "trace": "POST /api/pay/confirm 未触发"
+        }
       },
       {
         "id": "AR-3",
@@ -738,7 +920,39 @@
         "device": "Pixel 6",
         "result": "成功",
         "time": "昨天 20:02",
-        "duration": "42s"
+        "duration": "42s",
+        "kind": "单条",
+        "caseCount": 1,
+        "passRate": "100%",
+        "operator": "系统定时",
+        "failureCategory": "-",
+        "steps": [
+          {
+            "index": 1,
+            "name": "输入手机号",
+            "type": "输入",
+            "status": "通过",
+            "duration": "1.2s",
+            "locator": "语义 id=phone_input"
+          },
+          {
+            "index": 2,
+            "name": "断言登录成功",
+            "type": "断言",
+            "status": "通过",
+            "duration": "0.8s",
+            "assertion": "UI · 首页可见"
+          }
+        ],
+        "evidence": {
+          "screenshots": [
+            "步骤 2 · 首页可见"
+          ],
+          "video": "-",
+          "hierarchy": "android.widget.TextView[id=home_title] text=首页",
+          "deviceLog": "20:02:11 Login ok",
+          "trace": "POST /api/auth/login 200"
+        }
       }
     ],
     "dataTools": [

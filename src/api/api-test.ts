@@ -19,9 +19,19 @@ export const apiTestApi = {
   /** 契约+需求双驱动生成接口用例（草稿待评审），run=true 生成后立即自检执行 */
   generateCases: (input: { apiId?: string; method?: string; path?: string; module?: string; requirementId?: string; run?: boolean }) =>
     post<ApiCaseGenResult>("/api-defs/generate-cases", input),
-  /** 已注册的执行器插件（SPI：框架可插拔） */
+  /** 已注册的执行器插件（SPI：框架可插拔）+ 按项目平台探测的推荐 */
   executors: () => get<{
-    items: Array<{ key: string; label: string; framework: string; desc: string; caseTypes: string[]; available: boolean }>;
+    items: Array<{
+      key: string; label: string; framework: string; desc: string; caseTypes: string[]; available: boolean;
+      environment?: {
+        ready: boolean; reason: string; serverUrl: string;
+        checks: Array<{ key: string; label: string; ok: boolean; hint: string }>;
+      };
+    }>;
+    platforms: string[];
+    caseTypes: string[];
+    defaultKey: string | null;
+    recommendations: Record<string, string | null>;
     stats: { total: number; available: number };
     note: string;
   }>("/executors"),

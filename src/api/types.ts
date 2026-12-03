@@ -137,6 +137,26 @@ export interface ReviewIssue {
   dimension?: string;
 }
 
+/** 项目级质量评估概览（对应后端 /requirements/review/overview） */
+export interface ReviewOverview {
+  /** 已评估需求数（每条需求取最新一次） */
+  evaluatedCount: number;
+  /** 综合平均分（可能为 null，尚无评估时） */
+  avgScore: number | null;
+  /** 等级分布 {"优秀":n,"良好":n,...} */
+  gradeDistribution: Record<string, number>;
+  /** 判定分布 {"通过":n,"有条件通过":n,"不通过":n} */
+  verdictDistribution: Record<string, number>;
+  /** 四维度平均分 */
+  dimensionAvg: Array<{ name: string; avgScore: number | null; count: number }>;
+  /** 问题严重度分布 {blocker,major,minor,suggestion} */
+  issueDistribution: Record<string, number>;
+  /** 待整改清单（score<60） */
+  needsFix: Array<{ requirementId: string; title: string; score: number; grade: string; verdict: string; reviewedAt: string }>;
+  /** 高频问题 top N */
+  topIssues: Array<{ title: string; count: number }>;
+}
+
 export interface SplitChild {
   title: string;
   description: string;
@@ -431,31 +451,15 @@ export interface UiRun {
   duration: string;
 }
 
-/* ============ App 自动化 ============ */
-export interface Device {
-  id: string;
-  name: string;
-  os: string;
-  resolution: string;
-  status: string;
-  occupancy: string;
-}
-
-export interface FlowNode {
-  id: string;
-  type: string;
-  label: string;
-  config: string;
-}
-
-export interface AppRun {
-  id: string;
-  flow: string;
-  device: string;
-  result: string;
-  time: string;
-  duration: string;
-}
+/* ============ App 自动化（定义见 app-types.ts，此处保留兼容导出） ============ */
+export type {
+  Device, FlowNode, FlowLocatorStrategy, FlowAssertLayer,
+  AppRun, AppRunStep, AppRunEvidence, AppCompatSnapshot,
+  AppIrKeyword, AppIrConfidence, AppIrStep, AppGeneratePreview,
+  AppScanFinding, AppScanReport, AppCompileResult, AppCase,
+  AppRunEvent, AppStartResult,
+  AppCompatCell, AppFailureStat, AppFlakyItem, AppBaseline, AppHealSuggestion, AppGovernance,
+} from "./app-types";
 
 /* ============ 技能 ============ */
 export interface Skill {

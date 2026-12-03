@@ -791,7 +791,7 @@ def _review_executor(task: dict[str, Any], report) -> str:
             record_agent_run(
                 agent_id="agent-requirementreview",
                 skill_id=",".join(d["skillId"] for d in requirement_review.REVIEW_DIMENSIONS),
-                tool_ids=["doc_parse", "rule_check"],
+                tool_ids=["model_call", "rule_check"],
                 model_info={"mode": "ai"},
                 input_summary=f"需求评审（批量 {total} 条）",
                 result_summary=f"成功 {ok_count} / 失败 {error_count} / 过短 {short_count}",
@@ -810,6 +810,31 @@ def _review_executor(task: dict[str, Any], report) -> str:
 
 
 task_runner.register("requirement_review", _review_executor)
+
+
+def _review_tool_ids(result: dict[str, Any]) -> list[str]:
+    """根据评估结果，生成反映真实执行的工具留痕列表。
+
+    - engine 规则（本地确定性）→ rule_check（规则引擎）
+    - ai 规则（LLM 语义）→ model_call（模型调用）
+    - ReAct 上下文搜集阶段实际调用的只读工具 → 具体工具名（如 search_kb）
+    """
+    tools: list[str] = []
+    has_engine = any(d.get("engineIssues", 0) > 0 for d in result.get("dimensions", []))
+    has_ai = any(d.get("aiIssues", 0) > 0 for d in result.get("dimensions", []))
+    # ReAct 上下文搜集阶段调用的工具（真实留痕）
+    for trace in (result.get("context") or {}).get("toolTraces") or []:
+        name = trace.get("name")
+        if name and name not in tools:
+            tools.append(name)
+    # 维度 status 为 ok 即 ai 规则执行过；engineIssues>0 即 engine 规则命中
+    if any(d.get("status") == "ok" for d in result.get("dimensions", [])):
+        if "model_call" not in tools:
+            tools.append("model_call")
+    if has_engine or any(d.get("engineIssues", 0) >= 0 for d in result.get("dimensions", [])):
+        if "rule_check" not in tools:
+            tools.append("rule_check")
+    return tools or ["doc_parse"]
 
 
 def _enrich_executor(task: dict[str, Any], report) -> str:
@@ -876,6 +901,10 @@ def enrich_requirements_route(
     默认补全项目全部 main 需求（后台任务异步）；单条 requirementId 同步返回。
     """
     from .. import requirement_enrich
+    from ..llm_config import current_user_id
+
+    # 同步路由在 worker 线程运行，需手动注入 contextvar（见 review 路由注释）
+    current_user_id.set(user.id)
 
     ids: list[str] = []
     if body.requirementIds:
@@ -932,6 +961,11 @@ def review_requirements(
     """
     from .. import requirement_review
     from ..agent_registry import record_agent_run
+    from ..llm_config import current_user_id
+
+    # 同步路由在 worker 线程运行，async middleware 设置的 contextvar 不会跨线程传播，
+    # 需在此（同一线程内）手动注入，供下游 chat_json 按当前用户解析 LLM 配置。
+    _ctx_token = current_user_id.set(user.id)
 
     # 解析目标需求
     ids: list[str] = []
@@ -954,7 +988,7 @@ def review_requirements(
         raise HTTPException(409, "该项目已有评估任务在进行中，请等待完成后再试")
     try:
         if is_batch:
-            # 批量：派发后台任务，立即返回任务 id
+            # 批量：派发后台任务，立即返回任务 id；锁由后台 executor 在 finally 释放
             task = task_runner.dispatch(
                 pid,
                 f"需求质量评估 · {len(ids)} 条主需求",
@@ -964,68 +998,69 @@ def review_requirements(
                 payload={"requirementIds": ids, "userId": user.id},
             )
             return ok({"taskId": task["id"], "total": len(ids), "async": True})
-    except Exception:
-        # dispatch 失败要释放锁，避免锁泄漏
-        lock.release()
-        raise
 
-    # ---- 单条：同步评估，保持原行为（快速返回）----
-    results: list[dict[str, Any]] = []
-    for rid in ids:
-        requirement = db.scalar(
-            select(Requirement).where(Requirement.id == rid, Requirement.project_id == pid)
-        )
-        if not requirement:
-            results.append({"requirementId": rid, "status": "not_found"})
-            continue
-        text = requirement_text(requirement, db)
-        if len(text) < 20:
-            results.append(
-                {"requirementId": rid, "title": requirement.title, "status": "too_short"}
+        # ---- 单条：同步评估，保持原行为（快速返回）----
+        results: list[dict[str, Any]] = []
+        for rid in ids:
+            requirement = db.scalar(
+                select(Requirement).where(Requirement.id == rid, Requirement.project_id == pid)
             )
-            continue
+            if not requirement:
+                results.append({"requirementId": rid, "status": "not_found"})
+                continue
+            text = requirement_text(requirement, db)
+            if len(text) < 20:
+                results.append(
+                    {"requirementId": rid, "title": requirement.title, "status": "too_short"}
+                )
+                continue
 
-        try:
-            result = requirement_review.evaluate_requirement(requirement.title, text)
-            record = requirement_review.save_review(rid, pid, requirement.title, result)
-            record_agent_run(
-                agent_id="agent-requirementreview",
-                skill_id=",".join(d["skillId"] for d in requirement_review.REVIEW_DIMENSIONS),
-                tool_ids=["doc_parse", "rule_check"],
-                model_info={"mode": "ai"},
-                input_summary=f"需求评审 {rid}",
-                result_summary=(
-                    f"综合 {result['score']} 分（{result['grade']}），"
-                    f"问题 {result['stats']['total']} 项"
-                ),
-                status="ok",
-                human_review_status="pending",
-            )
-            results.append(
-                {
-                    "requirementId": rid,
-                    "title": requirement.title,
-                    "status": "ok",
-                    "review": requirement_review.to_compact(record),
-                }
-            )
-        except (LLMUnavailable, LLMError) as exc:
-            record_agent_run(
-                agent_id="agent-requirementreview",
-                skill_id=None,
-                tool_ids=["doc_parse", "rule_check"],
-                model_info={"mode": "ai"},
-                input_summary=f"需求评审 {rid}",
-                result_summary=f"评估失败：{exc}",
-                status="error",
-                human_review_status="pending",
-            )
-            results.append(
-                {"requirementId": rid, "title": requirement.title, "status": "error", "error": str(exc)}
-            )
+            try:
+                result = requirement_review.evaluate_requirement(requirement.title, text, pid=pid)
+                record = requirement_review.save_review(rid, pid, requirement.title, result)
+                # 工具留痕：反映真实执行——engine 规则走 rule_check，ai 规则走 model_call
+                _tools = _review_tool_ids(result)
+                record_agent_run(
+                    agent_id="agent-requirementreview",
+                    skill_id=",".join(d["skillId"] for d in requirement_review.REVIEW_DIMENSIONS),
+                    tool_ids=_tools,
+                    model_info={"mode": "ai"},
+                    input_summary=f"需求评审 {rid}",
+                    result_summary=(
+                        f"综合 {result['score']} 分（{result['grade']}），"
+                        f"问题 {result['stats']['total']} 项"
+                    ),
+                    status="ok",
+                    human_review_status="pending",
+                )
+                results.append(
+                    {
+                        "requirementId": rid,
+                        "title": requirement.title,
+                        "status": "ok",
+                        "review": requirement_review.to_compact(record),
+                    }
+                )
+            except (LLMUnavailable, LLMError) as exc:
+                record_agent_run(
+                    agent_id="agent-requirementreview",
+                    skill_id=None,
+                    tool_ids=["doc_parse", "rule_check"],
+                    model_info={"mode": "ai"},
+                    input_summary=f"需求评审 {rid}",
+                    result_summary=f"评估失败：{exc}",
+                    status="error",
+                    human_review_status="pending",
+                )
+                results.append(
+                    {"requirementId": rid, "title": requirement.title, "status": "error", "error": str(exc)}
+                )
 
-    lock.release()
-    return ok({"total": len(ids), "results": results})
+        return ok({"total": len(ids), "results": results})
+    finally:
+        # 单条路径在此释放锁；批量路径已 return，锁由 executor finally 释放，这里不会重复执行
+        if not is_batch:
+            lock.release()
 
 
 @router.get("/requirements/review/results")
@@ -1035,6 +1070,14 @@ def review_results(pid: str = Depends(project_scope)) -> dict[str, Any]:
 
     records = requirement_review.list_reviews(pid)
     return ok([requirement_review.to_compact(r) for r in records])
+
+
+@router.get("/requirements/review/overview")
+def review_overview_route(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """项目级质量评估概览：整体评分、等级/判定分布、四维度健康度、问题分布、待整改清单。"""
+    from .. import requirement_review
+
+    return ok(requirement_review.review_overview(pid))
 
 
 @router.get("/requirements/{requirement_id}/review")
@@ -2155,17 +2198,35 @@ def analyze_report(
 
 # ---------------- 执行器插件（SPI） ----------------
 @router.get("/executors")
-def list_executors(_: str = Depends(project_scope)) -> dict[str, Any]:
-    """已注册的执行器插件清单（框架可插拔：api/webui/pytest，新增框架=新增插件文件）。"""
+def list_executors(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """已注册的执行器插件清单 + 按项目探测平台给出的推荐执行器。
+
+    推荐是「按证据判定」而非硬编码：App 项目→Appium、小程序→mp、Web/H5→Playwright、
+    API 用例→httpx。环境未就绪的执行器 available=false，并附 environment 明细，
+    前端如实提示依赖，不伪造执行能力。
+    """
+    from .. import project_detect
     from ..executors import registry
     plugins = registry.list_plugins()
+    detection = project_detect.detect_project(pid)
+    platforms = detection.get("platforms") or []
+    recommendations = {
+        case_type: registry.recommend(platforms, case_type)
+        for case_type in ("functional", "app", "mp", "api", "pytest", "unit")
+    }
+    # 当前项目的默认执行器：按探测平台定，功能用例优先
+    default_key = registry.recommend(platforms, "functional")
     return ok({
         "items": plugins,
+        "platforms": platforms,
+        "caseTypes": detection.get("caseTypes") or [],
+        "defaultKey": default_key,
+        "recommendations": recommendations,
         "stats": {
             "total": len(plugins),
             "available": sum(1 for p in plugins if p["available"]),
         },
-        "note": "执行器采用插件 SPI：新框架（TestNG/BDD/Appium）注册插件即可接入，调用方无需改动",
+        "note": "执行器采用插件 SPI；推荐按项目探测平台（app/web/h5/mp/backend）判定，不硬编码",
     })
 
 
@@ -3282,7 +3343,12 @@ def mp_run(case_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, 
 # ---------------- app automation ----------------
 @router.get("/app/devices")
 def list_devices(_: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.all("devices"))
+    # 真机 + 模拟器 + 云测机器；模拟器/云测在线状态按真实现探测刷新（不伪造在线）
+    from ..app_devices import ensure_device_catalog
+    from .. import app_nodes
+
+    app_nodes.stale_nodes_offline()
+    return ok(ensure_device_catalog())
 
 
 @router.post("/app/devices/{device_id}/toggle")

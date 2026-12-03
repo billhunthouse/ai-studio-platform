@@ -1,5 +1,5 @@
 import { del, download, get, post, put, upload } from "./http";
-import type { GenerationResult, Prototype, Requirement, RequirementReview, SplitChild } from "./types";
+import type { GenerationResult, Prototype, Requirement, RequirementReview, ReviewOverview, SplitChild } from "./types";
 
 export const requirementsApi = {
   list: () => get<Requirement[]>("/requirements"),
@@ -59,6 +59,8 @@ export const requirementsApi = {
     ),
   /** 需求质量评估：项目摘要列表（最新在前） */
   reviewResults: () => get<RequirementReview[]>("/requirements/review/results"),
+  /** 需求质量评估：项目级概览（整体评分/分布/四维度健康度/待整改清单） */
+  reviewOverview: () => get<ReviewOverview>("/requirements/review/overview"),
   /** 需求质量评估：单条最新完整结果 */
   reviewDetail: (requirementId: string) =>
     get<RequirementReview>(`/requirements/${encodeURIComponent(requirementId)}/review`),

@@ -10,7 +10,7 @@ from ..auth import get_current_user, project_editor_scope, project_scope
 from ..config import settings
 from ..kb import delete_chunks, index_text, search
 from ..models import User
-from ..llm import LLMError, LLMUnavailable, chat_text, chat_with_tools
+from ..llm import LLMError, LLMUnavailable, chat_text
 from ..logic import now_label, uid, workflow_run
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
@@ -271,17 +271,6 @@ def send_message(
     return ok({"conversationId": conversation["id"], "userMessage": user_message, "message": assistant_message})
 
 
-def _tool_result_summary(name: str, output: Any) -> str:
-    """工具结果摘要：给对话里 toolCalls 回显用。编排类工具返回可读的 Skill 序列。"""
-    if name == "orchestrate_agents" and isinstance(output, dict):
-        plan = output.get("plan") or []
-        if plan:
-            seq = " → ".join(f"{p.get('skillName', p.get('skillId', ''))}" for p in plan)
-            way = "规则流水线" if output.get("routeWay") == "pipeline" else "LLM 路由"
-            return f"{way}：{seq}"
-    return "ok"
-
-
 def _answer_with_tools(
     system: str,
     question: str,
@@ -292,58 +281,33 @@ def _answer_with_tools(
 ) -> tuple[str, dict[str, int], list[dict[str, Any]]]:
     """对话主循环：模型可调用内建工具（地基二缺陷工具集），最多 3 轮。
 
+    复用通用 ReAct 运行时（react_runtime.run_react）：
+    - 模型自主决定是否调用工具、调用哪些、调用几次（按需选择）；
     - 工具异常作为结果回传给模型，由模型决定如何解释，不让对话整体失败；
     - 每轮工具调用写入 trace（名称/参数/结果摘要），随消息落库可追溯；
-    - 模型不支持工具（无 tool_calls）时等价于普通对话。
+    - 模型不支持工具时回退普通对话（既有行为不变）。
     """
-    import json
-
-    from .. import agent_tools
+    from ..react_runtime import registry_from_agent_tools, run_react
 
     if not config.get("enableTools", True):
         content, usage = chat_text(system, question, config.get("model"))
         return content, usage, traces
 
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": system + "\n\n可用工具（需要时调用，不要编造工具结果）：\n" + agent_tools.tool_catalog_text()},
-        {"role": "user", "content": question},
-    ]
-    usage_total = {"prompt": 0, "completion": 0}
-    for round_no in range(3):
-        try:
-            result = chat_with_tools(messages, agent_tools.openai_specs(), config.get("model"))
-        except (LLMUnavailable, LLMError):
-            if round_no > 0:
-                raise  # 工具循环中途失败：交给上层按 LLM 错误处理
-            # 模型/网关不支持 function calling → 回退普通对话（既有行为不变）
-            content, usage = chat_text(system, question, config.get("model"))
-            return content, usage, traces
-        usage_total["prompt"] += result["usage"].get("prompt", 0)
-        usage_total["completion"] += result["usage"].get("completion", 0)
-        if not result["toolCalls"]:
-            return result["content"], usage_total, traces
-        assistant_message = result["rawMessage"]
-        messages.append(assistant_message)
-        for call in result["toolCalls"]:
-            try:
-                args = json.loads(call["arguments"] or "{}")
-            except json.JSONDecodeError:
-                args = {}
-            try:
-                output = agent_tools.execute(call["name"], pid, operator, args)
-                payload = json.dumps(output, ensure_ascii=False)[:4000]
-                summary = _tool_result_summary(call["name"], output)
-            except HTTPException as exc:
-                payload = json.dumps({"error": str(exc.detail)}, ensure_ascii=False)
-                summary = f"error: {str(exc.detail)[:80]}"
-            traces.append({"name": call["name"], "args": json.dumps(args, ensure_ascii=False)[:300], "result": summary})
-            messages.append({"role": "tool", "tool_call_id": call["id"], "content": payload})
-    # 超过轮次上限：不再调用工具，要求模型基于已有结果作答
-    messages.append({"role": "user", "content": "请基于以上工具结果直接给出最终回答。"})
-    fallback = chat_with_tools(messages, [], config.get("model"))
-    usage_total["prompt"] += fallback["usage"].get("prompt", 0)
-    usage_total["completion"] += fallback["usage"].get("completion", 0)
-    return fallback["content"], usage_total, traces
+    registry = registry_from_agent_tools(pid, operator)
+    try:
+        content, new_traces, usage_total = run_react(
+            system,
+            question,
+            registry,
+            model=config.get("model"),
+            max_rounds=3,
+        )
+    except (LLMUnavailable, LLMError):
+        # 首轮模型/网关不支持 function calling → 回退普通对话（既有行为不变）
+        content, usage_total = chat_text(system, question, config.get("model"))
+        return content, usage_total, traces
+    traces.extend(new_traces)
+    return content, usage_total, traces
 
 
 # ---------------- workflow ----------------

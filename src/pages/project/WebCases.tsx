@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { testcasesApi, webuiApi } from "@/api";
+import { apiTestApi, testcasesApi, webuiApi } from "@/api";
 import type { UiCaseIndexItem } from "@/api/webui";
 import type { TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -31,6 +31,11 @@ export function WebCases() {
   const { data: cases } = useAsync(() => testcasesApi.list().catch(() => []), [], [] as TestCase[]);
   const { data: index, reload: reloadIndex } = useAsync(
     () => webuiApi.caseIndex().catch(() => null), [], null as { cases: UiCaseIndexItem[] } | null);
+  // 平台探测：纯 App 项目里的 functional 用例是 App 功能用例，不是 Web 用例
+  const { data: execInfo } = useAsync(
+    () => apiTestApi.executors().catch(() => null), [projectId], null as { platforms: string[] } | null);
+  const appOnly = !!execInfo?.platforms?.length
+    && !execInfo.platforms.some((p) => p === "web" || p === "h5");
 
   const byId = useMemo(() => {
     const m = new Map<string, UiCaseIndexItem>();
@@ -66,6 +71,7 @@ export function WebCases() {
       }
       map.set(key, g);
     }
+    if (appOnly) return [];
     const out = [...map.values()];
     for (const g of out) g.cases.sort((a, b) => a.priority.localeCompare(b.priority));
     out.sort((a, b) => b.cases.length - a.cases.length);
@@ -75,7 +81,7 @@ export function WebCases() {
       return g.pageName.toLowerCase().includes(q) || g.pagePath.toLowerCase().includes(q)
         || g.cases.some((c) => c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
     });
-  }, [cases, byId, query]);
+  }, [cases, byId, query, appOnly]);
 
   const toggle = (k: string) => {
     const next = new Set(expanded);
@@ -164,7 +170,9 @@ export function WebCases() {
             onChange={(e) => setQuery(e.target.value)} />
         </div>}>
         {groups.length === 0 ? (
-          <Empty text="暂无 Web 用例：可在「需求管理 → 从代码挖掘」勾选同步生成，或手工新建功能用例" />
+          <Empty text={appOnly
+            ? "当前项目未探测到 Web/H5 平台，功能用例属于 App 端；请到「App 自动化 → 自动化用例」查看与生成草稿"
+            : "暂无 Web 用例：可在「需求管理 → 从代码挖掘」勾选同步生成，或手工新建功能用例"} />
         ) : (
           <Table
             cols={["页面 / 流程", "用例数", "P0", "P1", "P2", "可执行", "最近执行"]}

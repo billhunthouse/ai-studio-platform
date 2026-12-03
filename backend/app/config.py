@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     agent_service_url: str = "http://127.0.0.1:8088"
     agent_service_timeout_seconds: int = 60
     allow_private_targets: bool = True
+    appium_server_url: str = ""
 
     @property
     def oauth_providers(self) -> dict[str, dict[str, Any]]:

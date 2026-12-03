@@ -25,6 +25,7 @@ from typing import Any
 
 from .llm import LLMError, LLMUnavailable, chat_json
 from .store import store
+from . import skill_executor
 
 # 单条需求 4 个评估维度的并发度（4 维并发 = 单条耗时 ≈ 最慢维度，而非 4 维累加）
 DIMENSION_CONCURRENCY = 4
@@ -160,12 +161,31 @@ def _fallback_dimension(skill: dict[str, Any], key: str, reason: str) -> dict[st
     }
 
 
+def _load_skill_rules(skill_id: str) -> list[dict[str, Any]]:
+    """从 builtin_skills 集合加载某 Skill 的真实 rules（含 implementation.type）。"""
+    skill = store.get("builtin_skills", skill_id)
+    return (skill or {}).get("rules") or []
+
+
+def _skill_with_rules(dim: dict[str, Any]) -> dict[str, Any]:
+    """把 REVIEW_DIMENSIONS 的维度定义，补上落库 Skill 的真实 rules。"""
+    merged = dict(dim)
+    merged["id"] = dim["skillId"]  # skill_executor 用 id 取 skillId
+    merged["rules"] = _load_skill_rules(dim["skillId"])
+    return merged
+
+
 def _evaluate_dimension(skill: dict[str, Any], title: str, text: str) -> dict[str, Any]:
+    """执行单个评估维度：走 skill_executor 真正跑 rules（engine 本地 + ai 调 LLM）。
+
+    相比旧版「裸调 chat_json」，现在：
+    - engine 规则（如业务目标/角色权限/验收标准缺失检测）本地确定性执行，零 token、带证据；
+    - ai 规则才交给 LLM 语义判断；
+    - 两条路径 issue 合并，任一失败不阻塞维度。
+    """
     key = skill["key"]
     try:
-        system, user = _dimension_prompt(skill, title, text)
-        raw = chat_json(system, user)
-        return _normalize_dimension(raw, key, skill)
+        return skill_executor.run_skill_rules(skill, text, title)
     except (LLMUnavailable, LLMError) as exc:
         return _fallback_dimension(skill, key, str(exc))
 
@@ -205,19 +225,84 @@ def _verdict(score: int) -> str:
     return "不通过"
 
 
-def evaluate_requirement(title: str, text: str) -> dict[str, Any]:
+def _gather_context_react(
+    title: str,
+    text: str,
+    pid: str | None,
+) -> tuple[str, list[dict[str, Any]], dict[str, int]]:
+    """ReAct 自主上下文搜集阶段（可选）。
+
+    当传入 pid 时，让需求评审 Agent 在正式评估前，用 ReAct 循环**自主决定**
+    是否查阅项目知识库、相关需求、关联用例/缺陷等只读上下文（按需选择工具），
+    把模型认为有价值的上下文拼回评估输入，让评审更贴合项目实际。
+
+    - 不传 pid 或工具不可用 → 返回空上下文（等价旧行为，零额外 token）；
+    - LLM 不可用/工具循环失败 → 静默降级，不影响主评估。
+    """
+    if not pid:
+        return "", [], {"prompt": 0, "completion": 0}
+    try:
+        from .react_runtime import run_react
+        from .review_tools import build_review_tools
+
+        tools = build_review_tools(pid)
+        system = (
+            "你是需求评审的前置信息搜集助手。你的任务是判断：为了更准确地评审下面这条需求，"
+            "是否需要查阅项目的知识库、相关需求、关联用例或缺陷。"
+            "只有在确实能帮助评审时才调用工具，不要为了调用而调用。"
+            "最终请输出一段精简的『评审补充上下文』，汇总你查到且与评审相关的关键信息；"
+            "若无需补充，直接输出『无补充』。"
+        )
+        user = f"待评审需求标题：{title}\n\n需求正文：\n{text[:6000]}"
+        context, traces, usage = run_react(system, user, tools, max_rounds=3)
+        return context, traces, usage
+    except Exception:  # noqa: BLE001 —— 上下文搜集是增强项，任何失败都不影响主评审
+        return "", [], {"prompt": 0, "completion": 0}
+
+
+def evaluate_requirement(title: str, text: str, pid: str | None = None) -> dict[str, Any]:
     """对单条需求跑 4 个评估维度（并发），返回结构化评估结果（纯函数，不落库）。
 
-    4 个维度互相独立，用 ThreadPoolExecutor 并发调用 LLM，把单条耗时从
+    每个维度经 skill_executor 真正执行 Skill 的 rules：
+    - engine 规则（业务目标/角色权限/验收标准缺失、模糊量词等）本地确定性执行；
+    - ai 规则才调 LLM 语义判断。
+
+    传入 pid 时，会先经 ReAct 自主循环按需搜集项目上下文（知识库/相关需求/关联用例/缺陷），
+    注入各维度评估，让评审更准确；不传 pid 或搜集失败则等价旧行为。
+
+    4 个维度互相独立，用 ThreadPoolExecutor 并发执行，把单条耗时从
     「4 维累加」降为「最慢维度」，单条评估提速约 4×。
+
+    注意：线程池 worker 不自动传播 ContextVar，这里把 current_user_id 的当前值
+    显式读出后作为参数传入每个 worker，在 worker 内重新 set，避免 LLM 配置丢失。
     """
-    if len(REVIEW_DIMENSIONS) == 1:
-        dimensions = [_evaluate_dimension(REVIEW_DIMENSIONS[0], title, text)]
+    from .llm_config import current_user_id
+
+    _uid = current_user_id.get()
+
+    # ReAct 自主上下文搜集（可选、降级安全）
+    context, react_traces, _react_usage = _gather_context_react(title, text, pid)
+
+    # 拼上补充上下文：维度评估时让 LLM 也看到项目背景
+    eval_text = text
+    if context and context.strip() and "无补充" not in context[:20]:
+        eval_text = f"{text}\n\n【评审补充上下文（来自项目知识库/关联需求/用例/缺陷）】\n{context[:4000]}"
+
+    # 加载真实 Skill（含 rules），供 skill_executor 执行
+    skill_dims = [_skill_with_rules(d) for d in REVIEW_DIMENSIONS]
+
+    def _run(skill: dict[str, Any]) -> dict[str, Any]:
+        token = current_user_id.set(_uid)
+        try:
+            return _evaluate_dimension(skill, title, eval_text)
+        finally:
+            current_user_id.reset(token)
+
+    if len(skill_dims) == 1:
+        dimensions = [_evaluate_dimension(skill_dims[0], title, eval_text)]
     else:
-        with ThreadPoolExecutor(max_workers=min(DIMENSION_CONCURRENCY, len(REVIEW_DIMENSIONS))) as pool:
-            dimensions = list(
-                pool.map(lambda skill: _evaluate_dimension(skill, title, text), REVIEW_DIMENSIONS)
-            )
+        with ThreadPoolExecutor(max_workers=min(DIMENSION_CONCURRENCY, len(skill_dims))) as pool:
+            dimensions = list(pool.map(_run, skill_dims))
 
     score = _overall_score(dimensions)
     issues = [
@@ -238,6 +323,10 @@ def evaluate_requirement(title: str, text: str) -> dict[str, Any]:
         "verdict": _verdict(score),
         "dimensions": dimensions,
         "issues": issues,
+        "context": {
+            "gathered": bool(context and context.strip()),
+            "toolTraces": react_traces,
+        },
         "stats": {
             "total": len(issues),
             "blocker": blocker_count,
@@ -321,7 +410,7 @@ def evaluate_requirements(
             item = {"requirementId": rid, "title": title, "status": "too_short"}
         else:
             try:
-                result = evaluate_requirement(title, text)
+                result = evaluate_requirement(title, text, pid=project_id)
                 record = save_review(rid, project_id, title, result)
                 item = {
                     "requirementId": rid,
@@ -338,11 +427,19 @@ def evaluate_requirements(
 
     completed = 0
     lock = threading.Lock()
+    # 线程池 worker 不传播 ContextVar，把 current_user_id 读出后在 worker 内重设
+    from .llm_config import current_user_id
+
+    _uid = current_user_id.get()
 
     def _wrap(pair: tuple[int, tuple[str, str, str]]) -> tuple[int, dict[str, Any]]:
         nonlocal completed
         idx, data = pair
-        item = _run_one(pair)
+        token = current_user_id.set(_uid)
+        try:
+            item = _run_one(pair)
+        finally:
+            current_user_id.reset(token)
         with lock:
             completed += 1
             done = completed
@@ -373,4 +470,101 @@ def to_compact(record: dict[str, Any]) -> dict[str, Any]:
         "verdict": record.get("verdict"),
         "stats": result.get("stats"),
         "reviewedAt": record.get("reviewedAt"),
+    }
+
+
+def review_overview(project_id: str) -> dict[str, Any]:
+    """项目级质量评估概览：聚合所有需求的最新一次评估结果。
+
+    返回结构（供前端「质量评估概览」弹窗一次性渲染，避免前端拉全量明细再聚合）：
+    {
+      evaluatedCount,      # 已评估需求数（取每条需求最新一次）
+      avgScore,            # 综合平均分（四舍五入）
+      gradeDistribution,   # {"优秀":n,"良好":n,"基本合格":n,"需整改":n,"严重不合格":n}
+      verdictDistribution, # {"通过":n,"有条件通过":n,"不通过":n}
+      dimensionAvg,        # [{"key","name","avgScore"}...] 四维度平均分
+      issueDistribution,   # {"blocker":n,"major":n,"minor":n,"suggestion":n}
+      needsFix,            # 待整改清单（score<60，按分数升序）
+      topIssues,           # 高频问题 top N（跨需求聚合问题标题）
+    }
+    """
+    records = list_reviews(project_id)
+
+    # 每条需求只取最新一次评估（list_reviews 已最新在前，按 requirementId 去重保留第一条）
+    latest_by_req: dict[str, dict[str, Any]] = {}
+    for r in records:
+        rid = r.get("requirementId")
+        if rid and rid not in latest_by_req:
+            latest_by_req[rid] = r
+    latest = list(latest_by_req.values())
+
+    evaluated = len(latest)
+    scores = [r.get("score") for r in latest if isinstance(r.get("score"), int)]
+
+    grade_dist: dict[str, int] = {}
+    verdict_dist: dict[str, int] = {}
+    dim_scores: dict[str, list[int]] = {}
+    issue_dist: dict[str, int] = {"blocker": 0, "major": 0, "minor": 0, "suggestion": 0}
+    issue_titles: dict[str, int] = {}
+    needs_fix: list[dict[str, Any]] = []
+
+    for r in latest:
+        grade = r.get("grade") or "—"
+        grade_dist[grade] = grade_dist.get(grade, 0) + 1
+        verdict = r.get("verdict") or "—"
+        verdict_dist[verdict] = verdict_dist.get(verdict, 0) + 1
+
+        result = r.get("result") or {}
+        for dim in result.get("dimensions") or []:
+            ds = dim.get("score")
+            if isinstance(ds, int):
+                dim_scores.setdefault(dim.get("name") or dim.get("key") or "?", []).append(ds)
+
+        stats = result.get("stats") or {}
+        for sev in ("blocker", "major", "minor", "suggestion"):
+            issue_dist[sev] += int(stats.get(sev) or 0)
+
+        for issue in result.get("issues") or []:
+            title = str(issue.get("title") or "").strip()
+            if title:
+                issue_titles[title] = issue_titles.get(title, 0) + 1
+
+        score = r.get("score")
+        if isinstance(score, int) and score < 60:
+            needs_fix.append({
+                "requirementId": r.get("requirementId"),
+                "title": r.get("title"),
+                "score": score,
+                "grade": r.get("grade"),
+                "verdict": r.get("verdict"),
+                "reviewedAt": r.get("reviewedAt"),
+            })
+
+    needs_fix.sort(key=lambda x: x["score"])
+
+    # 四维度平均分（维度名需稳定：按 REVIEW_DIMENSIONS 顺序）
+    dim_order = [d["name"] for d in REVIEW_DIMENSIONS]
+    dimension_avg = []
+    for name in dim_order:
+        vals = dim_scores.get(name) or []
+        dimension_avg.append({
+            "name": name,
+            "avgScore": round(sum(vals) / len(vals)) if vals else None,
+            "count": len(vals),
+        })
+
+    top_issues = [
+        {"title": t, "count": c}
+        for t, c in sorted(issue_titles.items(), key=lambda kv: kv[1], reverse=True)[:8]
+    ]
+
+    return {
+        "evaluatedCount": evaluated,
+        "avgScore": round(sum(scores) / len(scores)) if scores else None,
+        "gradeDistribution": grade_dist,
+        "verdictDistribution": verdict_dist,
+        "dimensionAvg": dimension_avg,
+        "issueDistribution": issue_dist,
+        "needsFix": needs_fix,
+        "topIssues": top_issues,
     }

@@ -69,6 +69,8 @@ const UiBindings = page(() => import("@/pages/project/UiBindings"), "UiBindings"
 const Devices = page(() => import("@/pages/project/Devices"), "Devices");
 const UiFlow = page(() => import("@/pages/project/UiFlow"), "UiFlow");
 const AppRuns = page(() => import("@/pages/project/AppRuns"), "AppRuns");
+const AppCases = page(() => import("@/pages/project/AppCases"), "AppCases");
+const AppGovernance = page(() => import("@/pages/project/AppGovernance"), "AppGovernance");
 const Chat = page(() => import("@/pages/project/Chat"), "Chat");
 const Workflow = page(() => import("@/pages/project/Workflow"), "Workflow");
 const FlowTemplates = page(() => import("@/pages/project/FlowTemplates"), "FlowTemplates");
@@ -166,7 +168,9 @@ export function AppRouter() {
           <Route path="webui/bindings" element={<UiBindings />} />
           <Route path="app" element={<Devices />} />
           <Route path="app/flow" element={<UiFlow />} />
+          <Route path="app/cases" element={<AppCases />} />
           <Route path="app/runs" element={<AppRuns />} />
+          <Route path="app/governance" element={<AppGovernance />} />
           <Route path="ai/chat" element={<Chat />} />
           <Route path="ai/workflow" element={<Workflow />} />
           <Route path="flow/templates" element={<FlowTemplates />} />

@@ -15,6 +15,7 @@ _LOADED = False
 _BUILTIN = [
     ("app.executors.api_plugin", "PLUGIN"),
     ("app.executors.webui_plugin", "PLUGIN"),
+    ("app.executors.app_plugin", "PLUGIN"),
     ("app.executors.pytest_plugin", "PLUGIN"),
     ("app.executors.mp_plugin", "PLUGIN"),
 ]
@@ -64,8 +65,37 @@ def list_plugins() -> list[dict[str, Any]]:
             ok = p.available()
         except Exception:  # noqa: BLE001
             ok = False
-        out.append({
+        item = {
             "key": p.key, "label": p.label, "framework": p.framework,
             "desc": p.desc, "caseTypes": list(p.case_types), "available": ok,
-        })
+        }
+        # App 插件附带环境探测明细（前端据此提示补齐依赖，不伪造可用）
+        env_fn = getattr(p, "environment", None)
+        if callable(env_fn):
+            try:
+                item["environment"] = env_fn()
+            except Exception:  # noqa: BLE001
+                pass
+        out.append(item)
     return out
+
+
+def recommend(platforms: list[str], case_type: str = "functional") -> str | None:
+    """按项目探测平台 + 用例类型推荐执行器 key。
+
+    规则（只按有证据的平台，不硬凑）：
+    - api / backend 用例 → api
+    - app 平台 → app（Appium）
+    - mp 平台 → mp
+    - web/h5 或默认功能用例 → webui
+    - pytest/unit → pytest
+    """
+    if case_type in ("api",):
+        return "api"
+    if case_type in ("pytest", "unit"):
+        return "pytest"
+    if case_type == "mp" or "mp" in platforms:
+        return "mp"
+    if case_type == "app" or "app" in platforms:
+        return "app"
+    return "webui"
