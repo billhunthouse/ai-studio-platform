@@ -43,7 +43,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     { key: "ai", label: "助手", tabs: [{ label: "对话助手", path: "ai/chat" }, { label: "工作流编排器", path: "ai/workflow" }] },
     { key: "flow", label: "流程规范", tabs: [{ label: "流程模板", path: "flow/templates" }, { label: "运行记录", path: "flow/runs" }, { label: "体系看板", path: "flow/dashboard" }] },
     { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回测试", path: "knowledge/recall" }, { label: "学习中心", path: "knowledge/learning" }] },
-    { key: "repos", label: "仓库接入", tabs: [{ label: "仓库列表", path: "repos" }] },
+    { key: "repos", label: "仓库接入", tabs: [{ label: "仓库列表", path: "repos" }, { label: "导入流水线", path: "repos/import" }] },
     { key: "data", label: "数据工厂", tabs: [{ label: "环境台账", path: "data-factory/envs" }, { label: "造数模板", path: "data-factory/templates" }, { label: "造数任务", path: "data-factory/tasks" }, { label: "数据产出", path: "data-factory/datasets" }] },
     { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "缺陷管理", path: "tasks/defects" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }] },
   ],

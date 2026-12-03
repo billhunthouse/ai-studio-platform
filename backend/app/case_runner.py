@@ -567,12 +567,16 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
     if method == "DELETE" and not force:
         return {"verdict": "跳过", "detail": "删除类写操作为保护演示数据默认不执行，可勾选「强制执行」后重跑"}
 
-    # 占位符替换
+    # 占位符替换（记录实参供 DB 校验模板 {{path.xxx}} 使用）
     query = ""
+    path_params: dict[str, str] = {}
     if "{" in path:
         real = _probe_id(path, env)
         if not real:
             return {"verdict": "无法执行", "detail": f"取不到 {path} 的样本 id（父列表无数据）"}
+        names = re.findall(r"\{([^}]+)\}", template_path)
+        for name in names:
+            path_params[name] = real
         path = re.sub(r"\{[^}]+\}", real, path, count=1)
     if method == "GET" and re.search(r"/(orders|products|-sales|reviews|users|roles|logs|stocks|permissions|dict|depts|files|addresses|favorites)$", path):
         query = "?page=1&size=5"
@@ -596,6 +600,19 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
                 "actual": {"http": 0, "code": None, "msg": "未发送请求（缺测试数据）", "dataPreview": ""},
                 "assertionResults": [], "execLog": ["× 已跳过：契约缺请求体字段，需人工补充测试数据"],
                 "traceId": "", "elapsedMs": 0}
+
+    # 负向写用例的「无副作用」校验：请求前先取目标表行数作为基线
+    from . import db_check as _db_check
+    verify_db = case.get("verifyDb") or {}
+    baseline_count = None
+    if isinstance(verify_db, dict) and verify_db.get("mode") == "no_side_effect" \
+            and getattr(env, "db_url", ""):
+        _before = _db_check.run_check(env.db_url, str(case.get("dbCheck") or ""))
+        if _before.get("ok") and _before.get("rows"):
+            try:
+                baseline_count = int(float(_before["rows"][0][0]))
+            except (ValueError, TypeError, IndexError):
+                baseline_count = None
 
     token = TOKENS.for_path(path, env)
     import uuid as _uuid
@@ -627,7 +644,8 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
     # 传完整响应对象：run_full 内部会从顶层或 data 字段提取创建接口返回的主键 id，
     # 按 id 精确回查「本次写入」的行，避免同名历史数据误判
     db_full = db_check.run_full(case, getattr(env, "db_url", "") or "",
-                                request_body=body, response_data=resp)
+                                request_body=body, response_data=resp,
+                                baseline_count=baseline_count, path_params=path_params)
     db_result = db_full["assertion"] if db_full else None
     db_field_assertions = db_full.get("fieldAssertions") if db_full else []
     if assertions:

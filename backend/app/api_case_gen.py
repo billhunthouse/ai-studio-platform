@@ -45,6 +45,65 @@ def _structure_assertions(api: Any) -> list[dict[str, str]]:
     return out[:3]
 
 
+def _snake(name: str) -> str:
+    return re.sub(r"([a-z])([A-Z])", r"\1_\2", str(name)).lower()
+
+
+def _resp_path(resp: Any) -> str:
+    """从响应契约形态推断记录所在路径（data / data.items.0 / data.records.0）。"""
+    shape = str((resp or {}).get("shape") or "")
+    return "data.items.0" if shape == "page" else "data"
+
+
+def _consistency_db(api: Any, tables: list[str] | None) -> tuple[str, dict[str, Any]]:
+    """GET 读接口：按本次请求的记录主键回查同一行，逐字段比对响应与 DB（读取一致性）。
+
+    详情接口（契约声明 path 参数）用 {{path.id}} 定位；列表接口用响应里的
+    {{response.data.items.0.id}} 定位。两者都是「本次真实取到的行」，避免拿固定样本误判。
+    """
+    path = str(getattr(api, "path", "") or "")
+    if not tables or path.endswith("/export") or "导出" in str(getattr(api, "summary", "") or ""):
+        return "", {}  # 导出流非 JSON，无可比对记录
+    resp = api.response_schema or {}
+    fields = [f.get("name") for f in (resp.get("fields") or []) if f.get("name")]
+    params = (api.request_schema or {}).get("params") or []
+    path_names = [p.get("name") for p in params
+                  if isinstance(p, dict) and p.get("in") == "path" and p.get("name")]
+
+    if path_names:
+        # 详情接口：路径 id 即目标行主键（常见 id / orderId / spuId 等）
+        key = next((n for n in path_names if _snake(n) == "id"), path_names[0])
+        ref = f"{{{{path.{key}}}}}"
+        resp_path = "data"
+    else:
+        resp_path = _resp_path(resp)
+        # 列表项主键：优先契约里的 id；契约未列 id（Map 形态）时仍按 id 取，
+        # 真实响应一般带 id，取不到会渲染 NULL → 0 行 → 不符（正确暴露问题）
+        key = next((n for n in fields if _snake(n) == "id"), "id")
+        ref = f"{{{{response.{resp_path}.{key}}}}}"
+
+    col = _snake(key)
+    sql = f"SELECT * FROM {tables[0]} WHERE {col} = {ref} LIMIT 5"
+    return sql, {"mode": "consistency", "respPath": resp_path,
+                 "fields": [f for f in fields[:8]]}
+
+
+def _write_db(write: bool, tables: list[str] | None, body_fields: list[dict],
+              negative: bool = False) -> tuple[str, dict[str, Any]]:
+    """写接口：正向按入参回查落库行；负向比较请求前后表行数（无副作用）。"""
+    if not write or not tables:
+        return "", {}
+    table = tables[0]
+    if negative:
+        return f"SELECT COUNT(*) AS cnt FROM {table}", {"mode": "no_side_effect"}
+    req = [f for f in body_fields if f.get("name")]
+    if req:
+        key = req[0]["name"]
+        return (f"SELECT * FROM {table} WHERE {_snake(key)} = {{{{body.{key}}}}} LIMIT 5",
+                {"mode": "landing"})
+    return f"SELECT COUNT(*) AS cnt FROM {table}", {"mode": "landing"}
+
+
 def gen_for_api(api: Any, requirement_id: str = "", tables: list[str] | None = None) -> list[dict[str, Any]]:
     """为一个接口生成用例集（草稿，待评审）。全部断言可指回契约/源码。"""
     method = api.method.upper()
@@ -74,17 +133,11 @@ def gen_for_api(api: Any, requirement_id: str = "", tables: list[str] | None = N
     # 契约里请求体是 Map 等无字段声明：断言可生成，但执行前必须人工补测试数据（不臆造字段）
     if is_write and not body_fields:
         base["needsTestData"] = True
-    # DB 校验 SQL：优先「按本次请求字段精确回查该行」，拿不到字段再退化为计数（弱校验）
-    db_sql = ""
-    if is_write and tables:
-        req_fields = [f for f in body_fields if f.get("name")]
-        if req_fields:
-            key = req_fields[0]["name"]
-            col = re.sub(r"([a-z])([A-Z])", r"\1_\2", key).lower()
-            db_sql = (f"SELECT * FROM {tables[0]} WHERE {col} = {{{{body.{key}}}}} "
-                      f"LIMIT 5")
-        else:
-            db_sql = f"SELECT COUNT(*) AS cnt FROM {tables[0]}"
+    # DB 校验：写接口验落库；读接口验「接口响应与 DB 行一致」
+    if is_write:
+        db_sql, verify_db = _write_db(True, tables, body_fields)
+    else:
+        db_sql, verify_db = _consistency_db(api, tables)
     cases.append({
         **base,
         "title": f"{summary}-正常调用",
@@ -95,7 +148,7 @@ def gen_for_api(api: Any, requirement_id: str = "", tables: list[str] | None = N
         "expected": "HTTP 200 且 code=0，响应结构关键字段存在",
         "assertions": positive_assertions,
         "verify": "依据：接口契约（代码扫描 trace_apis）" + (f" + 需求 {requirement_id}" if requirement_id else ""),
-        "dbCheck": db_sql or ("写接口：校验落库行与入参一致（只读 SELECT）" if is_write else ""),
+        "dbCheck": db_sql, "verifyDb": verify_db,
     })
 
     # ---- 边界/逆向（每个必填字段一条缺失用例）
@@ -112,7 +165,8 @@ def gen_for_api(api: Any, requirement_id: str = "", tables: list[str] | None = N
             "expected": "HTTP 400 或业务码 40000，且无副作用（不落库/不发消息）",
             "assertions": [_assertion("被拒绝", "-", "拒绝")],
             "verify": f"依据：契约 bodyFields.{fname} required=true（代码扫描）",
-            "dbCheck": "失败场景：验证无 DB 副作用" if is_write else "",
+            "dbCheck": _write_db(True, tables, body_fields, negative=True)[0],
+            "verifyDb": _write_db(True, tables, body_fields, negative=True)[1],
         })
 
     # ---- 安全（鉴权）
@@ -127,7 +181,8 @@ def gen_for_api(api: Any, requirement_id: str = "", tables: list[str] | None = N
             "expected": "HTTP 401/403，不泄露业务数据，无副作用",
             "assertions": [_assertion("状态码", "-", "401")],
             "verify": f"依据：契约 auth={api.auth_requirement}（代码扫描 @PreAuthorize/注解）",
-            "dbCheck": "失败场景：验证无副作用" if is_write else "",
+            "dbCheck": _write_db(True, tables, body_fields, negative=True)[0],
+            "verifyDb": _write_db(True, tables, body_fields, negative=True)[1],
         })
 
     return cases

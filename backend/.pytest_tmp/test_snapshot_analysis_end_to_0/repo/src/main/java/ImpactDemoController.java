@@ -1,0 +1,1 @@
+class ImpactDemoController { void x() {} }

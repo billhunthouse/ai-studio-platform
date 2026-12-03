@@ -49,7 +49,10 @@ def test_gen_layers_and_methods(app_client, admin_headers) -> None:
     assert all(c["status"] in ("通过", "待评审") for c in mine)
     assert any(c["status"] == "待评审" for c in mine)  # P0 必须人审
     pos_doc = next(c for c in mine if "正常调用" in c["title"])
-    assert "落库" in pos_doc["dbCheck"]
+    # DB 校验点必须是可执行 SQL（或明确无表映射时留空），不再是说明文字
+    sql = str(pos_doc.get("dbCheck") or "").strip()
+    assert not sql or sql.upper().startswith(("SELECT", "WITH"))
+    assert not sql or (pos_doc.get("verifyDb") or {}).get("mode") in ("landing", "consistency")
     # 幂等重跑
     again = app_client.post("/api/v1/api-defs/generate-cases", headers=admin_headers,
                             json={"apiId": "api:POST:/api/gen/orders", "run": False}).json()["data"]

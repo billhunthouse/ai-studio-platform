@@ -110,10 +110,22 @@ def create_repo(pid: str, *, name: str, url: str, branch: str, actor: str,
     return doc
 
 
+def _git_env() -> dict[str, str]:
+    """git 执行环境：强制 HTTP/1.1 并绕过本机代理（代理对 github.com 的 HTTP2 有兼容问题）。"""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}  # 不交互等待凭证，失败即报错
+    # 绕过代理：许多本地代理对 git 的 HTTP/2 智能协议支持不佳（HTTP2 framing / 502）
+    env.pop("HTTP_PROXY", None)
+    env.pop("HTTPS_PROXY", None)
+    env.pop("http_proxy", None)
+    env.pop("https_proxy", None)
+    return env
+
+
 def _git(*args: str, timeout: int = GIT_TIMEOUT, cwd: str | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["git", *args], capture_output=True, text=True, timeout=timeout, cwd=cwd,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},  # 不交互等待凭证，失败即报错
+        ["git", "-c", "http.version=HTTP/1.1", *args],
+        capture_output=True, text=True, timeout=timeout, cwd=cwd,
+        env=_git_env(),
     )
 
 

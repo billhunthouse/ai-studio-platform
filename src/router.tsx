@@ -45,6 +45,7 @@ const PanoramaPage = page(() => import("@/pages/project/trace/PanoramaPage"), "P
 const TopologyPage = page(() => import("@/pages/project/trace/TopologyPage"), "TopologyPage");
 const GraphCanvasPage = page(() => import("@/pages/project/trace/GraphCanvasPage"), "GraphCanvasPage");
 const Repos = page(() => import("@/pages/project/Repos"), "Repos");
+const ImportPipeline = page(() => import("@/pages/project/ImportPipeline"), "ImportPipeline");
 const CaseList = page(() => import("@/pages/project/CaseList"), "CaseList");
 const CaseDetail = page(() => import("@/pages/project/CaseDetail"), "CaseDetail");
 const CaseGenerate = page(() => import("@/pages/project/CaseGenerate"), "CaseGenerate");
@@ -176,6 +177,7 @@ export function AppRouter() {
           <Route path="tasks" element={<TaskList />} />
           <Route path="tasks/defects" element={<Defects />} />
           <Route path="repos" element={<Repos />} />
+          <Route path="repos/import" element={<ImportPipeline />} />
           <Route path="data-factory" element={<DataFactory />} />
           <Route path="data-factory/envs" element={<DataFactory />} />
           <Route path="data-factory/templates" element={<DataFactory />} />

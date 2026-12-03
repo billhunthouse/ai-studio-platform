@@ -1,0 +1,1 @@
+{ path: '/inventory', component: () => import('@/views/InventoryView.vue'), meta: { title: '库存管理' } }

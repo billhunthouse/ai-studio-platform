@@ -63,21 +63,47 @@ def run_check(db_url: str, sql: str) -> dict[str, Any]:
         return {"ok": False, "sql": sql, "rows": [], "rowCount": 0, "error": str(exc)[:300]}
 
 
-_PLACEHOLDER = re.compile(r"\{\{\s*(body|response)\.([A-Za-z0-9_]+)\s*\}\}")
+# 支持点路径：{{body.name}} / {{response.id}} / {{response.data.items.0.id}} / {{path.id}}
+_PLACEHOLDER = re.compile(r"\{\{\s*(body|response|path)\.([\w.]+)\s*\}\}")
 
 
-def _render_sql(sql: str, request_body: Any, response_data: Any) -> str:
-    """把 {{body.字段}} / {{response.id|data}} 替换为本次请求的实参（字符串安全转义）。"""
+def _dig(obj: Any, path: str) -> Any:
+    """按点路径取值，支持数组下标（如 data.items.0.id）。"""
+    cur = obj
+    for part in path.split("."):
+        if isinstance(cur, dict):
+            cur = cur.get(part)
+        elif isinstance(cur, (list, tuple)) and part.isdigit():
+            i = int(part)
+            cur = cur[i] if i < len(cur) else None
+        else:
+            return None
+        if cur is None:
+            return None
+    return cur
+
+
+def _render_sql(sql: str, request_body: Any, response_data: Any,
+                path_params: dict[str, Any] | None = None) -> str:
+    """把 {{body.字段}} / {{response.点路径}} / {{path.参数}} 替换为本次实参（字符串安全转义）。"""
     def repl(m: re.Match) -> str:
         scope, key = m.group(1), m.group(2)
         value = None
-        if scope == "body" and isinstance(request_body, dict):
-            value = request_body.get(key)
+        if scope == "body":
+            value = _dig(request_body, key)
+        elif scope == "path":
+            value = _dig(path_params or {}, key)
         elif scope == "response":
-            if isinstance(response_data, dict):
-                value = response_data.get(key)
-            elif key in ("id", "data") and response_data is not None:
+            value = _dig(response_data, key)
+            if value is None and key in ("id", "data") and response_data is not None \
+                    and not isinstance(response_data, (dict, list)):
                 value = response_data  # 创建接口常直接返回 id 字符串
+            if value is None and ".0." in key:
+                # 列表键名兼容：契约猜 items，实际可能是 records/list/rows
+                for alt in ("records", "list", "rows"):
+                    value = _dig(response_data, key.replace(".items.0.", f".{alt}.0."))
+                    if value is not None:
+                        break
         if value is None:
             return "NULL"
         if isinstance(value, bool):
@@ -100,21 +126,111 @@ def _field_assertions(request_body: Any, columns: list[str], rows: list[list[Any
             continue
         col, idx = hit
         actual = rows[0][idx]
-        ok = str(actual) == str(expected) if expected is not None else actual is None
+        ok = _same_value(expected, actual)
         out.append({"type": "数据库字段一致", "expression": f"{col} = {key}",
                     "expected": str(expected), "actual": str(actual), "pass": ok})
     return out
 
 
+def _norm(name: str) -> str:
+    """字段名归一：大小写/下划线/驼峰统一，便于响应字段与 DB 列比对。"""
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+def _same_value(expected: Any, actual: Any) -> bool:
+    """值比对：ISO 时间统一到 UTC 再比（API 常带 +08:00，DB 返回 UTC）。"""
+    if expected is None or actual is None:
+        return expected is None and actual is None
+    a, b = str(expected).strip(), str(actual).strip()
+    if a == b:
+        return True
+    # 数值归一：599.0 / 599.00 / 599 视为相等
+    numeric = r"^-?\d+(\.\d+)?$"
+    if re.match(numeric, a) and re.match(numeric, b):
+        try:
+            return float(a) == float(b)
+        except ValueError:
+            pass
+    iso = r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}"
+    if re.match(iso, a) and re.match(iso, b):
+        from datetime import datetime, timezone
+        try:
+            da = datetime.fromisoformat(a.replace("Z", "+00:00"))
+            db = datetime.fromisoformat(b.replace("Z", "+00:00"))
+            if da.tzinfo is None:
+                da = da.replace(tzinfo=timezone.utc)
+            if db.tzinfo is None:
+                db = db.replace(tzinfo=timezone.utc)
+            return da.astimezone(timezone.utc) == db.astimezone(timezone.utc)
+        except ValueError:
+            pass
+    return a == b
+
+
+def _consistency_assertions(verify: dict[str, Any], response_data: Any,
+                            columns: list[str], rows: list[list[Any]]) -> list[dict[str, Any]]:
+    """查询接口一致性：接口响应字段与 DB 行逐字段比对。
+
+    verify = {mode:'consistency', respPath:'data.items.0', fields:['id','name',...]}
+    """
+    if not rows:
+        return []
+    data = _dig(response_data, "data")
+    resp_obj = _dig(response_data, str(verify.get("respPath") or "data")) if verify.get("respPath") else response_data
+    # 自动定位记录对象：优先展开 items/records/list/rows 的首条（真正的记录），
+    # 其次才是 data / respPath 指向的容器本身。契约 respPath 常不准（列表键名、
+    # 详情接口的 data.items 嵌套），以实际响应结构为准。
+    records: list[dict] = []
+    for key in ("items", "records", "list", "rows"):
+        for base in (data, resp_obj):
+            if isinstance(base, dict):
+                cand = base.get(key)
+                if isinstance(cand, list) and cand and isinstance(cand[0], dict):
+                    records.append(cand[0])
+    found = None
+    for cand in records + [resp_obj, data]:
+        if isinstance(cand, dict) and cand and any(
+                _norm(k) in {_norm(c) for c in columns} for k in cand):
+            found = cand
+            break
+    if found is None:
+        # 无任何可与 DB 列对应的字段：契约与表映射不匹配，不制造假「不符」
+        return []
+    resp_obj = found
+    norm = {_norm(c): (c, i) for i, c in enumerate(columns)}
+    # 主键守卫：响应记录的主键与 DB 行主键不一致 → 表映射选错（如详情接口映射到
+    # 订单表但响应 items 是订单项），此时比对无意义，不做假「不符」判定。
+    id_col = norm.get("id")
+    if id_col and resp_obj.get("id") is not None:
+        if not _same_value(resp_obj.get("id"), rows[0][id_col[1]]):
+            return []
+    out: list[dict[str, Any]] = []
+    # 契约字段优先；契约未声明（Map 形态）时用响应实际字段
+    fields = verify.get("fields") or list(resp_obj.keys())[:8]
+    for key in fields:
+        hit = norm.get(_norm(key))
+        if not hit or resp_obj.get(key) is None:
+            continue  # DB 无对应列 / 响应未返回该字段 → 不参与比对
+        col, idx = hit
+        actual = rows[0][idx]
+        expected = resp_obj.get(key)
+        ok = _same_value(expected, actual)
+        out.append({"type": "接口与DB一致", "expression": f"{col} = {key}",
+                    "expected": str(expected), "actual": str(actual), "pass": ok})
+    return out
+
+
 def run_full(case: dict[str, Any], env_db_url: str,
-             request_body: Any = None, response_data: Any = None) -> dict[str, Any] | None:
+             request_body: Any = None, response_data: Any = None,
+             baseline_count: int | None = None,
+             path_params: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """执行 dbCheck（支持本次请求实参插值）并返回完整结果；非 SQL 返回 None。"""
     sql = (case.get("dbCheck") or "").strip()
     if not sql or not env_db_url:
         return None
     if not re.match(r"^(select|with)\b", sql, re.I):
         return None
-    rendered = _render_sql(sql, request_body, response_data)
+    rendered = _render_sql(sql, request_body, response_data, path_params)
     result = run_check(env_db_url, rendered)
     field_assertions: list[dict[str, Any]] = []
 
@@ -157,6 +273,27 @@ def run_full(case: dict[str, Any], env_db_url: str,
             })
     if not field_assertions:
         field_assertions = _field_assertions(request_body, result.get("columns") or [], result.get("rows") or [])
+
+    # 校验模式：落库（默认）/ 一致性（GET）/ 无副作用（负向写）
+    verify = case.get("verifyDb") or {}
+    mode = verify.get("mode") if isinstance(verify, dict) else ""
+    if mode == "consistency":
+        field_assertions = _consistency_assertions(
+            verify, response_data, result.get("columns") or [], result.get("rows") or [])
+    elif mode == "no_side_effect":
+        # 负向写用例：比较请求前后目标表行数，必须相等（无副作用）
+        before = baseline_count
+        after = result.get("rowCount", 0)
+        one = (result.get("rows") or [[]])[0]
+        try:
+            after_count = int(float(one[0])) if one else after
+        except (ValueError, TypeError, IndexError):
+            after_count = after
+        ok = before is not None and after_count == before
+        field_assertions = [{
+            "type": "无副作用校验", "expression": f"请求前后行数 {before} → {after_count}",
+            "expected": "行数不变", "actual": f"{before} → {after_count}", "pass": ok,
+        }]
 
     return {
         "sql": result["sql"], "rawSql": sql, "ok": result["ok"], "error": result["error"],
