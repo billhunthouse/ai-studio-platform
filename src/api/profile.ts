@@ -1,5 +1,5 @@
 import { get, post, put } from "./http";
-import type { ApiKey, Asset, UserProfile } from "./types";
+import type { ApiKey, Asset, UserLLMConfig, UserProfile } from "./types";
 
 export const profileApi = {
   get: () => get<UserProfile>("/profile"),
@@ -10,4 +10,7 @@ export const profileApi = {
   apiKeys: () => get<ApiKey[]>("/profile/keys"),
   createKey: (name: string) => post<{ record: ApiKey; secret: string }>("/profile/keys", { name }),
   revokeKey: (id: string) => post<ApiKey[]>(`/profile/keys/${encodeURIComponent(id)}/revoke`),
+  llmConfig: () => get<UserLLMConfig>("/auth/me/llm-config"),
+  saveLLMConfig: (patch: { model?: string; apiKey?: string; baseUrl?: string }) =>
+    put<UserLLMConfig>("/auth/me/llm-config", patch),
 };

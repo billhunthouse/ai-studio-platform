@@ -33,10 +33,13 @@ def _which(name: str) -> str | None:
 
 def available_tools() -> list[dict[str, Any]]:
     """工具可用性探测（bandit 走当前虚拟环境的 python -m bandit）。"""
+    from .subprocess_env import broker_free_env
+
     bandit_ok = False
     try:
         proc = subprocess.run([sys.executable, "-m", "bandit", "--version"],
-                              capture_output=True, text=True, timeout=20)
+                              capture_output=True, text=True, timeout=20,
+                              env=broker_free_env())
         bandit_ok = proc.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         bandit_ok = False
@@ -121,9 +124,10 @@ def parse_opengrep(payload: str, root: Path) -> list[dict[str, Any]]:
 
 
 def _run(cmd: list[str], root: Path) -> tuple[str, str, int]:
-    import os
+    from .subprocess_env import broker_free_env
 
-    env = {**os.environ, "SEMGREP_SEND_METRICS": "off", "SEMGREP_ENABLE_VERSION_CHECK": "0"}
+    env = broker_free_env()
+    env.update({"SEMGREP_SEND_METRICS": "off", "SEMGREP_ENABLE_VERSION_CHECK": "0"})
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=TOOL_TIMEOUT,
                           cwd=str(root), env=env)
     return proc.stdout, proc.stderr, proc.returncode

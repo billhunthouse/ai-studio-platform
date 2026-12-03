@@ -11,7 +11,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     { key: "security", label: "安全扫描", tabs: [{ label: "扫描报告", path: "security/scans" }] },
     { key: "mcp", label: "MCP 服务", tabs: [{ label: "服务列表", path: "mcp" }] },
     { key: "team", label: "团队管理", tabs: [{ label: "成员列表", path: "team/members" }, { label: "角色权限", path: "team/roles" }, { label: "项目分配", path: "team/assignments" }] },
-    { key: "profile", label: "个人中心", tabs: [{ label: "个人信息", path: "profile/info" }, { label: "安全设置", path: "profile/security" }, { label: "我的资产", path: "profile/assets" }, { label: "API Key", path: "profile/keys" }] },
+    { key: "profile", label: "个人中心", tabs: [{ label: "个人信息", path: "profile/info" }, { label: "模型配置", path: "profile/llm" }, { label: "安全设置", path: "profile/security" }, { label: "我的资产", path: "profile/assets" }, { label: "API Key", path: "profile/keys" }] },
   ],
   project: [
     { key: "overview", label: "项目概览", tabs: [{ label: "概览", path: "overview" }] },

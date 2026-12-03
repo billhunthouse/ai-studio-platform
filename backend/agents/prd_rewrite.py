@@ -837,11 +837,19 @@ def load_cases(cur) -> dict[str, tuple[int, int, int]]:
 
 
 def main() -> None:
+    global PROJECT
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="只重写指定需求 ID")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-update-status", action="store_true", help="不改动 requirements.status")
+    ap.add_argument("--project", default=PROJECT,
+                    help=f"目标项目 ID（默认 {PROJECT}，界面「重新还原」会传入当前项目）")
     args = ap.parse_args()
+    PROJECT = args.project
+    # collect_evidence / hydrate / load_requirements 从 prd_agent 导入，内部引用其模块级 PROJECT，
+    # 必须同步覆盖，否则证据仍按默认项目采集。
+    import agents.prd_agent as prd_agent_module
+    prd_agent_module.PROJECT = args.project
 
     with psycopg.connect(DSN) as conn:
         cur = conn.cursor()

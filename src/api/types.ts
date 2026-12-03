@@ -694,6 +694,15 @@ export interface ApiKey {
   status: string;
 }
 
+export interface UserLLMConfig {
+  configured: boolean;
+  model: string;
+  baseUrl: string;
+  apiKeyMasked: string;
+  hasApiKey: boolean;
+  hasGlobalFallback?: boolean;
+}
+
 /* ============ 工作台 ============ */
 export interface DashboardData {
   projects: Project[];

@@ -28,9 +28,10 @@ from ..auth import (
 )
 from ..config import settings
 from ..db import get_db
+from ..llm_config import get_user_config_public, save_user_config
 from ..models import Invite, RefreshToken, User
 from ..response import ok
-from ..schemas import InviteAccept, InviteCreate, LoginRequest
+from ..schemas import InviteAccept, InviteCreate, LoginRequest, UserLLMConfigUpdate
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -78,6 +79,33 @@ def logout(
 @router.get("/me")
 def me(user: User = Depends(get_current_user)) -> dict[str, Any]:
     return ok(public_user(user))
+
+
+# ---------------- 用户级 LLM 配置 ----------------
+@router.get("/me/llm-config")
+def get_llm_config(user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """读取当前用户的 LLM 配置（API key 脱敏回显）。"""
+    cfg = get_user_config_public(user.id)
+    return ok({
+        "configured": bool(cfg and (cfg.get("apiKey") or cfg.get("model"))),
+        "model": (cfg or {}).get("model", ""),
+        "baseUrl": (cfg or {}).get("baseUrl", ""),
+        "apiKeyMasked": (cfg or {}).get("apiKeyMasked", ""),
+        "hasGlobalFallback": bool(settings.llm_api_key),
+    })
+
+
+@router.put("/me/llm-config")
+def save_llm_config(body: UserLLMConfigUpdate, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """保存当前用户的 LLM 配置（模型 / API key / 可选 base_url）。"""
+    save_user_config(user.id, model=body.model, api_key=body.apiKey, base_url=body.baseUrl)
+    public = get_user_config_public(user.id) or {}
+    return ok({
+        "configured": bool(public.get("apiKey") or public.get("model")),
+        "model": public.get("model", ""),
+        "baseUrl": public.get("baseUrl", ""),
+        "apiKeyMasked": public.get("apiKeyMasked", ""),
+    })
 
 
 @router.post("/invites")

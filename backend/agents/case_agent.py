@@ -529,15 +529,19 @@ def generate_for_requirement(agent: SeniorTestEngineerAgent, req: dict, dry_run:
 
 
 def main() -> None:
+    global PROJECT
     ap = argparse.ArgumentParser(description="测试工程师 AGENT")
     ap.add_argument("--only", help="只生成指定需求 ID")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--overwrite", action="store_true", help="覆盖已有 AGENT 用例（同需求同标题）")
+    ap.add_argument("--project", default=PROJECT,
+                    help=f"目标项目 ID（默认 {PROJECT}，界面「生成用例」会传入当前项目）")
     args = ap.parse_args()
+    PROJECT = args.project
 
     with psycopg.connect(dsn()) as conn:
         cur = conn.cursor()
-        agent = SeniorTestEngineerAgent(cur)
+        agent = SeniorTestEngineerAgent(cur, project_id=PROJECT)
         reqs = load_requirements(cur, args.only)
 
         have = existing_case_keys(cur, PROJECT)

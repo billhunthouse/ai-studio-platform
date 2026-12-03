@@ -1057,15 +1057,18 @@ def _agent_generate_impl(body: AgentCaseGenerateRequest, pid: str) -> dict[str, 
     import sys
     from pathlib import Path
 
+    from ..subprocess_env import broker_free_env
+
     backend_dir = Path(__file__).resolve().parents[2]
-    cmd = [sys.executable, "-m", "agents.case_agent"]
+    cmd = [sys.executable, "-m", "agents.case_agent", "--project", pid]
     if body.requirementId:
         cmd += ["--only", body.requirementId]
     if body.dryRun:
         cmd += ["--dry-run"]
     if body.overwrite:
         cmd += ["--overwrite"]
-    proc = subprocess.run(cmd, cwd=backend_dir, capture_output=True, text=True, timeout=300)
+    proc = subprocess.run(cmd, cwd=backend_dir, capture_output=True, text=True, timeout=300,
+                          env=broker_free_env())
     if proc.returncode != 0:
         raise HTTPException(500, f"测试工程师 AGENT 运行失败：{proc.stderr[-500:]}")
     generated = len(store.all("testCases", pid))

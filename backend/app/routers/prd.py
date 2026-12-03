@@ -426,13 +426,19 @@ def regenerate(pid: str = Depends(project_scope)) -> dict[str, Any]:
     import sys
     from pathlib import Path
 
+    from ..subprocess_env import broker_free_env
+
     # prd.py 位于 backend/app/routers/，parents[2] 才是 backend 根目录
     backend_dir = Path(__file__).resolve().parents[2]
+    # 后端可能从已结束的 shell 会话拉起，继承失效的 broker attempt id；
+    # spawn 子进程前清洗沙箱文件钩子，否则 agent 一做文件 IO 就报
+    # _BrokerProtocolError: execution attempt 不存在或已关闭。
+    env = broker_free_env()
     outputs: list[str] = []
     for module, stage in (("agents.prd_agent", "事实还原"), ("agents.prd_rewrite", "规范化补齐")):
         proc = subprocess.run(
-            [sys.executable, "-m", module],
-            cwd=backend_dir, capture_output=True, text=True, timeout=300,
+            [sys.executable, "-m", module, "--project", pid],
+            cwd=backend_dir, capture_output=True, text=True, timeout=300, env=env,
         )
         if proc.returncode != 0:
             raise HTTPException(500, f"{stage} AGENT 运行失败：{proc.stderr[-500:]}")

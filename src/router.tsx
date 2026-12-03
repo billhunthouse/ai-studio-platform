@@ -28,6 +28,7 @@ const ProfileInfo = page(() => import("@/pages/global/ProfileInfo"), "ProfileInf
 const ProfileSecurity = page(() => import("@/pages/global/ProfileSecurity"), "ProfileSecurity");
 const ProfileAssets = page(() => import("@/pages/global/ProfileAssets"), "ProfileAssets");
 const ProfileKeys = page(() => import("@/pages/global/ProfileKeys"), "ProfileKeys");
+const ProfileLLM = page(() => import("@/pages/global/ProfileLLM"), "ProfileLLM");
 const Overview = page(() => import("@/pages/project/Overview"), "Overview");
 const RequirementList = page(() => import("@/pages/project/RequirementList"), "RequirementList");
 const RequirementDetail = page(() => import("@/pages/project/RequirementDetail"), "RequirementDetail");
@@ -120,6 +121,7 @@ export function AppRouter() {
           <Route path="team/roles" element={<Admin><TeamRoles /></Admin>} />
           <Route path="team/assignments" element={<Admin><TeamAssignments /></Admin>} />
           <Route path="profile/info" element={<ProfileInfo />} />
+          <Route path="profile/llm" element={<ProfileLLM />} />
           <Route path="profile/security" element={<ProfileSecurity />} />
           <Route path="profile/assets" element={<ProfileAssets />} />
           <Route path="profile/keys" element={<ProfileKeys />} />

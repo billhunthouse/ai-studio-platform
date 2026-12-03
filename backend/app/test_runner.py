@@ -128,7 +128,8 @@ def _copy_repo(src: Path, dst: Path) -> None:
 
 
 def _scrubbed_env() -> dict[str, str]:
-    return {key: os.environ[key] for key in KEEP_ENV if key in os.environ}
+    from .subprocess_env import scrubbed_env
+    return scrubbed_env(KEEP_ENV)
 
 
 def _counts(output: str) -> dict[str, int]:

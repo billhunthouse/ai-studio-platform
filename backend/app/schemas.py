@@ -227,6 +227,14 @@ class ChatConfigModel(BaseModel):
     systemPrompt: str = ""
 
 
+class UserLLMConfigUpdate(BaseModel):
+    """用户级 LLM 配置更新。apiKey 传空串表示清除，不传表示保持原值。"""
+
+    model: str | None = None
+    apiKey: str | None = None
+    baseUrl: str | None = None
+
+
 class ChatSend(BaseModel):
     text: str = Field(min_length=1)
 

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from .audit import audit_middleware
 from .config import settings
+from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
 from .routers import admin, agent_eval, agent_tools, ai, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, pipeline as pipeline_router, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
@@ -46,6 +47,34 @@ app = FastAPI(title="AI 测试开发平台 API", version="1.0.0", lifespan=lifes
 
 app.middleware("http")(audit_middleware)
 
+
+@app.middleware("http")
+async def llm_user_middleware(request: Request, call_next):
+    """从 Authorization 头解析当前用户，注入 LLM 配置上下文。
+
+    这样 LLM 调用（需求拆分/用例生成/质量评估等）无需在调用点逐个传 user，
+    直接在 llm.py 里按当前用户解析其独立配置。
+    """
+    import jwt as _jwt
+
+    user_id: str | None = None
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        try:
+            payload = _jwt.decode(
+                auth_header[7:], settings.app_secret, algorithms=["HS256"]
+            )
+            if payload.get("type") == "access":
+                user_id = payload.get("sub")
+        except Exception:  # noqa: BLE001 - 解析失败按匿名处理
+            user_id = None
+    token = current_user_id.set(user_id)
+    try:
+        return await call_next(request)
+    finally:
+        current_user_id.reset(token)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_url],
@@ -54,6 +83,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 for router in (
     auth.router,

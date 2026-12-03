@@ -326,10 +326,14 @@ def load_requirements(cur, only: str | None) -> list[dict[str, Any]]:
 
 
 def main() -> None:
+    global PROJECT
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="只生成指定需求 ID")
     ap.add_argument("--dry-run", action="store_true", help="只打印，不写库")
+    ap.add_argument("--project", default=PROJECT,
+                    help=f"目标项目 ID（默认 {PROJECT}，界面「重新还原」会传入当前项目）")
     args = ap.parse_args()
+    PROJECT = args.project
 
     with psycopg.connect(dsn()) as conn:
         cur = conn.cursor()

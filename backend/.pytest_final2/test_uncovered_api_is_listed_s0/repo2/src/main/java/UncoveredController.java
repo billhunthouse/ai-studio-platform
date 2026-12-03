@@ -1,0 +1,1 @@
+class UncoveredController { int x; }

@@ -7,7 +7,13 @@ from typing import Any
 import httpx
 
 from .config import settings
+from .llm_config import current_user_id, resolve_llm_config
 from .parsing import chunk_text
+
+
+def _effective_config() -> tuple[str, str, str]:
+    """解析当前请求上下文下生效的 LLM 配置 (base_url, api_key, model)。"""
+    return resolve_llm_config(current_user_id.get())
 
 
 class LLMUnavailable(RuntimeError):
@@ -33,10 +39,11 @@ def _extract_json(content: str) -> dict[str, Any]:
 
 
 def chat_json(system: str, user: str) -> dict[str, Any]:
-    if not settings.llm_api_key:
-        raise LLMUnavailable("未配置 LLM_API_KEY，无法执行 AI 生成")
+    base_url, api_key, model = _effective_config()
+    if not api_key:
+        raise LLMUnavailable("未配置 LLM API Key，请先在个人中心填写你的模型与 API Key")
     payload = {
-        "model": settings.llm_model,
+        "model": model,
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
@@ -46,8 +53,8 @@ def chat_json(system: str, user: str) -> dict[str, Any]:
     }
     try:
         response = httpx.post(
-            f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+            f"{base_url.rstrip('/')}/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
             timeout=settings.llm_timeout_seconds,
         )
@@ -118,10 +125,11 @@ def generate_testcases(source: str, context: str) -> list[dict[str, Any]]:
 
 
 def chat_text(system: str, user: str, model: str | None = None) -> tuple[str, dict[str, int]]:
-    if not settings.llm_api_key:
-        raise LLMUnavailable("未配置 LLM_API_KEY，无法执行 AI 对话")
+    base_url, api_key, resolved_model = _effective_config()
+    if not api_key:
+        raise LLMUnavailable("未配置 LLM API Key，请先在个人中心填写你的模型与 API Key")
     payload = {
-        "model": model or settings.llm_model,
+        "model": model or resolved_model,
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
@@ -130,8 +138,8 @@ def chat_text(system: str, user: str, model: str | None = None) -> tuple[str, di
     }
     try:
         response = httpx.post(
-            f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+            f"{base_url.rstrip('/')}/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
             timeout=settings.llm_timeout_seconds,
         )
@@ -289,10 +297,11 @@ def chat_with_tools(
     返回 {"content": str, "toolCalls": [{"id","name","arguments"}], "usage": {...}, "rawMessage": {...}}。
     模型服务不可达/报错时抛 LLMUnavailable / LLMError，由调用方降级。
     """
-    if not settings.llm_api_key:
-        raise LLMUnavailable("未配置 LLM_API_KEY，无法执行 AI 对话")
+    base_url, api_key, resolved_model = _effective_config()
+    if not api_key:
+        raise LLMUnavailable("未配置 LLM API Key，请先在个人中心填写你的模型与 API Key")
     payload: dict[str, Any] = {
-        "model": model or settings.llm_model,
+        "model": model or resolved_model,
         "messages": messages,
         "temperature": 0.2,
     }
@@ -301,8 +310,8 @@ def chat_with_tools(
         payload["tool_choice"] = "auto"
     try:
         response = httpx.post(
-            f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+            f"{base_url.rstrip('/')}/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
             timeout=settings.llm_timeout_seconds,
         )
