@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
-    llm_timeout_seconds: int = 120
+    llm_timeout_seconds: int = 45
     oauth_providers_json: str = "{}"
     oauth_default_role: str = "只读"
     mcp_timeout_seconds: int = 20

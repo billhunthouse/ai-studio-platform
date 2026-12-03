@@ -34,6 +34,36 @@ info() { printf "       %s\n" "$*"; }
 
 port_in_use() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
+# ---------------------------------------------------------------------------
+# 剥离 WorkBuddy 沙箱的 broker 注入（2026-12-03）
+# 从 WorkBuddy 会话里 nohup 拉起的长驻服务会继承 BROKER/NODE_OPTIONS/PYTHONPATH，
+# 一旦该会话结束，attempt id 失效，服务进程再做文件 IO（后端 spawn agent、
+# 前端 Vite 编译）就会报 `execution attempt 不存在或已关闭`。
+# 用 `env -u` 在启动瞬间剥离这些变量，输出可直接前置到启动命令。
+# ---------------------------------------------------------------------------
+BROKER_ENV_ARGS=()
+_collect_broker_env_args() {
+  BROKER_ENV_ARGS=()
+  local key
+  # 固定键：Node/Python 的 shim 注入与 broker 会话标识
+  for key in NODE_OPTIONS PYTHONPATH BASH_ENV \
+             CODEBUDDY_SANDBOX_BROKER_EXECUTION_ATTEMPT_ID \
+             CODEBUDDY_SANDBOX_BROKER_IPC_ADDRESS CODEBUDDY_SANDBOX_BROKER_SESSION_ID \
+             CODEBUDDY_SANDBOX_BROKER_TOOL_CALL_ID CODEBUDDY_SANDBOX_BROKER_TRACE_ID \
+             CODEBUDDY_SANDBOX_BROKER_CAPABILITY CODEBUDDY_SANDBOX_BROKER_RUNTIME \
+             CODEBUDDY_DOCUMENT_IPC_ADDRESS SANDBOX_CENTER_IPC_ADDRESS \
+             TOYBOX_SANDBOX_SOCK CODEBUDDY_BROKERED_FS_HOOK_ENABLED \
+             CODEBUDDY_SAFE_DELETE_SANDBOX; do
+    BROKER_ENV_ARGS+=("-u" "$key")
+  done
+  # 前缀键：任何 CODEBUDDY_SANDBOX_* / SANDBOX_* 动态变量
+  while IFS='=' read -r key _; do
+    case "$key" in
+      CODEBUDDY_SANDBOX_*|SANDBOX_*) BROKER_ENV_ARGS+=("-u" "$key") ;;
+    esac
+  done < <(env)
+}
+
 # 静默等待端口释放；成功返回 0，超时返回 1
 wait_port_free() {
   local port="$1" i
@@ -149,8 +179,9 @@ ensure_backend() {
     info "开发模式：后端启用 --reload（日志重定向到 $LOG_DIR/backend.log）"
   fi
   info "启动后端（日志写入 $LOG_DIR/backend.log）..."
+  _collect_broker_env_args
   # 默认不加 --reload：避免文件变更触发反复热重载、日志暴涨导致进程退出；需要时用 --dev
-  (cd "$BACKEND" && nohup .venv/bin/uvicorn app.main:app --port "$BACKEND_PORT" $reload_arg --log-level warning >"$LOG_DIR/backend.log" 2>&1 & echo $! >"$PID_DIR/backend.pid")
+  (cd "$BACKEND" && nohup env "${BROKER_ENV_ARGS[@]}" .venv/bin/uvicorn app.main:app --port "$BACKEND_PORT" $reload_arg --log-level warning >"$LOG_DIR/backend.log" 2>&1 & echo $! >"$PID_DIR/backend.pid")
   wait_http "http://127.0.0.1:$BACKEND_PORT/docs" "200" "后端" || return 1
 }
 
@@ -164,8 +195,9 @@ ensure_frontend() {
     return 1
   fi
   info "启动前端（日志写入 $LOG_DIR/frontend.log）..."
+  _collect_broker_env_args
   # 必须用 npm run dev：pnpm 在本项目会因符号链接错误失败并反复重装
-  (cd "$ROOT" && nohup npm run dev >"$LOG_DIR/frontend.log" 2>&1 & echo $! >"$PID_DIR/frontend.pid")
+  (cd "$ROOT" && nohup env "${BROKER_ENV_ARGS[@]}" npm run dev >"$LOG_DIR/frontend.log" 2>&1 & echo $! >"$PID_DIR/frontend.pid")
   wait_http "http://127.0.0.1:$FRONTEND_PORT/" "200" "前端" || return 1
 }
 

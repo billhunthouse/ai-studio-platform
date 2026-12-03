@@ -4,7 +4,7 @@ import { cx } from "@/lib/cx";
 import { Icon } from "@/components/ui";
 
 export function TaskDock() {
-  const { dockOpen, setDockOpen, projectId } = useApp();
+  const { dockOpen, setDockOpen, projectId, pauseTask } = useApp();
   const tasks = useTasks();
   const navigate = useNavigate();
   const running = tasks.filter((t) => t.status === "进行中").length;
@@ -28,13 +28,23 @@ export function TaskDock() {
             <div key={t.id} className="border-b border-ink-100 px-4 py-3 text-xs last:border-0">
               <div className="flex justify-between gap-2">
                 <span className="truncate text-ink-700">{t.name}</span>
-                <span className={cx("shrink-0 text-[11px]", t.status === "已完成" ? "text-emerald-600" : t.status === "失败" ? "text-rose-600" : "text-brand-600")}>
+                <span className={cx("shrink-0 text-[11px]", t.status === "已完成" ? "text-emerald-600" : t.status === "失败" ? "text-rose-600" : t.status === "已暂停" ? "text-amber-600" : "text-brand-600")}>
                   {t.status === "进行中" ? `${t.progress}%` : t.status}
                 </span>
               </div>
               <div className="mt-2 h-1 rounded-full bg-ink-100">
-                <div className={cx("h-1 rounded-full transition-all", t.status === "已完成" ? "bg-emerald-500" : t.status === "失败" ? "bg-rose-500" : "bg-brand-500")} style={{ width: `${t.progress}%` }} />
+                <div className={cx("h-1 rounded-full transition-all", t.status === "已完成" ? "bg-emerald-500" : t.status === "失败" ? "bg-rose-500" : t.status === "已暂停" ? "bg-amber-500" : "bg-brand-500")} style={{ width: `${t.progress}%` }} />
               </div>
+              {t.status === "进行中" && (
+                <div className="mt-2 flex justify-end">
+                  <button
+                    onClick={() => pauseTask(t.id)}
+                    className="rounded border border-ink-200 px-2 py-0.5 text-[10px] font-medium text-ink-600 hover:border-amber-400 hover:text-amber-600"
+                  >
+                    暂停
+                  </button>
+                </div>
+              )}
             </div>
           ))}
           <button onClick={() => navigate(`/project/${projectId}/tasks`)} className="w-full border-t border-ink-100 py-2.5 text-center text-[11px] font-medium text-brand-600 hover:bg-brand-50">

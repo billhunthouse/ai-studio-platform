@@ -11,7 +11,7 @@ import { DetailDrawer } from "@/components/business";
  * 历史演示数据（taskHistory 种子）不再混入——看到的每一条都有真实执行轨迹。
  */
 export function TaskList() {
-  const { retryTask, removeTask, clearCompleted, toast } = useApp();
+  const { pauseTask, retryTask, removeTask, clearCompleted, toast } = useApp();
   const tasks = useTasks();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("全部状态");
@@ -31,10 +31,11 @@ export function TaskList() {
         <Stat label="进行中" value={tasks.filter((t) => t.status === "进行中").length} />
         <Stat label="已完成" value={tasks.filter((t) => t.status === "已完成").length} />
         <Stat label="失败" value={tasks.filter((t) => t.status === "失败").length} />
+        <Stat label="已暂停" value={tasks.filter((t) => t.status === "已暂停").length} />
       </div>
 
       <Card title="任务列表">
-        <Toolbar placeholder="搜索任务/类型" onSearch={setQuery} statusOptions={["全部状态", "进行中", "已完成", "失败"]} onStatusChange={setStatus}>
+        <Toolbar placeholder="搜索任务/类型" onSearch={setQuery} statusOptions={["全部状态", "进行中", "已完成", "失败", "已暂停"]} onStatusChange={setStatus}>
           <Btn v="ghost" onClick={() => { clearCompleted(); toast("已清理已完成任务"); }}>清理已完成</Btn>
         </Toolbar>
         <Table
@@ -50,7 +51,11 @@ export function TaskList() {
           actions={(i) => (
             <>
               <Btn v="ghost" onClick={() => setDetail(list[i])}>详情</Btn>
-              <Btn v="ghost" onClick={() => retry(list[i])}>重试</Btn>
+              {list[i].status === "进行中" ? (
+                <Btn v="ghost" onClick={() => pauseTask(list[i].id)}>暂停</Btn>
+              ) : (
+                <Btn v="ghost" onClick={() => retry(list[i])}>重试</Btn>
+              )}
               <Btn v="danger" onClick={() => { if (confirmDelete(list[i].name)) removeTask(list[i].id); }}>移除</Btn>
             </>
           )}

@@ -10,6 +10,7 @@ import { Btn, Card, Empty, Icon } from "@/components/ui";
 import { PrdDocument } from "@/components/business";
 import { RequirementSidebar } from "./requirement/RequirementSidebar";
 import { CoverageSummaryCard } from "./requirement/CoverageSummaryCard";
+import { ReviewCard } from "./requirement/ReviewCard";
 import { RelatedCasesCard } from "./requirement/RelatedCasesCard";
 import { RelatedDefectsCard } from "./requirement/RelatedDefectsCard";
 import { PrototypeSection } from "./requirement/PrototypeSection";
@@ -71,6 +72,7 @@ export function RequirementDetail() {
       <div className="flex h-fit flex-col gap-4">
         <RequirementSidebar req={req} children={children} onSaved={setReq} />
         <CoverageSummaryCard prd={prd} cases={relatedCases} requirementId={req.id} />
+        <ReviewCard requirementId={req.id} title={req.title} />
         <RelatedCasesCard requirementId={req.id} cases={relatedCases} onGenerated={reloadCases} />
         <RelatedDefectsCard requirementId={req.id} />
       </div>

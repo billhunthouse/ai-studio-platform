@@ -1,5 +1,5 @@
 import { del, download, get, post, put, upload } from "./http";
-import type { GenerationResult, Prototype, Requirement, SplitChild } from "./types";
+import type { GenerationResult, Prototype, Requirement, RequirementReview, SplitChild } from "./types";
 
 export const requirementsApi = {
   list: () => get<Requirement[]>("/requirements"),
@@ -51,6 +51,23 @@ export const requirementsApi = {
       caseTypes: opts?.caseTypes ?? null,
       limitPerType: opts?.limitPerType ?? 50,
     }),
+  /** 需求质量评估：执行（单条 requirementId 同步返回；空 body 或批量 = 后台任务异步） */
+  review: (requirementId?: string) =>
+    post<{ total: number; async?: boolean; taskId?: string; results?: Array<{ requirementId: string; title: string; status: string; review?: RequirementReview }> }>(
+      "/requirements/review",
+      requirementId ? { requirementId } : {},
+    ),
+  /** 需求质量评估：项目摘要列表（最新在前） */
+  reviewResults: () => get<RequirementReview[]>("/requirements/review/results"),
+  /** 需求质量评估：单条最新完整结果 */
+  reviewDetail: (requirementId: string) =>
+    get<RequirementReview>(`/requirements/${encodeURIComponent(requirementId)}/review`),
+  /** 需求补全：基于评估整改建议，批量补全业务规则与验收标准（空 body 或批量 = 后台任务） */
+  enrich: (requirementId?: string) =>
+    post<{ total: number; async?: boolean; taskId?: string; results?: Array<{ requirementId: string; title: string; status: string; businessRules?: number; acceptance?: number; error?: string }> }>(
+      "/requirements/enrich",
+      requirementId ? { requirementId } : {},
+    ),
 };
 
 /** 需求挖掘预览：系统 → 业务模块 → 功能点 */

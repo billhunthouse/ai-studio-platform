@@ -1,0 +1,1 @@
+<script setup>const u = '/admin/stocks'</script>

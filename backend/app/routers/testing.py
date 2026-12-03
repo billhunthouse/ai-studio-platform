@@ -730,6 +730,191 @@ class ReviewScope(BaseModel):
     requirementIds: list[str] | None = None
 
 
+# 项目级评估互斥锁：同一项目同时只允许一个评估任务在跑，防止重复点击堆叠并发
+import threading as _threading
+_review_locks: dict[str, _threading.Lock] = {}
+_review_locks_guard = _threading.Lock()
+
+
+def _review_lock(pid: str) -> _threading.Lock:
+    with _review_locks_guard:
+        return _review_locks.setdefault(pid, _threading.Lock())
+
+
+def _review_executor(task: dict[str, Any], report) -> str:
+    """后台执行器：并发评估项目全部 main 需求，逐条推进任务进度。"""
+    from .. import requirement_review
+    from ..agent_registry import record_agent_run
+    from ..llm_config import current_user_id
+
+    pid = task["projectId"]
+    # 后台线程无请求上下文，需从 payload 恢复 user_id 注入 contextvar，否则 LLM 配置丢失
+    user_id = (task.get("payload") or {}).get("userId")
+    token = current_user_id.set(user_id) if user_id else None
+    lock = _review_lock(pid)
+    try:
+        with SessionLocal() as db:
+            reqs = db.scalars(
+                select(Requirement).where(Requirement.project_id == pid, Requirement.kind == "main")
+            ).all()
+            items: list[tuple[str, str, str]] = []
+            for r in reqs:
+                text = requirement_text(r, db)
+                items.append((r.id, r.title, text))
+
+        total = len(items)
+
+        def on_item(done: int, _total: int, item: dict[str, Any]) -> None:
+            report(
+                10 + int(89 * done / max(1, total)),
+                None,
+                runtime={
+                    "index": done,
+                    "total": total,
+                    "current": item.get("requirementId") or "",
+                },
+            )
+
+        # should_stop：用户暂停后，未开始的条目不再发起模型调用（真正停后台，而非只改状态）
+        outcome = requirement_review.evaluate_requirements(
+            items, pid, on_item=on_item,
+            should_stop=lambda: task_runner.is_cancelled(task["id"]),
+        )
+        results = outcome["results"]
+
+        ok_count = sum(1 for r in results if r.get("status") == "ok")
+        error_count = sum(1 for r in results if r.get("status") == "error")
+        short_count = sum(1 for r in results if r.get("status") == "too_short")
+
+        # 留痕一条汇总 agent_run（与单条评估的逐条留痕并存）
+        try:
+            record_agent_run(
+                agent_id="agent-requirementreview",
+                skill_id=",".join(d["skillId"] for d in requirement_review.REVIEW_DIMENSIONS),
+                tool_ids=["doc_parse", "rule_check"],
+                model_info={"mode": "ai"},
+                input_summary=f"需求评审（批量 {total} 条）",
+                result_summary=f"成功 {ok_count} / 失败 {error_count} / 过短 {short_count}",
+                status="ok" if error_count == 0 else "error",
+                human_review_status="pending",
+            )
+        except Exception:  # noqa: BLE001 —— 留痕失败不影响主流程
+            pass
+
+        task["output"] = {"total": total, "ok": ok_count, "error": error_count, "short": short_count}
+        return f"评估完成：成功 {ok_count} / 失败 {error_count} / 过短 {short_count} / 共 {total} 条"
+    finally:
+        lock.release()
+        if token is not None:
+            current_user_id.reset(token)
+
+
+task_runner.register("requirement_review", _review_executor)
+
+
+def _enrich_executor(task: dict[str, Any], report) -> str:
+    """后台执行器：批量补全业务规则与验收标准，逐条推进进度。"""
+    from .. import requirement_enrich
+    from ..llm_config import current_user_id
+
+    pid = task["projectId"]
+    # 后台线程无请求上下文，需从 payload 恢复 user_id 注入 contextvar，否则 LLM 配置丢失
+    user_id = (task.get("payload") or {}).get("userId")
+    token = current_user_id.set(user_id) if user_id else None
+    try:
+        with SessionLocal() as db:
+            reqs = db.scalars(
+                select(Requirement).where(Requirement.project_id == pid, Requirement.kind == "main")
+            ).all()
+            items: list[tuple[str, str, str]] = []
+            for r in reqs:
+                text = requirement_text(r, db)
+                items.append((r.id, r.title, text))
+
+        total = len(items)
+
+        def on_item(done: int, _total: int, item: dict[str, Any]) -> None:
+            report(
+                10 + int(89 * done / max(1, total)),
+                None,
+                runtime={
+                    "index": done,
+                    "total": total,
+                    "current": item.get("requirementId") or "",
+                },
+            )
+
+        with SessionLocal() as db:
+            outcome = requirement_enrich.enrich_requirements(items, pid, db, on_item=on_item)
+
+        results = outcome["results"]
+        ok_count = sum(1 for r in results if r.get("status") == "ok")
+        error_count = sum(1 for r in results if r.get("status") == "error")
+        no_prd_count = sum(1 for r in results if r.get("status") == "no_prd")
+
+        task["output"] = {
+            "total": total, "ok": ok_count, "error": error_count, "noPrd": no_prd_count,
+        }
+        return f"补全完成：成功 {ok_count} / 无 PRD {no_prd_count} / 失败 {error_count} / 共 {total} 条"
+    finally:
+        if token is not None:
+            current_user_id.reset(token)
+
+
+task_runner.register("requirement_enrich", _enrich_executor)
+
+
+@router.post("/requirements/enrich")
+def enrich_requirements_route(
+    body: ReviewScope,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """需求补全入口：基于评估整改建议，批量补全业务规则与验收标准。
+
+    默认补全项目全部 main 需求（后台任务异步）；单条 requirementId 同步返回。
+    """
+    from .. import requirement_enrich
+
+    ids: list[str] = []
+    if body.requirementIds:
+        ids = list(body.requirementIds)
+    elif body.requirementId:
+        ids = [body.requirementId]
+    else:
+        ids = [
+            r.id
+            for r in db.scalars(
+                select(Requirement).where(Requirement.project_id == pid, Requirement.kind == "main")
+            ).all()
+        ]
+
+    # 单条：同步补全
+    if len(ids) == 1:
+        rid = ids[0]
+        requirement = db.scalar(
+            select(Requirement).where(Requirement.id == rid, Requirement.project_id == pid)
+        )
+        if not requirement:
+            raise HTTPException(404, "需求不存在")
+        text = requirement_text(requirement, db)
+        enriched = requirement_enrich.enrich_requirement(requirement.title, text, rid, pid)
+        applied = requirement_enrich.apply_enrichment(rid, pid, enriched, db)
+        return ok({"total": 1, "results": [applied]})
+
+    # 批量：后台任务
+    task = task_runner.dispatch(
+        pid,
+        f"需求补全 · {len(ids)} 条主需求",
+        "补全",
+        "系统",
+        kind="requirement_enrich",
+        payload={"requirementIds": ids, "userId": user.id},
+    )
+    return ok({"taskId": task["id"], "total": len(ids), "async": True})
+
+
 @router.post("/requirements/review")
 def review_requirements(
     body: ReviewScope,
@@ -739,8 +924,11 @@ def review_requirements(
 ) -> dict[str, Any]:
     """需求质量评估入口：跑需求评审 Agent 的 4 个 Skill 维度，写回评估记录。
 
-    单条/批量均支持；每次评估独立留痕（agent_runs + requirement_reviews），
-    可单独重跑、单独重试，评估失败不阻塞其他需求。
+    - 单条（requirementId）：同步评估，立即返回结果（前端「重新评估」按钮）；
+    - 批量（requirementIds 多值，或空=全部 main 需求）：后台任务异步执行，
+      逐条推进进度（前端任务悬浮窗实时显示百分比），不再阻塞请求。
+
+    同一项目同时只允许一个评估在跑，重复触发返回 409。
     """
     from .. import requirement_review
     from ..agent_registry import record_agent_run
@@ -759,6 +947,29 @@ def review_requirements(
             ).all()
         ]
 
+    is_batch = len(ids) != 1
+
+    lock = _review_lock(pid)
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "该项目已有评估任务在进行中，请等待完成后再试")
+    try:
+        if is_batch:
+            # 批量：派发后台任务，立即返回任务 id
+            task = task_runner.dispatch(
+                pid,
+                f"需求质量评估 · {len(ids)} 条主需求",
+                "评估",
+                "系统",
+                kind="requirement_review",
+                payload={"requirementIds": ids, "userId": user.id},
+            )
+            return ok({"taskId": task["id"], "total": len(ids), "async": True})
+    except Exception:
+        # dispatch 失败要释放锁，避免锁泄漏
+        lock.release()
+        raise
+
+    # ---- 单条：同步评估，保持原行为（快速返回）----
     results: list[dict[str, Any]] = []
     for rid in ids:
         requirement = db.scalar(
@@ -813,6 +1024,7 @@ def review_requirements(
                 {"requirementId": rid, "title": requirement.title, "status": "error", "error": str(exc)}
             )
 
+    lock.release()
     return ok({"total": len(ids), "results": results})
 
 

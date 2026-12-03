@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { prdApi, requirementsApi } from "@/api";
-import type { Requirement } from "@/api/types";
+import type { Requirement, RequirementReview } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
@@ -16,6 +16,11 @@ const STATUSES = ["全部状态", "待解析", "解析中", "已解析", "待评
 export function RequirementList() {
   const { data, setData, reload, loading } = useAsync(() => requirementsApi.list(), [], [] as Requirement[]);
   const { data: cover } = useAsync(() => prdApi.coverage().catch(() => null), [], null as { requirementCoverage: number; verifiedCoverage: number; detail: { withCase: number; verified: number; caseTotal: number; caseNotRun: number } } | null);
+  const { data: reviews, setData: setReviews, reload: reloadReviews } = useAsync(
+    () => requirementsApi.reviewResults().catch(() => []),
+    [],
+    [] as RequirementReview[],
+  );
   const { projectId, addTask, toast } = useApp();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -107,10 +112,49 @@ export function RequirementList() {
 
   const subCount = data.filter((item) => item.parentId).length;
 
+  // 质量评估概览（取每条需求最新一次评估的分数）
+  const latestByReq = new Map<string, RequirementReview>();
+  for (const r of reviews) {
+    if (!latestByReq.has(r.requirementId)) latestByReq.set(r.requirementId, r);
+  }
+  const reviewedCount = latestByReq.size;
+  const scored = [...latestByReq.values()].map((r) => r.score);
+  const avgScore = scored.length ? Math.round(scored.reduce((a, b) => a + b, 0) / scored.length) : null;
+  const needFixCount = scored.filter((s) => s < 60).length;
+
+  const runBatchReview = async () => {
+    if (!window.confirm("将评估本项目的全部主需求（会调用模型，耗时较长），确定继续？")) return;
+    try {
+      const res = await requirementsApi.review();
+      if (res.async) {
+        toast(`已启动后台评估（${res.total} 条主需求），进度见任务悬浮窗`);
+      } else {
+        await reloadReviews();
+        toast("质量评估完成");
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "评估失败");
+    }
+  };
+
+  const runBatchEnrich = async () => {
+    if (!window.confirm("将基于评估整改建议，批量补全全部主需求的业务规则与验收标准（会调用模型，耗时较长），确定继续？")) return;
+    try {
+      const res = await requirementsApi.enrich();
+      if (res.async) {
+        toast(`已启动后台补全（${res.total} 条主需求），进度见任务悬浮窗`);
+      } else {
+        toast("需求补全完成");
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "补全失败");
+    }
+  };
+
   return (
     <>
       <Card>
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
           {[
             ["业务模块", moduleRoots.length, "按主需求分组"],
             ["独立需求", standaloneRoots.length, "文档或单条需求"],
@@ -118,14 +162,23 @@ export function RequirementList() {
             ["需求总数", data.length, "当前项目范围"],
             ["需求覆盖率", cover ? `${Math.round(cover.requirementCoverage * 100)}%` : "—",
               cover ? `已验证 ${Math.round(cover.verifiedCoverage * 100)}% · ${cover.detail.caseNotRun}/${cover.detail.caseTotal} 条用例未执行` : "点击查看覆盖缺口"],
+            ["质量评估", avgScore != null ? `${avgScore} 分` : "—",
+              reviewedCount > 0 ? `已评估 ${reviewedCount} 条 · 需整改 ${needFixCount}` : "点击批量评估全部需求"],
+            ["补全规则", needFixCount > 0 ? `${needFixCount} 条` : "—",
+              "基于评估建议补全业务规则与验收标准"],
           ].map(([label, value, hint]) => {
-            const clickable = label === "需求覆盖率";
+            const clickable = label === "需求覆盖率" || label === "质量评估" || label === "补全规则";
             return (
               <button
                 key={String(label)}
                 type="button"
                 disabled={!clickable}
-                onClick={() => clickable && navigate(`/project/${projectId}/requirements-coverage`)}
+                onClick={() => {
+                  if (!clickable) return;
+                  if (label === "需求覆盖率") navigate(`/project/${projectId}/requirements-coverage`);
+                  else if (label === "质量评估") void runBatchReview();
+                  else void runBatchEnrich();
+                }}
                 className={cx(
                   "rounded-xl border px-4 py-3 text-left transition-colors",
                   clickable
@@ -135,7 +188,7 @@ export function RequirementList() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="text-[11px] font-medium text-ink-500">{label}</div>
-                  <Icon name={clickable ? "activity" : "folder"} size={14} className={clickable ? "text-brand-400" : "text-ink-300"} />
+                  <Icon name={label === "需求覆盖率" ? "activity" : label === "质量评估" ? "shield" : label === "补全规则" ? "sparkles" : "folder"} size={14} className={clickable ? "text-brand-400" : "text-ink-300"} />
                 </div>
                 <div className="mt-1 tabular-nums text-[22px] font-semibold leading-none tracking-[-0.03em] text-ink-900">{value}</div>
                 <div className="mt-1.5 text-[10px] text-ink-400">{hint}</div>

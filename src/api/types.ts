@@ -1,6 +1,6 @@
 /* ============ 通用 ============ */
 export type Layer = "global" | "project" | "admin";
-export type TaskStatus = "进行中" | "已完成" | "失败";
+export type TaskStatus = "进行中" | "已完成" | "失败" | "已暂停";
 export type CasePriority = "P0" | "P1" | "P2";
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 export type RoleName = "管理员" | "开发者" | "评审者" | "只读";
@@ -84,6 +84,57 @@ export interface RequirementFile {
   size: number;
   parseStatus: string;
   createdAt: string;
+}
+
+/** 需求质量评估结果（对应后端 requirement_reviews 记录） */
+export interface RequirementReview {
+  id: string;
+  requirementId: string;
+  title: string;
+  /** 0~100 综合分 */
+  score: number;
+  grade: string;
+  verdict: string;
+  reviewedAt: string;
+  /** 摘要视图（reviewResults 列表）的统计 */
+  stats?: ReviewStats;
+  /** 完整评估结果（reviewDetail 详情才有） */
+  result?: {
+    score: number;
+    grade: string;
+    verdict: string;
+    stats: ReviewStats;
+    dimensions: ReviewDimension[];
+    issues: ReviewIssue[];
+  };
+}
+
+export interface ReviewStats {
+  total: number;
+  blocker: number;
+  major: number;
+  minor: number;
+  suggestion: number;
+  failedDimensions: string[];
+}
+
+export interface ReviewDimension {
+  key: string;
+  skillId: string;
+  name: string;
+  weight: number;
+  score: number | null;
+  summary: string;
+  status: string;
+  issues?: ReviewIssue[];
+}
+
+export interface ReviewIssue {
+  severity: string;
+  title: string;
+  detail: string;
+  suggestion: string;
+  dimension?: string;
 }
 
 export interface SplitChild {

@@ -4,7 +4,7 @@
 - GET  /tasks/history    历史演示数据（taskHistory 种子，只读，将逐步退役）
 - POST /tasks            登记一个任务记录（前端发起的动作由此创建真实记录）
 - POST /tasks/{id}/finish    回写执行结果（前端跟踪的动作完成后调用）
-- POST /tasks/{id}/cancel    取消：进行中 → 失败（result=已取消）；真正中断执行待 W2
+- POST /tasks/{id}/cancel    暂停：进行中 → 已暂停，并置取消标志让后台执行器在检查点停止
 - POST /tasks/{id}/retry     重试：仅支持登记了重放执行器的任务类型，否则 409
 - DELETE /tasks/{id}         移除记录
 - POST /tasks/clear-completed 清理全部已完成记录
@@ -85,12 +85,19 @@ def finish_task(
 
 @router.post("/tasks/{task_id}/cancel")
 def cancel_task(task_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """暂停任务：置取消标志让后台执行器在检查点停止，同时立即回写「已暂停」状态。
+
+    task_runner 管理的后台任务会在下一次 report / 未开始条目处感知标志；纯前端登记的
+    记录（无 kind）没有后台线程，直接标记即可。两种都能让前台立刻不再显示「进行中」。
+    """
+    from ..task_runner import request_cancel
+
     task = must_task(task_id, pid)
     if task.get("status") != task_service.STATUS_RUNNING:
         raise HTTPException(409, "任务已结束")
-    # W1 为同步执行，取消只能做状态标记；W2 执行器注册表落地后接入真实中断
-    task_service.log(task, "用户取消")
-    return ok(task_service.finish(task, False, "已取消"))
+    request_cancel(task_id)  # 后台执行器在检查点感知；无执行器的记录也无副作用
+    task_service.log(task, "用户请求暂停")
+    return ok(task_service.pause(task))
 
 
 @router.post("/tasks/{task_id}/retry")

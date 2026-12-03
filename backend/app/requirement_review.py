@@ -18,11 +18,19 @@ from __future__ import annotations
 
 import json
 import secrets
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
 
 from .llm import LLMError, LLMUnavailable, chat_json
 from .store import store
+
+# 单条需求 4 个评估维度的并发度（4 维并发 = 单条耗时 ≈ 最慢维度，而非 4 维累加）
+DIMENSION_CONCURRENCY = 4
+
+# 批量评估时同时评估的需求条数（受上游模型 RPM 限制，过大易触发 429 限流）
+REVIEW_CONCURRENCY = 4
 
 # 需求评审 Agent 绑定的 4 个评估维度（软关联 id，见 agent_registry_data.AGENTS[0].skills）
 REVIEW_DIMENSIONS: list[dict[str, Any]] = [
@@ -198,8 +206,18 @@ def _verdict(score: int) -> str:
 
 
 def evaluate_requirement(title: str, text: str) -> dict[str, Any]:
-    """对单条需求跑 4 个评估维度，返回结构化评估结果（纯函数，不落库）。"""
-    dimensions = [_evaluate_dimension(skill, title, text) for skill in REVIEW_DIMENSIONS]
+    """对单条需求跑 4 个评估维度（并发），返回结构化评估结果（纯函数，不落库）。
+
+    4 个维度互相独立，用 ThreadPoolExecutor 并发调用 LLM，把单条耗时从
+    「4 维累加」降为「最慢维度」，单条评估提速约 4×。
+    """
+    if len(REVIEW_DIMENSIONS) == 1:
+        dimensions = [_evaluate_dimension(REVIEW_DIMENSIONS[0], title, text)]
+    else:
+        with ThreadPoolExecutor(max_workers=min(DIMENSION_CONCURRENCY, len(REVIEW_DIMENSIONS))) as pool:
+            dimensions = list(
+                pool.map(lambda skill: _evaluate_dimension(skill, title, text), REVIEW_DIMENSIONS)
+            )
 
     score = _overall_score(dimensions)
     issues = [
@@ -276,6 +294,71 @@ def list_reviews(project_id: str) -> list[dict[str, Any]]:
     """按项目列出所有评估记录（最新在前）。"""
     records = [r for r in store.all("requirement_reviews") if r.get("projectId") == project_id]
     return sorted(records, key=lambda r: r.get("reviewedAt") or "", reverse=True)
+
+
+def evaluate_requirements(
+    items: list[tuple[str, str, str]],
+    project_id: str,
+    on_item: Any = None,
+    should_stop: Any = None,
+) -> dict[str, Any]:
+    """按并发度批量评估多条需求（供后台 executor 使用）。
+
+    :param items: [(requirement_id, title, text), ...]
+    :param project_id: 项目 id
+    :param on_item: 可选回调 (index, total, result_dict) 每完成一条触发，用于推进任务进度
+    :param should_stop: 可选回调 () -> bool，返回 True 时跳过尚未开始的条目（用户暂停）
+    :return: {"total": int, "results": [...]}，与 HTTP 接口返回结构一致
+    """
+    total = len(items)
+    results: list[dict[str, Any]] = []
+
+    def _run_one(pair: tuple[int, tuple[str, str, str]]) -> dict[str, Any]:
+        idx, (rid, title, text) = pair
+        if should_stop is not None and should_stop():
+            return {"requirementId": rid, "title": title, "status": "skipped"}
+        if len(text) < 20:
+            item = {"requirementId": rid, "title": title, "status": "too_short"}
+        else:
+            try:
+                result = evaluate_requirement(title, text)
+                record = save_review(rid, project_id, title, result)
+                item = {
+                    "requirementId": rid,
+                    "title": title,
+                    "status": "ok",
+                    "review": to_compact(record),
+                }
+            except (LLMUnavailable, LLMError) as exc:
+                item = {"requirementId": rid, "title": title, "status": "error", "error": str(exc)}
+        return item
+
+    if total == 0:
+        return {"total": 0, "results": []}
+
+    completed = 0
+    lock = threading.Lock()
+
+    def _wrap(pair: tuple[int, tuple[str, str, str]]) -> tuple[int, dict[str, Any]]:
+        nonlocal completed
+        idx, data = pair
+        item = _run_one(pair)
+        with lock:
+            completed += 1
+            done = completed
+        if on_item is not None:
+            on_item(done, total, item)
+        return idx, item
+
+    if total == 1:
+        ordered = [_wrap((0, items[0]))]
+    else:
+        with ThreadPoolExecutor(max_workers=min(REVIEW_CONCURRENCY, total)) as pool:
+            ordered = list(pool.map(_wrap, list(enumerate(items))))
+
+    # 并发完成顺序不定，按原始 index 排序保持与输入顺序一致
+    ordered.sort(key=lambda pair: pair[0])
+    return {"total": total, "results": [item for _, item in ordered]}
 
 
 def to_compact(record: dict[str, Any]) -> dict[str, Any]:

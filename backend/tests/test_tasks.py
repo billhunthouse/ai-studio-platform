@@ -44,14 +44,18 @@ def test_task_lifecycle(app_client, admin_headers) -> None:
     assert missing.status_code == 404
 
 
-def test_task_cancel_marks_failed(app_client, admin_headers) -> None:
-    created = app_client.post("/api/v1/tasks", headers=admin_headers, json={"name": "将被取消", "type": "解析"})
+def test_task_cancel_marks_paused(app_client, admin_headers) -> None:
+    created = app_client.post("/api/v1/tasks", headers=admin_headers, json={"name": "将被暂停", "type": "解析"})
     task = created.json()["data"]
     canceled = app_client.post(f"/api/v1/tasks/{task['id']}/cancel", headers=admin_headers)
     assert canceled.status_code == 200
     data = canceled.json()["data"]
-    assert data["status"] == "失败"
-    assert data["result"] == "已取消"
+    assert data["status"] == "已暂停"
+    assert data["result"] == "用户已暂停"
+    # 暂停后不可重复暂停 / 不可回写完成（防止前端 action 迟到覆盖暂停状态）
+    assert app_client.post(f"/api/v1/tasks/{task['id']}/cancel", headers=admin_headers).status_code == 409
+    assert app_client.post(f"/api/v1/tasks/{task['id']}/finish", headers=admin_headers,
+                           json={"ok": True, "result": "迟到"}).status_code == 409
 
 
 def test_clear_completed(app_client, admin_headers) -> None:

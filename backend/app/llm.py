@@ -57,6 +57,7 @@ def chat_json(system: str, user: str) -> dict[str, Any]:
             headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
             timeout=settings.llm_timeout_seconds,
+            trust_env=False,  # 不走系统代理，直连模型服务（避免本机代理拦截外网 HTTPS）
         )
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
@@ -142,6 +143,7 @@ def chat_text(system: str, user: str, model: str | None = None) -> tuple[str, di
             headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
             timeout=settings.llm_timeout_seconds,
+            trust_env=False,
         )
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
@@ -314,6 +316,7 @@ def chat_with_tools(
             headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
             timeout=settings.llm_timeout_seconds,
+            trust_env=False,
         )
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc

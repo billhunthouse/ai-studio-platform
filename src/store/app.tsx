@@ -22,6 +22,7 @@ interface AppStore {
   refreshProjects: () => Promise<Project[]>;
   /** 登记一个真实后台任务；传入 action 时跟踪其成败并回写任务记录，action 的异常会原样抛出 */
   addTask: <T>(name: string, type?: string, action?: () => Promise<T>) => Promise<T | undefined>;
+  pauseTask: (id: string) => void;
   retryTask: (id: string) => void;
   removeTask: (id: string) => void;
   clearCompleted: () => void;
@@ -133,6 +134,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [reloadTasks],
   );
 
+  const pauseTask = useCallback(
+    (id: string) => {
+      tasksApi
+        .cancel(id)
+        .then(() => {
+          void reloadTasks();
+          toast("已暂停任务");
+        })
+        .catch((err) => toast(err instanceof Error ? err.message : "暂停失败"));
+    },
+    [reloadTasks, toast],
+  );
+
   const retryTask = useCallback(
     (id: string) => {
       tasksApi
@@ -177,6 +191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setProjectId,
     refreshProjects,
     addTask,
+    pauseTask,
     retryTask,
     removeTask,
     clearCompleted,
@@ -184,7 +199,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDockOpen,
     toasts,
     toast,
-  }), [projects, projectsReady, projectId, project, projectRole, isAdmin, setProjectId, refreshProjects, addTask, retryTask, removeTask, clearCompleted, dockOpen, toasts, toast]);
+  }), [projects, projectsReady, projectId, project, projectRole, isAdmin, setProjectId, refreshProjects, addTask, pauseTask, retryTask, removeTask, clearCompleted, dockOpen, toasts, toast]);
 
   if (user && !projectsReady) {
     return <div className="h-screen grid place-items-center bg-ink-100 text-xs text-ink-500">正在加载项目…</div>;

@@ -7,6 +7,9 @@
 - ``report`` 回调：执行器上报进度（progress 保留 10~99 区间，100 由完成时写入）并可选记日志。
 - 服务重启时 ``mark_interrupted`` 把残留的「进行中」任务标记为失败（result=服务重启中断），
   进程内线程无法跨重启存活，如实标记而非假装仍在运行。
+- 暂停（协作式）：``request_cancel`` 登记 task_id，执行器下次调用 ``report`` 时抛
+  ``TaskCancelled``，runner 捕获后标记「已暂停」。Python 线程无法安全强杀，故在检查点
+  停止而非中断系统调用；检查点粒度由执行器决定（批量评估为每条完成处）。
 """
 from __future__ import annotations
 
@@ -20,6 +23,31 @@ from .store import store
 ExecutorFn = Callable[..., str | None]  # fn(task, report) -> 结果说明
 
 EXECUTORS: dict[str, ExecutorFn] = {}
+
+
+class TaskCancelled(Exception):
+    """执行器在检查点感知到暂停请求时抛出，由 runner 标记为「已暂停」。"""
+
+
+# 用户请求暂停的任务 id 集合（进程内；配合任务记录落库，重启后由 mark_interrupted 清理）
+_cancelled: set[str] = set()
+_cancel_lock = threading.Lock()
+
+
+def request_cancel(task_id: str) -> None:
+    """登记暂停请求；执行器下一次 report 检查点即停止推进。"""
+    with _cancel_lock:
+        _cancelled.add(task_id)
+
+
+def is_cancelled(task_id: str) -> bool:
+    with _cancel_lock:
+        return task_id in _cancelled
+
+
+def clear_cancel(task_id: str) -> None:
+    with _cancel_lock:
+        _cancelled.discard(task_id)
 
 # 全局并发上限（地基一 W4）：UI 批量等重执行器共用槽位，防止浏览器/HTTP 并发打满本机。
 # 槽位不足时任务排队等待（日志可见），不被拒绝。
@@ -51,6 +79,9 @@ def dispatch(
     task = task_service.create(pid, name, type_, trigger, kind=kind, payload=payload)
 
     def report(progress: int, message: str | None = None, runtime: dict[str, Any] | None = None) -> None:
+        # 暂停检查点：用户请求暂停后，执行器下一次上报进度就中断推进
+        if is_cancelled(task["id"]):
+            raise TaskCancelled("用户请求暂停")
         latest = task_service.get(pid, task["id"])
         if not latest:  # 记录被用户移除，放弃推进
             return
@@ -69,11 +100,18 @@ def dispatch(
             _slots.acquire()
         try:
             result = executor(latest, report)
-            task_service.finish(latest, True, result)
+            # 执行器跑完但期间被请求暂停：以暂停为准，不覆盖为成功
+            if is_cancelled(task["id"]):
+                task_service.pause(latest)
+            else:
+                task_service.finish(latest, True, result)
+        except TaskCancelled:
+            task_service.pause(latest)
         except Exception as exc:  # noqa: BLE001 —— 执行器任何异常都要如实落记录
             task_service.finish(latest, False, f"{type(exc).__name__}: {exc}")
         finally:
             _slots.release()
+            clear_cancel(task["id"])
 
     threading.Thread(target=runner, name=f"task-{task['id']}", daemon=True).start()
     return task

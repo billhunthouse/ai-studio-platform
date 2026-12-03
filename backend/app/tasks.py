@@ -4,12 +4,13 @@
 id / projectId / name / type / progress / status / trigger / startedAt / finishedAt / logs / result。
 
 设计约定：
-1. 状态口径沿用前端三态「进行中 / 已完成 / 失败」；取消记为「失败 + result=已取消」，
-   更细的状态（排队/中断）待 W2 执行器注册表落地后再引入。
+1. 状态口径沿用前端四态「进行中 / 已完成 / 失败 / 已暂停」；用户暂停记为「已暂停」。
 2. 同步执行的动作用 ``record`` 包裹：先落任务记录（进行中），执行结束回写成功/失败，
    任务记录即真实执行轨迹，不再由前端模拟进度。
 3. 带 kind + payload 的任务支持服务端重试：执行方在 ``RERUNNABLE`` 注册重放函数，
    未注册的类型重试返回 409（诚实拒绝，不假跑）。
+4. 暂停是协作式的：`task_runner.request_cancel` 置位后，executor 在检查点感知并停止；
+   ``pause()`` 只改状态与结果，不伪造进度，也不假装后台线程已被强杀。
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ MAX_TASKS = 100  # 每个项目最多保留的任务条数（超出后清理最�
 STATUS_RUNNING = "进行中"
 STATUS_DONE = "已完成"
 STATUS_FAILED = "失败"
+STATUS_PAUSED = "已暂停"
 
 T = TypeVar("T")
 
@@ -120,6 +122,19 @@ def finish(task: dict[str, Any], success: bool, result: str | None = None) -> di
     task["logs"] = [
         *task.get("logs", []),
         f"[{_clock()}] {'任务完成' if success else '任务失败'}{('：' + result) if result else ''}",
+    ]
+    store.put(COLLECTION, task["id"], task)
+    return task
+
+
+def pause(task: dict[str, Any], reason: str = "用户已暂停") -> dict[str, Any]:
+    """把进行中任务标记为「已暂停」：进度保留、不补 100，如实记录停止点。"""
+    task["status"] = STATUS_PAUSED
+    task["finishedAt"] = _stamp()
+    task["result"] = reason
+    task["logs"] = [
+        *task.get("logs", []),
+        f"[{_clock()}] 任务已暂停：{reason}",
     ]
     store.put(COLLECTION, task["id"], task)
     return task
