@@ -669,8 +669,23 @@ export function CaseDetail() {
                   <div className="mt-2 space-y-2">
                     {appEnv && !appEnv.ready && (
                       <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] leading-4 text-amber-700">
-                        真机执行环境未就绪：{appEnv.reason || appEnv.checks.filter((x) => !x.ok).map((x) => x.hint).join("；")}
-                        <div className="mt-0.5 text-amber-600">草稿预览仍可用；补齐依赖后再执行。</div>
+                        <div>真机执行环境未就绪，缺失项如下：</div>
+                        <ul className="mt-1 space-y-0.5">
+                          {appEnv.checks.map((c) => (
+                            <li key={c.key}>
+                              <span className={c.ok ? "text-emerald-700" : "text-amber-700"}>
+                                {c.ok ? "已就绪" : "缺失"}
+                              </span>
+                              <span className="ml-1">{c.label}{c.ok ? "" : `：${c.hint}`}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {!appEnv.checks.some((c) => c.key === "device" || c.key === "node") && (
+                          <div className="mt-0.5 text-amber-600">
+                            另需已连接的 Android 设备（<code>adb devices</code> 可见）；草稿预览不受影响。
+                          </div>
+                        )}
+                        <div className="mt-0.5 text-amber-600">补齐依赖后重新打开本页即可执行。</div>
                       </div>
                     )}
                     <div className="flex flex-wrap items-center gap-2">

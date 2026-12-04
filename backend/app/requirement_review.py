@@ -75,6 +75,105 @@ SEVERITY_CN = {
     "suggestion": "建议",
 }
 
+# ---------------------------------------------------------------------------
+# 问题类型归一化：LLM 生成的标题措辞极不稳定（库里同一问题有十几种写法），
+# 按关键词归并到稳定类型，供跨维度去重与高频统计使用。
+# 规则按优先级匹配，命中第一条即返回；exclude 避免「缺失类」被误判为
+# 「不可量化类」（如「验收标准缺失，需求不可测试」应归为验收标准缺失）。
+# ---------------------------------------------------------------------------
+ISSUE_TYPE_RULES: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("acceptance_unquantifiable", "验收标准不可量化",
+     ("不可量化", "不可测试", "不可验证", "不可判定", "量化指标", "量化约束", "量化阈值", "容差", "判定口径"),
+     ("缺失", "缺少", "无验收", "无任何", "没有", "整体缺失")),
+    ("acceptance_missing", "验收标准缺失",
+     ("验收标准", "验收条件", "验收项", "验收依据", "验收准则", "验收方式", "预期结果",
+      "期望结果", "通过标准", "判定标准", "通过条件", "可验证的判定", "可判定的", "验收环境"),
+     ()),
+    ("role_permission", "角色与权限缺失",
+     ("角色", "权限", "授权", "登录态", "越权", "账号体系"), ()),
+    ("business_goal", "业务目标缺失",
+     ("业务目标", "业务背景", "业务价值", "背景与目标", "目标与背景", "业务动机", "业务结果"), ()),
+    ("boundary_exception", "边界与异常缺失",
+     ("边界条件", "边界场景", "边界规则", "边界界定", "异常场景", "异常与边界", "异常与失败",
+      "异常与降级", "异常处理", "异常流程", "异常分支", "边界与异常"), ()),
+    ("business_rule", "业务规则缺失",
+     ("业务规则", "规则缺失", "规则未定义", "规则不可执行", "规则完全缺失", "规则不可",
+      "规则一致性", "规则清单", "规则集合"), ()),
+    ("scope_range", "需求范围不清",
+     ("功能范围", "需求范围", "范围边界", "范围界定", "范围缺失", "功能边界", "模块组成", "范围与"), ()),
+    ("ambiguity", "歧义与术语不明",
+     ("歧义", "二义", "指代不明", "术语", "含义不明", "多重解释", "表述模糊", "模糊量词",
+      "解释空间", "语义不清", "指代", "存在多重"), ()),
+    ("nonfunctional", "非功能需求缺失",
+     ("非功能", "性能", "兼容性", "安全要求", "合规"), ()),
+    ("precondition_data", "前置条件与数据缺失",
+     ("前置条件", "测试数据", "数据来源", "字段定义", "数据字段", "数据模型", "数据规格",
+      "数据一致性", "埋点"), ()),
+    ("content_empty", "需求内容缺失",
+     ("正文为空", "正文缺失", "仅有标题", "只是重复标题", "重复标题", "无实质内容",
+      "只有标题", "标题即全部", "零信息", "与标题同义", "标题完全一致"), ()),
+)
+
+# 引擎规则有稳定 ruleId，优先直接映射，不受标题措辞影响
+ENGINE_RULE_TYPES: dict[str, tuple[str, str]] = {
+    "RC-01": ("business_goal", "业务目标缺失"),
+    "RC-02": ("role_permission", "角色与权限缺失"),
+    "RC-04": ("acceptance_missing", "验收标准缺失"),
+    "RA-01": ("ambiguity", "歧义与术语不明"),
+    "BR-02": ("business_rule", "业务规则缺失"),
+}
+
+
+def _severity_rank(severity: Any) -> int:
+    """严重度序号，越小越严重；未知值按 minor 处理。"""
+    return SEVERITY_LEVELS.index(severity if severity in SEVERITY_LEVELS else "minor")
+
+
+def issue_type(issue: dict[str, Any]) -> tuple[str, str]:
+    """把一条问题归一化到 (typeKey, typeName)。
+
+    引擎规则按 ruleId 直接映射；其余按标题关键词匹配。
+    无法归类时以原标题作为 type，避免误合并不同问题。
+    """
+    existing = str(issue.get("type") or "").strip()
+    if existing:
+        return existing, str(issue.get("typeName") or "").strip() or existing
+    mapped = ENGINE_RULE_TYPES.get(str(issue.get("ruleId") or ""))
+    if mapped:
+        return mapped
+    title = str(issue.get("title") or "").strip()
+    for key, name, keywords, excludes in ISSUE_TYPE_RULES:
+        if any(x in title for x in excludes):
+            continue
+        if any(k in title for k in keywords):
+            return key, name
+    return f"other:{title}", title
+
+
+def dedupe_issues(issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """跨维度去重：同一问题类型只保留最严重的一条。
+
+    严重度相同时保留 detail 更完整的条目（证据更充分）。每条 issue 补上
+    type/typeName 字段供聚合层按类型统计；不修改输入列表，保持首次出现顺序。
+    """
+    best: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for issue in issues:
+        key, name = issue_type(issue)
+        enriched = {**issue, "type": key, "typeName": name}
+        if key not in best:
+            best[key] = enriched
+            order.append(key)
+            continue
+        current = best[key]
+        rank, current_rank = _severity_rank(issue.get("severity")), _severity_rank(current.get("severity"))
+        if rank < current_rank or (
+            rank == current_rank
+            and len(str(enriched.get("detail") or "")) > len(str(current.get("detail") or ""))
+        ):
+            best[key] = enriched
+    return [best[k] for k in order]
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
@@ -305,14 +404,15 @@ def evaluate_requirement(title: str, text: str, pid: str | None = None) -> dict[
             dimensions = list(pool.map(_run, skill_dims))
 
     score = _overall_score(dimensions)
-    issues = [
+    raw_issues = [
         {"dimension": dim["name"], **issue}
         for dim in dimensions
         for issue in dim["issues"]
     ]
-    issues.sort(
-        key=lambda i: SEVERITY_LEVELS.index(i["severity"] if i["severity"] in SEVERITY_LEVELS else "minor")
-    )
+    # 同一个问题常被多个维度 + 引擎规则重复报出：按类型保留最严重的一条。
+    # 各维度原始 issues 仍完整留在 dimensions 中，人工追溯不受影响。
+    issues = dedupe_issues(raw_issues)
+    issues.sort(key=lambda i: _severity_rank(i.get("severity")))
     blocker_count = sum(1 for i in issues if i["severity"] == "blocker")
     major_count = sum(1 for i in issues if i["severity"] == "major")
     failed_dims = [d["name"] for d in dimensions if d.get("status") == "failed"]
@@ -323,6 +423,7 @@ def evaluate_requirement(title: str, text: str, pid: str | None = None) -> dict[
         "verdict": _verdict(score),
         "dimensions": dimensions,
         "issues": issues,
+        "rawIssueCount": len(raw_issues),
         "context": {
             "gathered": bool(context and context.strip()),
             "toolTraces": react_traces,
@@ -506,6 +607,7 @@ def review_overview(project_id: str) -> dict[str, Any]:
     dim_scores: dict[str, list[int]] = {}
     issue_dist: dict[str, int] = {"blocker": 0, "major": 0, "minor": 0, "suggestion": 0}
     issue_titles: dict[str, int] = {}
+    issue_labels: dict[str, str] = {}
     needs_fix: list[dict[str, Any]] = []
 
     for r in latest:
@@ -520,14 +622,22 @@ def review_overview(project_id: str) -> dict[str, Any]:
             if isinstance(ds, int):
                 dim_scores.setdefault(dim.get("name") or dim.get("key") or "?", []).append(ds)
 
-        stats = result.get("stats") or {}
+        issues = result.get("issues") or []
+        # 历史评估记录没有 type 字段且存着重复 issue：聚合时也去重，
+        # 老数据无需重跑（不消耗模型 token）即可正确展示。
+        deduped = dedupe_issues(issues)
         for sev in ("blocker", "major", "minor", "suggestion"):
-            issue_dist[sev] += int(stats.get(sev) or 0)
+            issue_dist[sev] += sum(1 for i in deduped if i.get("severity") == sev)
 
-        for issue in result.get("issues") or []:
-            title = str(issue.get("title") or "").strip()
-            if title:
-                issue_titles[title] = issue_titles.get(title, 0) + 1
+        for issue in deduped:
+            key = str(issue.get("type") or "").strip()
+            label = str(issue.get("typeName") or "").strip()
+            if not key:
+                key = str(issue.get("title") or "").strip()
+                label = key
+            if key:
+                issue_titles[key] = issue_titles.get(key, 0) + 1
+                issue_labels[key] = label
 
         score = r.get("score")
         if isinstance(score, int) and score < 60:
@@ -554,7 +664,7 @@ def review_overview(project_id: str) -> dict[str, Any]:
         })
 
     top_issues = [
-        {"title": t, "count": c}
+        {"title": issue_labels.get(t, t), "count": c}
         for t, c in sorted(issue_titles.items(), key=lambda kv: kv[1], reverse=True)[:8]
     ]
 

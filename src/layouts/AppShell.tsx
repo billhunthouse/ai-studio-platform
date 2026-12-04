@@ -40,7 +40,7 @@ const PAGE_HINTS: Record<string, string> = {
   requirements: "按业务模块组织需求，支持上传、拆分与生成用例",
   testcases: "编写、评审与导入导出测试用例",
   api: "管理接口定义、调试与执行报告",
-  app: "管理设备、UI Flow 与 App 执行记录",
+  app: "管理设备、UI Flow、自动化用例与执行记录",
   ai: "用知识库上下文驱动对话与工作流",
   knowledge: "管理知识库文档、切片与召回测试",
   repos: "接入代码仓库（只读克隆）、同步提交并绑定项目本地路径",

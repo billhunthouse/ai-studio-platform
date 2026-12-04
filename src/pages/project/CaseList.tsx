@@ -11,7 +11,14 @@ import { downloadBlob } from "@/lib/download";
 import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
 import { CaseBindingModal } from "./CaseBindingModal";
 
-const EMPTY = { title: "", module: "会员", type: "正向", priority: "P1" as TestCase["priority"], precondition: "", steps: "", expected: "" };
+const EMPTY = {
+  title: "", module: "会员", type: "正向", priority: "P1" as TestCase["priority"],
+  precondition: "", steps: "", expected: "", sourceSection: "" as "" | NonNullable<TestCase["sourceSection"]>,
+};
+
+const SECTION_CN: Record<string, string> = {
+  acceptance: "验收标准", nfr: "非功能需求", exception: "异常与边界",
+};
 
 const CASE_TYPE_CN: Record<string, string> = {
   api: "API 测试", functional: "功能测试", unit: "单元测试", pytest: "单元测试", mp: "小程序", app: "App",
@@ -281,8 +288,10 @@ export function CaseList() {
   const navigate = useNavigate();
   const { pid = "ecommerce" } = useParams<{ pid: string }>();
   const reqFilter = params.get("requirement") ?? "";
+  const sectionFilter = params.get("section") ?? "";
   const { data, setData, reload, loading } = useAsync(
-    () => testcasesApi.list(reqFilter || undefined), [reqFilter], [] as TestCase[]);
+    () => testcasesApi.list(reqFilter || undefined, sectionFilter || undefined),
+    [reqFilter, sectionFilter], [] as TestCase[]);
   const { user } = useAuth();
   // 自动化索引：判断每条用例是否已转成可执行脚本（有 PO 映射、步骤可展开）
   const { data: autoIndex, reload: reloadAuto } = useAsync<{ cases: UiCaseIndexItem[] } | null>(
@@ -313,13 +322,18 @@ export function CaseList() {
   const openCreate = () => { setEditing(null); setForm(EMPTY); setOpen(true); };
   const openEdit = (c: TestCase) => {
     setEditing(c);
-    setForm({ title: c.title, module: c.module, type: c.type, priority: c.priority, precondition: c.precondition, steps: c.steps.join("\n"), expected: c.expected });
+    setForm({ title: c.title, module: c.module, type: c.type, priority: c.priority, precondition: c.precondition,
+      steps: c.steps.join("\n"), expected: c.expected, sourceSection: c.sourceSection ?? "" });
     setOpen(true);
   };
 
   const save = async () => {
     if (!form.title.trim()) { toast("请填写用例标题"); return; }
-    const payload = { ...form, steps: form.steps.split("\n").map((s) => s.trim()).filter(Boolean) };
+    const payload = {
+      ...form,
+      sourceSection: form.sourceSection || undefined,
+      steps: form.steps.split("\n").map((s) => s.trim()).filter(Boolean),
+    };
     if (editing) {
       const updated = await testcasesApi.update(editing.id, payload);
       setData(data.map((c) => (c.id === updated.id ? updated : c)));
@@ -370,6 +384,19 @@ export function CaseList() {
               需求 {reqFilter}
             </span>
           )}
+          {sectionFilter && (
+            <span className="mr-1 flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[10px] text-emerald-700 ring-1 ring-emerald-100"
+              title="仅展示本需求、本章节的用例">
+              {SECTION_CN[sectionFilter] ?? sectionFilter}
+              <button type="button" className="text-emerald-500 hover:text-emerald-800"
+                title="清除章节筛选"
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.delete("section");
+                  navigate(`/project/${pid}/testcases${next.toString() ? `?${next}` : ""}`);
+                }}>✕</button>
+            </span>
+          )}
           <Btn v="secondary" size="sm" onClick={exportExcel}>导出 Excel</Btn>
           <Btn v="secondary" size="sm" onClick={() => fileRef.current?.click()}>导入 Excel</Btn>
           <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importExcel(file); e.target.value = ""; }} />
@@ -386,7 +413,7 @@ export function CaseList() {
           </div>
         )}
         <Table
-          cols={["ID", "标题", "模块", "测试类型", "自动化", "绑定页面", "类型", "优先级", "关联需求", "状态", "最近运行"]}
+          cols={["ID", "标题", "模块", "测试类型", "自动化", "绑定页面", "类型", "优先级", "关联需求", "来源章节", "状态", "最近运行"]}
           rows={list.map((c) => {
             const ct = caseTypeOf(c);
             const run = c.lastRun;
@@ -429,6 +456,9 @@ export function CaseList() {
                     {(c.relatedRequirementIds ?? []).length > 1 ? ` +${(c.relatedRequirementIds ?? []).length - 1}` : ""}
                   </span>
                 : <span className="text-[10px] text-ink-300">—</span>,
+              c.sourceSection
+                ? <Tag t={SECTION_CN[c.sourceSection] ?? c.sourceSection} c={c.sourceSection === "exception" ? "red" : c.sourceSection === "nfr" ? "blue" : "green"} dot={false} />
+                : <span className="text-[10px] text-ink-300">未分组</span>,
               c.status,
               run
                 ? <span className="flex items-center gap-1.5">
@@ -469,10 +499,21 @@ export function CaseList() {
       <Modal open={open} title={editing ? `编辑用例 · ${editing.id}` : "新建用例"} onClose={() => setOpen(false)} width="max-w-2xl" footer={<><Btn v="ghost" onClick={() => setOpen(false)}>取消</Btn><Btn onClick={save}>保存</Btn></>}>
         <div className="space-y-3">
           <Field label="标题"><Input className="w-full" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} autoFocus /></Field>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-4 gap-3">
             <Field label="模块"><Input className="w-full" value={form.module} onChange={(e) => setForm({ ...form, module: e.target.value })} /></Field>
             <Field label="类型"><Select opts={["正向", "边界", "异常", "安全"]} className="w-full" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} /></Field>
             <Field label="优先级"><Select opts={["P0", "P1", "P2"]} className="w-full" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as TestCase["priority"] })} /></Field>
+            <Field label="来源章节" hint="需求详情按章节跳转依赖此字段">
+              <Select className="w-full"
+                opts={[
+                  { label: "未分组", value: "" },
+                  { label: "验收标准", value: "acceptance" },
+                  { label: "非功能需求", value: "nfr" },
+                  { label: "异常与边界", value: "exception" },
+                ]}
+                value={form.sourceSection}
+                onChange={(e) => setForm({ ...form, sourceSection: e.target.value as typeof form.sourceSection })} />
+            </Field>
           </div>
           <Field label="前置条件"><Input className="w-full" value={form.precondition} onChange={(e) => setForm({ ...form, precondition: e.target.value })} /></Field>
           <Field label="测试步骤" hint="每行一个步骤"><Textarea className="w-full h-28" value={form.steps} onChange={(e) => setForm({ ...form, steps: e.target.value })} /></Field>

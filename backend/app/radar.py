@@ -209,11 +209,14 @@ def build_report(db: Session, pid: str, result: dict[str, Any]) -> dict[str, Any
     }
 
     features = _affected_features(db, pid, api_ids, label_map)
+    # 近期需求变更（E3 轻量留痕）：只读上下文，后续可扩展为变更触发源
+    from . import requirement_changes
     return {
         "affectedFeatures": features,
         "changeGroups": _change_groups(
             result.get("changed") or [], result.get("unmatchedFiles") or [], artifact_files),
         "regression": _regression_advice(pid, result),
         "notifications": _notifications(result, features),
+        "requirementChanges": requirement_changes.list_changes(pid, limit=10),
     }
 

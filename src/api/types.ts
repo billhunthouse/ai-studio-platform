@@ -236,11 +236,15 @@ export interface TestCase {
   verify?: string;
   /** 测试类型：api=API 测试用例（可自动运行）；functional=功能测试用例（人工执行） */
   caseType?: "api" | "functional" | "unit" | "pytest" | "mp" | "app";
+  /** 来源章节：需求详情按验收标准/非功能需求/异常与边界精准筛选 */
+  sourceSection?: "acceptance" | "nfr" | "exception";
   /** 自动评审说明（门禁结论） */
   reviewNote?: string;
   autoReviewed?: boolean;
   /** 单元用例关联的代码方法 */
   methodId?: string;
+  /** 独立可运行的 pytest 脚本（API/单元用例生成时产出，执行不依赖平台） */
+  script?: string;
   /** 最近一次运行/执行结果 */
   lastRun?: { at: string; mode: string; verdict: string; detail?: string; http?: number; note?: string; executor?: string;
     /** 逐项校验点结果（断言分层） */
@@ -1163,6 +1167,11 @@ export interface RadarReport {
     planHint: string;
   };
   notifications: Array<{ target: string; role: string; matter: string; reason: string }>;
+  /** 近期需求变更（E3 轻量留痕，只读上下文） */
+  requirementChanges?: Array<{
+    id: string; requirementId: string; at: string; by: string;
+    fields: Record<string, { before: string; after: string }>;
+  }>;
 }
 
 /** 跨仓库联动的单条边（后端→后端 或 前端→后端） */

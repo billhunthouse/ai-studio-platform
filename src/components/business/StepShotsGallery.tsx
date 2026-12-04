@@ -55,7 +55,8 @@ export function StepShotsGallery({ shots, videoUrl, steps, emptyText = "本次�
       ) : (
         <div className="py-6 text-center text-xs text-ink-400">{emptyText}</div>
       )}
-      {videoUrl && <video src={videoUrl} controls className="w-full rounded-lg border border-line bg-ink-950" />}
+      {videoUrl && <video src={videoUrl} controls preload="metadata"
+        className="mx-auto block max-h-[360px] w-auto max-w-full rounded-lg border border-line bg-ink-950 object-contain" />}
 
       {active !== null && shots[active] && createPortal(
         <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-ink-950/85 p-6" onClick={() => setActive(null)}>

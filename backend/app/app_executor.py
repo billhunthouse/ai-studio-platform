@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import socket
 import time
 from typing import Any
 
@@ -34,6 +35,20 @@ def adapter_mode(server_url: str = "") -> str:
 def mode_for_device(device: dict[str, Any]) -> str:
     """本地节点走 Maestro；其余设备保留 Appium/模拟兼容路径。"""
     return "Maestro" if device.get("executor") == "maestro-local" else adapter_mode(str(device.get("serverUrl") or ""))
+
+
+def server_ready(url: str, timeout: float = 2.0) -> bool:
+    """执行前探测 Appium Server 是否可达，避免把原始连接异常抛给用户。"""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url or "http://127.0.0.1:4723")
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 
 def _connect(payload: dict[str, Any]):
@@ -80,6 +95,129 @@ def _tap_image(driver, template: str) -> None:
     element.click()
 
 
+def _clean_label(value: str) -> str:
+    """Flutter content-desc 常见 `导入内容&#10;导入内容`，解实体并去掉重复后缀。"""
+    import html
+    import re
+
+    text = html.unescape(str(value or ""))
+    parts = [p.strip() for p in re.split(r"[\n\r]+", text) if p.strip()]
+    if not parts:
+        return ""
+    # 连续重复（如「导入内容 / 导入内容」）只取第一个
+    label = parts[0]
+    if len(parts) > 1 and all(p == label for p in parts[1:]):
+        return label
+    return " ".join(parts)
+
+
+def _visible_labels(driver) -> list[str]:
+    """读取当前页面可点击元素的文案（Flutter 用 content-desc，原生用 text）。"""
+    import re
+    try:
+        page = driver.page_source or ""
+    except Exception:  # noqa: BLE001
+        return []
+    labels = []
+    for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', page):
+        label = _clean_label(m.group(1))
+        if label and label not in labels:
+            labels.append(label)
+    return labels
+
+
+def _fuzzy_label(target: str, labels: list[str]) -> str:
+    """手测文案与界面文案不一致时的保守兜底：只做明确的包含/同义映射。"""
+    if not target or not labels:
+        return ""
+    # 手测常见说法 → 界面常见说法（只映射含义确定的，不猜业务）
+    synonyms = {
+        "导入中心": ["导入内容", "导入词书", "导入"],
+        "资料库": ["资料", "词书", "资料库"],
+        "右下角 +": ["+", "添加"],
+        "确认": ["确定", "确认"],
+    }
+    candidates = synonyms.get(target, []) + [target]
+    for cand in candidates:
+        for label in labels:
+            if cand == label:
+                return label
+        for label in labels:
+            if cand and cand in label and len(cand) >= 2:
+                return label
+    return ""
+
+
+def _scroll_to_find(driver, xpath: str, max_swipes: int = 4):
+    """目标在屏幕外时滚动查找：Flutter 只把可见语义节点暴露给 UiAutomator。
+
+    手测清单里的「A → B → C」常省略滚动，C 可能在同一页面下方；直接点击会
+    NoSuchElementException。先向下滚动，再向上回滚，最多 2*max_swipes 次。
+    """
+    from appium.webdriver.common.appiumby import AppiumBy
+
+    try:
+        size = driver.get_window_size()
+        width = int(size.get("width") or 1080)
+        height = int(size.get("height") or 1920)
+    except Exception:  # noqa: BLE001 —— 拿不到窗口尺寸就放弃滚动兜底
+        return None
+    x = width // 2
+    down = (int(height * 0.78), int(height * 0.28))
+    up = (down[1], down[0])
+    for start_y, end_y in (down, up):
+        for _ in range(max_swipes):
+            try:
+                driver.swipe(x, start_y, x, end_y, 400)
+                time.sleep(0.3)
+                found = driver.find_elements(AppiumBy.XPATH, xpath)
+                if found:
+                    return found[0]
+            except Exception:  # noqa: BLE001 —— 驱动不支持滚动时换方向/直接退出
+                break
+    return None
+
+
+def _find_element(driver, value: str, auto_correct: bool = True):
+    """统一定位解析：支持 id=/accessibility=/xpath=/text=（按可见文案，兼容 Flutter）。
+
+    text= 精确匹配失败时，若开启 auto_correct，先滚动查找屏幕外目标，再用当前
+    页面真实文案做保守校正；手测文档的叫法与界面文案不一致时也能执行。
+    """
+    from appium.webdriver.common.appiumby import AppiumBy
+
+    text = str(value or "")
+    if text.startswith("id="):
+        return driver.find_element(AppiumBy.ID, text[3:])
+    if text.startswith("accessibility="):
+        return driver.find_element(AppiumBy.ACCESSIBILITY_ID, text[len("accessibility="):])
+    if text.startswith("xpath="):
+        return driver.find_element(AppiumBy.XPATH, text[len("xpath="):])
+    if text.startswith("text="):
+        label = text[len("text="):]
+        # Flutter/原生都把文案渲染到 text 或 content-desc；用 contains 兼容带换行的复合文案。
+        quoted = label.replace("'", "\\'")
+        expr = (f"//*[@text='{quoted}' or @content-desc='{quoted}' "
+                f"or contains(@text, '{quoted}') or contains(@content-desc, '{quoted}')]")
+        try:
+            return driver.find_element(AppiumBy.XPATH, expr)
+        except Exception:  # noqa: BLE001 —— 精确失败再做滚动/保守校正
+            if not auto_correct:
+                raise
+            scrolled = _scroll_to_find(driver, expr)
+            if scrolled is not None:
+                return scrolled
+            actual = _fuzzy_label(label, _visible_labels(driver))
+            if not actual:
+                raise
+            corrected = actual.replace("'", "\\'")
+            return driver.find_element(
+                AppiumBy.XPATH,
+                f"//*[@text='{corrected}' or @content-desc='{corrected}' "
+                f"or contains(@content-desc, '{corrected}')]")
+    return driver.find_element(AppiumBy.ID, text)
+
+
 def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
     keyword = step.get("keyword")
     args = step.get("args") or {}
@@ -96,19 +234,10 @@ def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
             elif strategy == "图像识别":
                 _tap_image(driver, value.removeprefix("template="))
             else:
-                from appium.webdriver.common.appiumby import AppiumBy
-
-                by, actual = ("AppiumBy.ID", value[3:]) if value.startswith("id=") else (
-                    ("AppiumBy.ACCESSIBILITY_ID", value[len("accessibility="):]) if value.startswith("accessibility=")
-                    else ("AppiumBy.XPATH", value.removeprefix("xpath=")))
-                driver.find_element(getattr(AppiumBy, by.split(".")[1]), actual).click()
+                _find_element(driver, value).click()
         elif keyword == "input":
             value = str(args.get("value") or "")
-            from appium.webdriver.common.appiumby import AppiumBy
-
-            by, actual = ("AppiumBy.ID", value[3:]) if value.startswith("id=") else (
-                "AppiumBy.XPATH", value.removeprefix("xpath="))
-            driver.find_element(getattr(AppiumBy, by.split(".")[1]), actual).send_keys(str(args.get("text") or ""))
+            _find_element(driver, value).send_keys(str(args.get("text") or ""))
         elif keyword == "swipe":
             from re import findall
 
@@ -127,7 +256,7 @@ def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
         elif keyword == "screenshot":
             driver.save_screenshot(str(app_media.run_dir(str(args.get("runId") or "run")) / "manual.png"))
         elif keyword == "design_check":
-            return "失败", "人工核对步骤未补全"
+            return "失败", "抽象步骤未映射为 App 操作，未向设备发送指令；截图为设备当前画面，非本步骤执行结果"
     except Exception as exc:  # noqa: BLE001 —— 执行失败要归因，不让线程崩掉
         return "失败", f"{type(exc).__name__}: {exc}"
     return "通过", ""
@@ -235,6 +364,12 @@ def execute(task: dict[str, Any], report) -> str:
     logs: list[str] = []
     try:
         if mode == "Appium":
+            endpoint = hub_url(payload) or "http://127.0.0.1:4723"
+            if not server_ready(endpoint):
+                raise RuntimeError(
+                    f"Appium Server 未启动或不可达（{endpoint}）：请先执行 appium --port 4723，"
+                    "或改用 Maestro 本地节点 / 云测机器执行；不会伪造通过"
+                )
             driver = _connect(payload)
             caps = getattr(driver, "caps", {}) or {}
             try:
@@ -276,7 +411,7 @@ def execute(task: dict[str, Any], report) -> str:
                 step["udid"] = device.get("udid") or payload.get("deviceUdid") or ""
                 status, error_step, screenshot, hierarchy, log, trace = execute_step(
                     str(device.get("nodeId") or ""), step, run_id, index,
-                    package_name=package_name,
+                    package=package_name,
                 )
             else:
                 status = "失败" if step["keyword"] == "design_check" else "通过"

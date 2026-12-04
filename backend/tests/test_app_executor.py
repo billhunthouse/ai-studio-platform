@@ -56,3 +56,5 @@ def test_run_on_device_without_env_returns_unable(monkeypatch):
     assert "无 Maestro 环境" in outcome["detail"]
     # 关键：不伪造通过、不伪造步骤
     assert outcome["steps"] == []
+    # 执行记录页需要稳定的耗时字段：未执行时明确记为「-」
+    assert outcome["duration"] == "-"

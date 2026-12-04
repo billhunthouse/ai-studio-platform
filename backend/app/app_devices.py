@@ -3,6 +3,7 @@
 设备目录里同时保留三类设备：
 - 真机：seed 中的 D-1~D-4，由设备池自行管理状态；
 - 模拟器：Android emulator / iOS Simulator，仅当本机 adb / simctl 检测到实例时标在线；
+  adb 不在 PATH 时回退 ADB_PATH / ANDROID_HOME / macOS 默认 SDK 路径；
 - 云测机器：由 CLOUD_APPIUM_URL 指向云测 Appium Hub，未配置时如实标离线。
 
 不伪造在线状态：没有 adb / 没有启动模拟器 / 没有配置云测地址时，设备仍会出现在
@@ -14,6 +15,7 @@ import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from typing import Any
 
 from .store import store
@@ -35,8 +37,33 @@ def cloud_appium_url() -> str:
     return os.environ.get(CLOUD_URL_ENV, "").strip().rstrip("/")
 
 
+def _adb_binary() -> str:
+    """定位 adb：PATH → ADB_PATH → ANDROID_HOME/ANDROID_SDK_ROOT → macOS 默认 SDK 路径。
+
+    Android Studio 安装的 adb 常常不在 PATH，只查 PATH 会把已在线的模拟器误判为离线。
+    """
+    found = shutil.which("adb")
+    if found:
+        return found
+    explicit = os.environ.get("ADB_PATH", "").strip()
+    if explicit and Path(explicit).is_file():
+        return explicit
+    roots = (
+        os.environ.get("ANDROID_HOME", ""),
+        os.environ.get("ANDROID_SDK_ROOT", ""),
+        str(Path.home() / "Library" / "Android" / "sdk"),
+    )
+    for root in roots:
+        if not root:
+            continue
+        candidate = Path(root) / "platform-tools" / "adb"
+        if candidate.is_file():
+            return str(candidate)
+    return ""
+
+
 def _adb_emu_ids() -> set[str]:
-    adb = shutil.which("adb")
+    adb = _adb_binary()
     if not adb:
         return set()
     try:

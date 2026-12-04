@@ -6,6 +6,7 @@ import re
 import secrets
 import socket
 import time
+from copy import deepcopy
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -20,7 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from .. import defect_service, environments, git_context, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
+from .. import app_media, case_sections, defect_service, environments, git_context, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -156,6 +157,17 @@ def list_requirements(
                 "sourceBadge": badges.get(item.id, "未标注"),
                 "implState": impl_states.get(item.id, "未实现")}
                for item in items])
+
+
+@router.get("/requirements/changes")
+def list_requirement_changes(requirementId: str = "", limit: int = 20,
+                             pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """需求变更记录（轻量留痕，供影响分析/审计回看）。
+
+    注意：必须声明在 /requirements/{requirement_id} 之前，否则 "changes" 被路径参数吞掉。
+    """
+    from .. import requirement_changes
+    return ok(requirement_changes.list_changes(pid, requirementId, min(limit, 100)))
 
 
 @router.get("/requirements/{requirement_id}")
@@ -345,6 +357,9 @@ def update_requirement(
     )
     if not requirement:
         raise HTTPException(404, "需求不存在")
+    # 变更轻量记录（E3）：before 快照，提交后比对留痕
+    from .. import requirement_changes
+    before = {f: getattr(requirement, f, None) for f in requirement_changes.TRACKED_FIELDS}
     if body.title is not None:
         if not body.title.strip():
             raise HTTPException(400, "需求名称不能为空")
@@ -358,6 +373,8 @@ def update_requirement(
     if body.description is not None:
         requirement.description = body.description
     db.commit()
+    after = {f: getattr(requirement, f, None) for f in requirement_changes.TRACKED_FIELDS}
+    requirement_changes.record(pid, requirement_id, before, after)
     return ok(requirement_public(requirement, db))
 
 
@@ -1098,6 +1115,7 @@ def requirement_review_result(
 @router.get("/testcases")
 def list_testcases(
     requirementId: str | None = None,
+    section: str | None = None,
     includeArchived: bool = False,
     pid: str = Depends(project_scope),
 ) -> dict[str, Any]:
@@ -1106,6 +1124,9 @@ def list_testcases(
     去重合并把 294 条副本标了 `archived`，它们仍然留在库里（可回滚、可溯源），
     但列表/导出默认不展示——否则人一打开还是 363 条，去重等于白做。
     需要看全量时传 includeArchived=true。
+
+    requirementId + section 为「本需求 + 本章节」的精准过滤：需求维度和章节维度
+    同时生效，不会混进其他需求的用例，也不会混进同需求其他章节的用例。
     """
     items = store.all("testCases", pid)
     if not includeArchived:
@@ -1116,6 +1137,10 @@ def list_testcases(
             if item.get("requirementId") == requirementId
             or requirementId in (item.get("relatedRequirementIds") or [])
         ]
+    if section:
+        if section not in case_sections.SECTION_CN:
+            raise HTTPException(400, f"未知的章节: {section}")
+        items = [item for item in items if item.get("sourceSection") == section]
     return ok(items)
 
 
@@ -1133,6 +1158,10 @@ def create_testcase(
         "version": "v1",
         "updatedAt": now_label(),
     }
+    if not case.get("sourceSection"):
+        inferred = case_sections.infer_section(case)
+        if inferred:
+            case["sourceSection"] = inferred
     store.put("testCases", case["id"], case)
     return ok(case)
 
@@ -1307,6 +1336,56 @@ def agent_generate_cases(
     return ok(result)
 
 
+@router.post("/testcases/agent/preview")
+def agent_preview_cases(
+    body: AgentCaseGenerateRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    """补充生成前的 dry-run 去重预览：新增 / 标题跳过 / 疑似重复（人工判断）。"""
+    import psycopg
+
+    from agents import case_agent, prd_agent
+
+    if not body.requirementId:
+        raise HTTPException(400, "补充生成需要指定需求")
+    old_case, old_prd = case_agent.PROJECT, prd_agent.PROJECT
+    try:
+        with psycopg.connect(prd_agent.dsn()) as conn:
+            cur = conn.cursor()
+            case_agent.PROJECT = prd_agent.PROJECT = pid
+            reqs = prd_agent.load_requirements(cur, body.requirementId)
+            if not reqs:
+                raise HTTPException(404, f"需求不存在: {body.requirementId}")
+            agent = case_agent.SeniorTestEngineerAgent(cur, project_id=pid)
+            candidates = case_agent.generate_for_requirement(agent, reqs[0], dry_run=True)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001 —— 预览失败要给出可操作提示
+        raise HTTPException(500, f"用例去重预览失败：{exc}") from exc
+    finally:
+        case_agent.PROJECT, prd_agent.PROJECT = old_case, old_prd
+
+    existing = {
+        str(case.get("title") or "")
+        for case in store.all("testCases", pid) if not case.get("archived")
+    }
+    fresh, exact, suspects = case_agent.classify_duplicates(
+        candidates, existing, body.includeTitles)
+    by_section: dict[str, int] = {}
+    for case in fresh:
+        key = str(case.get("sourceSection") or "未分组")
+        by_section[key] = by_section.get(key, 0) + 1
+    return ok({
+        "requirementId": body.requirementId,
+        "candidateCount": len(candidates),
+        "newCount": len(fresh),
+        "exactSkipped": exact,
+        "suspects": suspects[:20],
+        "suspectCount": len(suspects),
+        "bySection": by_section,
+    })
+
+
 def _agent_generate_impl(body: AgentCaseGenerateRequest, pid: str) -> dict[str, Any]:
     import subprocess
     import sys
@@ -1322,15 +1401,35 @@ def _agent_generate_impl(body: AgentCaseGenerateRequest, pid: str) -> dict[str, 
         cmd += ["--dry-run"]
     if body.overwrite:
         cmd += ["--overwrite"]
+    for title in body.includeTitles:
+        cmd += ["--include", title]
     proc = subprocess.run(cmd, cwd=backend_dir, capture_output=True, text=True, timeout=300,
                           env=broker_free_env())
     if proc.returncode != 0:
         raise HTTPException(500, f"测试工程师 AGENT 运行失败：{proc.stderr[-500:]}")
-    generated = len(store.all("testCases", pid))
+    summary: dict[str, Any] = {}
+    for line in proc.stdout.splitlines():
+        if line.startswith("AGENT_RESULT_JSON="):
+            try:
+                summary = json.loads(line.split("=", 1)[1])
+            except json.JSONDecodeError:
+                summary = {}
+            break
+    generated = int(summary.get("generated") or 0)
+    message = (
+        f"补充生成完成：新增 {generated} 条，"
+        f"标题重复跳过 {summary.get('exactSkipped', 0)} 条，"
+        f"疑似重复跳过 {summary.get('suspectSkipped', 0)} 条（状态=待评审）"
+        if generated or summary else
+        "测试工程师 AGENT 已完成用例生成（状态=待评审）"
+    )
+    if body.dryRun:
+        message = f"预览完成（未落库）：可新增 {generated} 条"
     return {
-        "message": "测试工程师 AGENT 已完成用例生成（状态=待评审）" if not body.dryRun else "预览完成（未落库）",
+        "message": message,
         "output": proc.stdout[-1500:],
         "totalCases": generated,
+        "preview": summary,
     }
 
 
@@ -1722,13 +1821,18 @@ def sync_api_defs_from_trace(
 
 # ---------------- 接口用例：契约+需求驱动生成（订单模块试点） ----------------
 class ApiCaseGenRequest(BaseModel):
-    """生成接口用例：apiId 单个 / method+path 兜底定位 / module 按路径首段批量；run=true 生成后立即自检执行。"""
+    """生成接口用例：apiId 单个 / method+path 兜底定位 / module 按路径首段批量；run=true 生成后立即自检执行。
+
+    obligationType 非空时走「义务定向生成」：只补该类测试义务缺口（试点 money_precision），
+    必须能定位到单个接口（apiId 或 method+path）。
+    """
 
     apiId: str = ""
     method: str = ""
     path: str = ""
     module: str = ""
     requirementId: str = ""
+    obligationType: str = ""
     run: bool = True
 
 
@@ -1759,7 +1863,16 @@ def generate_api_cases(
         if not api:
             raise HTTPException(404, "接口未在扫描资产中登记（先执行代码扫描）")
     if api:
-        drafts = api_case_gen.gen_for_api(api, body.requirementId)
+        if body.obligationType:
+            try:
+                drafts = api_case_gen.gen_for_obligation(
+                    api, body.obligationType,
+                    tables=api_case_gen.tables_of_api(db, pid, api.id),
+                    requirement_id=body.requirementId)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+        else:
+            drafts = api_case_gen.gen_for_api(api, body.requirementId)
     elif body.module:
         drafts = api_case_gen.gen_for_module(db, pid, body.module)
         # 按模块生成时自动挂到对应挖掘需求（doc_name「代码挖掘：{服务}/{模块}」），减少孤儿用例
@@ -1775,7 +1888,9 @@ def generate_api_cases(
     else:
         raise HTTPException(400, "apiId 或 module 必填其一")
     if not drafts:
-        raise HTTPException(404, "未找到可生成的接口（检查模块名或扫描数据）")
+        raise HTTPException(404, "未找到可生成的接口（检查模块名或扫描数据）"
+                             if not body.obligationType else
+                             "该接口无可推导的此类义务用例（如金额字段不在契约/表结构中）")
 
     # 落库：草稿待评审；同接口同标题去重（幂等重跑只补新）
     existing = {(c.get("relatedApi"), c.get("title")) for c in store.all("testCases", pid)}
@@ -1791,11 +1906,22 @@ def generate_api_cases(
             "precondition": draft["precondition"], "steps": draft["steps"],
             "expected": draft["expected"], "assertions": draft["assertions"],
             "verify": draft.get("verify", ""), "dbCheck": draft.get("dbCheck", ""),
+            "verifyDb": draft.get("verifyDb") or {},
             "caseType": "api", "relatedApi": draft["relatedApi"],
             "requirementId": body.requirementId, "designMethod": draft["designMethod"],
             "source": "契约生成", "owner": user.name, "status": "草稿",
             "version": "v1", "updatedAt": now_label(),
         }
+        if draft.get("obligationType"):
+            doc["obligationType"] = draft["obligationType"]
+            doc["source"] = "义务定向生成"
+        if draft.get("needsTestData"):
+            doc["needsTestData"] = True
+        if draft.get("requestQuery"):
+            doc["requestQuery"] = draft["requestQuery"]
+        # 同步产出独立 pytest 脚本（可脱离平台执行，节省 token）
+        from .. import api_case_script
+        doc["script"] = api_case_script.to_pytest(doc)
         store.put("testCases", case_id, doc)
         created.append(doc)
         existing.add(key)
@@ -3387,9 +3513,28 @@ def save_flows(body: FlowSave, pid: str = Depends(project_editor_scope)) -> dict
     return ok(store.all("flowNodes", pid))
 
 
+def _resign_app_run_media(run: dict[str, Any]) -> dict[str, Any]:
+    """执行时签发的媒体 URL 12 小时后会过期；列表返回前刷新签名。"""
+    item = deepcopy(run)
+    run_id = str(item.get("id") or "")
+    evidence = item.get("evidence")
+    if isinstance(evidence, dict):
+        for key in ("screenshots", "hierarchy"):
+            if isinstance(evidence.get(key), list):
+                evidence[key] = [app_media.resign_url(run_id, u) for u in evidence[key]]
+        for key in ("videoUrl", "deviceLog", "trace"):
+            if evidence.get(key):
+                evidence[key] = app_media.resign_url(run_id, evidence[key])
+    for step in item.get("steps") or []:
+        for key in ("screenshotUrl", "hierarchyUrl", "logUrl", "traceUrl"):
+            if step.get(key):
+                step[key] = app_media.resign_url(run_id, step[key])
+    return item
+
+
 @router.get("/app/runs")
 def list_app_runs(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.all("appRuns", pid))
+    return ok([_resign_app_run_media(r) for r in store.all("appRuns", pid)])
 
 
 @router.post("/app/runs")

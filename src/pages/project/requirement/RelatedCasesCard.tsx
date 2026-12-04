@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { testcasesApi } from "@/api";
+import type { AgentCasePreview } from "@/api/testcases";
 import type { TestCase } from "@/api/types";
 import { useApp } from "@/store/app";
 import { Btn, Card, Icon, Modal, Tag } from "@/components/ui";
 
-/** 关联测试用例：列表 + 统一生成入口（生成前人工确认） */
+/** 关联测试用例：列表 + 生成/补充生成入口（先 dry-run 预览去重，再人工确认） */
 export function RelatedCasesCard({
   requirementId,
   cases,
@@ -19,12 +20,31 @@ export function RelatedCasesCard({
   const navigate = useNavigate();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [running, setRunning] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [preview, setPreview] = useState<AgentCasePreview | null>(null);
+  const [includeTitles, setIncludeTitles] = useState<string[]>([]);
+
+  const hasExisting = cases.length > 0;
+
+  const openConfirm = async () => {
+    setConfirmOpen(true);
+    setPreview(null);
+    setIncludeTitles([]);
+    setPreviewLoading(true);
+    try {
+      setPreview(await testcasesApi.agentPreview(requirementId));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "去重预览失败");
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
 
   /** 确认后生成：草稿进入待评审，人工评审后入库 */
   const generate = async () => {
     setRunning(true);
     try {
-      const r = await testcasesApi.agentGenerate({ requirementId });
+      const r = await testcasesApi.agentGenerate({ requirementId, includeTitles });
       setConfirmOpen(false);
       onGenerated();
       toast(r.message || "用例草稿已生成，请到「用例评审」确认后入库");
@@ -35,10 +55,14 @@ export function RelatedCasesCard({
     }
   };
 
+  const toggleInclude = (title: string) => {
+    setIncludeTitles((prev) => prev.includes(title) ? prev.filter((t) => t !== title) : [...prev, title]);
+  };
+
   return (
     <Card className="h-fit" title="关联测试用例"
       extra={<span className="text-[10px] text-ink-400">{cases.length} 条</span>}>
-      {cases.length > 0 ? (
+      {hasExisting ? (
         <div className="max-h-32 space-y-0.5 overflow-auto">
           {cases.map((c) => (
             <button key={c.id} onClick={() => navigate(`/project/${projectId}/testcases?case=${encodeURIComponent(c.id)}`)}
@@ -54,17 +78,66 @@ export function RelatedCasesCard({
           暂无用例。可点击下方按钮生成用例草稿，评审确认后入库。
         </div>
       )}
-      <Btn size="sm" className="mt-2 w-full" onClick={() => setConfirmOpen(true)}>
+      <Btn size="sm" className="mt-2 w-full" onClick={() => void openConfirm()}>
         <Icon name="sparkles" size={13} />
-        生成测试用例
+        {hasExisting ? "补充生成" : "生成测试用例"}
       </Btn>
 
-      {/* 合并入口：原「基于需求生成」与「基于 AGENT 生成」重叠，统一为确认后生成 */}
-      <Modal open={confirmOpen} title="生成测试用例" onClose={() => setConfirmOpen(false)} width="max-w-md"
-        footer={<><Btn v="ghost" onClick={() => setConfirmOpen(false)}>取消</Btn><Btn loading={running} onClick={() => void generate()}>确认生成</Btn></>}>
-        <div className="space-y-2 text-xs leading-5 text-ink-600">
-          <p>将基于该需求的 PRD、接口契约与状态机，按等价类 / 边界值 / 状态迁移等七类方法生成用例草稿。</p>
-          <p>草稿生成后进入「用例评审」，需人工确认后才会入库。确认开始生成？</p>
+      <Modal open={confirmOpen} title={hasExisting ? "补充生成 · 去重预览" : "生成测试用例"}
+        onClose={() => setConfirmOpen(false)} width="max-w-lg"
+        footer={<>
+          <Btn v="ghost" onClick={() => setConfirmOpen(false)}>取消</Btn>
+          <Btn loading={running || previewLoading} disabled={previewLoading || !!preview?.suspectCount && !preview.newCount && !includeTitles.length}
+            onClick={() => void generate()}>确认生成</Btn>
+        </>}>
+        <div className="space-y-3 text-xs leading-5 text-ink-600">
+          {previewLoading || !preview ? (
+            <p>正在基于 PRD、接口契约与已有用例做去重预览…</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { label: "候选", value: preview.candidateCount, color: "text-ink-800" },
+                  { label: "新增", value: preview.newCount, color: "text-emerald-700" },
+                  { label: "标题重复跳过", value: preview.exactSkipped.length, color: "text-ink-500" },
+                  { label: "疑似重复", value: preview.suspectCount, color: "text-amber-700" },
+                ].map((x) => (
+                  <div key={x.label} className="rounded-lg border border-line bg-ink-50/40 px-2 py-2 text-center">
+                    <div className={`text-[16px] font-semibold tabular-nums ${x.color}`}>{x.value}</div>
+                    <div className="text-[10px] text-ink-500">{x.label}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-ink-500">
+                标题完全一致的用例会自动跳过；疑似重复默认跳过，勾选后才一并生成。生成结果仍为草稿，需评审确认后入库。
+              </p>
+              {preview.exactSkipped.length > 0 && (
+                <div className="rounded-lg border border-line px-3 py-2">
+                  <div className="mb-1 text-[11px] font-semibold text-ink-700">标题重复（{preview.exactSkipped.length}）</div>
+                  <div className="max-h-16 space-y-0.5 overflow-auto text-[10px] text-ink-500">
+                    {preview.exactSkipped.map((title) => <div key={title} className="truncate" title={title}>· {title}</div>)}
+                  </div>
+                </div>
+              )}
+              {preview.suspectCount > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/30 px-3 py-2">
+                  <div className="mb-1 text-[11px] font-semibold text-amber-800">疑似重复（{preview.suspectCount}）</div>
+                  <div className="max-h-40 space-y-1 overflow-auto">
+                    {preview.suspects.map((s) => (
+                      <label key={s.title} className="flex items-start gap-2 rounded bg-white/70 px-2 py-1.5 text-[10px] leading-4">
+                        <input type="checkbox" checked={includeTitles.includes(s.title)} onChange={() => toggleInclude(s.title)} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-ink-700">新：{s.title}</span>
+                          <span className="block text-ink-500">旧：{s.existingTitle}（相似度 {s.score.toFixed(2)}）</span>
+                        </span>
+                        <span className="shrink-0 text-amber-700">仍生成</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </Modal>
     </Card>

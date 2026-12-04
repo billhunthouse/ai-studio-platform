@@ -93,6 +93,8 @@ def app_case_run(case_id: str, body: AppCaseRunRequest, pid: str = Depends(proje
         "device": (device or {}).get("name", "默认设备"),
         "result": outcome["verdict"], "verdict": outcome["verdict"],
         "detail": outcome.get("detail", ""), "time": now_label(),
+        # 环境未就绪时没有真实执行，耗时记为「-」；真实执行由执行器回传实测耗时。
+        "duration": outcome.get("duration") or "-",
         "steps": outcome.get("steps") or [],
         "environment": outcome.get("environment") or {},
         "preview": preview,
@@ -100,7 +102,9 @@ def app_case_run(case_id: str, body: AppCaseRunRequest, pid: str = Depends(proje
     if outcome["verdict"] in ("通过", "失败", "无法执行"):
         case["lastRun"] = {
             "at": now_label(), "mode": "app", "verdict": outcome["verdict"],
-            "detail": outcome.get("detail", ""), "executor": "Appium",
+            "detail": outcome.get("detail", ""),
+            # 执行器按实际通道标注：Maestro 本地节点 / Appium
+            "executor": "Maestro" if "Maestro" in str(outcome.get("detail") or "") else "Appium",
         }
         store.put("testCases", case_id, case)
     return ok({"caseId": case_id, "runId": run_id, "preview": preview, **outcome})

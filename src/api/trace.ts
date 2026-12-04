@@ -244,9 +244,23 @@ export interface TraceDetail {
   };
 }
 
+export interface ObligationItem {
+  apiId: string; method: string; path: string; service: string; summary: string;
+  obligations: { type: string; label: string; reason: string; evidence: string;
+                 status: "covered" | "gap" | "waived"; coveredBy: string[] }[];
+  covered: number; gap: number;
+}
+
 export const traceApi = {
   overview: () => get<TraceOverview>("/trace/overview"),
   matrix: () => get<{ columns: string[]; rows: MatrixRow[] }>("/trace/matrix"),
+  /** 测试义务清单：接口「该测什么」+ 用例覆盖判定 */
+  obligations: () => get<{
+    items: ObligationItem[];
+    stats: { apis: number; total: number; covered: number; gap: number; waived: number;
+             byType: Record<string, { total: number; covered: number; gap: number; waived: number }>;
+             labels: Record<string, string> };
+  }>("/trace/obligations"),
   /** 孤儿检测：执行过但无需求关联的用例 / 无需求可达的接口与代码 */
   orphans: () => get<{
     orphanCases: Array<{ caseId: string; title: string; verdict: string; relatedApi: string }>;

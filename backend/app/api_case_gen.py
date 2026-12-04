@@ -188,31 +188,195 @@ def gen_for_api(api: Any, requirement_id: str = "", tables: list[str] | None = N
     return cases
 
 
+def tables_of_api(db: Any, pid: str, api_id: str) -> list[str]:
+    """接口 → confirmed 关联表（SQL 用 schema.表，被测库按 schema 分域）。"""
+    from sqlalchemy import text as _text
+    rows = db.execute(_text(
+        "SELECT dst_id FROM trace_relations WHERE project_id=:pid AND src_id=:aid "
+        "AND dst_type='table' AND status='confirmed'"), {"pid": pid, "aid": api_id}).fetchall()
+    # dst_id 形如 table:{库}:{schema}:{表}
+    out = []
+    for (tid,) in rows:
+        parts = tid.split(":")
+        out.append(".".join(parts[2:]) if len(parts) >= 4 else parts[-1])
+    return out
+
+
+_MONEY_FIELD = re.compile(r"amount|price|balance|fee|money|cost|total", re.I)
+
+
+def _page_param_names(api: Any) -> tuple[str, str] | None:
+    """从契约找分页参数的真实名字（page/pageNum/pageNo + size/pageSize/limit）。找不到不臆造。"""
+    params = (api.request_schema or {}).get("params") or []
+    names = [str(p.get("name")) for p in params if isinstance(p, dict) and p.get("name")]
+    page = next((n for n in names if n.lower() in ("page", "pagenum", "pageno", "pageindex")), "")
+    size = next((n for n in names if n.lower() in ("size", "pagesize", "limit", "pagesize")), "")
+    return (page, size) if page else None
+
+
+def gen_for_obligation(api: Any, obligation_type: str, tables: list[str] | None = None,
+                       requirement_id: str = "") -> list[dict[str, Any]]:
+    """义务定向生成（E1）：只补某类测试义务缺口的用例，比按接口全量生成省 token。
+
+    - money_precision：读接口金额一致性（真实可执行）/ 写接口金额边界（需补测试数据）；
+    - page_boundary：首页最小页 / 超页空页 / 大页上限（query 用契约真实参数名）；
+    - no_side_effect：缺必填被拒无副作用；无必填字段的 POST 用「空提交+无令牌」负向。
+    """
+    if obligation_type not in ("money_precision", "page_boundary", "no_side_effect"):
+        raise ValueError(f"暂不支持的义务类型：{obligation_type}"
+                         "（已支持 money_precision / page_boundary / no_side_effect）")
+
+    method = api.method.upper()
+    label = f"{method} {api.path}"
+    summary = api.summary or label
+    base = {"relatedApi": label, "module": api.service or "未分组", "caseType": "api"}
+    body_fields = [f for f in ((api.request_schema or {}).get("bodyFields") or []) if f.get("name")]
+
+    # ======================= 分页边界 =======================
+    if obligation_type == "page_boundary":
+        if method != "GET":
+            return []
+        names = _page_param_names(api)
+        if not names:
+            return []  # 契约未声明分页参数，query 名不能臆造
+        page_p, size_p = names
+        size_q = f"&{size_p}" if size_p else ""
+        verify_base = "依据：测试义务「分页边界」（契约分页参数）"
+        specs = [
+            ("首页最小页", f"{page_p}=1{size_q}=1" if size_p else f"{page_p}=1",
+             "第一页且页大小为 1：返回正常，总数与记录数结构正确"),
+            ("超页空页", f"{page_p}=999999{size_q}=20" if size_p else f"{page_p}=999999",
+             "远超总页数：返回正常空列表，不报 500、不泄露异常堆栈"),
+            ("大页上限", f"{page_p}=1{size_q}=1000" if size_p else f"{page_p}=1",
+             "超大页大小：服务端正常处理或明确拒绝（限流/封顶），不 500"),
+        ]
+        out = []
+        for tag, query, expected in specs:
+            out.append({
+                **base,
+                "title": f"{summary}-分页边界·{tag}",
+                "kind": "边界", "designMethod": "边界值分析", "priority": "P2",
+                "precondition": "目标环境可用；列表有样本数据",
+                "steps": [f"以 {query} 调用 {label}", "校验响应"],
+                "expected": f"HTTP 200 且 code=0；{expected}",
+                "assertions": [_assertion("状态码", "-", "200"),
+                               _assertion("JSONPath", "$.code", "0"),
+                               _assertion("响应字段存在", "$.data", "非空")],
+                "verify": verify_base + (f" + 需求 {requirement_id}" if requirement_id else ""),
+                "requestQuery": query,
+                "obligationType": "page_boundary",
+            })
+        return out
+
+    # ======================= 负向无副作用 =======================
+    if obligation_type == "no_side_effect":
+        if method not in ("POST", "PUT", "PATCH") or not tables:
+            return []
+        count_sql = f"SELECT COUNT(*) AS cnt FROM {tables[0]}"
+        verify_db = {"mode": "no_side_effect"}
+        verify_base = "依据：测试义务「负向无副作用」（被拒请求不得落库/发消息）"
+        required = [f for f in body_fields if f.get("required")]
+        if required:
+            fname = str(required[0]["name"])
+            return [{
+                **base,
+                "title": f"{summary}-缺少必填 {fname}·无副作用",
+                "kind": "边界", "designMethod": "边界值分析", "priority": "P1",
+                "precondition": "目标环境可用",
+                "steps": [f"请求体缺少必填字段 {fname}（其余为空）", f"调用 {label}",
+                          "校验被拒绝，且目标表行数与请求前一致"],
+                "expected": "HTTP 400 或业务码非 0；目标表行数不变（无副作用）",
+                "assertions": [_assertion("被拒绝", "-", "拒绝")],
+                "verify": verify_base + (f" + 需求 {requirement_id}" if requirement_id else ""),
+                "dbCheck": count_sql, "verifyDb": verify_db,
+                "obligationType": "no_side_effect",
+            }]
+        # 无必填字段的 POST（如 refresh/logout/发短信）：空提交 + 无令牌负向
+        return [{
+            **base,
+            "title": f"{summary}-空提交且无令牌·无副作用",
+            "kind": "安全", "designMethod": "错误猜测（鉴权缺失）", "priority": "P1",
+            "precondition": "无有效登录态",
+            "steps": [f"不带令牌、空 JSON 体调用 {label}", "校验被拒绝，且目标表行数不变"],
+            "expected": "HTTP 400/401/403 或业务码非 0；目标表行数不变（无副作用）",
+            "assertions": [_assertion("被拒绝", "-", "拒绝")],
+            "verify": verify_base + (f" + 需求 {requirement_id}" if requirement_id else ""),
+            "dbCheck": count_sql, "verifyDb": verify_db,
+            "obligationType": "no_side_effect",
+        }]
+
+    # ======================= 金额精度 =======================
+    verify_base = "依据：测试义务「金额精度」（资金字段命中契约/表结构）"
+    resp_fields = [str(f.get("name")) for f in ((api.response_schema or {}).get("fields") or [])
+                   if f.get("name") and _MONEY_FIELD.search(str(f["name"]))]
+    money_body = [str(f["name"]) for f in body_fields if _MONEY_FIELD.search(str(f["name"]))]
+
+    cases: list[dict[str, Any]] = []
+
+    # 读接口：金额精度一致（响应金额字段与 DB 行逐字段比对）
+    if method == "GET" and resp_fields and tables:
+        db_sql, verify_db = _consistency_db(api, tables)
+        if db_sql:
+            verify_db = {**verify_db, "fields": resp_fields[:8]}  # 比对收窄到资金字段
+            # 记录路径在分页形态下契约猜不准（items/records/list 都有，db_check 有兼容展开），
+            # 字段存在断言只打到稳定的 $.data；金额比对由「接口与DB一致」断言承载
+            rec = str(verify_db.get("respPath") or "data")
+            field_assertions = (
+                [_assertion("响应字段存在", f"$.data.{f}", "存在") for f in resp_fields[:2]]
+                if rec == "data" else
+                [_assertion("响应字段存在", "$.data", "非空")]
+            )
+            cases.append({
+                **base,
+                "title": f"{summary}-金额精度一致",
+                "kind": "正向", "designMethod": "边界值分析", "priority": "P0",
+                "precondition": "目标环境可用；存在含非零金额的样本数据",
+                "steps": [f"调用 {label} 取到含金额字段的记录",
+                          f"响应金额字段（{', '.join(resp_fields[:3])}）与 DB 行逐字段比对"],
+                "expected": "金额字段响应值与库值完全一致（无舍入误差/无单位错位）",
+                "assertions": [_assertion("状态码", "-", "200"),
+                               _assertion("JSONPath", "$.code", "0"),
+                               *field_assertions],
+                "verify": verify_base + (f" + 需求 {requirement_id}" if requirement_id else ""),
+                "dbCheck": db_sql, "verifyDb": verify_db,
+                "obligationType": "money_precision",
+            })
+
+    # 写接口：金额边界（0.01 / 上限）+ 落库回查；其余必填字段人工补（不臆造）
+    if method in ("POST", "PUT", "PATCH") and money_body and tables:
+        col = _snake(money_body[0])
+        cases.append({
+            **base,
+            "title": f"{summary}-金额边界（{money_body[0]}）",
+            "kind": "边界", "designMethod": "边界值分析", "priority": "P0",
+            "precondition": "目标环境可用；合法身份令牌已就绪",
+            "steps": [f"以 {money_body[0]}=0.01 与 99999999.99 两次构造合法请求（其余必填字段按契约补齐）",
+                      f"调用 {label}", "校验两次均正确处理且落库值与请求值一致"],
+            "expected": "边界金额被正确接受并原样落库（无精度丢失/无溢出）",
+            "assertions": [_assertion("状态码", "-", "200"),
+                           _assertion("JSONPath", "$.code", "0")],
+            "verify": verify_base + (f" + 需求 {requirement_id}" if requirement_id else ""),
+            "dbCheck": f"SELECT * FROM {tables[0]} WHERE {col} = {{{{body.{money_body[0]}}}}} LIMIT 5",
+            "verifyDb": {"mode": "landing"},
+            "needsTestData": True,  # 边界金额之外的必填字段需人工补齐
+            "obligationType": "money_precision",
+        })
+
+    return cases
+
+
 def gen_for_module(db: Any, pid: str, module_key: str) -> list[dict[str, Any]]:
     """按模块（路径首段）批量生成。module_key 如 'orders'。"""
     from sqlalchemy import select
 
     from .trace_models import TraceApi
 
-    from sqlalchemy import text as _text
-
     apis = db.scalars(select(TraceApi).where(
         TraceApi.project_id == pid, TraceApi.status == "active")).all()
-
-    def tables_of(api_id: str) -> list[str]:
-        rows = db.execute(_text(
-            "SELECT dst_id FROM trace_relations WHERE project_id=:pid AND src_id=:aid "
-            "AND dst_type='table' AND status='confirmed'"), {"pid": pid, "aid": api_id}).fetchall()
-        # dst_id 形如 table:{库}:{schema}:{表}：生成 SQL 用 schema.表（被测库按 schema 分域）
-        out = []
-        for (tid,) in rows:
-            parts = tid.split(":")
-            out.append(".".join(parts[2:]) if len(parts) >= 4 else parts[-1])
-        return out
 
     out: list[dict[str, Any]] = []
     for a in apis:
         m = re.match(r"^/(?:api|admin)/([A-Za-z0-9_\-]+)", a.path)
         if m and m.group(1) == module_key:
-            out.extend(gen_for_api(a, tables=tables_of(a.id)))
+            out.extend(gen_for_api(a, tables=tables_of_api(db, pid, a.id)))
     return out

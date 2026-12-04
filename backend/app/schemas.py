@@ -37,6 +37,8 @@ class TestCaseCreate(BaseModel):
     relatedApi: str | None = None
     testData: str | None = None
     dbCheck: str | None = None
+    # 来源章节：需求详情按验收标准/非功能需求/异常与边界精准跳转用例列表
+    sourceSection: Literal["acceptance", "nfr", "exception"] | None = None
 
 
 class TestCaseUpdate(BaseModel):
@@ -56,6 +58,7 @@ class TestCaseUpdate(BaseModel):
     relatedApi: str | None = None
     testData: str | None = None
     dbCheck: str | None = None
+    sourceSection: Literal["acceptance", "nfr", "exception"] | None = None
 
 
 class CaseRunRequest(BaseModel):
@@ -83,6 +86,8 @@ class AgentCaseGenerateRequest(BaseModel):
     requirementId: str | None = None
     dryRun: bool = False
     overwrite: bool = False
+    # 从 dry-run 预览里人工确认放行的「疑似重复」标题；默认仍按标题精确去重
+    includeTitles: list[str] = Field(default_factory=list)
 
 
 class ReviewSubmit(BaseModel):

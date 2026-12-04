@@ -88,13 +88,23 @@ export interface AppCompatSnapshot {
   fallbackReason?: string;
 }
 
+/** 正在排队或执行中的用例，用于阻止重复提交并定位进度面板 */
+export interface AppRunningCase {
+  caseId: string;
+  runId: string;
+  taskId: string;
+  status: string;
+  name: string;
+}
+
 export interface AppRun {
   id: string;
   flow: string;
   device: string;
   result: string;
   time: string;
-  duration: string;
+  /** 历史记录可能缺失耗时（例如环境未就绪即结束的执行），前端按「—」展示。 */
+  duration?: string | null;
   caseId?: string;
   deviceId?: string;
   irSteps?: AppIrStep[];

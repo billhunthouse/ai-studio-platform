@@ -129,6 +129,35 @@ export function RadarRegressionSection({ radar }: { radar: RadarReport }) {
   );
 }
 
+/** 雷达报告 · 近期需求变更：轻量留痕（只读上下文，不自动触发分析） */
+export function RadarRequirementChangesSection({ radar }: { radar: RadarReport }) {
+  const changes = radar.requirementChanges ?? [];
+  if (changes.length === 0) return null;
+  const FIELD_LABEL: Record<string, string> = {
+    title: "标题", priority: "优先级", status: "状态", owner_name: "负责人", description: "描述",
+  };
+  return (
+    <div className="mb-4">
+      <div className="mb-1.5 text-xs font-medium">
+        近期需求变更（{changes.length}）
+        <span className="ml-2 text-[10px] font-normal text-ink-400">轻量留痕，供影响评估参考</span>
+      </div>
+      <Table
+        cols={["时间", "需求", "变更内容", "操作人"]}
+        rows={changes.map((c) => [
+          <span key="t" className="text-[11px] text-ink-400">{c.at}</span>,
+          <span key="r" className="font-mono text-[11px]">{c.requirementId}</span>,
+          <span key="f" className="text-[11px] text-ink-600">
+            {Object.entries(c.fields).map(([f, d]) =>
+              `${FIELD_LABEL[f] ?? f}：${d.before || "（空）"} → ${d.after || "（空）"}`).join("；")}
+          </span>,
+          c.by || "—",
+        ])}
+      />
+    </div>
+  );
+}
+
 /** 雷达报告 · 通知清单：需求负责人 / 页面业务方 / 跨系统调用方（报告内容，不自动发送） */
 export function RadarNotifySection({ radar }: { radar: RadarReport }) {
   if (radar.notifications.length === 0) return null;

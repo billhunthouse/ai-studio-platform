@@ -11,7 +11,7 @@ import struct
 import time
 import zlib
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlparse
 
 from .config import settings
 
@@ -95,6 +95,18 @@ def verify(run_id: str, name: str, key: str) -> bool:
 
 def media_url(run_id: str, name: str) -> str:
     return f"/api/v1/app/media/{safe_id(run_id)}/{quote(name)}?k={sign(run_id, name)}"
+
+
+def resign_url(run_id: str, url: str) -> str:
+    """读取历史记录时重新签名媒体 URL，避免执行时签发的 12 小时链接过期后前端破图。"""
+    if not isinstance(url, str) or not url:
+        return url
+    prefix = f"/api/v1/app/media/{safe_id(run_id)}/"
+    path = urlparse(url).path
+    if not path.startswith(prefix):
+        return url
+    name = unquote(path[len(prefix):])
+    return media_url(run_id, name) if name else url
 
 
 def file_path(run_id: str, name: str) -> Path | None:

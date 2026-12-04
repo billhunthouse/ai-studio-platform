@@ -182,6 +182,7 @@ def apply(db: Session, pid: str, module_keys: list[str] | None = None) -> dict[s
     }
 
     created_main = updated_main = created_sub = relations = 0
+    touched: list[str] = []
     for system in preview["systems"]:
         for module in system["modules"]:
             key = f"{system['service']}/{module['key']}"
@@ -195,6 +196,7 @@ def apply(db: Session, pid: str, module_keys: list[str] | None = None) -> dict[s
             )
             main = existing.get(marker)
             if main:
+                touched.append(main.id)
                 main.points = points  # 同步功能点清单；状态等人工字段不动
                 # 存量修复：早期标题带服务后缀（服务归属在 doc_name/description，标题保持干净）
                 if re.search(r"（[^）]+-service）$", main.title):
@@ -209,6 +211,7 @@ def apply(db: Session, pid: str, module_keys: list[str] | None = None) -> dict[s
                 db.add(main)
                 db.flush()
                 created_main += 1
+                touched.append(main.id)
 
             # 模块级：主需求 → 模块全部接口
             for feature in module["features"]:
@@ -242,6 +245,7 @@ def apply(db: Session, pid: str, module_keys: list[str] | None = None) -> dict[s
 
     db.commit()
     return {
+        "_minedIds": touched,  # 流水线用：本次涉及的主需求 id
         "modulesCreated": created_main, "modulesUpdated": updated_main,
         "featuresCreated": created_sub, "relationsProposed": relations,
         "message": (
@@ -313,6 +317,7 @@ def apply_app(db: Session, pid: str, repo_path: str, module_keys: list[str] | No
     }
 
     created_main = updated_main = created_sub = 0
+    touched: list[str] = []
     for system in preview["systems"]:
         service = system["service"]
         for module in system["modules"]:
@@ -327,6 +332,7 @@ def apply_app(db: Session, pid: str, repo_path: str, module_keys: list[str] | No
             )
             main = existing.get(marker)
             if main:
+                touched.append(main.id)
                 main.points = points  # 同步功能点清单；状态等人工字段不动
                 updated_main += 1
             else:
@@ -338,6 +344,7 @@ def apply_app(db: Session, pid: str, repo_path: str, module_keys: list[str] | No
                 db.add(main)
                 db.flush()
                 created_main += 1
+                touched.append(main.id)
 
             # 功能点级：子需求（App 无接口关系，仅建需求树）
             for feature in module["features"]:
@@ -361,6 +368,7 @@ def apply_app(db: Session, pid: str, repo_path: str, module_keys: list[str] | No
 
     db.commit()
     return {
+        "_minedIds": touched,  # 流水线用：本次涉及的主需求 id
         "modulesCreated": created_main, "modulesUpdated": updated_main,
         "featuresCreated": created_sub,
         "message": (

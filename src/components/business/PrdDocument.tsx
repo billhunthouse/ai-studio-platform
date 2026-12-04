@@ -70,12 +70,7 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId, req
     navigate(traceHref(type, id, projectId));
   };
 
-  /** 验收标准点击跳转：用例列表按本需求过滤，只展示关联用例 */
-  const caseLinkable = !!projectId && !!requirementId;
-  const goCases = () => {
-    if (!caseLinkable) return;
-    navigate(`/project/${projectId}/testcases?requirement=${encodeURIComponent(requirementId!)}`);
-  };
+  /** 关联用例的分组入口统一放在需求详情右栏的「关联用例分组」，这里只承载文档展示。 */
 
   /** 追溯矩阵：按层跳转到对应模块页面（需求/用例层带上本需求上下文） */
   const traceRowHref = (layer: string): string | null => {
@@ -275,17 +270,15 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId, req
       {/* 业务规则已并入「需求概述」，不再单独成章 */}
 
       {/* 10 验收标准（GWT） */}
-      <Section no={no()} title="验收标准" subtitle={`${s.acceptance.length} 项 · Given-When-Then${caseLinkable ? " · 点击查看本需求关联用例" : ""}`}>
+      <Section no={no()} title="验收标准" subtitle={`${s.acceptance.length} 项 · Given-When-Then`}>
         <div className="space-y-2">
           {s.acceptance.map((a) => {
             const isChecked = checked[a.id] ?? a.checked;
             const t = a.type ? TYPE_CN[a.type] : undefined;
             return (
-              <div key={a.id} onClick={caseLinkable ? goCases : undefined}
-                title={caseLinkable ? "跳转到用例列表，仅展示与本需求关联的用例" : undefined}
+              <div key={a.id}
                 className={cx("rounded-lg border px-3 py-2.5",
-                  isChecked ? "border-emerald-200 bg-emerald-50/40" : "border-line",
-                  caseLinkable && "cursor-pointer transition-colors hover:border-brand-300 hover:bg-brand-50/40")}>
+                  isChecked ? "border-emerald-200 bg-emerald-50/40" : "border-line")}>
                 <div className="flex flex-wrap items-center gap-2">
                   <button onClick={(e) => { e.stopPropagation(); toggleAc(a.id, !isChecked); }}
                     className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px]",
@@ -301,7 +294,6 @@ export function PrdDocument({ doc, domain, coverage, generatedAt, projectId, req
                   {(a.anchors?.length ?? 0) < 2 && (
                     <Tag t="锚点不足" c="red" dot={false} />
                   )}
-                  {caseLinkable && <Icon name="arrow-right" size={12} className="ml-auto shrink-0 text-ink-400" />}
                 </div>
                 {a.given ? (
                   <div className="mt-2 space-y-0.5 pl-6">

@@ -48,6 +48,37 @@ def test_device_catalog_adds_emulator_and_cloud_without_fake_online(monkeypatch)
     assert by_id["D-1"]["status"] == "在线"
 
 
+def test_adb_binary_falls_back_to_android_sdk(monkeypatch):
+    """adb 不在 PATH 时，应识别 Android Studio 的 SDK platform-tools/adb。"""
+    from pathlib import Path
+
+    monkeypatch.setattr(app_devices.shutil, "which", lambda _name: None)
+    monkeypatch.setenv("ADB_PATH", "")
+    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
+    sdk = Path(__file__).resolve().parent
+    real_is_file = Path.is_file
+    monkeypatch.setattr(
+        Path, "is_file",
+        lambda self: str(self).endswith("platform-tools/adb") or real_is_file(self),
+    )
+    monkeypatch.setenv("ANDROID_HOME", str(sdk))
+    assert app_devices._adb_binary() == str(sdk / "platform-tools" / "adb")
+
+
+def test_cloud_device_online_when_hub_is_configured(monkeypatch):
+    monkeypatch.setattr(app_devices, "_adb_emu_ids", lambda: set())
+    monkeypatch.setattr(app_devices, "_ios_simulator_online", lambda: False)
+    monkeypatch.setattr(app_devices, "cloud_appium_url", lambda: "https://cloud.example.com/wd/hub")
+    fake = FakeStore({"devices": []})
+    monkeypatch.setattr(app_devices, "store", fake)
+
+    devices = app_devices.ensure_device_catalog()
+    cloud = next(d for d in devices if d["id"] == "D-CLOUD-ANDROID")
+    assert cloud["status"] == "在线"
+    assert cloud["serverUrl"] == "https://cloud.example.com/wd/hub"
+    assert cloud["cloudProvider"] == "自定义云测平台"
+
+
 def test_cloud_device_reports_blocking_reason_without_hub(monkeypatch):
     env = app_runner.probe_environment({"kind": "云测机器", "name": "云测机器", "serverUrl": "", "status": "在线"})
     assert env["ready"] is False

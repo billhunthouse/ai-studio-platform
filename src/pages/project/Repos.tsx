@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { reposApi, tasksApi } from "@/api";
+import type { ImportRun } from "@/api/repos";
 import type { Repo } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
@@ -9,6 +10,10 @@ const STATUS_COLOR: Record<string, "gray" | "amber" | "green" | "red"> = {
   未克隆: "gray", 克隆中: "amber", 已就绪: "green", 失败: "red",
 };
 
+const RUN_COLOR: Record<string, "gray" | "amber" | "green" | "red"> = {
+  成功: "green", 部分成功: "amber", 失败: "red",
+};
+
 /**
  * 仓库接入：平台托管 git 克隆 → 克隆完成后把本地路径绑定到项目。
  * 只读边界：只执行 clone/fetch/reset，不 push、不提交；克隆目录固定在平台托管目录。
@@ -16,9 +21,12 @@ const STATUS_COLOR: Record<string, "gray" | "amber" | "green" | "red"> = {
 export function Repos() {
   const { toast, setDockOpen } = useApp();
   const { data: repos, reload } = useAsync(() => reposApi.list(), [], [] as Repo[]);
+  const { data: runs, reload: reloadRuns } = useAsync(() => reposApi.importRuns().catch(() => []), [], [] as ImportRun[]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", url: "", branch: "main", role: "backend", system: "" });
   const [busy, setBusy] = useState<string | null>(null);
+  const [genCases, setGenCases] = useState(true);
+  const [detailRun, setDetailRun] = useState<ImportRun | null>(null);
 
   const runTask = async (id: string, action: () => Promise<{ id: string }>, label: string) => {
     setBusy(id);
@@ -33,6 +41,7 @@ export function Repos() {
     } finally {
       setBusy(null);
       reload();
+      reloadRuns();
     }
   };
 
@@ -77,7 +86,13 @@ export function Repos() {
 
       <Card
         title="仓库接入"
-        extra={<Btn onClick={() => setOpen(true)}>接入仓库</Btn>}
+        extra={<div className="flex items-center gap-3">
+          <label className="flex items-center gap-1.5 text-[11px] text-ink-500">
+            <input type="checkbox" checked={genCases} onChange={(e) => setGenCases(e.target.checked)} />
+            导入时同步生成用例
+          </label>
+          <Btn onClick={() => setOpen(true)}>接入仓库</Btn>
+        </div>}
       >
         <Table
           cols={["系统", "角色", "地址", "分支", "状态", "提交", "本地路径", "操作"]}
@@ -99,6 +114,12 @@ export function Repos() {
               )}
               {r.status === "已就绪" && (
                 <Btn v="ghost" disabled={busy === r.id} onClick={() => void runTask(r.id, () => reposApi.sync(r.id), "同步")}>同步</Btn>
+              )}
+              {r.status === "已就绪" && (
+                <Btn v="ghost" disabled={busy === r.id}
+                  onClick={() => void runTask(r.id, () => reposApi.onboard(r.id, genCases), "导入初始化")}>
+                  导入初始化
+                </Btn>
               )}
               <Btn v="danger" disabled={r.status === "克隆中"} onClick={() => void remove(r)}>移除</Btn>
             </span>,
@@ -126,6 +147,51 @@ export function Repos() {
           </ul>
         </div>
       </Card>
+
+      {runs.length > 0 && (
+        <Card title="导入初始化报告">
+          <Table
+            cols={["仓库", "时间", "状态", "步骤", "结果摘要", "操作"]}
+            rows={runs.map((run) => {
+              const done = run.steps.filter((s) => s.status === "成功").length;
+              return [
+                <span key="r" className="font-medium text-ink-800">{run.repoName}</span>,
+                <span key="t" className="text-[11px] text-ink-400">{run.at}</span>,
+                <Tag key="s" t={run.status} c={RUN_COLOR[run.status] ?? "gray"} dot={false} />,
+                <span key="n" className="tabular-nums text-[11px]">{done}/{run.steps.length}</span>,
+                <span key="m" className="text-[11px] text-ink-500">
+                  {run.steps.find((s) => s.status !== "成功")?.name
+                    ? `未完成：${run.steps.find((s) => s.status !== "成功")?.name}`
+                    : run.steps[run.steps.length - 1]?.result ?? "—"}
+                </span>,
+                <Btn key="d" v="ghost" size="sm" onClick={() => setDetailRun(run)}>明细</Btn>,
+              ];
+            })}
+          />
+        </Card>
+      )}
+
+      <Modal open={!!detailRun} title={`导入报告 · ${detailRun?.repoName ?? ""}`} onClose={() => setDetailRun(null)}
+        footer={<Btn v="ghost" onClick={() => setDetailRun(null)}>关闭</Btn>}>
+        {detailRun && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-[11px] text-ink-500">
+              <Tag t={detailRun.status} c={RUN_COLOR[detailRun.status] ?? "gray"} dot={false} />
+              <span>{detailRun.at}</span>
+              <span>{detailRun.generateCases ? "含同步生成用例" : "未生成用例"}</span>
+            </div>
+            {detailRun.steps.map((s) => (
+              <div key={s.name} className="rounded-lg border border-ink-100 p-2">
+                <div className="flex items-center gap-2">
+                  <Tag t={s.status} c={s.status === "成功" ? "green" : "red"} dot={false} />
+                  <span className="text-[12px] font-medium text-ink-700">{s.name}</span>
+                </div>
+                <div className="mt-1 break-all font-mono text-[10px] text-ink-400">{s.result}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
 
       <Modal open={open} title="接入代码仓库" onClose={() => setOpen(false)}
         footer={<><Btn v="ghost" onClick={() => setOpen(false)}>取消</Btn><Btn onClick={() => void create()}>登记</Btn></>}>

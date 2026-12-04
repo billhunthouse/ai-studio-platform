@@ -7,9 +7,26 @@ export interface ImportResult {
   errors: string[];
 }
 
+/** 补充生成前的 dry-run 去重预览 */
+export interface AgentCasePreview {
+  requirementId: string;
+  candidateCount: number;
+  newCount: number;
+  exactSkipped: string[];
+  suspects: Array<{ title: string; existingTitle: string; score: number }>;
+  suspectCount: number;
+  bySection: Record<string, number>;
+}
+
 export const testcasesApi = {
-  list: (requirementId?: string) =>
-    get<TestCase[]>(`/testcases${requirementId ? `?requirementId=${encodeURIComponent(requirementId)}` : ""}`),
+  /** requirementId + section 同时在后端生效，确保列表只含本需求本章节用例 */
+  list: (requirementId?: string, section?: string) => {
+    const qs = new URLSearchParams();
+    if (requirementId) qs.set("requirementId", requirementId);
+    if (section) qs.set("section", section);
+    const query = qs.toString();
+    return get<TestCase[]>(`/testcases${query ? `?${query}` : ""}`);
+  },
   create: (input: Omit<TestCase, "id" | "updatedAt" | "version" | "status">) =>
     post<TestCase>("/testcases", input),
   update: (id: string, body: Partial<TestCase>) =>
@@ -30,8 +47,11 @@ export const testcasesApi = {
     relatedRequirementIds?: string[];
   }) => post<TestCase[]>("/testcases/generate", input),
   /** 资深测试工程师 AGENT：方法论驱动的专业用例生成（requirementId 空为全量补缺） */
-  agentGenerate: (input: { requirementId?: string; dryRun?: boolean; overwrite?: boolean }) =>
+  agentGenerate: (input: { requirementId?: string; dryRun?: boolean; overwrite?: boolean; includeTitles?: string[] }) =>
     post<{ message: string; output: string; totalCases: number }>("/testcases/agent/generate", input),
+  /** 补充生成去重预览：不落库，返回新增/标题跳过/疑似重复 */
+  agentPreview: (requirementId: string) =>
+    post<AgentCasePreview>("/testcases/agent/preview", { requirementId }),
   submitReview: (cases: TestCase[]) => post<number>("/testcases/review", { cases }),
   /** 运行用例：API 用例真实执行；功能用例传 manualVerdict 记录人工结果 */
   run: (id: string, opts?: { force?: boolean; manualVerdict?: "通过" | "失败" | "阻塞"; manualNote?: string }) =>

@@ -18,17 +18,26 @@ import argparse
 import json
 import os
 import re
+from difflib import SequenceMatcher
 from typing import Any
 
 import psycopg
 from dotenv import load_dotenv
 
+from app.case_sections import infer_section
+
+from . import prd_agent
 from .prd_agent import collect_evidence, dsn, hydrate, load_requirements
 from .prd_knowledge import domain_for
 
 load_dotenv()
 
 PROJECT = "ecommerce"
+
+# 补充生成：标题完全一致直接跳过；标题高度相似只标「疑似重复」，交人工判断。
+SIMILAR_THRESHOLD = 0.76
+WEAK_THRESHOLD = 0.55
+SIMILAR_MIN_CHARS = 6
 
 
 # ---------------------------------------------------------------- 状态机知识（真实代码证据）
@@ -120,6 +129,80 @@ def _clean(text: str, limit: int = 34) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
 
 
+# ---------------------------------------------------------------- 补充生成去重
+
+
+def normalize_title(title: str) -> str:
+    """标题归一化：忽略大小写、空白与常见标点差异，不做语义改写。"""
+    text = str(title or "").lower()
+    text = re.sub(r"〔.*?〕", "", text)
+    return re.sub(r"[\s，,。.、：:；;（）()\[\]【】\-_/\\]+", "", text)
+
+
+def title_similarity(left: str, right: str) -> float:
+    """标题相似度（0~1）。过短标题容易误判，长度不足时直接判 0。"""
+    a, b = normalize_title(left), normalize_title(right)
+    if len(a) < SIMILAR_MIN_CHARS or len(b) < SIMILAR_MIN_CHARS:
+        return 0.0
+    return round(SequenceMatcher(None, a, b).ratio(), 3)
+
+
+def _bigrams(text: str) -> set[str]:
+    value = normalize_title(text)
+    return {value[i:i + 2] for i in range(len(value) - 1)}
+
+
+def _looks_same_scene(left: str, right: str) -> bool:
+    """同一功能点下的不同说法（如「词书-App流程」/「词书-主流程成功」）也算疑似。"""
+    a, b = normalize_title(left), normalize_title(right)
+    if a[:2] and a[:2] == b[:2]:
+        return True
+    ga, gb = _bigrams(a), _bigrams(b)
+    return bool(ga & gb) and len(ga & gb) / len(ga | gb) >= 0.25
+
+
+def classify_duplicates(
+    cases: list[dict[str, Any]],
+    existing_titles: set[str] | list[str],
+    include_titles: set[str] | list[str] | None = None,
+) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
+    """把候选用例分为：确定新增 / 标题重复 / 疑似重复（人工判断）。
+
+    include_titles 是人工确认放行的疑似重复标题；标题完全一致的永远跳过，
+    不因 include_titles 放行，避免真正重复入库。
+    """
+    include = set(include_titles or [])
+    known_norm = {normalize_title(t) for t in existing_titles if t}
+    seen_norm: set[str] = set()
+    fresh: list[dict[str, Any]] = []
+    exact: list[str] = []
+    suspects: list[dict[str, Any]] = []
+    for case in cases:
+        title = str(case.get("title") or "")
+        norm = normalize_title(title)
+        if norm and norm in known_norm:
+            exact.append(title)
+            continue
+        if norm and norm in seen_norm:  # 候选内部同标题（AGENT 自检漏网）也跳过
+            continue
+        if norm:
+            seen_norm.add(norm)
+        best: dict[str, Any] | None = None
+        for old in existing_titles:
+            if not old:
+                continue
+            score = title_similarity(title, old)
+            is_suspect = score >= SIMILAR_THRESHOLD or (
+                score >= WEAK_THRESHOLD and _looks_same_scene(title, old))
+            if is_suspect and (best is None or score > best["score"]):
+                best = {"title": title, "existingTitle": old, "score": score}
+        if best and title not in include:
+            suspects.append(best)
+            continue
+        fresh.append(case)
+    return fresh, exact, suspects
+
+
 # ---------------------------------------------------------------- AGENT 本体
 
 
@@ -175,6 +258,7 @@ class SeniorTestEngineerAgent:
             "points": req.get("points") or [],
             "features": [f.get("name", "") for f in s.get("features", [])],
             "ac": [a.get("text", "") for a in s.get("acceptance", [])],
+            "nfr": list(s.get("nfr", []) or []),
             "apis": [
                 {
                     "id": a["id"], "method": a.get("method", ""), "path": a.get("path", ""),
@@ -198,12 +282,12 @@ class SeniorTestEngineerAgent:
     def design(self, a: dict[str, Any]) -> list[dict[str, Any]]:
         cases: list[dict[str, Any]] = []
         for fn in (
-            self._positive, self._param_matrix, self._state_transitions,
+            self._positive, self._nfr, self._param_matrix, self._state_transitions,
             self._negatives, self._concurrency_idempotency, self._security, self._consistency,
         ):
             cases.extend(fn(a))
 
-        # Stage 5 质量自检：去重（同标题）+ 数量上限
+        # Stage 5 质量自检：去重（同标题）+ 数量上限 + 来源章节标注
         seen: set[str] = set()
         unique = []
         for c in cases:
@@ -211,6 +295,7 @@ class SeniorTestEngineerAgent:
                 continue
             seen.add(c["title"])
             c["requirementId"] = a["reqId"]
+            c["sourceSection"] = c.get("sourceSection") or infer_section(c)
             unique.append(c)
         return unique[:40]
 
@@ -245,6 +330,28 @@ class SeniorTestEngineerAgent:
                 steps=["按验收标准描述构造场景", "执行被测操作", "逐项核对验收标准"],
                 expected=_clean(ac_item, 60),
                 design_method="场景法（验收标准核对）",
+            ))
+        return cases
+
+    # —— 1b. 非功能需求：量化指标必须写明目标与测量方法，不臆造数值
+
+    def _nfr(self, a: dict) -> list[dict]:
+        cases: list[dict] = []
+        module = a["domain"]
+        for item in a.get("nfr", [])[:4]:
+            category = str(item.get("category") or "非功能")
+            metric = str(item.get("metric") or "")
+            target = str(item.get("target") or "")
+            measure = str(item.get("measure") or "")
+            if not metric:
+                continue
+            cases.append(_case(
+                title=f"{category}·{_clean(metric, 24)} 达标校验",
+                module=module, ctype="非功能", priority="P1",
+                precondition="测试环境满足该指标的测量前置条件（数据量/并发数/机型等）",
+                steps=[f"按测量方法执行：{measure or '使用 PRD 约定的测量方法'}", "记录实测值并与目标比对"],
+                expected=f"{metric} 达到目标：{target or 'PRD 规定的量化目标'}",
+                design_method="非功能需求（量化指标核对）",
             ))
         return cases
 
@@ -494,9 +601,11 @@ class SeniorTestEngineerAgent:
 
 
 def existing_case_keys(cur, project_id: str) -> dict[str, set[str]]:
-    """已有用例：requirementId → 标题集合（避免重复生成）。"""
+    """已有用例：requirementId → 标题集合（避免重复生成）。仅限当前项目。"""
     cur.execute(
-        "SELECT data->>'requirementId', data->>'title' FROM documents WHERE collection='testCases'"
+        "SELECT data->>'requirementId', data->>'title' FROM documents "
+        "WHERE collection='testCases' AND data->>'projectId'=%s",
+        (project_id,),
     )
     out: dict[str, set[str]] = {}
     for rid, title in cur.fetchall():
@@ -533,11 +642,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="测试工程师 AGENT")
     ap.add_argument("--only", help="只生成指定需求 ID")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--overwrite", action="store_true", help="覆盖已有 AGENT 用例（同需求同标题）")
+    ap.add_argument("--overwrite", action="store_true", help="覆盖已有用例（同需求同标题）")
+    ap.add_argument("--include", action="append", default=[],
+                    help="人工确认放行的疑似重复标题（可多次传；标题完全一致的仍跳过）")
     ap.add_argument("--project", default=PROJECT,
                     help=f"目标项目 ID（默认 {PROJECT}，界面「生成用例」会传入当前项目）")
     args = ap.parse_args()
     PROJECT = args.project
+    # 证据采集里的项目作用域是 prd_agent 的模块级变量，CLI/API 两条入口都要同步。
+    prd_agent.PROJECT = args.project
+    include = set(args.include)
 
     with psycopg.connect(dsn()) as conn:
         cur = conn.cursor()
@@ -551,14 +665,20 @@ def main() -> None:
         print(f"目标需求：{len(targets)} 条（全量 {len(reqs)}，已有用例 {len(reqs) - len(no_case)}）")
 
         seq = next_case_number(cur)
-        total = 0
+        total = exact_total = suspect_total = 0
+        suspect_samples: list[dict[str, Any]] = []
         for req in targets:
-            cases = generate_for_requirement(agent, req, dry_run=True)
-            skip = 0
-            if not args.overwrite:
-                existing = have.get(req["id"], set())
-                cases = [c for c in cases if c["title"] not in existing]
-                skip = len(agent.design(agent.analyze(req))) - len(cases) if False else 0
+            candidates = generate_for_requirement(agent, req, dry_run=True)
+            existing = have.get(req["id"], set())
+            if args.overwrite:
+                cases = candidates
+            else:
+                fresh, exact, suspects = classify_duplicates(candidates, existing, include)
+                allowed = {s["title"] for s in suspects if s["title"] in include}
+                cases = fresh + [c for c in candidates if c["title"] in allowed]
+                exact_total += len(exact)
+                suspect_total += len(suspects) - len(allowed)
+                suspect_samples.extend(suspects[:10])
             if args.dry_run:
                 print(f"\n=== {req['id']} {req['title']} → {len(cases)} 条 ===")
                 for c in cases[:5]:
@@ -578,6 +698,8 @@ def main() -> None:
                     (case_id, json.dumps({**c, "id": case_id, "projectId": PROJECT,
                                           "updatedAt": None}, ensure_ascii=False)),
                 )
+                existing.add(c["title"])
+                have.setdefault(req["id"], set()).add(c["title"])
             total += len(cases)
             print(f"  {req['id']:<22} {len(cases):>3} 条（累计 {total}）")
         if not args.dry_run:
@@ -585,6 +707,10 @@ def main() -> None:
             print(f"\n完成：测试工程师 AGENT 共生成 {total} 条用例（状态=待评审）")
         else:
             print(f"\n（dry-run 预览，共 {total} 条）")
+        print("AGENT_RESULT_JSON=" + json.dumps({
+            "generated": total, "exactSkipped": exact_total,
+            "suspectSkipped": suspect_total, "suspects": suspect_samples,
+        }, ensure_ascii=False))
 
 
 if __name__ == "__main__":

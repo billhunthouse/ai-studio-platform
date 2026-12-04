@@ -16,8 +16,10 @@ export const apiTestApi = {
   importYaml: (yaml: string, module = "导入") => post<ApiEndpoint[]>("/api-defs/import", { yaml, module }),
   /** 把代码扫描出的接口（trace_apis）同步进接口管理：幂等，按服务分组，状态待调试 */
   syncTrace: () => post<{ created: number; skipped: number; total: number }>("/api-defs/sync-trace"),
-  /** 契约+需求双驱动生成接口用例（草稿待评审），run=true 生成后立即自检执行 */
-  generateCases: (input: { apiId?: string; method?: string; path?: string; module?: string; requirementId?: string; run?: boolean }) =>
+  /** 契约+需求双驱动生成接口用例（草稿待评审），run=true 生成后立即自检执行；
+   *  obligationType 非空时走义务定向生成（试点 money_precision，只补该类缺口） */
+  generateCases: (input: { apiId?: string; method?: string; path?: string; module?: string;
+                           requirementId?: string; obligationType?: string; run?: boolean }) =>
     post<ApiCaseGenResult>("/api-defs/generate-cases", input),
   /** 已注册的执行器插件（SPI：框架可插拔）+ 按项目平台探测的推荐 */
   executors: () => get<{

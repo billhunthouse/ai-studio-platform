@@ -15,6 +15,7 @@ import { RelatedCasesCard } from "./requirement/RelatedCasesCard";
 import { RelatedDefectsCard } from "./requirement/RelatedDefectsCard";
 import { PrototypeSection } from "./requirement/PrototypeSection";
 import { ApiDesignSection } from "./requirement/ApiDesignSection";
+import { CaseSectionLinks } from "./requirement/CaseSectionLinks";
 
 /** 需求详情：需求是"业务-技术-测试"图谱的中心节点。
  * 左栏：需求信息 / 覆盖与执行 / 关联用例 / 关联缺陷；右栏：原型 → 接口设计 → 规范化 PRD。 */
@@ -72,13 +73,14 @@ export function RequirementDetail() {
       <div className="flex h-fit flex-col gap-4">
         <RequirementSidebar req={req} children={children} onSaved={setReq} />
         <CoverageSummaryCard prd={prd} cases={relatedCases} requirementId={req.id} />
-        <ReviewCard requirementId={req.id} title={req.title} />
+        <ReviewCard requirementId={req.id} title={req.title} onEnriched={() => { void reloadPrd(); }} />
         <RelatedCasesCard requirementId={req.id} cases={relatedCases} onGenerated={reloadCases} />
         <RelatedDefectsCard requirementId={req.id} />
       </div>
 
-      {/* 右：原型 → 接口设计 → 产品文档 AGENT 还原的 PRD */}
+      {/* 右：用例分组入口 → 原型 → 接口设计 → 产品文档 AGENT 还原的 PRD */}
       <div className="space-y-3">
+        <CaseSectionLinks prd={prd} cases={relatedCases} requirementId={req.id} />
         <PrototypeSection req={req} />
         <ApiDesignSection req={req} />
 

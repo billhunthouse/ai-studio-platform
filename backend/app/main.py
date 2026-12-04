@@ -14,7 +14,7 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, pipeline as pipeline_router, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, one_liner, pipeline as pipeline_router, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
 
 logger = logging.getLogger("ai-test-platform")
@@ -103,6 +103,7 @@ for router in (
     app_generate.router,
     app_nodes.router,
     app_runner.router,
+    one_liner.router,
     prd.router,
     ai.router,
     agent_eval.router,

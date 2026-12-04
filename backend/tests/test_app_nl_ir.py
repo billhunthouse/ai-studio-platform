@@ -10,7 +10,8 @@ def test_compile_step_locator_priority() -> None:
     click = app_nl_ir.compile_step("点击 登录按钮")
     assert click["keyword"] == "click"
     assert click["args"]["locatorStrategy"] == "语义定位"
-    assert click["args"]["value"].startswith("id=")
+    # 手测文案即界面可见文本，用 text= 语义定位；臆造 id= 会在真机定位失败
+    assert click["args"]["value"].startswith("text=")
 
     coord = app_nl_ir.compile_step("点击 坐标 540,960")
     assert coord["args"]["locatorStrategy"] == "坐标"
@@ -45,6 +46,7 @@ def test_appium_draft_is_parseable_and_keeps_evidence() -> None:
     )
     script = app_nl_ir.to_appium_script(case)
     ast.parse(script)
-    assert "AppiumBy.ID" in script
+    # 语义定位生成的草稿必须是可执行的真实驱动代码（text= → XPATH）
+    assert "AppiumBy.XPATH" in script
     assert script.count("driver.save_screenshot") >= 3
     assert "step_02_hierarchy.xml" in script

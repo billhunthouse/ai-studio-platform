@@ -9,6 +9,7 @@
 #   ./scripts/start.sh --dev --restart   # 以开发模式重启（让 --reload 立即生效）
 #   ./scripts/start.sh --status          # 只查看各服务状态
 #   ./scripts/start.sh --stop            # 停止前后端（数据库容器保留）
+#   ./scripts/start.sh --appium          # 额外拉起 Appium Server（:4723，需本机有 Android SDK）
 #   ./scripts/start.sh --help            # 显示帮助
 #
 # 设计说明见 docs/项目启动与故障排查.md
@@ -23,6 +24,7 @@ DB_CONTAINER="ai-test-platform-postgres"
 DB_PORT=55432
 BACKEND_PORT=8000
 FRONTEND_PORT=8443
+APPIUM_PORT=4723
 
 mkdir -p "$LOG_DIR"
 
@@ -53,15 +55,49 @@ _collect_broker_env_args() {
              CODEBUDDY_SANDBOX_BROKER_CAPABILITY CODEBUDDY_SANDBOX_BROKER_RUNTIME \
              CODEBUDDY_DOCUMENT_IPC_ADDRESS SANDBOX_CENTER_IPC_ADDRESS \
              TOYBOX_SANDBOX_SOCK CODEBUDDY_BROKERED_FS_HOOK_ENABLED \
-             CODEBUDDY_SAFE_DELETE_SANDBOX; do
+             CODEBUDDY_BROKERED_BIN_DIR CODEBUDDY_BROKERED_SHELL_ENV \
+             CODEBUDDY_SAFE_DELETE_SANDBOX CODEBUDDY_SAFE_DELETE_ENABLED; do
     BROKER_ENV_ARGS+=("-u" "$key")
   done
-  # 前缀键：任何 CODEBUDDY_SANDBOX_* / SANDBOX_* 动态变量
+  # 前缀键：任何 CODEBUDDY_SANDBOX_* / CODEBUDDY_BROKERED_* / SANDBOX_* 动态变量
   while IFS='=' read -r key _; do
     case "$key" in
-      CODEBUDDY_SANDBOX_*|SANDBOX_*) BROKER_ENV_ARGS+=("-u" "$key") ;;
+      CODEBUDDY_SANDBOX_*|CODEBUDDY_BROKERED_*|SANDBOX_*) BROKER_ENV_ARGS+=("-u" "$key") ;;
     esac
   done < <(env)
+}
+
+# 从 PATH 中剔除沙箱 shim / 代理目录，否则 npm run dev 会把 vite 路径解析到错误层级
+CLEAN_PATH="$PATH"
+clean_runtime_path() {
+  local part out="" parts
+  IFS=':' read -ra parts <<< "$PATH"
+  for part in "${parts[@]}"; do
+    case "$part" in
+      *sandbox-center-runtime-kit/shim*|*sandbox-center-runtime-kit\\shim*) continue ;;
+    esac
+    out="${out:+$out:}$part"
+  done
+  CLEAN_PATH="$out"
+}
+
+# 以独立会话启动长驻服务：不受调用方 shell/工具会话结束时的 SIGTERM 回收影响
+launch_detached() {
+  local log_file="$1" pid_file="$2" work_dir="$3"; shift 3
+  python3 - "$log_file" "$pid_file" "$work_dir" "$@" <<'PY'
+import subprocess
+import sys
+
+log_file, pid_file, work_dir = sys.argv[1:4]
+cmd = sys.argv[4:]
+with open(log_file, "ab") as fh:
+    proc = subprocess.Popen(
+        cmd, cwd=work_dir, stdout=fh, stderr=subprocess.STDOUT,
+        start_new_session=True, close_fds=True,
+    )
+with open(pid_file, "w") as fh:
+    fh.write(str(proc.pid))
+PY
 }
 
 # 静默等待端口释放；成功返回 0，超时返回 1
@@ -180,8 +216,11 @@ ensure_backend() {
   fi
   info "启动后端（日志写入 $LOG_DIR/backend.log）..."
   _collect_broker_env_args
+  clean_runtime_path
   # 默认不加 --reload：避免文件变更触发反复热重载、日志暴涨导致进程退出；需要时用 --dev
-  (cd "$BACKEND" && nohup env "${BROKER_ENV_ARGS[@]}" .venv/bin/uvicorn app.main:app --port "$BACKEND_PORT" $reload_arg --log-level warning >"$LOG_DIR/backend.log" 2>&1 & echo $! >"$PID_DIR/backend.pid")
+  launch_detached "$LOG_DIR/backend.log" "$PID_DIR/backend.pid" "$BACKEND" \
+    env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" \
+    .venv/bin/uvicorn app.main:app --port "$BACKEND_PORT" $reload_arg --log-level warning
   wait_http "http://127.0.0.1:$BACKEND_PORT/docs" "200" "后端" || return 1
 }
 
@@ -196,8 +235,10 @@ ensure_frontend() {
   fi
   info "启动前端（日志写入 $LOG_DIR/frontend.log）..."
   _collect_broker_env_args
+  clean_runtime_path
   # 必须用 npm run dev：pnpm 在本项目会因符号链接错误失败并反复重装
-  (cd "$ROOT" && nohup env "${BROKER_ENV_ARGS[@]}" npm run dev >"$LOG_DIR/frontend.log" 2>&1 & echo $! >"$PID_DIR/frontend.pid")
+  launch_detached "$LOG_DIR/frontend.log" "$PID_DIR/frontend.pid" "$ROOT" \
+    env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" npm run dev
   wait_http "http://127.0.0.1:$FRONTEND_PORT/" "200" "前端" || return 1
 }
 
@@ -217,6 +258,7 @@ show_status() {
   if db_ready; then ok "PostgreSQL : $DB_PORT (容器健康)"; else fail "PostgreSQL : $DB_PORT (未就绪)"; fi
   if port_in_use "$BACKEND_PORT"; then ok "后端 API   : http://127.0.0.1:$BACKEND_PORT/docs"; else fail "后端 API   : $BACKEND_PORT (未运行)"; fi
   if port_in_use "$FRONTEND_PORT"; then ok "前端页面   : http://localhost:$FRONTEND_PORT/"; else fail "前端页面   : $FRONTEND_PORT (未运行)"; fi
+  if port_in_use "$APPIUM_PORT"; then ok "Appium     : http://127.0.0.1:$APPIUM_PORT/status"; else skip "Appium     : $APPIUM_PORT (未运行，App 真机执行需用 --appium 启动)"; fi
   printf "==============================\n"
 }
 
@@ -226,9 +268,32 @@ stop_all() {
   info "PostgreSQL 容器保持运行（数据服务不随脚本停止）"
 }
 
+# ---------- Appium Server（可选：仅 --appium 时启动，缺 SDK 则跳过不阻断） ----------
+ensure_appium() {
+  port_in_use "$APPIUM_PORT" && { skip "Appium 已在 $APPIUM_PORT 运行"; return 0; }
+  local sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+  if [[ ! -d "$sdk/platform-tools" ]] || ! command -v appium >/dev/null 2>&1; then
+    skip "Appium 未启动：需安装 appium 且本机存在 Android SDK（$sdk）"
+    return 0
+  fi
+  _collect_broker_env_args
+  info "启动 Appium Server（日志写入 $LOG_DIR/appium.log）..."
+  (
+    cd "$ROOT"
+    nohup env -u NODE_OPTIONS -u PYTHONPATH -u BASH_ENV \
+      ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" \
+      "${BROKER_ENV_ARGS[@]}" \
+      PATH="$sdk/platform-tools:$PATH" \
+      appium --port "$APPIUM_PORT" --use-plugins images \
+      >"$LOG_DIR/appium.log" 2>&1 & echo $! >"$PID_DIR/appium.pid"
+  )
+  wait_http "http://127.0.0.1:$APPIUM_PORT/status" "200" "Appium" || return 1
+}
+
 # ---------- 参数解析（支持组合，如 --dev --restart backend） ----------
 ACTION=start
 DEV_MODE=false
+WITH_APPIUM=false
 RESTART_TARGET=all
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -241,6 +306,7 @@ while [[ $# -gt 0 ]]; do
       fi
       ;;
     --dev) DEV_MODE=true; shift ;;
+    --appium) WITH_APPIUM=true; shift ;;
     --help|-h) ACTION=help; shift ;;
     "") shift ;;
     *) fail "未知参数: $1（可用: --restart [backend|frontend|all] | --dev | --status | --stop | --help）"; exit 1 ;;
@@ -274,6 +340,9 @@ fi
 ensure_postgres || { show_status; exit 1; }
 ensure_backend  || { show_status; exit 1; }
 ensure_frontend || { show_status; exit 1; }
+if [[ "$WITH_APPIUM" == "true" ]]; then
+  ensure_appium || { show_status; exit 1; }
+fi
 verify_chain    || { show_status; exit 1; }
 show_status
 printf "\n提示: 管理员账号 zhangwei@corp.com，前端地址 http://localhost:%s/\n" "$FRONTEND_PORT"

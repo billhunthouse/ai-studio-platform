@@ -1047,6 +1047,17 @@ def graph_view(limit: int = 500, include_pending: bool = False,
                          "systemNodes": len(sys_nodes), "systemLinks": len(sys_links)}})
 
 
+@router.get("/obligations")
+def obligations(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    """测试义务清单（E1）：从接口/表资产推导「该测什么」+ 用例覆盖判定。
+
+    与孤儿检测的区别：孤儿是「有资产没追溯」；义务是「接口本身欠什么测试」，
+    不依赖已有用例即可推导，覆盖判定只认用例里的机器证据。
+    """
+    from .. import test_obligation
+    return ok(test_obligation.derive(db, pid))
+
+
 @router.get("/orphans")
 def orphans(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
     """孤儿检测：执行过但没有关联任何需求的用例 + 无需求可达的代码资产。

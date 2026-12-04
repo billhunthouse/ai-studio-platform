@@ -167,3 +167,22 @@ def test_media_placeholder_png_and_path_traversal(monkeypatch):
     assert "/api/v1/app/media/RUN-1/step_01.png?k=" in url
     assert app_media.file_path("RUN-1", "../secret") is None
     assert app_media.file_path("RUN-1", "step_01.png").read_bytes().startswith(b"\x89PNG")
+
+
+def test_app_run_media_urls_are_resigned_on_read():
+    from app.routers.testing import _resign_app_run_media
+
+    expired = "/api/v1/app/media/AR-TEST/step_01.png?k=1.invalid"
+    run = {
+        "id": "AR-TEST",
+        "evidence": {"screenshots": [expired], "videoUrl": "/other/path.mp4"},
+        "steps": [{"index": 1, "screenshotUrl": expired}],
+    }
+    out = _resign_app_run_media(run)
+
+    shot = out["evidence"]["screenshots"][0]
+    assert app_media.verify("AR-TEST", "step_01.png", shot.split("?k=", 1)[1])
+    assert app_media.verify("AR-TEST", "step_01.png", out["steps"][0]["screenshotUrl"].split("?k=", 1)[1])
+    assert out["evidence"]["videoUrl"] == "/other/path.mp4"
+    assert run["evidence"]["screenshots"][0] == expired
+

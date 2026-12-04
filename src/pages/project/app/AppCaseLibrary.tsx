@@ -1,0 +1,127 @@
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { appAutoApi } from "@/api";
+import type { AppCase } from "@/api/app-types";
+import type { TestCase } from "@/api/types";
+import { useApp } from "@/store/app";
+import { Btn, Card, Empty, Field, Modal, Select, Table, Tag, Toolbar } from "@/components/ui";
+import { OneLinerModal } from "../one-liner/OneLinerModal";
+
+const scanTone = (v: string): "green" | "amber" | "red" => (v === "passed" ? "green" : v === "warned" ? "amber" : "red");
+
+/** 自动化用例库：搜索、列表、批量生成与一句话生成入口。 */
+export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions, running, syncing, pendingCount, onSync, functional, onOpenDetail, onConfirm, onRemove, onRun, onChanged }: {
+  cases: AppCase[];
+  loading: boolean;
+  device: string;
+  onDevice: (v: string) => void;
+  deviceOptions: { label: string; value: string; disabled?: boolean }[];
+  running: Record<string, string>;
+  syncing: boolean;
+  pendingCount: number;
+  onSync: () => void;
+  functional: TestCase[];
+  onOpenDetail: (c: AppCase) => void;
+  onConfirm: (c: AppCase) => void;
+  onRemove: (c: AppCase) => void;
+  onRun: (c: AppCase) => void;
+  onChanged: () => void;
+}) {
+  const { toast, projectId } = useApp();
+  const navigate = useNavigate();
+  const [keyword, setKeyword] = useState("");
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [oneLinerOpen, setOneLinerOpen] = useState(false);
+
+  const list = useMemo(() => cases.filter((c) => c.title.toLowerCase().includes(keyword.toLowerCase())), [cases, keyword]);
+
+  // App 项目的用例既可能是 caseType=app，也可能是 functional（从功能点挖掘），两者都可作为自动化草稿来源
+  const options = functional
+    .filter((c) => c.caseType === "app" || c.caseType === "functional" || (!c.caseType && !c.relatedApi))
+    .map((c) => `${c.id} · ${c.title}`);
+  const chosenCount = picked.length;
+
+  const batch = async () => {
+    if (!picked.length) { toast("请先勾选功能用例"); return; }
+    setBusy(true);
+    try {
+      const result = await appAutoApi.batchGenerate(picked);
+      toast(`批量生成 ${result.count} 条草稿${result.skipped.length ? `，跳过 ${result.skipped.length} 条` : ""}`);
+      setBatchOpen(false);
+      setPicked([]);
+      onChanged();
+    } catch (e) { toast(e instanceof Error ? e.message : "批量生成失败"); }
+    finally { setBusy(false); }
+  };
+
+  const statusCell = (item: AppCase) => (
+    <span key="status" className="inline-flex items-center gap-1">
+      <Tag t={item.status} dot={false} />
+      {running[item.id] && <Tag t="执行中" c="blue" dot={false} />}
+    </span>
+  );
+
+  return (
+    <>
+      <Card title="App 自动化用例库" extra={
+        <div className="flex items-center gap-2">
+          <Select opts={deviceOptions} value={device}
+            onChange={(e) => onDevice(e.target.value)} aria-label="执行设备" />
+          <Btn v="ghost" onClick={() => navigate(`/project/${projectId}/app/flow`)}>去 UI Flow 编排</Btn>
+          <Btn v="secondary" loading={syncing} disabled={!pendingCount} onClick={onSync}>同步 App 用例</Btn>
+          <Btn v="secondary" onClick={() => setBatchOpen(true)}>批量生成</Btn>
+          <Btn v="primary" onClick={() => setOneLinerOpen(true)}>一句话生成</Btn>
+        </div>
+      }>
+        <Toolbar placeholder="搜索用例标题" onSearch={setKeyword} />
+        <Table
+          cols={["用例", "来源功能用例", "步骤", "脚本", "安全扫描", "状态", "更新时间"]}
+          rows={list.map((item) => [
+            item.title, item.sourceCaseId || "-", `${item.irSteps?.length ?? 0} 步`,
+            item.framework || "-",
+            <Tag key="scan" t={item.scan?.verdict || "passed"} c={scanTone(item.scan?.verdict || "passed")} dot={false} />,
+            statusCell(item),
+            item.updatedAt || "-",
+          ])}
+          actions={(i) => <>
+            <Btn v="text" size="sm" onClick={() => onOpenDetail(list[i])}>详情</Btn>
+            {list[i].status === "草稿" && <Btn v="text" size="sm" onClick={() => void onConfirm(list[i])}>确认</Btn>}
+            {list[i].status === "已确认" && (
+              <Btn v="text" size="sm" onClick={() => void onRun(list[i])}>
+                {running[list[i].id] ? "执行中" : "执行"}
+              </Btn>
+            )}
+            {list[i].status === "草稿" && <Btn v="danger" size="sm" onClick={() => void onRemove(list[i])}>删除</Btn>}
+          </>}
+          loading={loading}
+          empty="暂无自动化用例，可在 UI Flow 生成草稿或使用批量生成"
+        />
+      </Card>
+
+      <Modal open={batchOpen} title="批量生成 App 自动化用例" width="max-w-xl" onClose={() => setBatchOpen(false)}
+        footer={<>
+          <Btn v="ghost" onClick={() => setBatchOpen(false)}>取消</Btn>
+          <Btn loading={busy} disabled={!picked.length} onClick={() => void batch()}>生成草稿</Btn>
+        </>}>
+        <Field label="功能用例" hint="生成结果全部为草稿，需逐条人工确认后才能执行">
+          <div className="max-h-72 space-y-1 overflow-auto rounded-lg border border-line p-2">
+            {options.length ? options.map((opt) => {
+              const id = opt.split(" ·")[0];
+              return <label key={opt} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[12px] hover:bg-ink-50">
+                <input type="checkbox" checked={picked.includes(id)} onChange={(e) => setPicked((prev) =>
+                  e.target.checked ? [...prev, id] : prev.filter((x) => x !== id))} />
+                <span className="truncate">{opt}</span>
+              </label>;
+            }) : <Empty text="暂无功能用例" />}
+          </div>
+        </Field>
+        <div className="mt-2 text-[11px] text-ink-500">已选 {chosenCount} 条；每条生成 App IR、Maestro 脚本草稿与安全扫描结果。</div>
+      </Modal>
+
+      {oneLinerOpen && <OneLinerModal defaultTarget="app" onClose={() => setOneLinerOpen(false)}
+        onPublished={(t) => { if (t === "app") onChanged(); }} />}
+    </>
+  );
+}

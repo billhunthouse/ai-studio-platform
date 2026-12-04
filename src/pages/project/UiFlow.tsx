@@ -132,7 +132,7 @@ export function UiFlow() {
     if (!device) { toast("当前没有在线且空闲的设备，无法试运行"); return; }
     const hasCoordinate = nodes.some((n) => n.locatorStrategy === "坐标");
     await addTask(`App Flow 试运行 · ${flowName}`, "App", () => appAutoApi.execute(flowName, device));
-    toast(hasCoordinate ? `已在 ${device} 试运行；流程含临时坐标定位，建议尽快改为语义定位` : `已在 ${device} 完成试运行，结果写入执行记录`);
+    toast(hasCoordinate ? `已在 ${device} 试运行；流程含临时坐标定位，建议尽快改为语义定位` : `已在 ${device} 完成试运行，结果写入「自动化用例」页的执行记录`);
   };
 
   if (error) {
@@ -149,7 +149,7 @@ export function UiFlow() {
         <div className="mb-3 border-b border-ink-100 pb-3">
           <Btn className="w-full" onClick={() => setGenOpen(true)}>从功能用例生成步骤与脚本</Btn>
           <div className="mt-1.5 text-[10px] leading-4 text-ink-500">
-            IR 步骤 + Maestro 脚本草稿，可存为「自动化用例」；确认后执行，截图与适配留在「执行记录」。
+            IR 步骤 + Maestro 脚本草稿，可存为「自动化用例」；确认后执行，截图与适配留在同页下方的执行记录。
           </div>
         </div>
         {NODE_TYPES.map(([t, c]) => (

@@ -64,6 +64,12 @@ def adb_path() -> str:
     return next((item for item in candidates if item and Path(item).is_file()), "")
 
 
+def maestro_path() -> str:
+    candidates = [os.environ.get("MAESTRO_PATH", ""), shutil.which("maestro") or "",
+                  str(Path.home() / ".maestro" / "bin" / "maestro")]
+    return next((item for item in candidates if item and Path(item).is_file()), "")
+
+
 def device_resolution(adb: str, udid: str) -> str:
     try:
         out = run_cmd([adb, "-s", udid, "shell", "wm", "size"]).stdout
@@ -125,7 +131,7 @@ def execute(config: dict[str, Any], command: dict[str, Any]) -> dict[str, Any]:
         return {"status": "通过" if ok else "失败", "error": "" if ok else f"页面未出现预期内容：{expected}",
                 "durationMs": int((time.time() - started) * 1000), "artifacts": artifacts}
     elif kind == "run_step":
-        maestro = os.environ.get("MAESTRO_PATH") or shutil.which("maestro") or ""
+        maestro = maestro_path()
         if not maestro:
             raise RuntimeError("未找到 Maestro CLI，请安装后设置 MAESTRO_PATH 或加入 PATH")
         with tempfile.TemporaryDirectory(prefix="ast-maestro-") as tmp:
@@ -153,7 +159,7 @@ def doctor() -> dict[str, Any]:
     checks = {
         "macIntel": sys.platform == "darwin" and platform.machine() == "x86_64",
         "java": bool(shutil.which("java")),
-        "maestro": bool(os.environ.get("MAESTRO_PATH") or shutil.which("maestro")),
+        "maestro": bool(maestro_path()),
         "adb": bool(adb),
     }
     devices: list[str] = []

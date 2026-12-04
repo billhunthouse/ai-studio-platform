@@ -147,9 +147,16 @@ def mask_value(value, key: str = ""):
 
 
 def json_path(data, expr: str):
-    """极简 JSONPath：$.a.b[0].c。任何解析失败返回 _MISSING。"""
+    """极简 JSONPath：$.a.b[0].c 与 $.a.b.0.c（裸数字段，与 db_check._dig 口径一致）。"""
     cur = data
     for part in expr.removeprefix("$.").split("."):
+        # 裸数字段：数组下标（data.items.0.id）
+        if part.isdigit() and isinstance(cur, (list, tuple)):
+            i = int(part)
+            if i >= len(cur):
+                return _MISSING
+            cur = cur[i]
+            continue
         m = re.match(r"^([^\[\]]+)(?:\[(\d+)\])?$", part)
         if not m:
             return _MISSING
@@ -580,6 +587,9 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
         path = re.sub(r"\{[^}]+\}", real, path, count=1)
     if method == "GET" and re.search(r"/(orders|products|-sales|reviews|users|roles|logs|stocks|permissions|dict|depts|files|addresses|favorites)$", path):
         query = "?page=1&size=5"
+    # 用例显式指定的 query（义务定向生成的分页边界用例）优先于默认探测
+    if case.get("requestQuery"):
+        query = "?" + str(case["requestQuery"]).lstrip("?")
 
     # 请求体
     body = None

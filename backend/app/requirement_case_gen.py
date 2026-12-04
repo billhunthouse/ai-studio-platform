@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select, text as sql_text
@@ -40,6 +41,10 @@ def _put_case(pid: str, doc: dict[str, Any], keys: set[tuple[str, str, str]]) ->
     case_id = f"TC-{next_numeric_id(store.all('testCases', pid), 'id', 'TC')}"
     case = {"id": case_id, "projectId": pid, "version": "v1", "status": "草稿",
             "owner": "", "updatedAt": now_label(), **doc}
+    # API 用例同步产出独立 pytest 脚本（执行不依赖平台，节省 token）
+    if case.get("caseType") == "api" and not case.get("script"):
+        from . import api_case_script
+        case["script"] = api_case_script.to_pytest(case)
     # 自动评审门禁：强规则直接通过，不确定/高风险进人工复查队列
     verdict = case_gate.apply_gate(case)
     case["gate"] = {"reasons": verdict["reasons"], "rules": verdict["passedRules"]}
@@ -197,21 +202,85 @@ def gen_unit(db: Session, pid: str, req: Requirement, module: str, limit: int) -
     return out[:limit]
 
 
-def gen_platform_drafts(req: Requirement, platform: str, limit: int) -> list[dict[str, Any]]:
-    """小程序/App 用例草稿：无自动化驱动时生成步骤骨架并标注「待接入」。"""
+def _app_repo_context(pid: str) -> tuple[str, str]:
+    """返回 (App 工程路径, 包名)。无绑定工程时都为空，退化为原模板。"""
+    for repo in store.all("repos", pid):
+        if repo.get("status") != "已就绪" or not repo.get("path"):
+            continue
+        platforms = repo.get("platforms") or []
+        if "app" not in platforms and "flutter" not in platforms:
+            continue
+        path = str(repo["path"])
+        if not Path(path).is_absolute():
+            # repos.path 相对 backend/（不是 backend/app/）
+            backend_root = Path(__file__).resolve().parent.parent
+            path = str((backend_root / path).resolve())
+        package = ""
+        pubspec = Path(path) / "pubspec.yaml"
+        if pubspec.is_file():
+            m = re.search(r"^name:\s*([A-Za-z0-9_]+)", pubspec.read_text(encoding="utf-8", errors="ignore"), re.M)
+            package = m.group(1) if m else ""
+        # pubspec name 是应用名（如 learningbackapp），不是可启动包名。
+        # 从 adb 已安装包里按后缀匹配出真实 applicationId（如 com.evanshine.learningbackapp）。
+        if package and "." not in package:
+            import subprocess
+            adb = Path.home() / "Library/Android/sdk/platform-tools/adb"
+            if adb.is_file():
+                try:
+                    out = subprocess.run([str(adb), "shell", "pm", "list", "packages"],
+                                         capture_output=True, text=True, timeout=8)
+                    installed = [line.split(":", 1)[1] for line in (out.stdout or "").splitlines()
+                                 if line.startswith("package:")]
+                    matched = [p for p in installed if p.endswith("." + package) or p == package]
+                    if matched:
+                        package = sorted(matched, key=len)[0]
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        return path, package
+    return "", ""
+
+
+def gen_platform_drafts(req: Requirement, platform: str, limit: int,
+                        pid: str = "") -> list[dict[str, Any]]:
+    """小程序/App 用例草稿：优先从工程手测清单生成可执行步骤，无素材才退化为骨架。"""
     label = "小程序" if platform == "mp" else "App"
-    out = []
-    for point in (req.points or [req.title])[: max(1, limit // 2)]:
-        out.append({
-            "title": f"{point}-{label}流程", "module": req.title, "type": "正向",
-            "priority": "P2", "caseType": platform,
-            "designMethod": "场景法", "precondition": f"已绑定{label}工程与运行环境",
-            "steps": [f"在{label}中进入「{point}」", "执行核心操作", "校验页面状态"],
-            "expected": "业务按预期完成",
-            "verify": f"依据：{label}工程探测结果 + 代码扫描功能点「{point}」",
-            "relatedRequirementIds": [req.id], "requirementId": req.id,
-            "source": "挖掘联动生成",
-        })
+    out: list[dict[str, Any]] = []
+
+    # App 且有绑定工程：从真实手测清单生成可执行 IR 步骤
+    repo_path, package = _app_repo_context(pid) if (platform == "app" and pid) else ("", "")
+    if repo_path:
+        from .app_case_steps import build_app_case_features
+
+        built = build_app_case_features(repo_path, req.title or "", limit=limit)
+        for feature in built["features"]:
+            ir_steps = feature["steps"]
+            step_texts = [str(s.get("raw") or "") for s in ir_steps]
+            out.append({
+                "title": feature["title"][:200], "module": req.title, "type": "正向",
+                "priority": "P2", "caseType": platform,
+                "designMethod": "场景法", "precondition": f"已绑定{label}工程与运行环境",
+                "steps": step_texts,
+                "expected": feature.get("expected") or "业务按预期完成",
+                "appIR": ir_steps,
+                "appPackage": package,
+                "verify": f"依据：{feature.get('evidence') or label + '工程扫描'}",
+                "relatedRequirementIds": [req.id], "requirementId": req.id,
+                "source": "挖掘联动生成（手测步骤）",
+            })
+
+    # 无手测素材时，退化为原骨架（明确标注，避免伪装成可执行）
+    if not out:
+        for point in (req.points or [req.title])[: max(1, limit // 2)]:
+            out.append({
+                "title": f"{point}-{label}流程", "module": req.title, "type": "正向",
+                "priority": "P2", "caseType": platform,
+                "designMethod": "场景法", "precondition": f"已绑定{label}工程与运行环境",
+                "steps": [f"在{label}中进入「{point}」", "执行核心操作", "校验页面状态"],
+                "expected": "业务按预期完成",
+                "verify": f"依据：{label}工程探测结果 + 代码扫描功能点「{point}」（工程未提供手测步骤，待人工补）",
+                "relatedRequirementIds": [req.id], "requirementId": req.id,
+                "source": "挖掘联动生成",
+            })
     return out[:limit]
 
 
@@ -249,9 +318,9 @@ def generate_for_requirements(
         if "unit" in allowed:
             drafts += gen_unit(db, pid, req, module, limit)
         if "mp" in allowed and "mp" in platforms:
-            drafts += gen_platform_drafts(req, "mp", limit)
+            drafts += gen_platform_drafts(req, "mp", limit, pid=pid)
         if "app" in allowed and "app" in platforms:
-            drafts += gen_platform_drafts(req, "app", limit)
+            drafts += gen_platform_drafts(req, "app", limit, pid=pid)
 
         for d in drafts:
             kind = d.get("caseType") or "functional"

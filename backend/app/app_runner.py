@@ -10,11 +10,18 @@ from __future__ import annotations
 import os
 import shutil
 import socket
+import time
 from pathlib import Path
 from typing import Any
 
 # Appium Server 默认地址，可用 APPIUM_SERVER_URL 覆盖（形如 http://127.0.0.1:4723）
 DEFAULT_APPIUM_URL = "http://127.0.0.1:4723"
+
+
+def _elapsed_label(started: float) -> str:
+    """执行耗时统一转成前端可解析的 12s / 2m04s 格式。"""
+    total = max(1, int(round(time.time() - started)))
+    return f"{total // 60}m{total % 60}s" if total >= 60 else f"{total}s"
 
 
 def appium_server_url() -> str:
@@ -105,13 +112,15 @@ def probe_environment(device: dict[str, Any] | None = None) -> dict[str, Any]:
     from .store import store
 
     java_ok = bool(shutil.which("java"))
-    maestro_path = os.environ.get("MAESTRO_PATH") or shutil.which("maestro") or ""
+    # 官方脚本默认装到 ~/.maestro/bin/maestro；未改 PATH 时也能识别，装完即刻生效
+    maestro_path = (os.environ.get("MAESTRO_PATH") or shutil.which("maestro")
+                    or str(Path.home() / ".maestro" / "bin" / "maestro"))
     adb = shutil.which("adb") or str(Path.home() / "Library/Android/sdk/platform-tools/adb")
     node = store.get("appNodes", str(device.get("nodeId") or "")) if device.get("nodeId") else None
     node_ok = bool(node and node.get("status") == "在线")
     checks = [
         {"key": "java", "label": "Java 17+", "ok": java_ok, "hint": "安装 Temurin 17 或更高版本"},
-        {"key": "maestro", "label": "Maestro CLI", "ok": bool(maestro_path), "hint": "安装 Maestro 并加入 PATH，或设置 MAESTRO_PATH"},
+        {"key": "maestro", "label": "Maestro CLI", "ok": bool(maestro_path) and Path(maestro_path).is_file(), "hint": "安装 Maestro 并加入 PATH，或设置 MAESTRO_PATH"},
         {"key": "adb", "label": "adb", "ok": Path(adb).is_file(), "hint": "设置 ANDROID_HOME/ADB_PATH，或安装 Android SDK Platform Tools"},
     ]
     if device.get("nodeId"):
@@ -172,25 +181,26 @@ def run_on_device(preview: dict[str, Any], device: dict[str, Any] | None = None,
     - verdict=无法执行：环境/设备不就绪，附原因（不伪造）；
     - verdict=通过/失败：真实执行后的逐步结果。
     """
+    started = time.time()
     local_maestro = not device or device.get("executor") == "maestro-local"
     env = probe_environment(device) if local_maestro else _probe_appium_environment(device)
     if device and device.get("status") != "在线":
         return {
             "verdict": "无法执行",
             "detail": f"设备 {device.get('name') or device.get('id') or '未知'} 不在线：{device.get('remark') or '请检查设备状态'}",
-            "environment": env, "steps": [],
+            "environment": env, "steps": [], "duration": "-",
         }
     if not env["ready"]:
         return {
             "verdict": "无法执行",
             "detail": f"{'Maestro' if local_maestro else 'Appium'} 环境未就绪：{env['reason']}",
             "environment": env,
-            "steps": [],
+            "steps": [], "duration": "-",
         }
 
     ir_steps = preview.get("irSteps") or []
     if not ir_steps:
-        return {"verdict": "无法执行", "detail": "用例没有可编译的 App IR 步骤", "environment": env, "steps": []}
+        return {"verdict": "无法执行", "detail": "用例没有可编译的 App IR 步骤", "environment": env, "steps": [], "duration": "-"}
 
     if local_maestro:
         from datetime import datetime, timezone
@@ -211,7 +221,8 @@ def run_on_device(preview: dict[str, Any], device: dict[str, Any] | None = None,
                 break
         failed = any(s["status"] == "失败" for s in steps)
         return {"verdict": "失败" if failed else "通过", "detail": f"Maestro 本地执行 {len(steps)} 步",
-                "environment": env, "steps": steps, "runId": run_id, "device": device}
+                "environment": env, "steps": steps, "runId": run_id, "device": device,
+                "duration": _elapsed_label(started)}
 
     from datetime import datetime, timezone
     from pathlib import Path
@@ -220,7 +231,7 @@ def run_on_device(preview: dict[str, Any], device: dict[str, Any] | None = None,
         from appium import webdriver
         from appium.webdriver.common.appiumby import AppiumBy
     except ImportError as exc:  # 双保险（探测后到导入前环境可能变化）
-        return {"verdict": "无法执行", "detail": f"Appium 客户端不可用：{exc}", "environment": env, "steps": []}
+        return {"verdict": "无法执行", "detail": f"Appium 客户端不可用：{exc}", "environment": env, "steps": [], "duration": "-"}
 
     package = ""
     for step in ir_steps:
@@ -259,7 +270,6 @@ def run_on_device(preview: dict[str, Any], device: dict[str, Any] | None = None,
                 elif keyword == "swipe":
                     detail = f"手势滑动 {args.get('from')} → {args.get('to')}（需触摸动作，记录待补）"
                 elif keyword == "wait":
-                    import time
                     time.sleep(min(float(args.get("ms") or 1000) / 1000, 10))
                 elif keyword == "assert":
                     expected = str(args.get("expected") or "")
@@ -289,7 +299,6 @@ def run_on_device(preview: dict[str, Any], device: dict[str, Any] | None = None,
                 "hierarchyUrl": f"/api/v1/app/artifacts/{run_id}/step_{idx:02d}_hierarchy.xml",
             })
             if delay_ms:
-                import time
                 time.sleep(min(delay_ms, 2000) / 1000)
 
         failed = [s for s in steps if s["status"] == "失败"]
@@ -297,13 +306,13 @@ def run_on_device(preview: dict[str, Any], device: dict[str, Any] | None = None,
             "verdict": "失败" if failed else "通过",
             "detail": f"真机执行 {len(steps)} 步，失败 {len(failed)} 步",
             "environment": env, "steps": steps, "runId": run_id,
-            "caps": caps, "device": device or {},
+            "caps": caps, "device": device or {}, "duration": _elapsed_label(started),
         }
     except Exception as exc:  # noqa: BLE001 —— 连接失败如实返回，不伪造
         return {
             "verdict": "无法执行",
             "detail": f"Appium 会话建立失败：{type(exc).__name__}: {exc}",
-            "environment": env, "steps": steps,
+            "environment": env, "steps": steps, "duration": _elapsed_label(started),
         }
     finally:
         if driver:

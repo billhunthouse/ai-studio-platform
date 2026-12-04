@@ -2,7 +2,7 @@ import { API_BASE, del, get, getAccessToken, getActiveProjectId, post, put } fro
 import type {
   AppCase, AppCaseRunResult, AppCompileResult, AppGeneratePreview, AppGovernance,
   AppHealSuggestion, AppIrStep, AppPairCode, AppPanelCommand,
-  AppRun, AppRunEvent, AppStartResult, Device, FlowNode,
+  AppRunningCase, AppRun, AppRunEvent, AppStartResult, Device, FlowNode,
 } from "./app-types";
 
 /** 订阅执行事件：fetch 流可携带 Authorization 头，兼容现有鉴权方式。 */
@@ -65,6 +65,7 @@ export const appAutoApi = {
   compile: (input: { title: string; irSteps: AppIrStep[]; caseId?: string; framework?: "Maestro" | "Appium" }) =>
     post<AppCompileResult>("/app/cases/compile", input),
   cases: () => get<AppCase[]>("/app/cases"),
+  runningCases: () => get<AppRunningCase[]>("/app/cases/running"),
   saveCase: (input: { title: string; irSteps: AppIrStep[]; sourceCaseId?: string; note?: string; framework?: "Maestro" | "Appium" }) =>
     post<AppCase>("/app/cases", input),
   confirmCase: (id: string) => put<AppCase>(`/app/cases/${encodeURIComponent(id)}/confirm`),

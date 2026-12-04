@@ -94,7 +94,7 @@ export function AppCaseGenerateModal({ onClose, onConfirm }: {
         sourceCaseId: preview.caseId,
         note: "生成草稿，需复核后确认",
       });
-      toast(`已保存为用例库草稿：${created.id}；可在「自动化用例」页签确认执行，证据见「执行记录」`);
+      toast(`已保存为用例库草稿：${created.id}；可在「自动化用例」页确认执行，证据见同页下方的执行记录`);
       onClose();
     } catch (e) {
       toast(e instanceof Error ? e.message : "保存失败");

@@ -113,7 +113,9 @@ export function Textarea(p: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   );
 }
 
-export function Select({ opts, className, ...p }: SelectHTMLAttributes<HTMLSelectElement> & { opts: string[] }) {
+export type SelectOption = string | { label: string; value: string; disabled?: boolean };
+
+export function Select({ opts, className, ...p }: SelectHTMLAttributes<HTMLSelectElement> & { opts: SelectOption[] }) {
   return (
     <select
       {...p}
@@ -123,7 +125,10 @@ export function Select({ opts, className, ...p }: SelectHTMLAttributes<HTMLSelec
         className,
       )}
     >
-      {opts.map((o) => <option key={o}>{o}</option>)}
+      {opts.map((o, i) => {
+        const option = typeof o === "string" ? { label: o, value: o, disabled: false } : o;
+        return <option key={`${option.value}-${i}`} value={option.value} disabled={option.disabled}>{option.label}</option>;
+      })}
     </select>
   );
 }

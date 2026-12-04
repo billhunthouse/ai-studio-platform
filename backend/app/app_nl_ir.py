@@ -45,8 +45,9 @@ args 约定：
 
 RULES: list[tuple[str, str, str]] = [
     (r"(启动|打开|launch)\s*(App|应用)?", "launch", "high"),
-    (r"(点击|单击|press|touch)", "click", "high"),
-    (r"(输入|填写|fill)", "input", "high"),
+    # 「点」「轻触」「长按」也是常见手测写法；放在「点击」之后避免拆词
+    (r"(点击|单击|press|touch|轻触|长按|点(?![击]))", "click", "high"),
+    (r"(输入|填写|填入|fill)", "input", "high"),
     (r"(滑动|上滑|下滑|swipe)", "swipe", "medium"),
     (r"(等待|wait)", "wait", "high"),
     (r"(图像识别|识别图片|识别|image|ocr)", "image", "medium"),
@@ -76,7 +77,10 @@ def _value_for(rest: str, strategy: str) -> str:
     if strategy == "图像识别":
         m = re.search(r"([\w.-]+\.(?:png|jpg|jpeg))", rest, re.I)
         return f"template={m.group(1) if m else 'target.png'}"
-    return "id=" + re.sub(r"\s+", "_", rest or "目标元素")
+    # 手测文案即界面可见文本，用 text= 语义定位；臆造 id= 会导致真机定位失败
+    inner = re.findall(r"[「『\"'（(]([^」』\"'）)]+)[」』\"'）)]", rest)
+    target = inner[-1] if inner else rest
+    return "text=" + re.sub(r"\s+", " ", target or "目标元素").strip(" ：:，,。;；")
 
 
 def compile_step(raw: str) -> dict[str, Any]:
@@ -201,11 +205,15 @@ def to_appium_script(case: dict[str, Any]) -> str:
         if keyword == "launch":
             lines.append(f"    # TODO(阶段 C): 启动 {args.get('package', '')}，等待 {args.get('wait', '1500')}ms")
         elif keyword == "click":
-            value = str(args.get("value") or "id=目标元素")
+            value = str(args.get("value") or "text=目标元素")
             if args.get("locatorStrategy") == "坐标":
                 lines.append(f"    # 临时坐标定位：{value}（需尽快替换为语义定位）")
             elif value.startswith("id="):
                 lines.append(f"    driver.find_element(AppiumBy.ID, {value[3:]!r}).click()")
+            elif value.startswith("text="):
+                label = value[5:]
+                expr = f"//*[@text='{label}' or @content-desc='{label}' or contains(@content-desc, '{label}')]"
+                lines.append(f"    driver.find_element(AppiumBy.XPATH, {expr!r}).click()")
             else:
                 lines.append(f"    # 图像识别兜底：{value}（阶段 C 接入 Airtest）")
         elif keyword == "input":

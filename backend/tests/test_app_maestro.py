@@ -142,6 +142,16 @@ def test_maestro_step_adapter_persists_real_node_evidence(monkeypatch):
     assert all((shot, hierarchy, log, trace))
 
 
+def test_executor_maestro_call_uses_adapter_keyword():
+    """回归：执行器必须按适配器签名传 package，避免 TypeError 被包装成「执行异常」。"""
+    import inspect
+
+    from app import app_executor, app_maestro_executor
+
+    assert "package" in inspect.signature(app_maestro_executor.execute_step).parameters
+    assert "package_name=" not in inspect.getsource(app_executor.execute)
+
+
 def test_node_and_panel_api_round_trip(app_client, admin_headers):
     created = app_client.post("/api/v1/app/nodes/pair-codes", headers=admin_headers,
                               json={"name": "API 测试设备"})

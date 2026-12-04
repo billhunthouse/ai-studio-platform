@@ -33,6 +33,8 @@ export const requirementsApi = {
     ),
   /** 需求挖掘器：预览（不落库） */
   minePreview: () => post<MinePreview>("/requirements/mine/preview", {}),
+  /** App 工程挖掘预览：手测清单/页面代码逆向功能模块，不走接口资产 */
+  mineAppPreview: () => post<AppMinePreview>("/requirements/mine-app/preview", {}),
   /** 需求挖掘器：工程类型探测（backend/web/h5/mp/app 与可生成用例类型） */
   mineDetect: () => get<{
     platforms: string[]; caseTypes: string[];
@@ -46,6 +48,18 @@ export const requirementsApi = {
       caseGen?: { created: number; byType: Record<string, number>; skipped: number;
                   platforms: string[]; requirements: number; error?: string };
     }>("/requirements/mine/apply", {
+      moduleKeys: moduleKeys ?? null,
+      generateCases: opts?.generateCases ?? true,
+      caseTypes: opts?.caseTypes ?? null,
+      limitPerType: opts?.limitPerType ?? 50,
+    }),
+  /** App 工程挖掘落库（幂等，可同步生成用例） */
+  mineAppApply: (moduleKeys?: string[], opts?: { generateCases?: boolean; caseTypes?: string[]; limitPerType?: number }) =>
+    post<{
+      modulesCreated: number; modulesUpdated: number; featuresCreated: number;
+      message: string;
+      caseGen?: { created: number; byType: Record<string, number>; skipped: number; platforms: string[]; error?: string; requirements?: number };
+    }>("/requirements/mine-app/apply", {
       moduleKeys: moduleKeys ?? null,
       generateCases: opts?.generateCases ?? true,
       caseTypes: opts?.caseTypes ?? null,
@@ -86,4 +100,18 @@ export interface MinePreview {
     }>;
   }>;
   stats: { apis: number; modules: number; features: number; existingModules: number };
+}
+
+/** App 工程挖掘预览：手测清单/页面代码 → 功能模块 → 功能点（不产出接口资产） */
+export interface AppMinePreview {
+  app: { name: string; version: string; description: string; deps: string[] };
+  systems: Array<{
+    service: string;
+    modules: Array<{
+      key: string; title: string; service: string; source: string;
+      featureCount: number; exists: boolean; existingId: string;
+      features: Array<{ spine: string; title: string; evidence: string }>;
+    }>;
+  }>;
+  stats: { modules: number; features: number; sources: string[]; existingModules: number };
 }

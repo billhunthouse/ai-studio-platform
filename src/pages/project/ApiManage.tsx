@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { apiTestApi, testcasesApi } from "@/api";
+import { apiTestApi, testcasesApi, traceApi } from "@/api";
 import type { ApiCaseGenResult } from "@/api/api-test";
 import type { ApiEndpoint, HttpMethod } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -28,6 +28,9 @@ paths:
 export function ApiManage() {
   const { data, setData, loading } = useAsync(() => apiTestApi.definitions(), [], [] as ApiEndpoint[]);
   const { data: caseList, reload: reloadCases } = useAsync(() => testcasesApi.list().catch(() => []), [], []);
+  // 测试义务：接口「该测什么」及覆盖判定（无扫描资产时为空，不报错）
+  const { data: obligationData, reload: reloadObligations } = useAsync(
+    () => traceApi.obligations().catch(() => null), [], null);
   const [genResult, setGenResult] = useState<ApiCaseGenResult | null>(null);
   const [genBusy, setGenBusy] = useState("");
   const { projectId, toast } = useApp();
@@ -48,6 +51,9 @@ export function ApiManage() {
   for (const c of caseList) {
     if (c.relatedApi) caseCount.set(c.relatedApi, (caseCount.get(c.relatedApi) ?? 0) + 1);
   }
+  // 义务覆盖映射：METHOD path → 义务聚合
+  const obligationByApi = new Map(
+    (obligationData?.items ?? []).map((i) => [`${i.method} ${i.path}`, i]));
   const importedCount = data.filter((d) => d.source === "AI 导入" || d.source === "OpenAPI 导入").length;
 
   const create = async () => {
@@ -73,17 +79,36 @@ export function ApiManage() {
   };
 
   /** 契约驱动生成接口用例（草稿待评审）+ 自检执行 */
-  const genCases = async (d: ApiEndpoint) => {
+  const genCases = async (d: ApiEndpoint, obligationType = "") => {
     setGenBusy(d.id);
     try {
-      const r = await apiTestApi.generateCases({ apiId: d.traceId ?? "", method: d.method, path: d.path, run: true });
+      const r = await apiTestApi.generateCases({
+        apiId: d.traceId ?? "", method: d.method, path: d.path, run: true,
+        ...(obligationType ? { obligationType } : {}),
+      });
       setGenResult(r);
       reloadCases();
+      reloadObligations();
     } catch (e) {
       toast(e instanceof Error ? e.message : "生成失败");
     } finally {
       setGenBusy("");
     }
+  };
+
+  /** 义务定向补缺口：取该接口第一个缺口义务，定向生成（支持 金额精度/分页边界/负向无副作用） */
+  const SUPPORTED_GAPS = new Set(["money_precision", "page_boundary", "no_side_effect"]);
+  const fillGap = (d: ApiEndpoint) => {
+    const ob = obligationByApi.get(`${d.method} ${d.path}`);
+    // 优先挑支持定向生成的缺口；都没有就提示
+    const gaps = ob?.obligations.filter((o) => o.status === "gap") ?? [];
+    const gap = gaps.find((o) => SUPPORTED_GAPS.has(o.type)) ?? gaps[0];
+    if (!gap) return;
+    if (!SUPPORTED_GAPS.has(gap.type)) {
+      toast(`「${gap.label}」定向生成尚未支持，可用「生成用例」全量生成`);
+      return;
+    }
+    void genCases(d, gap.type);
   };
 
   const [syncing, setSyncing] = useState(false);
@@ -130,22 +155,39 @@ export function ApiManage() {
             <Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>
           </Toolbar>
           <Table
-            cols={["方法", "路径", "名称", "用例", "状态", "创建人"]}
-            rows={list.map((d) => [
-              d.method,
-              <code key="p">{d.path}</code>,
-              d.summary,
-              <span key="c" className="tabular-nums text-[11px] text-ink-500">
-                {caseCount.get(`${d.method} ${d.path}`) ?? 0} 条
-              </span>,
-              d.status,
-              d.creator,
-            ])}
+            cols={["方法", "路径", "名称", "用例", "义务覆盖", "状态", "创建人"]}
+            rows={list.map((d) => {
+              const ob = obligationByApi.get(`${d.method} ${d.path}`);
+              return [
+                d.method,
+                <code key="p">{d.path}</code>,
+                d.summary,
+                <span key="c" className="tabular-nums text-[11px] text-ink-500">
+                  {caseCount.get(`${d.method} ${d.path}`) ?? 0} 条
+                </span>,
+                ob ? (
+                  <span key="ob" className="flex items-center gap-1"
+                    title={ob.obligations.filter((o) => o.status === "gap")
+                      .map((o) => `缺口：${o.label}（${o.reason}）`).join("\n") || "义务全部覆盖"}>
+                    <Tag t={`${ob.covered}/${ob.obligations.length}`}
+                      c={ob.gap === 0 ? "green" : "amber"} dot={false} />
+                    {ob.gap > 0 && <span className="text-[10px] text-amber-600">缺 {ob.gap}</span>}
+                  </span>
+                ) : <span key="ob" className="text-[10px] text-ink-300">—</span>,
+                d.status,
+                d.creator,
+              ];
+            })}
             loading={loading}
             empty="还没有接口定义"
             emptyAction={<Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>}
             actions={(i) => (
               <>
+                {obligationByApi.get(`${list[i].method} ${list[i].path}`)?.gap ? (
+                  <Btn v="secondary" size="sm" loading={genBusy === list[i].id}
+                    title="按测试义务缺口定向生成用例（试点：金额精度）"
+                    onClick={() => fillGap(list[i])}>补缺口</Btn>
+                ) : null}
                 <Btn v="secondary" size="sm" loading={genBusy === list[i].id}
                   title="按接口契约生成校验点用例（草稿待评审）并立即自检执行"
                   onClick={() => void genCases(list[i])}>生成用例</Btn>

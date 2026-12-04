@@ -113,7 +113,8 @@ export function UiRuns() {
             <div>
               <div className="mb-2 text-ink-500">执行视频</div>
               {media?.videoUrl ? (
-                <video src={media.videoUrl} controls preload="metadata" className="w-full rounded-lg border border-line bg-ink-950" />
+                <video src={media.videoUrl} controls preload="metadata"
+                  className="mx-auto block max-h-[360px] w-auto max-w-full rounded-lg border border-line bg-ink-950 object-contain" />
               ) : (
                 <div className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-[11px] text-ink-400">
                   {detail.mediaPruned ? "视频已按 5GB 容量策略清理" : "本次执行未录制视频"}
@@ -143,7 +144,8 @@ export function UiRuns() {
 
       <Modal open={!!lightbox} title={lightbox?.caption ?? "步骤截图"} width="max-w-5xl" onClose={() => setLightbox(null)}
         footer={<Btn v="ghost" onClick={() => setLightbox(null)}>关闭</Btn>}>
-        {lightbox && <img src={lightbox.url} alt={lightbox.caption} className="w-full rounded-lg border border-line" />}
+        {lightbox && <img src={lightbox.url} alt={lightbox.caption}
+          className="mx-auto block max-h-[60vh] w-auto max-w-full rounded-lg border border-line object-contain" />}
       </Modal>
     </div>
   );

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,7 +15,7 @@ from pydantic import BaseModel
 
 from .. import (
     app_events, app_executor, app_governance, app_media, app_nl_ir,
-    app_step_compiler, task_runner,
+    app_step_compiler, task_runner, tasks as task_service,
 )
 from ..auth import project_editor_scope, project_scope
 from ..logic import now_label
@@ -24,6 +25,9 @@ from ..store import store
 router = APIRouter(prefix="/app")
 
 task_runner.register(app_executor.KIND, app_executor.execute)
+
+# 同一用例的「检查 + 建任务」必须原子，避免连点产生两个任务
+_START_LOCK = threading.Lock()
 
 
 class CompileBody(BaseModel):
@@ -43,6 +47,9 @@ class CaseSaveBody(BaseModel):
 
 class BatchBody(BaseModel):
     caseIds: list[str] = []
+    # 源用例的步骤已升级（如回填了可执行 appIR）时，允许重建已同步的草稿；
+    # 不覆盖用户手工确认/编辑过的用例（status != 草稿）。
+    refresh: bool = False
 
 
 class StartBody(BaseModel):
@@ -86,6 +93,20 @@ def _require_case(case_id: str, pid: str) -> dict[str, Any]:
     return case
 
 
+def _active_case_tasks(pid: str, case_id: str) -> list[dict[str, Any]]:
+    """以任务状态判断用例是否在执行中（含排队），避免残留 run 状态造成误判。"""
+    target = str(case_id or "")
+    if not target:
+        return []
+    out: list[dict[str, Any]] = []
+    for task in task_service.list_tasks(pid):
+        if task.get("status") != task_service.STATUS_RUNNING or task.get("kind") != app_executor.KIND:
+            continue
+        if str((task.get("payload") or {}).get("caseId") or "") == target:
+            out.append(task)
+    return out
+
+
 # ---------------- 阶段 B：脚本编译与用例入库 ----------------
 @router.post("/cases/compile")
 def compile_case(body: CompileBody, _: str = Depends(project_scope)) -> dict[str, Any]:
@@ -117,6 +138,27 @@ def save_case(body: CaseSaveBody, pid: str = Depends(project_editor_scope)) -> d
 @router.get("/cases")
 def list_cases(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(store.all("appCases", pid))
+
+
+@router.get("/cases/running")
+def running_cases(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """当前正在排队或执行的用例；前端据此禁用重复执行并定位进度面板。"""
+    items: list[dict[str, Any]] = []
+    for task in task_service.list_tasks(pid):
+        if task.get("status") != task_service.STATUS_RUNNING or task.get("kind") != app_executor.KIND:
+            continue
+        payload = task.get("payload") or {}
+        case_id = str(payload.get("caseId") or "")
+        if not case_id:
+            continue
+        items.append({
+            "caseId": case_id,
+            "runId": str(payload.get("runId") or ""),
+            "taskId": task.get("id", ""),
+            "status": task.get("status", ""),
+            "name": task.get("name", ""),
+        })
+    return ok(items)
 
 
 @router.put("/cases/{case_id}/confirm")
@@ -176,7 +218,14 @@ def sync_cases_from_testcases(body: BatchBody, pid: str = Depends(project_editor
     生成物全部为草稿，仍需人工确认才可执行——不伪造可执行资产、不伪造通过。
     """
     sources = store.all("testCases", pid)
-    existing = {str(c.get("sourceCaseId") or "") for c in store.all("appCases", pid)}
+    existing_all = store.all("appCases", pid)
+    existing = {str(c.get("sourceCaseId") or "") for c in existing_all}
+    if body.refresh:
+        # 只重建仍是「草稿」的同步用例；已确认/已编辑的资产保留，不覆盖用户工作
+        existing = {
+            str(c.get("sourceCaseId") or "") for c in existing_all
+            if str(c.get("status") or "草稿") != "草稿"
+        }
     targets = []
     for case in sources:
         if case.get("archived"):
@@ -199,9 +248,15 @@ def sync_cases_from_testcases(body: BatchBody, pid: str = Depends(project_editor
         if not steps:
             skipped.append({"caseId": case_id, "reason": "用例没有可编译的步骤"})
             continue
-        ir = app_nl_ir.compile_case(
-            title, steps, case_id=case_id, expected=str(source.get("expected") or ""),
-        )["steps"]
+        # 优先复用挖掘阶段从手测清单提取的可执行 IR；只有没有才退回中文规则编译。
+        # 早期用例的 steps 是「执行核心操作」这类占位文字，重新编译只会再产出 design_check。
+        source_ir = source.get("appIR")
+        if isinstance(source_ir, list) and source_ir:
+            ir, _ = app_step_compiler.normalize_steps(source_ir)
+        else:
+            ir = app_nl_ir.compile_case(
+                title, steps, case_id=case_id, expected=str(source.get("expected") or ""),
+            )["steps"]
         try:
             compiled = app_step_compiler.compile_case({"id": case_id, "title": title}, ir, allow_manual=True)
         except ValueError as exc:
@@ -251,38 +306,50 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
         # 允许执行，但会在结果里如实标为失败，不掩盖未补全步骤
         pass
 
-    run_id = f"AR-{int(__import__('time').time() * 1000)}"
-    run = {
-        "id": run_id, "projectId": pid, "flow": flow, "device": device.get("name") or body.deviceId,
-        "result": "排队中", "status": "排队中", "progress": 0, "time": now_label(), "duration": "-",
-        "caseId": body.caseId or None, "deviceId": body.deviceId, "irSteps": normalized,
-        "kind": "单条", "caseCount": 1, "operator": "当前用户",
-        "steps": [], "evidence": {"adapter": app_executor.mode_for_device(device)},
-    }
-    store.put("appRuns", run_id, run)
-    adapter = app_executor.mode_for_device(device)
-    run["adapter"] = adapter
-    store.put("appRuns", run_id, run)
-    task = task_runner.dispatch(
-        pid, f"App 自动化：{flow}", "App 自动化", "手动执行",
-        kind=app_executor.KIND,
-        payload={
-            "runId": run_id, "caseId": body.caseId or "", "flow": flow,
-            "deviceId": body.deviceId, "irSteps": normalized,
-            "appVersion": body.appVersion, "packageName": body.packageName,
-            "rom": body.rom, "language": body.language, "network": body.network,
-            "platformName": device.get("platformName") or body.platformName,
-            "deviceName": device.get("name") or body.deviceId,
-            "deviceServerUrl": device.get("serverUrl") or "",
-            "deviceUdid": device.get("udid") or "",
-            "deviceAutomation": device.get("automationName") or "",
-            "deviceKind": device.get("kind") or "真机",
-            "executor": device.get("executor") or "", "nodeId": device.get("nodeId") or "",
-            "appActivity": body.appActivity,
-        },
-    )
-    app_events.publish(run_id, {"type": "log", "message": f"任务 {task['id']} 已排队，等待执行槽位"})
-    return ok({"run": run, "taskId": task["id"], "adapter": adapter})
+    with _START_LOCK:
+        if body.caseId:
+            active = _active_case_tasks(pid, body.caseId)
+            if active:
+                first = active[0]
+                running_run_id = str((first.get("payload") or {}).get("runId") or "")
+                hint = f"，执行记录 {running_run_id}" if running_run_id else ""
+                raise HTTPException(
+                    409,
+                    f"该用例正在执行中（任务 {first.get('id', '')}{hint}），请勿重复提交；可在执行进度面板查看",
+                )
+
+        run_id = f"AR-{int(__import__('time').time() * 1000)}"
+        run = {
+            "id": run_id, "projectId": pid, "flow": flow, "device": device.get("name") or body.deviceId,
+            "result": "排队中", "status": "排队中", "progress": 0, "time": now_label(), "duration": "-",
+            "caseId": body.caseId or None, "deviceId": body.deviceId, "irSteps": normalized,
+            "kind": "单条", "caseCount": 1, "operator": "当前用户",
+            "steps": [], "evidence": {"adapter": app_executor.mode_for_device(device)},
+        }
+        store.put("appRuns", run_id, run)
+        adapter = app_executor.mode_for_device(device)
+        run["adapter"] = adapter
+        store.put("appRuns", run_id, run)
+        task = task_runner.dispatch(
+            pid, f"App 自动化：{flow}", "App 自动化", "手动执行",
+            kind=app_executor.KIND,
+            payload={
+                "runId": run_id, "caseId": body.caseId or "", "flow": flow,
+                "deviceId": body.deviceId, "irSteps": normalized,
+                "appVersion": body.appVersion, "packageName": body.packageName,
+                "rom": body.rom, "language": body.language, "network": body.network,
+                "platformName": device.get("platformName") or body.platformName,
+                "deviceName": device.get("name") or body.deviceId,
+                "deviceServerUrl": device.get("serverUrl") or "",
+                "deviceUdid": device.get("udid") or "",
+                "deviceAutomation": device.get("automationName") or "",
+                "deviceKind": device.get("kind") or "真机",
+                "executor": device.get("executor") or "", "nodeId": device.get("nodeId") or "",
+                "appActivity": body.appActivity,
+            },
+        )
+        app_events.publish(run_id, {"type": "log", "message": f"任务 {task['id']} 已排队，等待执行槽位"})
+        return ok({"run": run, "taskId": task["id"], "adapter": adapter})
 
 
 @router.get("/runs/{run_id}/events")

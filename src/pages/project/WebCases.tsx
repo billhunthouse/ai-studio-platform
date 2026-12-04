@@ -6,6 +6,7 @@ import type { TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Input, Stat, Table, Tag } from "@/components/ui";
+import { OneLinerModal } from "./one-liner/OneLinerModal";
 
 interface Group {
   pageId: string;
@@ -27,6 +28,7 @@ export function WebCases() {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [running, setRunning] = useState("");
+  const [oneLinerOpen, setOneLinerOpen] = useState(false);
 
   const { data: cases } = useAsync(() => testcasesApi.list().catch(() => []), [], [] as TestCase[]);
   const { data: index, reload: reloadIndex } = useAsync(
@@ -168,6 +170,7 @@ export function WebCases() {
           <span className="text-[10px] text-ink-400">点行展开用例 · 行内可真实执行</span>
           <Input className="h-7 w-48 text-[11px]" placeholder="搜索页面/用例" value={query}
             onChange={(e) => setQuery(e.target.value)} />
+          <Btn v="primary" size="sm" onClick={() => setOneLinerOpen(true)}>一句话生成</Btn>
         </div>}>
         {groups.length === 0 ? (
           <Empty text={appOnly
@@ -205,6 +208,9 @@ export function WebCases() {
           />
         )}
       </Card>
+
+      {oneLinerOpen && <OneLinerModal defaultTarget="webui" onClose={() => setOneLinerOpen(false)}
+        onPublished={() => reloadIndex()} />}
     </div>
   );
 }

@@ -13,6 +13,11 @@ export { testcasesApi } from "./testcases";
 export { apiTestApi } from "./api-test";
 export { webuiApi } from "./webui";
 export { appAutoApi } from "./app-auto";
+export { oneLinerApi } from "./one-liner";
+export type {
+  OneLinerTarget, OneLinerTargetInfo, OneLinerIrStep, OneLinerScan,
+  OneLinerCase, OneLinerPlan, OneLinerDraft,
+} from "./one-liner";
 export { knowledgeApi } from "./knowledge";
 export { aiApi } from "./ai";
 export { workflowApi, WORKFLOW_TEMPLATES } from "./workflow";

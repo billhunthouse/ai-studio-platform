@@ -79,6 +79,39 @@ def sync_repo(
     return ok(task)
 
 
+class OnboardBody(BaseModel):
+    generateCases: bool = True
+
+
+@router.post("/repos/{repo_id}/onboard")
+def onboard_repo(
+    repo_id: str,
+    body: OnboardBody,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """导入初始化流水线（后台任务）：克隆完成后一键产出资产。
+
+    链：代码扫描 → 工程类型探测 → 需求挖掘 →（可选）同步生成用例
+    → PRD 还原与质量评估 → 拓扑同步 → 汇总报告（import_runs）。
+    """
+    repo = repos.get_repo(pid, repo_id)
+    if repo.get("status") != "已就绪":
+        raise HTTPException(409, f"仓库当前状态为「{repo.get('status')}」，请先完成克隆")
+    task = task_runner.dispatch(
+        pid, f"导入初始化 · {repo['name']}", "仓库", user.name,
+        kind="repo_onboard", payload={"repoId": repo_id, "generateCases": body.generateCases},
+    )
+    return ok(task)
+
+
+@router.get("/repos/import-runs")
+def list_import_runs(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """导入初始化报告（可回看/对比）。"""
+    from .. import import_pipeline
+    return ok(import_pipeline.list_runs(pid))
+
+
 @router.delete("/repos/{repo_id}")
 def delete_repo(
     repo_id: str,
@@ -117,3 +150,20 @@ def _rerun(kind: str):
 
 task_service.register_rerunnable("repo_clone", _rerun("repo_clone"))
 task_service.register_rerunnable("repo_sync", _rerun("repo_sync"))
+
+
+def _onboard_executor(task: dict, report) -> str | None:
+    from .. import import_pipeline
+    payload = task.get("payload") or {}
+    repo_id = str(payload.get("repoId") or "")
+    report(10, "克隆完成，开始初始化")
+    result = import_pipeline.run_onboard(task["projectId"], repo_id,
+                                         generate_cases=bool(payload.get("generateCases", True)))
+    done = sum(1 for s in result["steps"] if s["status"] == "成功")
+    for i, s in enumerate(result["steps"]):
+        report(10 + int(85 * (i + 1) / len(result["steps"])), f"{s['name']}：{s['status']}")
+    return f"{result['status']}（{done}/{len(result['steps'])} 步）"
+
+
+task_runner.register("repo_onboard", _onboard_executor)
+task_service.register_rerunnable("repo_onboard", _rerun("repo_onboard"))

@@ -1,7 +1,7 @@
 import type { ImpactResult } from "@/api/types";
 import { Card, Stat, Table, Tag } from "@/components/ui";
 import { ImpactCodeLinkedNote, ImpactLinkageSections, ImpactUntestedMethods } from "./ImpactSections";
-import { RadarChangeGroupSection, RadarFeatureSection, RadarNotifySection, RadarRegressionSection } from "./RadarSections";
+import { RadarChangeGroupSection, RadarFeatureSection, RadarNotifySection, RadarRegressionSection, RadarRequirementChangesSection } from "./RadarSections";
 
 const RISK_COLOR: Record<string, "green" | "gray" | "amber" | "red"> = {
   none: "gray", low: "green", medium: "amber", high: "red",
@@ -41,6 +41,7 @@ export function ImpactResultCard({ result }: { result: ImpactResult }) {
             <RadarChangeGroupSection radar={result.radar} />
             <RadarRegressionSection radar={result.radar} />
             <RadarNotifySection radar={result.radar} />
+            <RadarRequirementChangesSection radar={result.radar} />
           </>
         )}
 
