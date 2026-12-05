@@ -104,8 +104,11 @@ def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> di
             raise HTTPException(400, f"调用图中没有方法：{body.methodId}")
         changed = []
         changed_methods = [{"id": body.methodId, "file": method.get("file", ""), "change": "hypothetical"}]
-        method_hits = impact.method_entries(pid, [body.methodId], graph, db)
-        method_note = f"按一个函数：假设修改 {body.methodId}，向上追溯调用方（≤3 层）推算受影响接口"
+        walk = impact.method_entries(pid, [body.methodId], graph, db)
+        method_hits = walk["hits"]
+        method_note = (f"按一个函数：假设修改 {body.methodId}，向上追溯调用方"
+                       f"（不动点，上限 {walk['walkLimit']} 层）推算受影响接口"
+                       + ("；已达游走上限，结果可能不全" if walk["truncated"] else ""))
         label = f"假设修改 {body.methodId}"
 
     elif body.mode == "git":
@@ -118,13 +121,19 @@ def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> di
                 diff = callgraph.changed_methods(repo, body.baseRef.strip(), body.headRef.strip())
                 changed_methods = diff["methods"]
                 ids = [m["id"] for m in changed_methods]
-                method_hits = impact.method_entries(pid, ids, graph, db) if ids else {}
+                walk = impact.method_entries(pid, ids, graph, db) if ids else None
+                method_hits = walk["hits"] if walk else {}
                 if not ids:
                     method_note = "变更未落在任何方法内（可能只改了 import/注释）"
                 elif method_hits:
-                    method_note = f"方法级：{len(ids)} 个变更方法经调用链反查到 {len(method_hits)} 个接口（最多 3 层）"
+                    method_note = (
+                        f"方法级：{len(ids)} 个变更方法经调用链反查到 {len(method_hits)} 个接口"
+                        f"（不动点，最深 {walk['maxDepth']} 层）"
+                        + ("；已达游走上限，结果可能不全" if walk["truncated"] else ""))
                 else:
-                    method_note = f"方法级：{len(ids)} 个变更方法未在 3 层内反查到接口，仅按文件级分析"
+                    method_note = (
+                        f"方法级：{len(ids)} 个变更方法未在 {walk['walkLimit']} 层内"
+                        "反查到接口，仅按文件级分析")
             except (RuntimeError, HTTPException) as exc:
                 method_note = f"方法级解析失败，已降级为文件级：{exc}"
         else:
@@ -212,6 +221,7 @@ def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> di
         "generatedAt": now_label(),
         "boundaries": [
             "只分析 trace_code_artifacts 已登记的源码文件；未登记文件列入「未匹配文件」",
+            "方法级反查为不动点游走（上限 12 层 / 2000 节点），命中方法的文件不再计入「未匹配文件」",
             "静态分析无法覆盖反射/查表调用与纯配置改动，结论仅作回归范围线索",
             "受影响但无用例覆盖的接口单独列出，不混入回归推荐",
         ],

@@ -200,8 +200,9 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 </div>
 
 <div class="plan-card">
-  <h3><span class="prio p1">P1</span> 影响游走升级</h3>
+  <h3><span class="prio p1">P1</span> 影响游走升级 <span class="tag-done">已落地 2026-12-05</span></h3>
   <p><strong>方案</strong>：git diff 取 <code>--unified=0</code> hunk 映射到符号行区间（依赖 P1 AST 行号），压低 unmatchedFiles；调用图游走从固定 3 层改为不动点收敛，按 hop 排序。</p>
+  <p>落地要点：hunk→方法映射此前已存在（callgraph.changed_methods），本轮接 AST 后行号已精确；新增 <code>callgraph.ancestors_fixpoint</code>——BFS 沿调用方走到收敛（上限 12 层 / 2000 节点，防大图与环），深层 Service/Util 改动不再因 3 层截断漏报接口；截断时结果与提示中显式声明「已达游走上限」，不伪造完整结论；命中方法的文件自动退出 unmatchedFiles；边界声明增至 4 条。测试 5 项（深层链路/环安全/截断声明/入口命中）。</p>
 </div>
 
 <div class="plan-card">
@@ -235,7 +236,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
     <tr><td>P0</td><td>重扫 staging 语义（保留人工确认）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P1</td><td>tree-sitter 接入（Java 优先）+ spec 表抽象</td><td class="gap0">Java 已完成 ✓（Controller/实体/调用图 AST + lang_specs）</td><td>—</td></tr>
     <tr><td>P1</td><td>scan_profile 去硬编码</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
-    <tr><td>P1</td><td>影响游走：hunk 行号映射 + 不动点收敛</td><td>依赖 AST 行号</td><td>3-5 天</td></tr>
+    <tr><td>P1</td><td>影响游走：hunk 行号映射 + 不动点收敛</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P2</td><td>AI 检索出口 + quarantine</td><td>方向性建设</td><td>1 周+</td></tr>
   </tbody>
 </table>

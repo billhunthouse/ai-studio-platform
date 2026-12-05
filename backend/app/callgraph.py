@@ -328,6 +328,47 @@ def chain(methods: dict[str, dict[str, Any]], entry_id: str, depth: int = MAX_DE
     }
 
 
+FIXPOINT_MAX_DEPTH = 12
+FIXPOINT_MAX_VISITED = 2000
+
+
+def ancestors_fixpoint(
+    methods: dict[str, dict[str, Any]], changed_ids: list[str], *,
+    max_depth: int = FIXPOINT_MAX_DEPTH, max_visited: int = FIXPOINT_MAX_VISITED,
+) -> tuple[dict[str, dict[str, Any]], bool]:
+    """不动点反向游走（P1 升级，替代固定 3 层）：
+
+    沿调用方一直走到收敛——入口方法（Controller）之上通常没有调用方，
+    游走自然终止；max_depth / max_visited 是大图与环上的安全上限。
+    返回 ({method_id: {minDepth, path}}, truncated)：
+    BFS 逐层展开保证 minDepth 最短；visited 去重保证每节点只展开一次。"""
+    reverse = reverse_index(methods)
+    result: dict[str, dict[str, Any]] = {}
+    queue: list[tuple[str, int, list[str]]] = [
+        (s, 0, [s]) for s in changed_ids if s in methods]
+    visited = set(changed_ids)
+    truncated = False
+    while queue:
+        if len(visited) >= max_visited:
+            truncated = True
+            break
+        current, level, path = queue.pop(0)
+        if level >= max_depth:
+            if reverse.get(current):  # 还有未展开的调用方才算截断
+                truncated = True
+            continue
+        for caller in reverse.get(current, []):
+            if caller in path:
+                continue
+            new_path = [caller, *path]
+            if caller not in result or level + 1 < result[caller]["minDepth"]:
+                result[caller] = {"minDepth": level + 1, "path": new_path}
+            if caller not in visited:
+                visited.add(caller)
+                queue.append((caller, level + 1, new_path))
+    return result, truncated
+
+
 def ancestors(methods: dict[str, dict[str, Any]], changed_ids: list[str],
               depth: int = MAX_DEPTH) -> dict[str, dict[str, Any]]:
     """从变更方法反向追溯调用方（最多 depth 层），返回 {method_id: {minDepth, path}}。"""
