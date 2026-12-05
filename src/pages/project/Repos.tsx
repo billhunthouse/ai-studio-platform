@@ -241,6 +241,19 @@ export function Repos() {
                 <div className="mt-1 break-all font-mono text-[10px] text-ink-400">{s.result}</div>
               </div>
             ))}
+            {(detailRun.scanResults ?? []).some((r) => r.warnings.length > 0) && (
+              <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-2">
+                <div className="mb-1 text-[11px] font-medium text-amber-700">
+                  扫描警告（解析失败被隔离的文件，不影响其余结论）
+                </div>
+                {(detailRun.scanResults ?? []).flatMap((r) =>
+                  r.warnings.map((w, i) => (
+                    <div key={`${r.plugin}-${i}`} className="break-all font-mono text-[10px] text-amber-600">
+                      [{r.plugin}] {w.file ? `${w.file}：` : ""}{w.message}
+                    </div>
+                  )))}
+              </div>
+            )}
           </div>
         )}
       </Modal>

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .registry import ScannerPlugin
-from .results import ScanEntity, ScanResult
+from .results import ScanEntity, ScanResult, ScanWarning
 
 
 def _detect(root: Path) -> bool:
@@ -18,14 +18,18 @@ def _detect(root: Path) -> bool:
 def _scan(root: Path, pid: str, dsn: str, repo: dict[str, Any]) -> ScanResult:
     from . import java_scanner, maven_topology, profile as profile_mod
     profile = profile_mod.from_repo(repo)
-    tables, apis, sha = java_scanner.scan(root, profile=profile)
-    stats = java_scanner.write_db(dsn, pid, tables, apis, sha, root.name)
+    quarantine: list[dict[str, str]] = []
+    tables, apis, sha = java_scanner.scan(root, profile=profile, quarantine=quarantine)
+    stats = java_scanner.write_db(dsn, pid, tables, apis, sha, root.name,
+                                  quarantine=quarantine)
     topo = maven_topology.run(root, pid, dsn, profile=profile)
     return ScanResult(
         plugin="java", commit=sha,
         summary=(f"接口 {stats['apis']} · 表 {stats['tables']} · 关系 {stats['relations']} · "
-                 f"失效 {stats['staled']}；拓扑 服务{topo['systems']} 边{topo['systemLinks']}"),
+                 f"失效 {stats['staled']}；拓扑 服务{topo['systems']} 边{topo['systemLinks']}"
+                 + (f"；隔离 {len(quarantine)} 文件" if quarantine else "")),
         entities=_entities(tables, apis),
+        warnings=[ScanWarning(message=q["error"], file=q["file"]) for q in quarantine],
         stats={**stats, "topoSystems": topo["systems"], "topoLinks": topo["systemLinks"]},
     )
 
@@ -61,16 +65,21 @@ def _scan_changed(root: Path, pid: str, dsn: str, repo: dict[str, Any],
         return ScanResult(plugin="java", summary="变更不涉及 Java 文件，跳过扫描",
                           stats={"skipped": 1})
     from . import profile as profile_mod
+    quarantine: list[dict[str, str]] = []
     tables, apis, sha = java_scanner.scan(root, only=java_changed,
-                                          profile=profile_mod.from_repo(repo))
+                                          profile=profile_mod.from_repo(repo),
+                                          quarantine=quarantine)
     stats = java_scanner.write_db(dsn, pid, tables, apis, sha, root.name,
                                   trigger="sync", incremental=True,
-                                  scope_files=java_files)
+                                  scope_files=java_files, quarantine=quarantine)
     return ScanResult(
         plugin="java", commit=sha,
         summary=(f"增量：文件 {len(java_files)} · 接口 {stats['apis']} · "
-                 f"表 {stats['tables']} · 失效 {stats['staled']}"),
-        entities=_entities(tables, apis), stats=stats,
+                 f"表 {stats['tables']} · 失效 {stats['staled']}"
+                 + (f" · 隔离 {len(quarantine)}" if quarantine else "")),
+        entities=_entities(tables, apis),
+        warnings=[ScanWarning(message=q["error"], file=q["file"]) for q in quarantine],
+        stats=stats,
     )
 
 

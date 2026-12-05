@@ -206,13 +206,14 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 </div>
 
 <div class="plan-card">
-  <h3><span class="prio p2">P2</span> AI 检索出口（上下文工程）</h3>
+  <h3><span class="prio p2">P2</span> AI 检索出口（上下文工程） <span class="tag-done">已落地 2026-12-05</span></h3>
   <p><strong>方案</strong>：trace 图建好了却没有检索出口。新增内部检索 API：按需求/接口关键词查图（camelCase 感知分词 + 路径前缀 + 关系过滤），紧凑格式 + token 预算截断，供 AI 用例生成、雷达解读、AI 助手复用。这是 CBM 最大的思想财富：LLM 上下文是稀缺资源，每一字节都要算 token。</p>
 </div>
 
 <div class="plan-card">
-  <h3><span class="prio p2">P2</span> 单文件 quarantine</h3>
+  <h3><span class="prio p2">P2</span> 单文件 quarantine <span class="tag-done">已落地 2026-12-05</span></h3>
   <p><strong>方案</strong>：单文件解析异常记入 quarantine 跳过并重试一次，<code>trace_scan_runs</code> 增加 <code>quarantined_files</code> 字段，前端可见，而非整插件失败或静默跳过。</p>
+  <p>落地要点：<code>java_scanner.scan(quarantine=[...])</code> 逐文件隔离（异常只记文件+错误，整仓继续）；清单持久化到 <code>trace_scan_runs.error_message</code>（JSON，免 schema 迁移）；插件摘要带「隔离 N 文件」、ScanResult.warnings 浮出；前端导入报告弹窗展示隔离文件清单。测试 2 项。</p>
 </div>
 
 <h2><span class="no">05</span>不建议抄的部分</h2>
@@ -237,7 +238,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
     <tr><td>P1</td><td>tree-sitter 接入（Java 优先）+ spec 表抽象</td><td class="gap0">Java 已完成 ✓（Controller/实体/调用图 AST + lang_specs）</td><td>—</td></tr>
     <tr><td>P1</td><td>scan_profile 去硬编码</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P1</td><td>影响游走：hunk 行号映射 + 不动点收敛</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
-    <tr><td>P2</td><td>AI 检索出口 + quarantine</td><td>方向性建设</td><td>1 周+</td></tr>
+    <tr><td>P2</td><td>AI 检索出口 + quarantine</td><td class="gap0">已完成 ✓（检索出口接入 AI 用例生成待下一步）</td><td>—</td></tr>
   </tbody>
 </table>
 </div>

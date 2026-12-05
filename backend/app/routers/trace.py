@@ -263,6 +263,20 @@ def create_page(body: PageCreate, pid: str = Depends(project_editor_scope),
     return ok({"id": eid})
 
 
+@router.get("/search")
+def trace_search(q: str, maxTokens: int = 3200,
+                 pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    """trace 图的 AI 检索出口（P2）：紧凑文本 + 1 跳上下文，按 token 预算截断。
+
+    供 AI 用例生成、AI 助手、雷达解读复用；maxTokens 上限 8000。"""
+    from .. import trace_search as search_service
+
+    if not q.strip():
+        raise HTTPException(400, "q 不能为空")
+    return ok(search_service.search_graph(db, pid, q.strip(),
+                                          max_tokens=min(maxTokens, 8000)))
+
+
 @router.get("/apis")
 def list_apis(service: str | None = None, keyword: str | None = None,
               status: str = "active",

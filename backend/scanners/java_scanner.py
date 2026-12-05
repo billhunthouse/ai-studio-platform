@@ -638,12 +638,14 @@ def git_sha(repo: Path) -> str:
 
 
 def scan(repo: Path, only: set[str] | None = None,
-         profile=None) -> tuple[list[TableFact], list[ApiFact], str]:
+         profile=None, quarantine: list[dict[str, str]] | None = None,
+         ) -> tuple[list[TableFact], list[ApiFact], str]:
     """扫描仓库。only 非空时只处理变更文件（增量扫描，地基四 P0）。
 
     Controller 优先走 tree-sitter AST（scanners/java_ast，带证据行号）；
     AST 依赖缺失或单文件解析失败时回退正则实现。
-    profile：scan_profile（scanners/profile.py），None 用默认画像。"""
+    profile：scan_profile（scanners/profile.py），None 用默认画像。
+    quarantine：传入列表时，解析异常的文件记入其中（文件+错误），不再抛出。"""
     from .profile import DEFAULT_PROFILE
     profile = profile or DEFAULT_PROFILE
     permit, _ = load_auth_rules(repo)
@@ -664,31 +666,43 @@ def scan(repo: Path, only: set[str] | None = None,
             continue
         if not _selected(path):
             continue
-        if path.parent.name == "entity":
-            fact = java_ast.parse_entity(path, repo, profile) if java_ast else None
-            if fact is None:  # AST 不可用/失败/非实体：回退正则（非实体时同样返回 None）
-                fact = parse_entity(path, repo, profile)
-            if fact:
-                tables.append(fact)
-        elif path.name.endswith("Controller.java"):
-            facts = java_ast.parse_controller(path, repo, permit, profile) if java_ast else None
-            if facts is None:  # AST 不可用或单文件失败：回退正则
-                facts = parse_controller(path, repo, permit, profile)
-            apis.extend(facts)
+        # 单文件 quarantine（P2）：解析异常只隔离本文件，不拖垮整仓扫描
+        try:
+            if path.parent.name == "entity":
+                fact = java_ast.parse_entity(path, repo, profile) if java_ast else None
+                if fact is None:  # AST 不可用/失败/非实体：回退正则（非实体时同样返回 None）
+                    fact = parse_entity(path, repo, profile)
+                if fact:
+                    tables.append(fact)
+            elif path.name.endswith("Controller.java"):
+                facts = java_ast.parse_controller(path, repo, permit, profile) if java_ast else None
+                if facts is None:  # AST 不可用或单文件失败：回退正则
+                    facts = parse_controller(path, repo, permit, profile)
+                apis.extend(facts)
+        except Exception as exc:  # noqa: BLE001 —— 隔离单文件，继续其余
+            if quarantine is not None:
+                quarantine.append({
+                    "file": path.relative_to(repo).as_posix(),
+                    "error": f"{type(exc).__name__}: {exc}"[:200],
+                })
+            continue
     return tables, apis, git_sha(repo)
 
 
 def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact],
              sha: str, repo_label: str, actor: str = "U-001", *,
              trigger: str = "manual", incremental: bool = False,
-             scope_files: set[str] | None = None) -> dict[str, int]:
+             scope_files: set[str] | None = None,
+             quarantine: list[dict[str, str]] | None = None) -> dict[str, int]:
     """落库（staging 语义，P0 改造）。
 
     与旧「先删后插」的差别：
     - 本轮未再见到的扫描结论标 status='stale'，不删除——note/审计/确认历史保留，
       重新出现时自动复活为 confirmed/active；
     - 人工确认（confirmed_by 非空）与 rejected 的行一律不动；
-    - incremental=True 时只处理 scope_files（变更+删除文件）范围内的结论，范围外不动。
+    - incremental=True 时只处理 scope_files（变更+删除文件）范围内的结论，范围外不动；
+    - quarantine（P2）：解析失败的文件清单记入 scan_runs.error_message（JSON），
+      不再静默吞掉，也不阻断整仓落库。
     """
     stats = {"tables": 0, "apis": 0, "codeArtifacts": 0, "relations": 0,
              "staled": 0, "scanRun": 0}
@@ -836,6 +850,13 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                    WHERE id=%s""",
                 (stats["apis"] + stats["tables"], stats["relations"],
                  stats["staled"], run_id))
+            if quarantine:
+                # 隔离文件清单随运行记录持久化（JSON），前端/审计可查
+                cur.execute(
+                    """UPDATE trace_scan_runs SET error_message=%s WHERE id=%s""",
+                    (json.dumps({"quarantined": quarantine[:50]},
+                                ensure_ascii=False)[:2000], run_id))
+                stats["quarantined"] = len(quarantine)
             stats["scanRun"] = 1
     return stats
 

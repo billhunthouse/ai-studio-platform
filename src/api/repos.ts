@@ -11,6 +11,11 @@ export interface ImportRun {
   steps: { name: string; status: string; result: string; at: string }[];
   status: string;
   at: string;
+  /** 结构化扫描结果（P0 协议）：插件级实体/警告/统计 */
+  scanResults?: {
+    plugin: string; summary: string; entityCount: number;
+    warnings: { file: string; message: string }[];
+  }[];
 }
 
 export const reposApi = {

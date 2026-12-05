@@ -176,3 +176,15 @@ def test_parse_name_status() -> None:
         "R100\tsrc/Old.java\tsrc/New.java\n")
     assert changed == {"src/A.java", "src/B.java", "src/New.java"}
     assert deleted == {"src/C.java", "src/Old.java"}
+
+
+def test_quarantine_persisted_in_scan_run() -> None:
+    """隔离文件清单随 scan_runs.error_message 持久化（JSON），审计可查。"""
+    bad = [{"file": "src/Bad.java", "error": "RuntimeError: boom"}]
+    _write([A], "c1", quarantine=bad)
+    with SessionLocal() as db:
+        row = db.execute(text(
+            "SELECT error_message FROM trace_scan_runs"
+            " WHERE project_id=:p ORDER BY started_at DESC LIMIT 1"),
+            {"p": PID}).first()
+    assert row and "quarantined" in (row[0] or "") and "Bad.java" in row[0]

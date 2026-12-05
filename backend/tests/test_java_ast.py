@@ -219,3 +219,32 @@ def test_lang_spec_drives_extraction() -> None:
     assert JAVA.mapping_annotations["GetMapping"] == "GET"
     assert JAVA.entity_annotation == "TableName"
     assert java_ast._SPEC is JAVA
+
+
+# ---------------------------------------------------------------- 单文件 quarantine（P2）
+
+def test_scan_quarantine_isolates_bad_file(tmp_path: Path, monkeypatch) -> None:
+    """单文件解析崩溃被隔离：记入 quarantine，其余文件正常产出。"""
+    base = tmp_path / "svc/src/main/java/com/acme"
+    base.mkdir(parents=True)
+    (base / "GoodController.java").write_text(
+        "import org.springframework.web.bind.annotation.GetMapping;\n"
+        "public class GoodController {\n"
+        "    @GetMapping(\"/api/good\")\n"
+        "    public String g() { return \"ok\"; }\n"
+        "}\n", encoding="utf-8")
+    (base / "BadController.java").write_text("public class BadController {}\n",
+                                             encoding="utf-8")
+
+    def _flaky(path, repo, permit, profile=None):
+        if path.name.startswith("Bad"):
+            raise RuntimeError("boom")
+        return None  # 其余回退正则
+
+    monkeypatch.setattr(java_ast, "parse_controller", _flaky, raising=True)
+    quarantine: list[dict[str, str]] = []
+    _tables, apis, _sha = java_scanner.scan(tmp_path, quarantine=quarantine)
+    assert len(quarantine) == 1
+    assert quarantine[0]["file"].endswith("BadController.java")
+    assert "boom" in quarantine[0]["error"]
+    assert any(a.controller_class == "GoodController" for a in apis)
