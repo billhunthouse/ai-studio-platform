@@ -32,6 +32,16 @@ class RepoCreate(BaseModel):
     system: str = ""
 
 
+class RepoProfileUpdate(BaseModel):
+    """扫描画像（全部可选，缺省保持默认画像）。"""
+    database: str | None = None
+    moduleServices: dict[str, str] | None = None
+    moduleSchemas: dict[str, str] | None = None
+    adminPrefix: str | None = None
+    resourceCn: dict[str, str] | None = None
+    pageAliases: dict[str, list[str]] | None = None
+
+
 @router.get("/repos")
 def list_repos(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(repos.list_repos(pid))
@@ -45,6 +55,18 @@ def create_repo(
 ) -> dict[str, Any]:
     return ok(repos.create_repo(pid, name=body.name, url=body.url, branch=body.branch,
                                 actor=user.name, role=body.role, system=body.system))
+
+
+@router.put("/repos/{repo_id}/profile")
+def update_repo_profile(
+    repo_id: str,
+    body: RepoProfileUpdate,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    """更新仓库的扫描画像（模块→服务映射、库名、鉴权前缀、资源词典等），
+    下次扫描/同步重扫时生效。"""
+    raw = {k: v for k, v in body.model_dump(exclude_none=True).items()}
+    return ok(repos.update_profile(pid, repo_id, raw))
 
 
 @router.post("/repos/{repo_id}/clone")

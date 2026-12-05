@@ -16,12 +16,17 @@ from pathlib import Path
 
 import psycopg
 
-# 与 java_scanner.MODULE_SERVICE 对齐（独立常量避免循环导入；改动需同步）
-MODULE_SERVICE = {
-    "shang-commerce": "commerce-service",
-    "shang-identity": "identity-service",
-    "shang-customerservice": "customer-service",
-}
+from .profile import DEFAULT_PROFILE as _DEFAULT_PROFILE  # noqa: E402
+
+
+def _service_of(profile, module: str) -> str:
+    """模块 → 服务名：profile 映射优先；-server 启动模块取次段名（通用启发式）。"""
+    mapped = profile.module_services.get(module)
+    if mapped:
+        return mapped
+    if module.endswith("-server"):
+        return module.split("-", 1)[1] if "-" in module else module
+    return ""
 
 # 不建节点的模块：公共 jar 与契约包
 SKIP_NODE_MODULES = {"shang-common"}
@@ -93,7 +98,8 @@ def parse_modules(repo: Path) -> list[ModuleFact]:
     return facts
 
 
-def build_topology(facts: list[ModuleFact]) -> tuple[list[dict], list[dict]]:
+def build_topology(facts: list[ModuleFact], profile=None) -> tuple[list[dict], list[dict]]:
+    profile = profile or _DEFAULT_PROFILE
     """模块事实 → （节点列表， 边列表）。"""
 
     nodes: list[dict] = []
@@ -110,22 +116,19 @@ def build_topology(facts: list[ModuleFact]) -> tuple[list[dict], list[dict]]:
     for f in facts:
         if f.name in SKIP_NODE_MODULES or f.artifact_id.endswith("-api"):
             continue
-        service = MODULE_SERVICE.get(f.name)
+        service = _service_of(profile, f.name)
         if service:
-            add_node("microservice", service, f.name, f"Maven 模块 {f.name}")
-        elif f.name.endswith("-server"):
-            add_node("microservice", f.name.replace("shang-", ""),
-                     f.name, f"Maven 模块 {f.name}（启动入口，非网关）")
+            note = "（启动入口，非网关）" if f.name not in profile.module_services else ""
+            add_node("microservice", service, f.name, f"Maven 模块 {f.name}{note}")
 
     links: list[dict] = []
     for f in facts:
-        src_service = MODULE_SERVICE.get(f.name) or (
-            f.name.replace("shang-", "") if f.name.endswith("-server") else "")
+        src_service = _service_of(profile, f.name)
         if not src_service or f.name in SKIP_NODE_MODULES:
             continue
         for dep in f.api_deps:
             # *-api 契约包 → 宿主服务（shang-commerce-api → shang-commerce → commerce-service）
-            dst_service = MODULE_SERVICE.get(dep.removesuffix("-api"), "")
+            dst_service = profile.module_services.get(dep.removesuffix("-api"), "")
             if not dst_service or dst_service == src_service:
                 continue
             links.append({
@@ -178,9 +181,10 @@ def write_topology(dsn: str, project: str, nodes: list[dict], links: list[dict])
     return stats
 
 
-def run(repo: Path, project: str, dsn: str, dry_run: bool = False) -> dict[str, int]:
+def run(repo: Path, project: str, dsn: str, dry_run: bool = False,
+        profile=None) -> dict[str, int]:
     facts = parse_modules(repo)
-    nodes, links = build_topology(facts)
+    nodes, links = build_topology(facts, profile)
     print(f"模块拓扑：{len(facts)} 个模块 → {len(nodes)} 个服务节点 / {len(links)} 条契约依赖边")
     for l in links:
         print(f"  {l['src'].split(':')[-1]} → {l['dst'].split(':')[-1]}  ({l['contract']})")

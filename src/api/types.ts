@@ -1235,6 +1235,24 @@ export interface Repo {
   lastSyncAt: string;
   /** 最近一次 sync 后的自动重扫结果（增量链路闭环），未扫过为 null/缺省 */
   lastScan?: { ok: boolean; summary: string; at: string } | null;
+  /** 扫描画像（scan_profile）：仓库级扫描知识覆盖，未配置为 null/缺省 */
+  scanProfile?: ScanProfile | null;
+}
+
+/** 仓库级扫描画像（P1 去硬编码），全部可选 */
+export interface ScanProfile {
+  /** 库名（表 ID 前缀；改它会使旧表标失效） */
+  database?: string;
+  /** 模块 → 服务名映射 */
+  moduleServices?: Record<string, string>;
+  /** 模块 → 默认 schema 映射 */
+  moduleSchemas?: Record<string, string>;
+  /** 管理端路径前缀（鉴权推断 login:admin） */
+  adminPrefix?: string;
+  /** 资源/模块 → 中文名（叠加内置词典） */
+  resourceCn?: Record<string, string>;
+  /** 页面路径首段 → 模块同义词桥接 */
+  pageAliases?: Record<string, string[]>;
 }
 
 /* ============ 静态调用图（地基四 P1） ============ */

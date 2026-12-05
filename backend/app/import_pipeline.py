@@ -78,7 +78,8 @@ def run_onboard(pid: str, repo_id: str, *, generate_cases: bool = True) -> dict[
         from .db import SessionLocal
         from . import req_miner
         with SessionLocal() as db:
-            result = req_miner.apply(db, pid)
+            result = req_miner.apply(
+                db, pid, resource_names=repos_service.resource_names_for(pid))
         mined_req_ids = result.pop("_minedIds", [])  # 见 req_miner.apply 的返回扩展
         return (f"模块 {result['modulesCreated']} 新建/{result['modulesUpdated']} 更新 · "
                 f"功能点 {result['featuresCreated']} · 关系 {result['relationsProposed']} 待确认")

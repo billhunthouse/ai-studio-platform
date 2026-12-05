@@ -203,8 +203,9 @@ def mine_detect(pid: str = Depends(project_scope)) -> dict[str, Any]:
 @router.post("/requirements/mine/preview")
 def mine_preview(pid: str = Depends(project_scope), db: Session = Depends(get_db)) -> dict[str, Any]:
     """需求挖掘预览：从已扫描接口聚类出 系统→业务模块→功能点 草案树（不落库）。"""
-    from .. import req_miner
-    return ok(req_miner.mine(db, pid))
+    from .. import req_miner, repos as repos_service
+    return ok(req_miner.mine(db, pid,
+                             resource_names=repos_service.resource_names_for(pid)))
 
 
 def _app_repo_path(pid: str) -> str | None:
@@ -289,8 +290,9 @@ def mine_apply(
 
     幂等：以 doc_name 标记业务键，重跑只同步功能点清单、补缺关系，不重复建需求。
     """
-    from .. import req_miner, requirement_case_gen
-    result = req_miner.apply(db, pid, body.moduleKeys)
+    from .. import req_miner, requirement_case_gen, repos as repos_service
+    result = req_miner.apply(db, pid, body.moduleKeys,
+                             resource_names=repos_service.resource_names_for(pid))
     result["actor"] = user.name
 
     # 同步生成用例：只对本次涉及的挖掘需求（moduleKeys 指定的模块）

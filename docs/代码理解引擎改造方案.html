@@ -194,8 +194,9 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 </div>
 
 <div class="plan-card">
-  <h3><span class="prio p1">P1</span> 去硬编码：仓库知识配置化</h3>
+  <h3><span class="prio p1">P1</span> 去硬编码：仓库知识配置化 <span class="tag-done">已落地 2026-12-05</span></h3>
   <p><strong>方案</strong>：<code>MODULE_SERVICE</code>、<code>RESOURCE_CN</code>（电商词典）、<code>/admin/</code> 鉴权规则、<code>table:shang_mall:</code> 前缀抽成 Repo 记录上的 <code>scan_profile</code>（JSON 配置 + 启发式默认值）。这是「换仓即失真」与平台化之间的分水岭。</p>
+  <p>落地要点：新增 <code>scanners/profile.py</code>（ScanProfile：database / moduleServices / moduleSchemas / adminPrefix / resourceCn / pageAliases，默认值保持存量行为）；java/vue 扫描器、maven_topology、req_miner（contextvars 线程安全叠加）全部改走画像；模块→服务名改通用启发式（多段取末段，无仓库特定假设）；<code>PUT /repos/{id}/profile</code> + 前端「仓库接入 → 扫描配置」弹窗；表 ID 前缀随 database 配置（默认 shang_mall 兼容存量）。测试 7 项。</p>
 </div>
 
 <div class="plan-card">
@@ -233,7 +234,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
     <tr><td>P0</td><td>增量链路闭环（sync 触发增量扫描）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P0</td><td>重扫 staging 语义（保留人工确认）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P1</td><td>tree-sitter 接入（Java 优先）+ spec 表抽象</td><td class="gap0">Java 已完成 ✓（Controller/实体/调用图 AST + lang_specs）</td><td>—</td></tr>
-    <tr><td>P1</td><td>scan_profile 去硬编码</td><td>待排期</td><td>3-5 天</td></tr>
+    <tr><td>P1</td><td>scan_profile 去硬编码</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P1</td><td>影响游走：hunk 行号映射 + 不动点收敛</td><td>依赖 AST 行号</td><td>3-5 天</td></tr>
     <tr><td>P2</td><td>AI 检索出口 + quarantine</td><td>方向性建设</td><td>1 周+</td></tr>
   </tbody>

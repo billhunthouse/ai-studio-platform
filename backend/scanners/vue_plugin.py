@@ -22,10 +22,12 @@ def _detect(root: Path) -> bool:
 
 
 def _scan(root: Path, pid: str, dsn: str, repo: dict[str, Any]) -> ScanResult:
+    from . import profile as profile_mod
     from . import vue_scanner
     system = repo.get("system") or repo.get("name", "")
     pages = vue_scanner.scan(root, system)
-    stats = vue_scanner.write_db(dsn, pid, system, pages)
+    stats = vue_scanner.write_db(dsn, pid, system, pages,
+                                 profile=profile_mod.from_repo(repo))
     entities = [
         ScanEntity(kind="page", name=p.path, file=p.component,
                    signature=p.name, extra={"apis": p.apis})

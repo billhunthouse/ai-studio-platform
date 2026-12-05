@@ -27,6 +27,51 @@ export function Repos() {
   const [busy, setBusy] = useState<string | null>(null);
   const [genCases, setGenCases] = useState(true);
   const [detailRun, setDetailRun] = useState<ImportRun | null>(null);
+  const [profileRepo, setProfileRepo] = useState<Repo | null>(null);
+  const [profileForm, setProfileForm] = useState({ database: "", adminPrefix: "", moduleServices: "", moduleSchemas: "" });
+
+  const openProfile = (r: Repo) => {
+    const p = r.scanProfile ?? {};
+    setProfileRepo(r);
+    setProfileForm({
+      database: p.database ?? "",
+      adminPrefix: p.adminPrefix ?? "",
+      moduleServices: Object.entries(p.moduleServices ?? {}).map(([k, v]) => `${k}=${v}`).join("\n"),
+      moduleSchemas: Object.entries(p.moduleSchemas ?? {}).map(([k, v]) => `${k}=${v}`).join("\n"),
+    });
+  };
+
+  const parseKv = (text: string): Record<string, string> | null => {
+    const out: Record<string, string> = {};
+    for (const raw of text.split("\n")) {
+      const line = raw.trim();
+      if (!line) continue;
+      const eq = line.indexOf("=");
+      if (eq <= 0) return null;
+      out[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+    }
+    return out;
+  };
+
+  const saveProfile = async () => {
+    if (!profileRepo) return;
+    const services = parseKv(profileForm.moduleServices);
+    const schemas = parseKv(profileForm.moduleSchemas);
+    if (services === null || schemas === null) { toast("映射格式：每行一条「模块=名称」"); return; }
+    try {
+      await reposApi.updateProfile(profileRepo.id, {
+        ...(profileForm.database.trim() ? { database: profileForm.database.trim() } : {}),
+        ...(profileForm.adminPrefix.trim() ? { adminPrefix: profileForm.adminPrefix.trim() } : {}),
+        ...(Object.keys(services).length ? { moduleServices: services } : {}),
+        ...(Object.keys(schemas).length ? { moduleSchemas: schemas } : {}),
+      });
+      setProfileRepo(null);
+      reload();
+      toast("扫描画像已保存，下次扫描/同步重扫时生效");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "保存失败");
+    }
+  };
 
   const runTask = async (id: string, action: () => Promise<{ id: string }>, label: string) => {
     setBusy(id);
@@ -127,6 +172,7 @@ export function Repos() {
                   导入初始化
                 </Btn>
               )}
+              <Btn v="ghost" onClick={() => openProfile(r)}>扫描配置</Btn>
               <Btn v="danger" disabled={r.status === "克隆中"} onClick={() => void remove(r)}>移除</Btn>
             </span>,
           ])}
@@ -197,6 +243,37 @@ export function Repos() {
             ))}
           </div>
         )}
+      </Modal>
+
+      <Modal open={!!profileRepo} title={`扫描配置 · ${profileRepo?.name ?? ""}`}
+        onClose={() => setProfileRepo(null)}
+        footer={<><Btn v="ghost" onClick={() => setProfileRepo(null)}>取消</Btn>
+          <Btn onClick={() => void saveProfile()}>保存</Btn></>}>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="库名（表 ID 前缀）">
+              <Input className="w-full" value={profileForm.database} placeholder="默认 shang_mall（兼容存量）"
+                onChange={(e) => setProfileForm({ ...profileForm, database: e.target.value })} />
+            </Field>
+            <Field label="管理端路径前缀">
+              <Input className="w-full" value={profileForm.adminPrefix} placeholder="默认 /admin/"
+                onChange={(e) => setProfileForm({ ...profileForm, adminPrefix: e.target.value })} />
+            </Field>
+          </div>
+          <Field label="模块 → 服务名（每行一条，如 order=order-service）">
+            <textarea className="w-full rounded border border-ink-200 bg-transparent px-2 py-1.5 font-mono text-[12px]"
+              rows={4} value={profileForm.moduleServices} placeholder={"shang-commerce=commerce-service"}
+              onChange={(e) => setProfileForm({ ...profileForm, moduleServices: e.target.value })} />
+          </Field>
+          <Field label="模块 → 数据库 schema（每行一条，可选）">
+            <textarea className="w-full rounded border border-ink-200 bg-transparent px-2 py-1.5 font-mono text-[12px]"
+              rows={3} value={profileForm.moduleSchemas} placeholder={"shang-commerce=commerce"}
+              onChange={(e) => setProfileForm({ ...profileForm, moduleSchemas: e.target.value })} />
+          </Field>
+          <p className="text-[10px] text-ink-400">
+            留空表示使用默认画像。注意：修改库名会改变表 ID，旧表在下次扫描时标记为失效。
+          </p>
+        </div>
       </Modal>
 
       <Modal open={open} title="接入代码仓库" onClose={() => setOpen(false)}

@@ -44,14 +44,8 @@ except ImportError:  # 独立运行于 backend 之外时降级为空
 
 # ---------------------------------------------------------------- 常量映射
 
-MODULE_SERVICE = {
-    "shang-commerce": "commerce-service",
-    "shang-identity": "identity-service",
-    "shang-customerservice": "customer-service",
-    "shang-common": "common",
-    "shang-gateway": "gateway",
-    "shang-admin-web": "admin-web",
-}
+# 模块→服务/库名/鉴权前缀等仓库知识已迁入 scanners/profile.py（scan_profile，
+# 默认值不变）；本模块内不再保留仓库特定映射
 
 # Java 类型 → PostgreSQL 类型（MyBatis-Plus 默认映射）
 SQL_TYPE = {
@@ -141,10 +135,12 @@ class TableFact:
     module: str
     # 证据行号（AST 解析提供；正则解析为 0）
     line: int = 0
+    # 库名（scan_profile.database，决定表 ID 前缀；默认兼容存量数据）
+    database: str = "shang_mall"
 
     @property
     def id(self) -> str:
-        return f"table:shang_mall:{self.schema}:{self.name}"
+        return f"table:{self.database}:{self.schema}:{self.name}"
 
 
 @dataclass
@@ -183,7 +179,9 @@ class ApiFact:
 
 # ---------------------------------------------------------------- 实体解析
 
-def parse_entity(path: Path, repo: Path) -> TableFact | None:
+def parse_entity(path: Path, repo: Path, profile=None) -> TableFact | None:
+    from .profile import DEFAULT_PROFILE
+    profile = profile or DEFAULT_PROFILE
     text = path.read_text(encoding="utf-8", errors="ignore")
     if "@TableName" not in text and "extends BaseEntity" not in text:
         return None
@@ -194,10 +192,8 @@ def parse_entity(path: Path, repo: Path) -> TableFact | None:
     entity_class = cls.group(1)
 
     table_name = camel_to_snake(entity_class)
-    default_schema = {"shang-commerce": "commerce", "shang-identity": "identity",
-                      "shang-customerservice": "public"}
     module_guess = path.parts[len(repo.parts)] if len(path.parts) > len(repo.parts) else ""
-    schema = default_schema.get(module_guess, "public")
+    schema = profile.schema_for(module_guess)
     m = re.search(r"@TableName\s*\(([^)]*)\)", text)
     if m:
         body = m.group(1)
@@ -210,7 +206,7 @@ def parse_entity(path: Path, repo: Path) -> TableFact | None:
             schema = s.group(1)
 
     module = path.parts[len(repo.parts)] if len(path.parts) > len(repo.parts) else ""
-    service = MODULE_SERVICE.get(module, f"{module.replace('shang-', '')}-service")
+    service = profile.service_for(module)
 
     columns: list[dict[str, Any]] = []
     # 继承 BaseEntity 时补上基类字段（真实存在，不补会导致字段数虚少）
@@ -275,7 +271,7 @@ def parse_entity(path: Path, repo: Path) -> TableFact | None:
         pass  # 真实库不可用时保留 Java 推断类型
     return TableFact(schema=schema, name=table_name, service=service, columns=columns,
                      source_file=str(path.relative_to(repo)), entity_class=entity_class,
-                     module=module)
+                     module=module, database=profile.database)
 
 
 # ---------------------------------------------------------------- 接口解析
@@ -487,7 +483,9 @@ def detect_dynamic(text: str) -> str:
     return "、".join(labels)
 
 
-def parse_controller(path: Path, repo: Path, permit: list[str]) -> list[ApiFact]:
+def parse_controller(path: Path, repo: Path, permit: list[str], profile=None) -> list[ApiFact]:
+    from .profile import DEFAULT_PROFILE
+    profile = profile or DEFAULT_PROFILE
     text = path.read_text(encoding="utf-8", errors="ignore")
     cls = re.search(r"public\s+class\s+(\w+)", text)
     if not cls:
@@ -497,7 +495,7 @@ def parse_controller(path: Path, repo: Path, permit: list[str]) -> list[ApiFact]
     prefix = prefix_m.group(1) if prefix_m else ""
 
     module = path.parts[len(repo.parts)] if len(path.parts) > len(repo.parts) else ""
-    service = MODULE_SERVICE.get(module, f"{module.replace('shang-', '')}-service")
+    service = profile.service_for(module)
     rel_path = str(path.relative_to(repo))
     # 静态断链标记（文件级证据）：反射/动态代理/定时任务/MQ 消费/异步——这类调用静态解析拿不到
     dynamic_hint = detect_dynamic(text)
@@ -576,8 +574,7 @@ def parse_controller(path: Path, repo: Path, permit: list[str]) -> list[ApiFact]
         item = generic_payload(ret)
         resp_shape, resp_fields = parse_response(repo, item)
 
-        auth = "public" if match_permit(full, permit) else (
-            "login:admin" if full.startswith("/admin/") else "login:customer")
+        auth = profile.auth_for(full, match_permit(full, permit))
 
         facts.append(ApiFact(
             method=mm.group("verb").upper(), path=full, summary=summary, description=description,
@@ -598,8 +595,7 @@ def parse_controller(path: Path, repo: Path, permit: list[str]) -> list[ApiFact]
                 ep = ep.rstrip("/")
             facts.append(replace(
                 facts[-1], path=ep,
-                auth=("public" if match_permit(ep, permit) else
-                      ("login:admin" if ep.startswith("/admin/") else "login:customer"))))
+                auth=profile.auth_for(ep, match_permit(ep, permit))))
     return facts
 
 
@@ -641,11 +637,15 @@ def git_sha(repo: Path) -> str:
         return ""
 
 
-def scan(repo: Path, only: set[str] | None = None) -> tuple[list[TableFact], list[ApiFact], str]:
+def scan(repo: Path, only: set[str] | None = None,
+         profile=None) -> tuple[list[TableFact], list[ApiFact], str]:
     """扫描仓库。only 非空时只处理变更文件（增量扫描，地基四 P0）。
 
     Controller 优先走 tree-sitter AST（scanners/java_ast，带证据行号）；
-    AST 依赖缺失或单文件解析失败时回退正则实现。"""
+    AST 依赖缺失或单文件解析失败时回退正则实现。
+    profile：scan_profile（scanners/profile.py），None 用默认画像。"""
+    from .profile import DEFAULT_PROFILE
+    profile = profile or DEFAULT_PROFILE
     permit, _ = load_auth_rules(repo)
     tables, apis = [], []
     try:
@@ -665,15 +665,15 @@ def scan(repo: Path, only: set[str] | None = None) -> tuple[list[TableFact], lis
         if not _selected(path):
             continue
         if path.parent.name == "entity":
-            fact = java_ast.parse_entity(path, repo) if java_ast else None
+            fact = java_ast.parse_entity(path, repo, profile) if java_ast else None
             if fact is None:  # AST 不可用/失败/非实体：回退正则（非实体时同样返回 None）
-                fact = parse_entity(path, repo)
+                fact = parse_entity(path, repo, profile)
             if fact:
                 tables.append(fact)
         elif path.name.endswith("Controller.java"):
-            facts = java_ast.parse_controller(path, repo, permit) if java_ast else None
+            facts = java_ast.parse_controller(path, repo, permit, profile) if java_ast else None
             if facts is None:  # AST 不可用或单文件失败：回退正则
-                facts = parse_controller(path, repo, permit)
+                facts = parse_controller(path, repo, permit, profile)
             apis.extend(facts)
     return tables, apis, git_sha(repo)
 
@@ -713,7 +713,7 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                     """INSERT INTO trace_tables
                        (id, project_id, database_name, service, schema_name, name, columns,
                         indexes, primary_key, status, source, ddl_ref)
-                       VALUES (%s,%s,'shang_mall',%s,%s,%s,%s::jsonb,'[]'::jsonb,%s,'active',
+                       VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,'[]'::jsonb,%s,'active',
                                'CODE_SCAN',%s)
                        ON CONFLICT (id) DO UPDATE
                          SET columns = EXCLUDED.columns,
@@ -722,7 +722,7 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                              ddl_ref = EXCLUDED.ddl_ref,
                              status  = 'active',
                              updated_at = now()""",
-                    (t.id, project, t.service, t.schema, t.name,
+                    (t.id, project, t.database, t.service, t.schema, t.name,
                      json.dumps(t.columns, ensure_ascii=False),
                      next((c["name"] for c in t.columns if c["primaryKey"]), None),
                      t.source_file))

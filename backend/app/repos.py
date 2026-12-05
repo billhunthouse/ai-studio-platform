@@ -86,6 +86,29 @@ def get_repo(pid: str, repo_id: str) -> dict[str, Any]:
     return doc
 
 
+def update_profile(pid: str, repo_id: str, raw: dict[str, Any]) -> dict[str, Any]:
+    """保存仓库的扫描画像（scan_profile，P1 去硬编码）。"""
+    from scanners import profile as profile_mod
+
+    repo = get_repo(pid, repo_id)
+    try:
+        repo["scanProfile"] = profile_mod.validate_profile(raw)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    store.put(COLLECTION, repo["id"], repo)
+    return repo
+
+
+def resource_names_for(pid: str) -> dict[str, str]:
+    """项目级资源中文词典：各仓库 scanProfile.resourceCn 的合并（后者覆盖前者）。"""
+    from scanners import profile as profile_mod
+
+    names: dict[str, str] = {}
+    for r in list_repos(pid):
+        names.update(profile_mod.from_repo(r).resource_cn)
+    return names
+
+
 def create_repo(pid: str, *, name: str, url: str, branch: str, actor: str,
                 role: str = "backend", system: str = "") -> dict[str, Any]:
     """登记仓库。role 区分前后端（影响分析与联动依赖它）；system 是所属系统名（默认=仓库名）。"""

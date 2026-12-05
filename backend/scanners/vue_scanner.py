@@ -168,9 +168,16 @@ def _first_segment(path: str) -> str:
     return segs[0] if segs else ""
 
 
-def write_db(dsn: str, project: str, system: str, pages: list[PageFact]) -> dict[str, int]:
+def write_db(dsn: str, project: str, system: str, pages: list[PageFact],
+             profile=None) -> dict[str, int]:
     """落库（staging 语义，P0 改造）：未再见到的页面与其 CODE_SCAN 关系标 stale
-    而非删除（人工确认/rejected 不动，note/审计保留）；全程单事务。"""
+    而非删除（人工确认/rejected 不动，note/审计保留）；全程单事务。
+
+    profile：scan_profile——resource_cn/page_aliases 叠加在内置默认之上。"""
+    from .profile import DEFAULT_PROFILE
+    profile = profile or DEFAULT_PROFILE
+    resource_cn = {**RESOURCE_CN, **profile.resource_cn}
+    page_aliases = {**PAGE_MODULE_ALIASES, **profile.page_aliases}
     stats = {"pages": 0, "pageApiLinks": 0, "reqPageLinks": 0, "staled": 0}
     page_ids = [f"page:{system}:{p.path}" for p in pages]
     with psycopg.connect(_plain_dsn(dsn)) as conn:
@@ -197,7 +204,7 @@ def write_db(dsn: str, project: str, system: str, pages: list[PageFact]) -> dict
             for p in pages:
                 pid = f"page:{system}:{p.path}"
                 seg = _first_segment(p.path)
-                domain = RESOURCE_CN.get(seg, seg)
+                domain = resource_cn.get(seg, seg)
                 cur.execute(
                     """INSERT INTO trace_pages (id, project_id, name, feature_domain, status,
                                                 prototype_ref, description)
@@ -247,7 +254,7 @@ def write_db(dsn: str, project: str, system: str, pages: list[PageFact]) -> dict
 
                 # 需求 → 页面（推断：页面首段 == 挖掘模块 key，或经同义词表桥接；
                 # 多服务取接口投票多数；一页可服务多模块）
-                seg_keys = [seg] + PAGE_MODULE_ALIASES.get(seg, [])
+                seg_keys = [seg] + page_aliases.get(seg, [])
                 candidates: list[tuple[str, str]] = []
                 for k in seg_keys:
                     candidates.extend(mined.get(k) or [])

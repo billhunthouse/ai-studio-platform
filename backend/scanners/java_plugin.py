@@ -16,10 +16,11 @@ def _detect(root: Path) -> bool:
 
 
 def _scan(root: Path, pid: str, dsn: str, repo: dict[str, Any]) -> ScanResult:
-    from . import java_scanner, maven_topology
-    tables, apis, sha = java_scanner.scan(root)
+    from . import java_scanner, maven_topology, profile as profile_mod
+    profile = profile_mod.from_repo(repo)
+    tables, apis, sha = java_scanner.scan(root, profile=profile)
     stats = java_scanner.write_db(dsn, pid, tables, apis, sha, root.name)
-    topo = maven_topology.run(root, pid, dsn)
+    topo = maven_topology.run(root, pid, dsn, profile=profile)
     return ScanResult(
         plugin="java", commit=sha,
         summary=(f"接口 {stats['apis']} · 表 {stats['tables']} · 关系 {stats['relations']} · "
@@ -59,7 +60,9 @@ def _scan_changed(root: Path, pid: str, dsn: str, repo: dict[str, Any],
     if not java_files:
         return ScanResult(plugin="java", summary="变更不涉及 Java 文件，跳过扫描",
                           stats={"skipped": 1})
-    tables, apis, sha = java_scanner.scan(root, only=java_changed)
+    from . import profile as profile_mod
+    tables, apis, sha = java_scanner.scan(root, only=java_changed,
+                                          profile=profile_mod.from_repo(repo))
     stats = java_scanner.write_db(dsn, pid, tables, apis, sha, root.name,
                                   trigger="sync", incremental=True,
                                   scope_files=java_files)

@@ -24,6 +24,7 @@ except ImportError:  # 依赖未安装：整体不可用，调用方走正则回
     _PARSER = None
 
 from .lang_specs import JAVA as _SPEC
+from .profile import DEFAULT_PROFILE as _DEFAULT_PROFILE
 
 _STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 _ATTR_RE = r'{key}\s*=\s*"((?:[^"\\]|\\.)*)"'
@@ -72,11 +73,12 @@ def _iter_nodes(node, node_type: str):
         yield from _iter_nodes(child, node_type)
 
 
-def parse_controller(path: Path, repo: Path, permit: list[str]):
+def parse_controller(path: Path, repo: Path, permit: list[str], profile=None):
     """AST 解析 Controller 文件。返回 ApiFact 列表；解析不可用/失败返回 None（回退正则）。"""
     if not available():
         return None
     from . import java_scanner as js
+    profile = profile or _DEFAULT_PROFILE
     try:
         src = path.read_bytes()
         tree = _PARSER.parse(src)
@@ -85,7 +87,7 @@ def parse_controller(path: Path, repo: Path, permit: list[str]):
     text = src.decode("utf-8", errors="ignore")
 
     module = path.parts[len(repo.parts)] if len(path.parts) > len(repo.parts) else ""
-    service = js.MODULE_SERVICE.get(module, f"{module.replace('shang-', '')}-service")
+    service = profile.service_for(module)
     rel_path = str(path.relative_to(repo))
     dynamic_hint = js.detect_dynamic(text)
     # Service/Mapper 字段是简单声明，正则足够（与正则版一致）
@@ -162,9 +164,7 @@ def parse_controller(path: Path, repo: Path, permit: list[str]):
                     full = re.sub(r"/+", "/", full) or "/"
                     if len(full) > 1:
                         full = full.rstrip("/")
-                    auth = "public" if js.match_permit(full, permit) else (
-                        "login:admin" if full.startswith("/admin/")
-                        else "login:customer")
+                    auth = profile.auth_for(full, js.match_permit(full, permit))
                     facts.append(js.ApiFact(
                         method=verb, path=full, summary=summary,
                         description=description, service=service, auth=auth,
@@ -182,7 +182,7 @@ def parse_controller(path: Path, repo: Path, permit: list[str]):
     return facts
 
 
-def parse_entity(path: Path, repo: Path):
+def parse_entity(path: Path, repo: Path, profile=None):
     """AST 解析 MyBatis 实体 → TableFact（带证据行号）。
 
     返回 None 的两种含义由调用方统一回退正则处理：AST 不可用/解析失败，
@@ -190,6 +190,7 @@ def parse_entity(path: Path, repo: Path):
     if not available():
         return None
     from . import java_scanner as js
+    profile = profile or _DEFAULT_PROFILE
     try:
         src = path.read_bytes()
         tree = _PARSER.parse(src)
@@ -197,9 +198,7 @@ def parse_entity(path: Path, repo: Path):
         return None
 
     module = path.parts[len(repo.parts)] if len(path.parts) > len(repo.parts) else ""
-    service = js.MODULE_SERVICE.get(module, f"{module.replace('shang-', '')}-service")
-    default_schema = {"shang-commerce": "commerce", "shang-identity": "identity",
-                      "shang-customerservice": "public"}
+    service = profile.service_for(module)
 
     try:
         for cls in _iter_classes(tree.root_node):
@@ -216,7 +215,7 @@ def parse_entity(path: Path, repo: Path):
                 continue
 
             table_name = js.camel_to_snake(entity_class)
-            schema = default_schema.get(module, "public")
+            schema = profile.schema_for(module)
             for ann_name, ann_args in cls_anns:
                 if ann_name != _SPEC.entity_annotation:
                     continue
@@ -293,7 +292,8 @@ def parse_entity(path: Path, repo: Path):
             return js.TableFact(
                 schema=schema, name=table_name, service=service, columns=columns,
                 source_file=str(path.relative_to(repo)), entity_class=entity_class,
-                module=module, line=cls.start_point[0] + 1)
+                module=module, line=cls.start_point[0] + 1,
+                database=profile.database)
     except Exception:  # noqa: BLE001
         return None
     return None
