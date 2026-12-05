@@ -97,3 +97,125 @@ def test_scan_falls_back_when_ast_returns_none(repo: Path, monkeypatch) -> None:
     _tables, apis, _sha = java_scanner.scan(repo)
     paths = {a.path for a in apis}
     assert {"/api/orders", "/api/orders/batch", "/api/orders/{id}"} <= paths
+
+
+# ---------------------------------------------------------------- 实体 AST 化
+
+ENTITY = '''package com.example.order.entity;
+
+import com.baomidou.mybatisplus.annotation.*;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@TableName(value = "order_info", schema = "commerce")
+public class OrderEntity extends BaseEntity {
+
+    @TableId
+    private Long id;
+
+    @Schema(description = "订单号")
+    private String orderNo;
+
+    @Schema(description = "总金额")
+    private BigDecimal totalAmount;
+
+    @TableField(exist = false)
+    private String transientNote;
+
+    private static final long serialVersionUID = 1L;
+}
+'''
+
+
+@pytest.fixture()
+def entity_repo(tmp_path: Path) -> Path:
+    src = tmp_path / "order-service/src/main/java/com/example/order/entity"
+    src.mkdir(parents=True)
+    (src / "OrderEntity.java").write_text(ENTITY, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.skipif(not java_ast.available(), reason="tree-sitter 未安装")
+def test_ast_entity_columns(entity_repo: Path) -> None:
+    fact = java_ast.parse_entity(
+        entity_repo / "order-service/src/main/java/com/example/order/entity/OrderEntity.java",
+        entity_repo)
+    assert fact is not None
+    assert fact.name == "order_info" and fact.schema == "commerce"
+    assert fact.line == 6  # 类声明起点（@TableName 注解行）
+    cols = {c["name"]: c for c in fact.columns}
+    assert "created_at" in cols and cols["id"]["primaryKey"] is True
+    assert cols["order_no"]["comment"] == "订单号"
+    assert cols["total_amount"]["type"].startswith("numeric")
+    assert "transient_note" not in cols and "serial_version_uid" not in cols
+
+
+@pytest.mark.skipif(not java_ast.available(), reason="tree-sitter 未安装")
+def test_scan_entity_prefers_ast(entity_repo: Path) -> None:
+    tables, _apis, _sha = java_scanner.scan(entity_repo)
+    assert len(tables) == 1 and tables[0].line > 0
+    assert tables[0].name == "order_info"
+
+
+def test_ast_entity_none_falls_back(entity_repo: Path, monkeypatch) -> None:
+    """AST 返回 None（失败/非实体）→ 正则版结果兜底。"""
+    monkeypatch.setattr(java_ast, "parse_entity", lambda *a, **k: None, raising=True)
+    tables, _apis, _sha = java_scanner.scan(entity_repo)
+    assert len(tables) == 1 and tables[0].name == "order_info"
+    assert tables[0].line == 0  # 正则版无行号
+
+
+# ---------------------------------------------------------------- 调用图 AST 化
+
+CALLS_SRC = '''package com.example.order;
+
+public class OrderService {
+
+    private final OrderMapper orderMapper;
+
+    public Long create(OrderCreateDTO dto) {
+        validate(dto);
+        orderMapper.insert(dto);
+        // IdGenerator.next() 注释里的调用不算
+        String s = "orderMapper.fake()";
+        return IdGenerator.next();
+    }
+
+    private void validate(OrderCreateDTO dto) {
+        if (dto == null) {
+            throw new IllegalArgumentException();
+        }
+    }
+}
+'''
+
+
+@pytest.mark.skipif(not java_ast.available(), reason="tree-sitter 未安装")
+def test_ast_parse_methods() -> None:
+    methods = java_ast.parse_methods(CALLS_SRC, "src/OrderService.java")
+    assert methods is not None
+    by_id = {m["id"]: m for m in methods}
+    assert set(by_id) == {"OrderService#create", "OrderService#validate"}
+    create = by_id["OrderService#create"]
+    assert create["line"] == 7 and create["endLine"] == 13
+    names = {(c["recv"], c["name"]) for c in create["calls"]}
+    assert ("", "validate") in names and ("", "insert") in names
+    assert ("IdGenerator", "next") in names
+    assert not any(c["name"] == "fake" for c in create["calls"])
+
+
+def test_callgraph_prefers_ast() -> None:
+    from app import callgraph
+    methods = callgraph._parse_methods(CALLS_SRC, "src/OrderService.java")
+    by_id = {m["id"]: m for m in methods}
+    assert "OrderService#create" in by_id
+    create = by_id["OrderService#create"]
+    assert not any(c["name"] == "fake" for c in create["calls"])
+
+
+def test_lang_spec_drives_extraction() -> None:
+    """spec 表是提取器知识的唯一来源：改表即改行为。"""
+    from scanners.lang_specs import JAVA, spec_for
+    assert spec_for("java") is JAVA
+    assert JAVA.mapping_annotations["GetMapping"] == "GET"
+    assert JAVA.entity_annotation == "TableName"
+    assert java_ast._SPEC is JAVA

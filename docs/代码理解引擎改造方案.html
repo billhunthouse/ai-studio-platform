@@ -190,7 +190,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 <div class="plan-card">
   <h3><span class="prio p1">P1</span> tree-sitter 替换核心正则 <span class="tag-done">地基已落地 2026-12-05</span></h3>
   <p><strong>方案</strong>：用 tree-sitter 的 Python binding（不抄 C 实现），先覆盖两个最痛点：Java Controller/DTO 解析（消灭「全仓 rglob 找同名 DTO」错配）与调用图（作用域内解析 + CBM 式置信度策略链）。语言覆盖克制在 Java/Vue/Go/Python 四个。语言特性（路由注解、Mapper 模式）抽成 spec 表，加语言 = 填表。</p>
-  <p>已落地地基：<code>scanners/java_ast.py</code>——Controller 提取改走 tree-sitter（注解↔方法归属由 AST 决定，注释/字符串中的伪注解不再误判），每个端点带精确证据行号（spec_ref 落 file#L<line>，消灭 #L0 占位）；参数/请求体/响应/关联表复用既有正则 helper 保证语义一致；依赖缺失或单文件失败自动回退正则（quarantine-lite）。待续：实体（@TableName）AST 化、调用图 AST 化、spec 表抽象。</p>
+  <p>已落地地基：<code>scanners/java_ast.py</code>——Controller 提取改走 tree-sitter（注解↔方法归属由 AST 决定，注释/字符串中的伪注解不再误判），每个端点带精确证据行号（spec_ref 落 file#L<line>，消灭 #L0 占位）；参数/请求体/响应/关联表复用既有正则 helper 保证语义一致；依赖缺失或单文件失败自动回退正则（quarantine-lite）。续（2026-12-05 已完成）：实体（@TableName）AST 化——字段/主键/@Schema 注释/@TableField(exist=false)/static 排除全走 AST，带类级证据行号；调用图 AST 化——<code>callgraph._parse_methods</code> 优先 AST（精确方法边界、注释/字符串伪调用免疫、构造调用不再产生伪边），callgraph 全量测试通过；spec 表抽象——新增 <code>scanners/lang_specs.py</code>，Java 框架知识（映射注解/实体标注/基类列/注入参数类型）声明式登记，提取器按表取知识，新增语言 = 加一条 spec。</p>
 </div>
 
 <div class="plan-card">
@@ -232,7 +232,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
     <tr><td>P0</td><td>插件协议结构化（实体/警告/统计 + 异常隔离）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P0</td><td>增量链路闭环（sync 触发增量扫描）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P0</td><td>重扫 staging 语义（保留人工确认）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
-    <tr><td>P1</td><td>tree-sitter 接入（Java 优先）+ spec 表抽象</td><td class="gap2">地基完成（Controller AST + 行号），实体/调用图/spec 表待续</td><td>余 3-5 天</td></tr>
+    <tr><td>P1</td><td>tree-sitter 接入（Java 优先）+ spec 表抽象</td><td class="gap0">Java 已完成 ✓（Controller/实体/调用图 AST + lang_specs）</td><td>—</td></tr>
     <tr><td>P1</td><td>scan_profile 去硬编码</td><td>待排期</td><td>3-5 天</td></tr>
     <tr><td>P1</td><td>影响游走：hunk 行号映射 + 不动点收敛</td><td>依赖 AST 行号</td><td>3-5 天</td></tr>
     <tr><td>P2</td><td>AI 检索出口 + quarantine</td><td>方向性建设</td><td>1 周+</td></tr>

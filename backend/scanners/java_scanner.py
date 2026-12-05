@@ -139,6 +139,8 @@ class TableFact:
     source_file: str
     entity_class: str
     module: str
+    # 证据行号（AST 解析提供；正则解析为 0）
+    line: int = 0
 
     @property
     def id(self) -> str:
@@ -663,7 +665,9 @@ def scan(repo: Path, only: set[str] | None = None) -> tuple[list[TableFact], lis
         if not _selected(path):
             continue
         if path.parent.name == "entity":
-            fact = parse_entity(path, repo)
+            fact = java_ast.parse_entity(path, repo) if java_ast else None
+            if fact is None:  # AST 不可用/失败/非实体：回退正则（非实体时同样返回 None）
+                fact = parse_entity(path, repo)
             if fact:
                 tables.append(fact)
         elif path.name.endswith("Controller.java"):

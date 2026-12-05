@@ -148,6 +148,17 @@ def parse_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
     return methods
 
 
+def _parse_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
+    """优先 tree-sitter AST（scanners/java_ast：精确方法边界、注释/字符串免疫）；
+    依赖缺失或解析失败时回退正则实现。"""
+    try:
+        from scanners import java_ast
+        parsed = java_ast.parse_methods(text, rel_path) if java_ast.available() else None
+    except ImportError:
+        parsed = None
+    return parsed if parsed is not None else parse_methods(text, rel_path)
+
+
 def _java_files(root: Path, include_tests: bool) -> list[Path]:
     files: list[Path] = []
     for path in root.rglob("*.java"):
@@ -168,8 +179,8 @@ def scan_repo(root: Path) -> dict[str, Any]:
         try:
             if path.stat().st_size > MAX_FILE_BYTES:
                 continue
-            parsed = parse_methods(path.read_text(encoding="utf-8", errors="ignore"),
-                                   path.relative_to(root).as_posix())
+            parsed = _parse_methods(path.read_text(encoding="utf-8", errors="ignore"),
+                                    path.relative_to(root).as_posix())
         except OSError:
             continue
         for method in parsed:
@@ -457,11 +468,11 @@ def changed_methods(repo: Path, base_ref: str, head_ref: str) -> dict[str, Any]:
     for path, lines in hunks.items():
         disk = repo / path
         if disk.is_file():
-            current[path] = parse_methods(disk.read_text(encoding="utf-8", errors="ignore"), path)
+            current[path] = _parse_methods(disk.read_text(encoding="utf-8", errors="ignore"), path)
         if lines["old"]:
             try:
                 text = _git("-C", str(repo), "show", f"{base_ref}:{path}")
-                old[path] = parse_methods(text, path)
+                old[path] = _parse_methods(text, path)
             except RuntimeError:
                 old[path] = []
 
