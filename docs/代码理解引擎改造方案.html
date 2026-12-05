@@ -174,7 +174,8 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
   <h3><span class="prio p0">P0</span> 增量链路闭环 <span class="tag-done">已落地 2026-12-04</span></h3>
   <p><strong>问题</strong>：<code>java_scanner.scan(only=...)</code> 增量参数存在但无运行时调用方；<code>repos.py</code> sync 完成后不重扫；<code>TraceRelation.valid_from/to_release</code> 定义了没人写。</p>
   <p><strong>方案</strong>：sync 完成后取 <code>git diff --name-only old..new</code> 调 <code>scan(only=changed)</code>；增量重扫时填充 valid_from/to_release 替代整体删除；后续接 GitLab/GitHub webhook 触发。</p>
-  <p>落地要点：sync 在 fetch 后、reset 前用 <code>git diff --name-status HEAD FETCH_HEAD</code> 计算变更集（浅克隆两侧 tree 都在）；插件协议新增可选 <code>scan_changed</code> 增量入口，Java 插件实现（构建/安全配置变更自动退化为全量），不支持增量的插件回退全量；变更集 &gt;500 或 diff 失败全量兜底；重扫结果写入仓库 <code>lastScan</code>，失败不回滚同步；无文件变更直接跳过。</p>
+  <p>落地要点：sync 在 fetch 后、reset 前用 <code>git diff --name-status HEAD FETCH_HEAD</code> 计算变更集（浅克隆两侧 tree 都在）；插件协议新增可选 <code>scan_changed</code> 增量入口，Java 插件实现（构建/安全配置变更自动退化为全量）；变更集 &gt;500 或 diff 失败全量兜底；重扫结果写入仓库 <code>lastScan</code>，失败不回滚同步；无文件变更直接跳过。</p>
+  <p><strong>补充（2026-12-05）</strong>：Vue 插件增量支持——组件或其 @/ 一级导入变更只重扫受影响页面（write_db 新增 only_pages 限定管辖，未触及页面关系不动）；组件被删除的页面关系标失效；路由/依赖变更自动退化为全量。测试 5 项。</p>
   <p class="files">改动：<code>backend/app/repos.py</code>（diff 计算 + _rescan_after_sync）· <code>backend/scanners/registry.py</code>（scan_changed 协议）· <code>backend/scanners/java_plugin.py</code>（增量实现）· <code>backend/tests/test_scan_staging.py</code></p>
 </div>
 

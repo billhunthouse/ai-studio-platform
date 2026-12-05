@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .registry import ScannerPlugin
-from .results import ScanEntity, ScanResult
+from .results import ScanEntity, ScanResult, ScanWarning
 
 
 def _detect(root: Path) -> bool:
@@ -41,8 +41,44 @@ def _scan(root: Path, pid: str, dsn: str, repo: dict[str, Any]) -> ScanResult:
     )
 
 
+def _scan_changed(root: Path, pid: str, dsn: str, repo: dict[str, Any],
+                  changed: set[str], deleted: set[str]) -> ScanResult:
+    """sync 后的增量扫描：路由/依赖变更 → 全量；组件级变更 → 只重扫受影响页面。"""
+    from . import profile as profile_mod
+    from . import vue_scanner
+    profile = profile_mod.from_repo(repo)
+    system = repo.get("system") or repo.get("name", "")
+    touched = changed | deleted
+    # 路由配置/依赖变化影响页面全集，退化为全量
+    if any("/router/" in f or f.endswith("package.json") for f in touched):
+        result = _scan(root, pid, dsn, repo)
+        result.summary = f"路由/依赖变更，全量重扫：{result.summary}"
+        return result
+    try:
+        pages, processed = vue_scanner.scan_incremental(root, system, changed, deleted)
+    except SystemExit as exc:
+        return ScanResult(plugin="vue", ok=False, summary=str(exc),
+                          warnings=[ScanWarning(message=str(exc))])
+    if not processed:
+        return ScanResult(plugin="vue", summary="变更不涉及页面组件，跳过扫描",
+                          stats={"skipped": 1})
+    stats = vue_scanner.write_db(dsn, pid, system, pages,
+                                 profile=profile, only_pages=processed)
+    entities = [
+        ScanEntity(kind="page", name=p.path, file=p.component,
+                   signature=p.name, extra={"apis": p.apis})
+        for p in pages
+    ]
+    return ScanResult(
+        plugin="vue",
+        summary=(f"增量：页面 {len(processed)} · 页面→接口 {stats['pageApiLinks']} · "
+                 f"失效 {stats.get('staled', 0)}"),
+        entities=entities, stats=dict(stats),
+    )
+
+
 PLUGIN = ScannerPlugin(
     key="vue", label="Vue 前端（路由/页面/接口字面量）",
     languages=("typescript", "javascript", "vue"), roles=("frontend",),
-    detect=_detect, scan=_scan,
+    detect=_detect, scan=_scan, scan_changed=_scan_changed,
 )

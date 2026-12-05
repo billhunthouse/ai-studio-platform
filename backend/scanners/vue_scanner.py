@@ -133,18 +133,24 @@ def resolve_component(repo: Path, component: str) -> Path | None:
     return None
 
 
-def page_apis(repo: Path, component: Path) -> list[str]:
-    """页面组件 + 其 @/ 一级导入文件里的接口字面量（归一化去重）。"""
-    literals: set[str] = set()
+def _component_files(repo: Path, component: Path) -> list[Path]:
+    """页面组件 + 其 @/ 一级导入（page_apis 的读取范围，增量判定复用）。"""
+    files = [component]
     try:
         text = component.read_text(encoding="utf-8", errors="ignore")
     except OSError:
-        return []
-    literals |= extract_literals(text)
+        return files
     for imp in _RE_IMPORT_FROM.findall(text):
         target = resolve_component(repo, imp)
-        if not target:
-            continue
+        if target:
+            files.append(target)
+    return files
+
+
+def page_apis(repo: Path, component: Path) -> list[str]:
+    """页面组件 + 其 @/ 一级导入文件里的接口字面量（归一化去重）。"""
+    literals: set[str] = set()
+    for target in _component_files(repo, component):
         try:
             literals |= extract_literals(target.read_text(encoding="utf-8", errors="ignore"))
         except OSError:
@@ -168,12 +174,48 @@ def _first_segment(path: str) -> str:
     return segs[0] if segs else ""
 
 
+def scan_incremental(repo: Path, system: str, changed: set[str],
+                     deleted: set[str]) -> tuple[list[PageFact], set[str]]:
+    """组件级增量（P2）：只重扫「组件或其 @/ 一级导入发生变更」的页面。
+
+    返回 (需更新的 PageFact, 本轮处理的 page_id 集合)——write_db 以
+    only_pages 限定只 upsert/stale 这些页面，未触及页面与其关系保持原样。
+    组件被删除（resolve 失败）的页面也会处理：其接口关系应标失效。"""
+    def _norm(p: str) -> str:
+        return p.replace("\\", "/").lstrip("./")
+
+    touched = {_norm(f) for f in changed} | {_norm(f) for f in deleted}
+    router = repo / "src" / "router" / "index.ts"
+    if not router.is_file():
+        raise SystemExit(f"未找到 vue-router 配置: {router}")
+    out: list[PageFact] = []
+    processed: set[str] = set()
+    for p in parse_routes(router):
+        comp = resolve_component(repo, p.component)
+        if comp:
+            files = _component_files(repo, comp)
+            hit = any(f.relative_to(repo).as_posix() in touched for f in files)
+            if not hit:
+                continue  # 组件与一级导入都没变：跳过
+        else:
+            # 组件缺失：仅当它的预期路径在本次删除集中才处理（两边都去扩展名比较）
+            expected = _norm(p.component.replace("@/", "src/")).rpartition(".")[0]
+            if not any(t.rpartition(".")[0] == expected for t in touched):
+                continue
+        processed.add(f"page:{system}:{p.path}")
+        out.append(PageFact(path=p.path, name=p.name, component=p.component,
+                            apis=page_apis(repo, comp) if comp else []))
+    return out, processed
+
+
 def write_db(dsn: str, project: str, system: str, pages: list[PageFact],
-             profile=None) -> dict[str, int]:
+             profile=None, only_pages: set[str] | None = None) -> dict[str, int]:
     """落库（staging 语义，P0 改造）：未再见到的页面与其 CODE_SCAN 关系标 stale
     而非删除（人工确认/rejected 不动，note/审计保留）；全程单事务。
 
-    profile：scan_profile——resource_cn/page_aliases 叠加在内置默认之上。"""
+    profile：scan_profile——resource_cn/page_aliases 叠加在内置默认之上。
+    only_pages：增量模式（P2）——只处理集合内的 page_id，跳过全局面失效
+    标记（未触及的页面与其关系保持原样）。"""
     from .profile import DEFAULT_PROFILE
     profile = profile or DEFAULT_PROFILE
     resource_cn = {**RESOURCE_CN, **profile.resource_cn}
@@ -203,6 +245,8 @@ def write_db(dsn: str, project: str, system: str, pages: list[PageFact],
 
             for p in pages:
                 pid = f"page:{system}:{p.path}"
+                if only_pages is not None and pid not in only_pages:
+                    continue  # 增量模式：未触及的页面不处理（关系保持原样）
                 seg = _first_segment(p.path)
                 domain = resource_cn.get(seg, seg)
                 cur.execute(
@@ -275,8 +319,9 @@ def write_db(dsn: str, project: str, system: str, pages: list[PageFact],
                     stats["reqPageLinks"] += cur.rowcount
 
             # staging 收尾：本轮未再见到的页面 → stale，其扫描关系一并 stale。
-            # pages 为空时跳过（多半是路由文件未找到，避免误把全部页面标失效）
-            if page_ids:
+            # pages 为空时跳过（多半是路由文件未找到，避免误把全部页面标失效）；
+            # 增量模式（only_pages）不做全局失效——未触及的页面不在本轮管辖范围
+            if page_ids and only_pages is None:
                 cur.execute(
                     """UPDATE trace_pages SET status='stale', updated_at=now()
                        WHERE project_id=%s AND status='active' AND id LIKE %s
