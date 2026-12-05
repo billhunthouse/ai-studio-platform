@@ -192,6 +192,33 @@ def _schema(properties: dict[str, Any], required: list[str] | None = None) -> di
     return {"type": "object", "properties": properties, "required": required or [], "additionalProperties": False}
 
 
+def _search_trace(pid: str, _operator: str, args: dict[str, Any]) -> dict[str, Any]:
+    """trace 图检索（P2 检索出口）：命中实体 + 1 跳上下文，token 预算内紧凑输出。"""
+    from . import trace_search
+    from .db import SessionLocal
+
+    query = _str(args, "query")
+    if not query:
+        return {"error": "query 不能为空"}
+    max_tokens = _int(args, "maxTokens", 2000, 128, 8000)
+    with SessionLocal() as db:
+        return trace_search.search_graph(db, pid, query, max_tokens=max_tokens)
+
+
+register(Tool(
+    "search_trace",
+    "检索需求↔接口↔表↔代码的追溯图谱（只读）：按自然语言或符号返回命中的接口/表/需求/页面，"
+    "接口附带读写表、代码位置与上游需求（1 跳上下文）。"
+    "生成或评审用例前先调用它拿契约与关联，断言以图谱为准，不要臆造接口与字段",
+    _schema({
+        "query": {"type": "string",
+                  "description": "自然语言或符号关键词（如 订单、orderNo、/api/orders）"},
+        "maxTokens": {"type": "integer", "minimum": 128, "maximum": 8000},
+    }, ["query"]),
+    _search_trace, tags=("追溯",),
+))
+
+
 register(Tool(
     "query_defects", "按状态/级别/用例/需求查询缺陷列表（只读）",
     _schema({

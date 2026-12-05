@@ -1486,6 +1486,23 @@ def _generate_cases_impl(
             context += "\n\n关联需求：\n" + "\n".join(
                 f"- {rid}: {title}" for rid, title in related_titles.items())
 
+    # 追溯图谱增强（P2 检索出口）：接口契约/读写表/代码位置/上下游需求，
+    # 断言以此为准，防止模型臆造接口与字段；检索失败降级为无图谱上下文
+    if body.trace:
+        try:
+            from .. import trace_search
+            query = (requirement.title if requirement else "") or body.source[:80]
+            trace_ctx = trace_search.search_graph(
+                db, pid, query, max_tokens=body.traceTokens)
+            if trace_ctx["text"]:
+                context += (
+                    "\n\n追溯图谱（接口契约/读写表/代码位置，断言以此为准，不要臆造）：\n"
+                    + trace_ctx["text"])
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger("testing").warning(
+                "追溯图谱检索失败，按无图谱上下文生成", exc_info=True)
+
     # PRD：内部引擎的核心输入；外部引擎也可作为增强上下文
     prd_doc = None
     if body.requirementId:

@@ -79,6 +79,9 @@ class GenerateCasesRequest(BaseModel):
     model: str | None = None
     # 关联的其他需求 ID（生成用例时一并绑定，便于跨需求追溯）
     relatedRequirementIds: list[str] = Field(default_factory=list)
+    # 追溯图谱增强（P2 检索出口）：把命中的接口契约/读写表/代码位置注入上下文，防臆造
+    trace: bool = True
+    traceTokens: int = Field(default=2000, ge=256, le=8000)
 
 
 class AgentCaseGenerateRequest(BaseModel):
