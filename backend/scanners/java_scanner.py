@@ -74,6 +74,12 @@ FIELD_RE = re.compile(r"^(?:private|protected|public)\s+(?!static\b)(?P<type>.+?
 PACKAGE_RE = re.compile(r"^package\s+([\w.]+);", re.M)
 
 
+def _plain_dsn(dsn: str) -> str:
+    """settings.database_url 带 SQLAlchemy driver 前缀（postgresql+psycopg://），
+    psycopg 直连需剥掉（与 app/db_check.py 的约定一致）。"""
+    return dsn.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
 def camel_to_snake(name: str) -> str:
     s = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
     s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
@@ -657,9 +663,20 @@ def scan(repo: Path, only: set[str] | None = None) -> tuple[list[TableFact], lis
 
 
 def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact],
-             sha: str, repo_label: str, actor: str = "U-001") -> dict[str, int]:
-    stats = {"tables": 0, "apis": 0, "codeArtifacts": 0, "relations": 0, "scanRun": 0}
-    with psycopg.connect(dsn) as conn:
+             sha: str, repo_label: str, actor: str = "U-001", *,
+             trigger: str = "manual", incremental: bool = False,
+             scope_files: set[str] | None = None) -> dict[str, int]:
+    """落库（staging 语义，P0 改造）。
+
+    与旧「先删后插」的差别：
+    - 本轮未再见到的扫描结论标 status='stale'，不删除——note/审计/确认历史保留，
+      重新出现时自动复活为 confirmed/active；
+    - 人工确认（confirmed_by 非空）与 rejected 的行一律不动；
+    - incremental=True 时只处理 scope_files（变更+删除文件）范围内的结论，范围外不动。
+    """
+    stats = {"tables": 0, "apis": 0, "codeArtifacts": 0, "relations": 0,
+             "staled": 0, "scanRun": 0}
+    with psycopg.connect(_plain_dsn(dsn)) as conn:
         with conn.cursor() as cur:
             run_id = str(uuid.uuid4())
             cur.execute(
@@ -667,28 +684,11 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                    (id, project_id, adapter, repo, commit_sha, "trigger", status,
                     extracted_count, proposed_count, confirmed_count, stale_count,
                     started_at, started_by)
-                   VALUES (%s,%s,%s,%s,%s,'manual','running',0,0,0,0,now(),%s)""",
-                (run_id, project, "JAVA_ANNOTATION", repo_label, sha, actor))
+                   VALUES (%s,%s,%s,%s,%s,%s,'running',0,0,0,0,now(),%s)""",
+                (run_id, project, "JAVA_ANNOTATION", repo_label, sha, trigger[:10], actor))
 
-            # 0) 重扫前清掉上一轮的扫描结论（人工登记的 HUMAN/SPEC 关系不动）
-            # 注意边界：只清本扫描器管辖的 api/code_artifact 源头关系；
-            # page→api 等前端扫描（vue_scanner）产生的 CODE_SCAN 关系不能误删
-            cur.execute(
-                """DELETE FROM trace_relations
-                   WHERE project_id=%s AND source='CODE_SCAN'
-                   AND src_type IN ('api','code_artifact')""", (project,))
-            # 上一轮扫出来、这一轮已经不存在的接口/代码实体（例如解析规则修正后消失的
-            # 伪端点 api:POST:/ ）必须一起清掉，否则统计里会留下永远无法解释的孤儿。
             keep_api = [a.id for a in apis]
-            cur.execute(
-                """DELETE FROM trace_apis
-                   WHERE project_id=%s AND source='CODE_SCAN' AND NOT (id = ANY(%s))""",
-                (project, keep_api))
-            # trace_code_artifacts 没有 source 列，它与接口一一对应，按 api_id 反查即可
-            cur.execute(
-                """DELETE FROM trace_code_artifacts
-                   WHERE project_id=%s AND NOT (api_id = ANY(%s))""",
-                (project, keep_api))
+            keep_table = [t.id for t in tables]
 
             # 1) 数据表（含真实字段）
             table_by_name: dict[str, str] = {}
@@ -704,6 +704,7 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                              service = EXCLUDED.service,
                              source  = 'CODE_SCAN',
                              ddl_ref = EXCLUDED.ddl_ref,
+                             status  = 'active',
                              updated_at = now()""",
                     (t.id, project, t.service, t.schema, t.name,
                      json.dumps(t.columns, ensure_ascii=False),
@@ -743,6 +744,7 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                              auth_requirement = EXCLUDED.auth_requirement,
                              source = 'CODE_SCAN',
                              spec_ref = EXCLUDED.spec_ref,
+                             status = 'active',
                              updated_at = now()""",
                     (a.id, project, a.method, a.path, a.summary or f"{a.method} {a.path}",
                      a.service, json.dumps(req_schema, ensure_ascii=False),
@@ -760,22 +762,28 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                              entry_point = EXCLUDED.entry_point,
                              commit_sha = EXCLUDED.commit_sha,
                              api_id = EXCLUDED.api_id,
-                             dynamic_hint = EXCLUDED.dynamic_hint""",
+                             dynamic_hint = EXCLUDED.dynamic_hint,
+                             status = 'active'""",
                     (a.code_id, project, repo_label, a.service, a.id,
                      a.file_path, f"{a.controller_class}#{a.controller_method}", sha,
                      a.dynamic_hint))
                 stats["codeArtifacts"] += 1
 
-                # 接口 → 实现代码
+                # 接口 → 实现代码（staging：stale 复活为 confirmed；rejected/人工确认不动）
                 cur.execute(
                     """INSERT INTO trace_relations
                        (id, project_id, src_type, src_id, rel_type, dst_type, dst_id,
-                        source, confidence, status, last_seen_commit, confirmed_at)
+                        source, confidence, status, last_seen_commit, confirmed_at,
+                        first_seen_scan, last_seen_scan, note)
                        VALUES (%s,%s,'api',%s,'EXPOSED_BY','code_artifact',%s,
-                               'CODE_SCAN',95,'confirmed',%s,now())
+                               'CODE_SCAN',95,'confirmed',%s,now(),%s,%s,'')
                        ON CONFLICT (project_id, src_type, src_id, rel_type, dst_type, dst_id)
-                       DO UPDATE SET last_seen_commit = EXCLUDED.last_seen_commit""",
-                    (str(uuid.uuid4()), project, a.id, a.code_id, sha))
+                       DO UPDATE SET last_seen_commit = EXCLUDED.last_seen_commit,
+                           last_seen_scan = EXCLUDED.last_seen_scan,
+                           status = CASE WHEN trace_relations.status = 'stale'
+                                         THEN 'confirmed'
+                                         ELSE trace_relations.status END""",
+                    (str(uuid.uuid4()), project, a.id, a.code_id, sha, run_id, run_id))
                 stats["relations"] += 1
 
                 # 接口 → 表（仅 Service 显式声明「关联表」时建立）
@@ -786,22 +794,111 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                     cur.execute(
                         """INSERT INTO trace_relations
                            (id, project_id, src_type, src_id, rel_type, dst_type, dst_id,
-                            source, confidence, status, last_seen_commit, confirmed_at)
+                            source, confidence, status, last_seen_commit, confirmed_at,
+                            first_seen_scan, last_seen_scan, note)
                            VALUES (%s,%s,'api',%s,'READS_WRITES','table',%s,
-                                   'CODE_SCAN',85,'confirmed',%s,now())
+                                   'CODE_SCAN',85,'confirmed',%s,now(),%s,%s,'')
                            ON CONFLICT (project_id, src_type, src_id, rel_type, dst_type, dst_id)
-                           DO NOTHING""",
-                        (str(uuid.uuid4()), project, a.id, tid, sha))
+                           DO UPDATE SET last_seen_commit = EXCLUDED.last_seen_commit,
+                               last_seen_scan = EXCLUDED.last_seen_scan,
+                               status = CASE WHEN trace_relations.status = 'stale'
+                                             THEN 'confirmed'
+                                             ELSE trace_relations.status END""",
+                        (str(uuid.uuid4()), project, a.id, tid, sha, run_id, run_id))
                     stats["relations"] += 1
+
+            # ---- staging 收尾：本轮未再见到的扫描结论标 stale（不删除，保留审计）——
+            stats["staled"] = _mark_stale(cur, project, keep_api, keep_table, sha,
+                                          incremental=incremental,
+                                          scope_files=scope_files)
 
             cur.execute(
                 """UPDATE trace_scan_runs
                    SET status='success', extracted_count=%s, confirmed_count=%s,
-                       finished_at=now()
+                       stale_count=%s, finished_at=now()
                    WHERE id=%s""",
-                (stats["apis"] + stats["tables"], stats["relations"], run_id))
+                (stats["apis"] + stats["tables"], stats["relations"],
+                 stats["staled"], run_id))
             stats["scanRun"] = 1
     return stats
+
+
+def _mark_stale(cur, project: str, keep_api: list[str], keep_table: list[str],
+                sha: str, *, incremental: bool, scope_files: set[str] | None) -> int:
+    """把本轮未再见到的 CODE_SCAN 结论标为 stale（而非删除）。
+
+    边界：人工确认（confirmed_by 非空）与 rejected 的行不动；增量模式只处理
+    scope_files 范围内的结论，范围外一律不碰。返回受影响行数。"""
+    staled = 0
+    if incremental:
+        scope = sorted(scope_files or set())
+        if not scope:
+            return 0
+        # 变更/删除文件范围内、本轮未再出现的制品 → stale
+        cur.execute(
+            """UPDATE trace_code_artifacts SET status='stale', updated_at=now()
+               WHERE project_id=%s AND status='active' AND file_path = ANY(%s)
+               AND (api_id IS NULL OR NOT (api_id = ANY(%s)))""",
+            (project, scope, keep_api))
+        staled += cur.rowcount
+        # 范围内的表（实体文件变更后不再产出）→ stale
+        cur.execute(
+            """UPDATE trace_tables SET status='stale', updated_at=now()
+               WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
+               AND ddl_ref = ANY(%s) AND NOT (id = ANY(%s))""",
+            (project, scope, keep_table))
+        staled += cur.rowcount
+        # 失效制品对应的接口（已无其他 active 制品支撑）→ stale
+        cur.execute(
+            """UPDATE trace_apis SET status='stale', updated_at=now()
+               WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
+               AND id IN (SELECT api_id FROM trace_code_artifacts
+                          WHERE project_id=%s AND status='stale')
+               AND NOT EXISTS (SELECT 1 FROM trace_code_artifacts ca
+                               WHERE ca.api_id = trace_apis.id AND ca.status='active')""",
+            (project, project))
+        staled += cur.rowcount
+        # 范围内接口的扫描关系：本轮未再见到（last_seen_commit 未刷新）→ stale
+        cur.execute(
+            """UPDATE trace_relations r SET status='stale', updated_at=now()
+               FROM trace_code_artifacts ca
+               WHERE r.project_id=%s AND r.source='CODE_SCAN' AND r.src_type='api'
+               AND r.src_id = ca.api_id AND ca.project_id=%s
+               AND ca.file_path = ANY(%s)
+               AND r.status='confirmed' AND r.confirmed_by IS NULL
+               AND r.last_seen_commit IS DISTINCT FROM %s""",
+            (project, project, scope, sha))
+        staled += cur.rowcount
+        return staled
+
+    # 全量重扫：本扫描器管辖范围内未再见到的结论一律 stale
+    cur.execute(
+        """UPDATE trace_apis SET status='stale', updated_at=now()
+           WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
+           AND NOT (id = ANY(%s))""", (project, keep_api))
+    staled += cur.rowcount
+    cur.execute(
+        """UPDATE trace_tables SET status='stale', updated_at=now()
+           WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
+           AND NOT (id = ANY(%s))""", (project, keep_table))
+    staled += cur.rowcount
+    cur.execute(
+        """UPDATE trace_code_artifacts SET status='stale', updated_at=now()
+           WHERE project_id=%s AND status='active'
+           AND api_id IN (SELECT id FROM trace_apis
+                          WHERE project_id=%s AND source='CODE_SCAN')
+           AND (api_id IS NULL OR NOT (api_id = ANY(%s)))""",
+        (project, project, keep_api))
+    staled += cur.rowcount
+    cur.execute(
+        """UPDATE trace_relations SET status='stale', updated_at=now()
+           WHERE project_id=%s AND source='CODE_SCAN'
+           AND src_type IN ('api','code_artifact')
+           AND status='confirmed' AND confirmed_by IS NULL
+           AND last_seen_commit IS DISTINCT FROM %s""",
+        (project, sha))
+    staled += cur.rowcount
+    return staled
 
 
 def main() -> None:

@@ -266,7 +266,8 @@ def create_page(body: PageCreate, pid: str = Depends(project_editor_scope),
 @router.get("/apis")
 def list_apis(service: str | None = None, keyword: str | None = None,
               pid: str = Depends(project_scope), db: Session = Depends(get_db)):
-    q = select(TraceApi).where(TraceApi.project_id == pid)
+    # staging 语义后存在 status='stale' 的失效接口，列表只展示 active
+    q = select(TraceApi).where(TraceApi.project_id == pid, TraceApi.status == "active")
     if service:
         q = q.where(TraceApi.service == service)
     if keyword:

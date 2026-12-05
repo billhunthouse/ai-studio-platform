@@ -36,6 +36,7 @@ def run_onboard(pid: str, repo_id: str, *, generate_cases: bool = True) -> dict[
 
     dsn = str(settings.database_url)
     steps: list[dict[str, Any]] = []
+    scan_details: list[dict[str, Any]] = []  # 结构化扫描结果（P0：实体/警告/统计落报告）
 
     def step(name: str, fn) -> None:
         started = now_label()
@@ -45,13 +46,20 @@ def run_onboard(pid: str, repo_id: str, *, generate_cases: bool = True) -> dict[
         except Exception as exc:  # noqa: BLE001 —— 单步失败不阻断后续（报告可见）
             steps.append({"name": name, "status": "失败", "result": str(exc)[:300], "at": started})
 
-    # 1) 代码扫描（扫描器注册表：按工程特征识别，新增语言零改动）
+    # 1) 代码扫描（扫描器注册表：按工程特征识别，新增语言零改动；
+    #    run_scan 隔离单插件异常，结构化结果随报告落库可回看）
     def _scan() -> str:
         from scanners import registry as scanner_registry
         plugins = scanner_registry.detect_for(root, repo.get("role") or "")
         if not plugins:
             return "未识别的工程类型（无扫描器命中，接入位见 scanners/registry）"
-        return "；".join(f"[{p.key}] {p.scan(root, pid, dsn, repo)}" for p in plugins)
+        results = [scanner_registry.run_scan(p, root, pid, dsn, repo) for p in plugins]
+        scan_details.extend(r.to_dict() for r in results)
+        if any(not r.ok for r in results):
+            failed = [r.plugin for r in results if not r.ok]
+            raise RuntimeError(f"插件 {','.join(failed)} 扫描失败："
+                               + "；".join(r.summary for r in results))
+        return "；".join(f"[{r.plugin}] {r.summary}" for r in results)
 
     step("代码扫描", _scan)
 
@@ -136,6 +144,8 @@ def run_onboard(pid: str, repo_id: str, *, generate_cases: bool = True) -> dict[
         "status": "成功" if len(ok_steps) == len(steps) else ("部分成功" if ok_steps else "失败"),
         "at": now_label(),
     }
+    if scan_details:
+        report["scanResults"] = scan_details
     store.put(RUNS, report["id"], report)
     return report
 

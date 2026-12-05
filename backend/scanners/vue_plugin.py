@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .registry import ScannerPlugin
+from .results import ScanEntity, ScanResult
 
 
 def _detect(root: Path) -> bool:
@@ -20,13 +21,22 @@ def _detect(root: Path) -> bool:
         return False
 
 
-def _scan(root: Path, pid: str, dsn: str, repo: dict[str, Any]) -> str:
+def _scan(root: Path, pid: str, dsn: str, repo: dict[str, Any]) -> ScanResult:
     from . import vue_scanner
     system = repo.get("system") or repo.get("name", "")
     pages = vue_scanner.scan(root, system)
     stats = vue_scanner.write_db(dsn, pid, system, pages)
-    return (f"页面 {stats['pages']} · 页面→接口 {stats['pageApiLinks']} · "
-            f"需求→页面 {stats['reqPageLinks']}")
+    entities = [
+        ScanEntity(kind="page", name=p.path, file=p.component,
+                   signature=p.name, extra={"apis": p.apis})
+        for p in pages
+    ]
+    return ScanResult(
+        plugin="vue",
+        summary=(f"页面 {stats['pages']} · 页面→接口 {stats['pageApiLinks']} · "
+                 f"需求→页面 {stats['reqPageLinks']} · 失效 {stats.get('staled', 0)}"),
+        entities=entities, stats=dict(stats),
+    )
 
 
 PLUGIN = ScannerPlugin(

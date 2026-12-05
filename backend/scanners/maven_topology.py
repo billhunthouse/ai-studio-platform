@@ -34,6 +34,12 @@ class ModuleFact:
     api_deps: list[str] = field(default_factory=list)  # 依赖的同 group *-api 模块
 
 
+def _plain_dsn(dsn: str) -> str:
+    """settings.database_url 带 SQLAlchemy driver 前缀（postgresql+psycopg://），
+    psycopg 直连需剥掉（与 app/db_check.py 的约定一致）。"""
+    return dsn.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
 def _read_pom(pom: Path) -> ET.Element | None:
     try:
         return ET.parse(pom).getroot()
@@ -136,7 +142,7 @@ def build_topology(facts: list[ModuleFact]) -> tuple[list[dict], list[dict]]:
 def write_topology(dsn: str, project: str, nodes: list[dict], links: list[dict]) -> dict[str, int]:
     """幂等 upsert：不覆盖 HUMAN 登记；清掉本轮已不存在的 CODE_SCAN 结论。"""
     stats = {"systems": 0, "systemLinks": 0, "staleRemoved": 0}
-    with psycopg.connect(dsn, autocommit=True) as conn:
+    with psycopg.connect(_plain_dsn(dsn), autocommit=True) as conn:
         with conn.cursor() as cur:
             keep_nodes = [n["id"] for n in nodes]
             for n in nodes:

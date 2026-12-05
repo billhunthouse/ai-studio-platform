@@ -230,7 +230,8 @@ def analyze(pid: str, changed: list[dict[str, str]], db: Session, *,
             TraceCodeArtifact.project_id == pid, TraceCodeArtifact.status == "active")
     ).all()
     api_rows = {row.id: row for row in db.scalars(
-        select(TraceApi).where(TraceApi.project_id == pid)).all()}
+        select(TraceApi).where(
+            TraceApi.project_id == pid, TraceApi.status == "active")).all()}
 
     # 文件 → 代码产物 → 接口
     by_api: dict[str, set[str]] = {}
