@@ -331,8 +331,10 @@ export const traceApi = {
       `/trace/relations?direction=${direction}` +
       `&entity_type=${encodeURIComponent(entityType)}&entity_id=${encodeURIComponent(entityId)}`
     ),
-  apis: () => get<Array<{ id: string; method: string; path: string; summary: string;
-    service: string; source: string; upstreamRequirementCount: number }>>("/trace/apis"),
+  apis: (status: "active" | "stale" | "all" = "active") =>
+    get<Array<{ id: string; method: string; path: string; summary: string;
+      service: string; source: string; status: string;
+      upstreamRequirementCount: number }>>(`/trace/apis?status=${status}`),
   /** 单接口完整契约（参数/请求体字段），供 API 调试面板联动真实业务 */
   apiContract: (method: string, path: string) =>
     get<{

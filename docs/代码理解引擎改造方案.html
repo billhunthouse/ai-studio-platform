@@ -183,12 +183,14 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
   <p><strong>问题</strong>：重扫先删本扫描器的关系再重建（java_scanner.py:676-691），中途失败 = 数据空洞，且人工已 confirmed 的 CODE_SCAN 关系被误删。</p>
   <p><strong>方案</strong>：新结果先写入带 <code>scan_run_id</code> 的新行，全部成功后一个事务切换（旧行标 stale，人工 confirmed 保留 note）。对齐 CBM「staging 验证后原子 rename，旧代际永远可服务」。</p>
   <p>落地要点：java/vue 两个 write_db 的「先删后插」全部改为 upsert + stale 标记——未再见到的接口/表/制品/页面/关系标 <code>status='stale'</code>（note/审计/确认历史保留），重新出现自动复活为 confirmed/active；人工确认（confirmed_by 非空）与 rejected 一律不动；关系写入带 <code>first_seen_scan/last_seen_scan/last_seen_commit</code>；vue write_db 顺带修复 autocommit 非事务问题；读侧（/trace/apis、impact api 映射）补 status='active' 过滤。另修复 settings.database_url 带 SQLAlchemy 前缀导致 psycopg 直连失败的问题。</p>
+  <p><strong>补充（同日）</strong>：多仓隔离修复——stale 管辖范围按 <code>trace_code_artifacts.repo</code> 圈定，同项目多后端仓不再互相误标（表无 repo 列，采取"其他仓仍在引用则不标"的保守策略）；/trace/apis 增加 status 参数；前端 Repos 页展示 lastScan（sync 后重扫结果），接口详情页展示"已失效"标注。</p>
   <p class="files">改动：<code>backend/scanners/java_scanner.py</code>（_mark_stale + upsert 复活）· <code>vue_scanner.py</code> · <code>maven_topology.py</code>（dsn 归一化）· <code>backend/app/routers/trace.py</code> · <code>backend/app/impact.py</code> · <code>backend/tests/test_scan_staging.py</code>（6 项验收）</p>
 </div>
 
 <div class="plan-card">
-  <h3><span class="prio p1">P1</span> tree-sitter 替换核心正则</h3>
+  <h3><span class="prio p1">P1</span> tree-sitter 替换核心正则 <span class="tag-done">地基已落地 2026-12-05</span></h3>
   <p><strong>方案</strong>：用 tree-sitter 的 Python binding（不抄 C 实现），先覆盖两个最痛点：Java Controller/DTO 解析（消灭「全仓 rglob 找同名 DTO」错配）与调用图（作用域内解析 + CBM 式置信度策略链）。语言覆盖克制在 Java/Vue/Go/Python 四个。语言特性（路由注解、Mapper 模式）抽成 spec 表，加语言 = 填表。</p>
+  <p>已落地地基：<code>scanners/java_ast.py</code>——Controller 提取改走 tree-sitter（注解↔方法归属由 AST 决定，注释/字符串中的伪注解不再误判），每个端点带精确证据行号（spec_ref 落 file#L<line>，消灭 #L0 占位）；参数/请求体/响应/关联表复用既有正则 helper 保证语义一致；依赖缺失或单文件失败自动回退正则（quarantine-lite）。待续：实体（@TableName）AST 化、调用图 AST 化、spec 表抽象。</p>
 </div>
 
 <div class="plan-card">
@@ -230,7 +232,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
     <tr><td>P0</td><td>插件协议结构化（实体/警告/统计 + 异常隔离）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P0</td><td>增量链路闭环（sync 触发增量扫描）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
     <tr><td>P0</td><td>重扫 staging 语义（保留人工确认）</td><td class="gap0">已完成 ✓</td><td>—</td></tr>
-    <tr><td>P1</td><td>tree-sitter 接入（Java 优先）+ spec 表抽象</td><td>待排期</td><td>1-2 周</td></tr>
+    <tr><td>P1</td><td>tree-sitter 接入（Java 优先）+ spec 表抽象</td><td class="gap2">地基完成（Controller AST + 行号），实体/调用图/spec 表待续</td><td>余 3-5 天</td></tr>
     <tr><td>P1</td><td>scan_profile 去硬编码</td><td>待排期</td><td>3-5 天</td></tr>
     <tr><td>P1</td><td>影响游走：hunk 行号映射 + 不动点收敛</td><td>依赖 AST 行号</td><td>3-5 天</td></tr>
     <tr><td>P2</td><td>AI 检索出口 + quarantine</td><td>方向性建设</td><td>1 周+</td></tr>

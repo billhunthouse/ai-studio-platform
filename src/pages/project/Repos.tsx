@@ -95,7 +95,7 @@ export function Repos() {
         </div>}
       >
         <Table
-          cols={["系统", "角色", "地址", "分支", "状态", "提交", "本地路径", "操作"]}
+          cols={["系统", "角色", "地址", "分支", "状态", "提交", "最近重扫", "本地路径", "操作"]}
           rows={repos.map((r) => [
             <span key="sys" className="font-medium text-ink-800">{r.system || r.name}</span>,
             <Tag key="role" t={r.role === "frontend" ? "前端" : r.role === "backend" ? "后端" : "其他"}
@@ -104,6 +104,12 @@ export function Repos() {
             r.branch,
             <Tag key="s" t={r.status} c={STATUS_COLOR[r.status]} dot={false} />,
             <span key="c" className="font-mono text-[11px]">{r.commit || "—"}</span>,
+            r.lastScan ? (
+              <span key="scan" className="flex items-center gap-1" title={r.lastScan.summary}>
+                <Tag t={r.lastScan.ok ? "已重扫" : "重扫失败"} c={r.lastScan.ok ? "green" : "red"} dot={false} />
+                <span className="text-[11px] text-ink-400">{r.lastScan.at}</span>
+              </span>
+            ) : <span key="scan" className="text-[11px] text-ink-300">—</span>,
             <span key="p" className="font-mono text-[11px]" title={r.path}>{r.path ? r.path.replace(/^.*\/repos\//, "…/repos/") : "—"}</span>,
             <span key="a" className="flex gap-1">
               {r.status !== "克隆中" && (

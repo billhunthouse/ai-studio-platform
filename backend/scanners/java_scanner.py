@@ -167,6 +167,8 @@ class ApiFact:
     response_shape: str = ""
     response_fields: list[dict[str, Any]] = field(default_factory=list)
     mapped_tables: list[str] = field(default_factory=list)
+    # 证据行号（AST 解析提供；正则解析为 0，spec_ref 落 #L0 占位）
+    line: int = 0
 
     @property
     def id(self) -> str:
@@ -638,9 +640,16 @@ def git_sha(repo: Path) -> str:
 
 
 def scan(repo: Path, only: set[str] | None = None) -> tuple[list[TableFact], list[ApiFact], str]:
-    """扫描仓库。only 非空时只处理变更文件（增量扫描，地基四 P0）。"""
+    """扫描仓库。only 非空时只处理变更文件（增量扫描，地基四 P0）。
+
+    Controller 优先走 tree-sitter AST（scanners/java_ast，带证据行号）；
+    AST 依赖缺失或单文件解析失败时回退正则实现。"""
     permit, _ = load_auth_rules(repo)
     tables, apis = [], []
+    try:
+        from . import java_ast
+    except ImportError:  # 独立运行于 backend 之外时无 AST 依赖
+        java_ast = None  # type: ignore[assignment]
 
     def _selected(path: Path) -> bool:
         if only is None:
@@ -658,7 +667,10 @@ def scan(repo: Path, only: set[str] | None = None) -> tuple[list[TableFact], lis
             if fact:
                 tables.append(fact)
         elif path.name.endswith("Controller.java"):
-            apis.extend(parse_controller(path, repo, permit))
+            facts = java_ast.parse_controller(path, repo, permit) if java_ast else None
+            if facts is None:  # AST 不可用或单文件失败：回退正则
+                facts = parse_controller(path, repo, permit)
+            apis.extend(facts)
     return tables, apis, git_sha(repo)
 
 
@@ -749,7 +761,7 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
                     (a.id, project, a.method, a.path, a.summary or f"{a.method} {a.path}",
                      a.service, json.dumps(req_schema, ensure_ascii=False),
                      json.dumps(resp_schema, ensure_ascii=False), a.auth,
-                     a.description, f"{a.file_path}#L0"))
+                     a.description, f"{a.file_path}#L{a.line}"))
                 stats["apis"] += 1
 
                 cur.execute(
@@ -809,6 +821,7 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
 
             # ---- staging 收尾：本轮未再见到的扫描结论标 stale（不删除，保留审计）——
             stats["staled"] = _mark_stale(cur, project, keep_api, keep_table, sha,
+                                          repo=repo_label,
                                           incremental=incremental,
                                           scope_files=scope_files)
 
@@ -824,79 +837,110 @@ def write_db(dsn: str, project: str, tables: list[TableFact], apis: list[ApiFact
 
 
 def _mark_stale(cur, project: str, keep_api: list[str], keep_table: list[str],
-                sha: str, *, incremental: bool, scope_files: set[str] | None) -> int:
+                sha: str, *, repo: str, incremental: bool,
+                scope_files: set[str] | None) -> int:
     """把本轮未再见到的 CODE_SCAN 结论标为 stale（而非删除）。
 
-    边界：人工确认（confirmed_by 非空）与 rejected 的行不动；增量模式只处理
-    scope_files 范围内的结论，范围外一律不碰。返回受影响行数。"""
+    边界：
+    - 人工确认（confirmed_by 非空）与 rejected 的行不动；
+    - 增量模式只处理 scope_files 范围内的结论，范围外一律不碰；
+    - **多仓隔离**：管辖范围按 trace_code_artifacts.repo 圈定——同项目里其他
+      后端仓的接口/制品/关系一律不动（全量重扫也不再跨仓误标）；
+    - 表没有 repo 归属列，采取保守策略：仍被其他仓 active 接口引用的表不标。
+    返回受影响行数。"""
     staled = 0
     if incremental:
         scope = sorted(scope_files or set())
         if not scope:
             return 0
-        # 变更/删除文件范围内、本轮未再出现的制品 → stale
+        # 变更/删除文件范围内、本轮未再出现的制品 → stale（仅本仓）
         cur.execute(
             """UPDATE trace_code_artifacts SET status='stale', updated_at=now()
-               WHERE project_id=%s AND status='active' AND file_path = ANY(%s)
+               WHERE project_id=%s AND repo=%s AND status='active'
+               AND file_path = ANY(%s)
                AND (api_id IS NULL OR NOT (api_id = ANY(%s)))""",
-            (project, scope, keep_api))
+            (project, repo, scope, keep_api))
         staled += cur.rowcount
-        # 范围内的表（实体文件变更后不再产出）→ stale
+        # 范围内的表（实体文件变更后不再产出）→ stale；其他仓仍在引用的不碰
         cur.execute(
             """UPDATE trace_tables SET status='stale', updated_at=now()
                WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
-               AND ddl_ref = ANY(%s) AND NOT (id = ANY(%s))""",
-            (project, scope, keep_table))
+               AND ddl_ref = ANY(%s) AND NOT (id = ANY(%s))
+               AND NOT EXISTS (
+                   SELECT 1 FROM trace_relations r
+                   JOIN trace_code_artifacts ca ON ca.api_id = r.src_id
+                   WHERE r.dst_type='table' AND r.dst_id = trace_tables.id
+                   AND r.rel_type='READS_WRITES' AND r.status='confirmed'
+                   AND ca.repo <> %s AND ca.status='active')""",
+            (project, scope, keep_table, repo))
         staled += cur.rowcount
-        # 失效制品对应的接口（已无其他 active 制品支撑）→ stale
+        # 失效制品对应的接口（已无其他 active 制品支撑，含其他仓）→ stale
         cur.execute(
             """UPDATE trace_apis SET status='stale', updated_at=now()
                WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
                AND id IN (SELECT api_id FROM trace_code_artifacts
-                          WHERE project_id=%s AND status='stale')
+                          WHERE project_id=%s AND repo=%s AND status='stale')
                AND NOT EXISTS (SELECT 1 FROM trace_code_artifacts ca
                                WHERE ca.api_id = trace_apis.id AND ca.status='active')""",
-            (project, project))
+            (project, project, repo))
         staled += cur.rowcount
-        # 范围内接口的扫描关系：本轮未再见到（last_seen_commit 未刷新）→ stale
+        # 范围内接口的扫描关系：本轮未再见到（last_seen_commit 未刷新）→ stale（仅本仓）
         cur.execute(
             """UPDATE trace_relations r SET status='stale', updated_at=now()
                FROM trace_code_artifacts ca
                WHERE r.project_id=%s AND r.source='CODE_SCAN' AND r.src_type='api'
-               AND r.src_id = ca.api_id AND ca.project_id=%s
+               AND r.src_id = ca.api_id AND ca.project_id=%s AND ca.repo=%s
                AND ca.file_path = ANY(%s)
                AND r.status='confirmed' AND r.confirmed_by IS NULL
                AND r.last_seen_commit IS DISTINCT FROM %s""",
-            (project, project, scope, sha))
+            (project, project, repo, scope, sha))
         staled += cur.rowcount
         return staled
 
-    # 全量重扫：本扫描器管辖范围内未再见到的结论一律 stale
+    # 全量重扫：本仓管辖范围内未再见到的结论一律 stale（其他仓不动）
     cur.execute(
         """UPDATE trace_apis SET status='stale', updated_at=now()
            WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
-           AND NOT (id = ANY(%s))""", (project, keep_api))
+           AND id IN (SELECT api_id FROM trace_code_artifacts
+                      WHERE project_id=%s AND repo=%s)
+           AND NOT (id = ANY(%s))
+           AND NOT EXISTS (SELECT 1 FROM trace_code_artifacts ca
+                           WHERE ca.api_id = trace_apis.id AND ca.status='active'
+                           AND ca.repo <> %s)""",
+        (project, project, repo, keep_api, repo))
     staled += cur.rowcount
     cur.execute(
         """UPDATE trace_tables SET status='stale', updated_at=now()
            WHERE project_id=%s AND source='CODE_SCAN' AND status='active'
-           AND NOT (id = ANY(%s))""", (project, keep_table))
+           AND NOT (id = ANY(%s))
+           AND NOT EXISTS (
+               SELECT 1 FROM trace_relations r
+               JOIN trace_code_artifacts ca ON ca.api_id = r.src_id
+               WHERE r.dst_type='table' AND r.dst_id = trace_tables.id
+               AND r.rel_type='READS_WRITES' AND r.status='confirmed'
+               AND ca.repo <> %s AND ca.status='active')""",
+        (project, keep_table, repo))
     staled += cur.rowcount
     cur.execute(
         """UPDATE trace_code_artifacts SET status='stale', updated_at=now()
-           WHERE project_id=%s AND status='active'
+           WHERE project_id=%s AND repo=%s AND status='active'
            AND api_id IN (SELECT id FROM trace_apis
                           WHERE project_id=%s AND source='CODE_SCAN')
            AND (api_id IS NULL OR NOT (api_id = ANY(%s)))""",
-        (project, project, keep_api))
+        (project, repo, project, keep_api))
     staled += cur.rowcount
     cur.execute(
         """UPDATE trace_relations SET status='stale', updated_at=now()
            WHERE project_id=%s AND source='CODE_SCAN'
            AND src_type IN ('api','code_artifact')
            AND status='confirmed' AND confirmed_by IS NULL
+           AND src_id IN (
+               SELECT api_id FROM trace_code_artifacts
+               WHERE project_id=%s AND repo=%s AND api_id IS NOT NULL
+               UNION SELECT id FROM trace_code_artifacts
+               WHERE project_id=%s AND repo=%s)
            AND last_seen_commit IS DISTINCT FROM %s""",
-        (project, sha))
+        (project, project, repo, project, repo, sha))
     staled += cur.rowcount
     return staled
 

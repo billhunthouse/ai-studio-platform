@@ -1233,6 +1233,8 @@ export interface Repo {
   createdBy: string;
   createdAt: string;
   lastSyncAt: string;
+  /** 最近一次 sync 后的自动重扫结果（增量链路闭环），未扫过为 null/缺省 */
+  lastScan?: { ok: boolean; summary: string; at: string } | null;
 }
 
 /* ============ 静态调用图（地基四 P1） ============ */

@@ -153,6 +153,20 @@ def test_incremental_only_touches_scope() -> None:
     assert _status(TraceApi, B.id) == "active"
 
 
+def test_multi_repo_isolation() -> None:
+    """同项目两个后端仓：A 仓全量重扫不得动 B 仓的结论（制品按 repo 圈定管辖）。"""
+    C = _api("/api/c", "src/CController.java")
+    _write([A], "a1")  # repo-x（_write 默认 repo_label="repo-x"）
+    java_scanner.write_db(_dsn(), PID, [], [C], "c1", "repo-y", actor=None)
+    # A 仓全量重扫，A 消失 → 只 A stale，B 仓的 C 完全不动
+    _write([], "a2")
+    assert _status(TraceApi, A.id) == "stale"
+    assert _rel_status(A.id, A.code_id) == "stale"
+    assert _status(TraceApi, C.id) == "active"
+    assert _status(TraceCodeArtifact, C.code_id) == "active"
+    assert _rel_status(C.id, C.code_id) == "confirmed"
+
+
 def test_parse_name_status() -> None:
     from app.repos import _parse_name_status
     changed, deleted = _parse_name_status(
