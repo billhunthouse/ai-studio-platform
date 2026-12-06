@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SubscriptionQuota } from "./SubscriptionQuota";
 import { useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/api";
 import type { DashboardData } from "@/api/types";
@@ -65,11 +66,14 @@ export function Dashboard() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Btn onClick={() => navigate(`/project/${projectId}/requirements`)}>+ 新建需求</Btn>
+            <Btn v="secondary" disabled={!projectId} onClick={() => navigate("/project/" + projectId + "/quality")}>质量工作台</Btn>
             <Btn v="secondary" onClick={() => navigate(`/project/${projectId}/testcases/generate`)}>+ 新建生成任务</Btn>
             <Btn className="border-white/10 bg-white/5 text-ink-200 hover:bg-white/10 hover:text-white" onClick={() => navigate(`/project/${projectId}/ai/workflow`)}>+ 新建工作流</Btn>
           </div>
         </div>
       </section>
+
+      {data.canReadCodexQuota && <SubscriptionQuota />}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {data.stats.map((stat, index) => (
@@ -79,7 +83,7 @@ export function Dashboard() {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card
-          title="Token 与算力消耗趋势"
+          title="Token 与算力消耗趋势（演示数据）"
           className="xl:col-span-2"
           extra={<Select opts={["近 7 天", "近 30 天"]} />}
         >

@@ -120,7 +120,7 @@ def _run_clone(pid: str, doc: dict[str, Any], report) -> dict[str, Any]:
     name = doc["repoName"]
     # 登记仓库（幂等：同名则复用）
     existing = None
-    for r in store.all(repos.COLLECTION, pid):
+    for r in store.all(repo_service.COLLECTION, pid):
         if r.get("name") == name:
             existing = r
             break
@@ -144,7 +144,7 @@ def _run_clone(pid: str, doc: dict[str, Any], report) -> dict[str, Any]:
         repo_service.clone_executor(task, _sub_report)
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"克隆失败：{exc}") from exc
-    updated = store.get(repos.COLLECTION, repo_id, pid) or {}
+    updated = store.get(repo_service.COLLECTION, repo_id, pid) or {}
     return {"repoId": repo_id, "path": updated.get("path", "")}
 
 

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from ..auth import ROLE_ADMIN, ROLE_DEVELOPER, require_roles
 from ..config import settings
+from ..quality.engine import CATALOG
 from ..response import ok
 from ..store import store
 
@@ -77,6 +78,8 @@ def delete_skill(
     skill_id: str,
     _=Depends(require_roles(ROLE_ADMIN, ROLE_DEVELOPER)),
 ) -> dict[str, Any]:
+    if skill_id in CATALOG:
+        raise HTTPException(409, "内置质量 Skill 由项目注册表维护")
     if not store.get("skills", skill_id):
         raise HTTPException(404, "技能不存在")
     store.delete("skills", skill_id)

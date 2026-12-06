@@ -1,7 +1,6 @@
 """App 自动化阶段 C：执行器抽象与后台执行。
 
-默认使用「模拟适配器」走通任务、SSE、证据落盘全链路；配置 APPIUM_SERVER_URL 后
-切换为真实 Appium 适配器（images 插件用于图像兜底步骤）。两种模式都逐步留存证据。
+仅支持真实 Appium 或 Maestro 本地节点。环境未配置时拒绝执行，不生成占位证据。
 """
 from __future__ import annotations
 
@@ -29,11 +28,11 @@ def hub_url(payload: dict[str, Any] | None = None) -> str:
 
 def adapter_mode(server_url: str = "") -> str:
     """云测 Hub / 全局 Appium Server 任一配置即用真实 Appium 适配器。"""
-    return "Appium" if (server_url or hub_url()) else "模拟"
+    return "Appium" if (server_url or hub_url()) else "未配置"
 
 
 def mode_for_device(device: dict[str, Any]) -> str:
-    """本地节点走 Maestro；其余设备保留 Appium/模拟兼容路径。"""
+    """本地节点走 Maestro；其余设备使用真实 Appium。"""
     return "Maestro" if device.get("executor") == "maestro-local" else adapter_mode(str(device.get("serverUrl") or ""))
 
 
@@ -49,6 +48,23 @@ def server_ready(url: str, timeout: float = 2.0) -> bool:
             return True
     except OSError:
         return False
+
+
+def _appium_by():
+    """AppiumBy 只是一组定位策略字符串。
+
+    未安装 appium-python-client 时回退到等价常量，使纯逻辑（滚动定位、模糊校正）
+    可以在不依赖设备环境的单元测试中验证；真实驱动仍由 ``_connect`` 处的 appium 导入把关
+    （2026-12-05 评审整改 Q-29：环境缺失不应误报为业务逻辑失败）。
+    """
+    try:
+        from appium.webdriver.common.appiumby import AppiumBy
+        return AppiumBy
+    except ImportError:
+        from types import SimpleNamespace
+        return SimpleNamespace(ID="id", ACCESSIBILITY_ID="accessibility id", XPATH="xpath",
+                               IMAGE="-image", ANDROID_UIAUTOMATOR="-android uiautomator",
+                               IOS_PREDICATE="-ios predicate string", IOS_CLASS_CHAIN="-ios class chain")
 
 
 def _connect(payload: dict[str, Any]):
@@ -85,7 +101,7 @@ def _tap_image(driver, template: str) -> None:
     import base64
     from pathlib import Path
 
-    from appium.webdriver.common.appiumby import AppiumBy
+    AppiumBy = _appium_by()
 
     path = Path(template)
     if not path.is_file():
@@ -154,7 +170,7 @@ def _scroll_to_find(driver, xpath: str, max_swipes: int = 4):
     手测清单里的「A → B → C」常省略滚动，C 可能在同一页面下方；直接点击会
     NoSuchElementException。先向下滚动，再向上回滚，最多 2*max_swipes 次。
     """
-    from appium.webdriver.common.appiumby import AppiumBy
+    AppiumBy = _appium_by()
 
     try:
         size = driver.get_window_size()
@@ -184,7 +200,7 @@ def _find_element(driver, value: str, auto_correct: bool = True):
     text= 精确匹配失败时，若开启 auto_correct，先滚动查找屏幕外目标，再用当前
     页面真实文案做保守校正；手测文档的叫法与界面文案不一致时也能执行。
     """
-    from appium.webdriver.common.appiumby import AppiumBy
+    AppiumBy = _appium_by()
 
     text = str(value or "")
     if text.startswith("id="):
@@ -319,6 +335,8 @@ def execute(task: dict[str, Any], report) -> str:
     device_id = str(payload.get("deviceId") or "")
     device = store.get("devices", device_id) or {}
     mode = mode_for_device(device)
+    if mode not in {"Appium", "Maestro"}:
+        raise RuntimeError("未配置真实 App 执行器，请配置 Appium 或配对 Maestro 节点")
     failed_step: dict[str, Any] | None = None
     error = ""
     started = time.time()
@@ -414,8 +432,7 @@ def execute(task: dict[str, Any], report) -> str:
                     package=package_name,
                 )
             else:
-                status = "失败" if step["keyword"] == "design_check" else "通过"
-                error_step = "人工核对步骤未补全（模拟执行）" if status == "失败" else ""
+                raise RuntimeError("真实 App 执行器未就绪")
             elapsed = round(time.time() - step_started, 2)
             step_name = str(step["raw"])[:60] or f"步骤 {index}"
             duration = f"{elapsed:.1f}s"
@@ -424,18 +441,6 @@ def execute(task: dict[str, Any], report) -> str:
                     driver, run_id, index, status, error_step, step, elapsed)
             elif maestro:
                 pass
-            else:
-                screenshot = app_media.write_bytes(run_id, f"step_{index:02d}.png",
-                                                   app_media.placeholder_png(index, status == "通过"))
-                hierarchy = app_media.write_text(run_id, f"step_{index:02d}_hierarchy.xml",
-                                                 f'<?xml version="1.0"?><hierarchy><node text="{step_name}" '
-                                                 f'resource-id="step_{index:02d}" class="android.widget.TextView" /></hierarchy>')
-                log = app_media.write_text(run_id, f"step_{index:02d}_device.log",
-                                           f"[{now_label()}] step {index} {step['keyword']} -> {status}\n" + (error_step or ""))
-                trace = app_media.write_text(run_id, f"step_{index:02d}_trace.json", json.dumps({
-                    "step": index, "keyword": step["keyword"], "args": step["args"],
-                    "status": status, "error": error_step, "adapter": mode,
-                }, ensure_ascii=False, indent=2))
             screenshots.append(screenshot)
             hierarchies.append(hierarchy)
             logs.append(log)
@@ -511,8 +516,7 @@ def execute(task: dict[str, Any], report) -> str:
             "adapter": mode, "compatibility": compatibility,
             "note": ("Maestro 本地节点真实执行；截图与层级由 adb 采集"
                      if mode == "Maestro" else
-                     ("真实设备证据；接口 trace 仅覆盖 WebView performance 日志，原生流量需配置代理抓包"
-                      if mode == "Appium" else "模拟适配器：截图与层级为占位证据，视频需真实设备执行")),
+                     "真实设备证据；接口 trace 仅覆盖 WebView performance 日志，原生流量需配置代理抓包"),
         },
     })
     store.put("appRuns", run_id, run)

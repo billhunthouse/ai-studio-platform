@@ -1,0 +1,16 @@
+{
+  "id": "bug-root-cause-analysis",
+  "title": "缺陷根因分析",
+  "agent": "execution",
+  "version": "1.0.0",
+  "tool": "bug-root-cause-analysis",
+  "description": "对比同一观测点的基线和故障，保留根因未确认状态，给出下一条证据。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

@@ -1,7 +1,8 @@
 import { get, post, put } from "./http";
-import type { ApiKey, Asset, UserLLMConfig, UserProfile } from "./types";
+import type { ApiKey, Asset, CodexQuota, UserLLMConfig, UserProfile } from "./types";
 
 export const profileApi = {
+  codexQuota: () => get<CodexQuota>("/profile/codex-quota"),
   get: () => get<UserProfile>("/profile"),
   update: (patch: Partial<UserProfile>) => put<UserProfile>("/profile", patch),
   changePassword: (oldPassword: string, newPassword: string) =>

@@ -1,0 +1,16 @@
+{
+  "id": "failure-classification",
+  "title": "失败分类",
+  "agent": "execution",
+  "version": "1.0.0",
+  "tool": "failure-classification",
+  "description": "按导入记录中的断言、超时和基础设施特征分类；未知保留待确认。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

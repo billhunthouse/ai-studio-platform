@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import random
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -16,6 +15,8 @@ from ..models import Invite, ProjectMember, User
 from ..response import ok
 from ..schemas import ChannelCreate, ProviderCreate, ProviderUpdate, RoutingSave, UserCreate
 from ..store import store
+from ..crypto import encrypt_json
+from ..provider_health import probe, public_provider
 
 router = APIRouter(dependencies=[Depends(require_roles(ROLE_ADMIN))])
 
@@ -46,35 +47,38 @@ def user_public(user: User, db: Session) -> dict[str, Any]:
 # ---------------- model providers ----------------
 @router.get("/admin/providers")
 def list_providers() -> dict[str, Any]:
-    return ok(store.all("providers"))
+    return ok([public_provider(p) for p in store.all("providers")])
 
 
 @router.post("/admin/providers")
 def create_provider(body: ProviderCreate) -> dict[str, Any]:
-    provider = {"id": f"MP-{secrets.token_hex(5)}", **body.model_dump(), "status": "未检测", "latencyMs": 0}
+    values = body.model_dump()
+    key = values.pop("apiKey")
+    provider = {"id": f"MP-{secrets.token_hex(5)}", **values, "credentials": encrypt_json({"apiKey": key}),
+                "status": "未检测", "latencyMs": 0}
     store.put("providers", provider["id"], provider)
-    return ok(provider)
+    return ok(public_provider(provider))
 
 
 @router.put("/admin/providers/{provider_id}")
 def update_provider(provider_id: str, body: ProviderUpdate) -> dict[str, Any]:
     provider = must("providers", provider_id)
-    provider.update({key: value for key, value in body.model_dump().items() if value is not None})
+    values = body.model_dump(exclude_none=True)
+    if "apiKey" in values:
+        provider["credentials"] = encrypt_json({"apiKey": values.pop("apiKey")})
+    provider.pop("apiKey", None)
+    provider.update(values)
+    provider.update(status="未检测", latencyMs=0, httpStatus=None, checkedAt=None, lastError="")
     store.put("providers", provider_id, provider)
-    return ok(store.all("providers"))
+    return ok([public_provider(p) for p in store.all("providers")])
 
 
 @router.post("/admin/providers/{provider_id}/test")
 def test_provider(provider_id: str) -> dict[str, Any]:
     provider = must("providers", provider_id)
-    if provider.get("name") == "Azure OpenAI":
-        provider["status"] = "异常"
-        provider["latencyMs"] = 0
-    else:
-        provider["status"] = "正常"
-        provider["latencyMs"] = 210 + random.randint(0, 240)
+    provider.update(probe(provider))
     store.put("providers", provider_id, provider)
-    return ok(store.all("providers"))
+    return ok([public_provider(p) for p in store.all("providers")])
 
 
 @router.get("/admin/routing")
@@ -139,11 +143,25 @@ def list_health() -> dict[str, Any]:
 
 @router.post("/admin/health/check")
 def check_health() -> dict[str, Any]:
-    items = store.all("health")
-    for item in items:
-        if item.get("status") == "正常" and item.get("name") == "LLM 网关":
-            item["metric"] = f"{190 + random.randint(0, 60)}ms"
-            store.put("health", item["name"], item)
+    import time
+    from sqlalchemy import text
+    from ..db import SessionLocal
+    started = time.perf_counter()
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        database = {"name": "PostgreSQL", "status": "正常",
+                    "metric": f"{(time.perf_counter() - started) * 1000:.1f}ms", "detail": "SELECT 1 成功"}
+    except Exception as exc:
+        database = {"name": "PostgreSQL", "status": "异常", "metric": "-", "detail": type(exc).__name__}
+    items = [database]
+    for provider in store.all("providers"):
+        observed = probe(provider)
+        provider.update(observed)
+        store.put("providers", provider["id"], provider)
+        items.append({"name": provider["name"], "status": observed["status"],
+                      "metric": f"{observed['latencyMs']}ms", "detail": observed["lastError"] or "真实模型目录探测成功"})
+    store.replace("health", items, id_key="name")
     return ok(items)
 
 

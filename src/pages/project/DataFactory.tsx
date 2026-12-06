@@ -27,7 +27,7 @@ export function DataFactory() {
   const { data: envs, reload: reloadEnvs } = useAsync(() => dataFactoryApi.environments(), [tab], [] as LedgerEnv[]);
   const { data: templates, reload: reloadTemplates } = useAsync(() => dataFactoryApi.templates(), [tab], [] as DataTemplate[]);
   const { data: datasets, reload: reloadDatasets } = useAsync(() => dataFactoryApi.datasets(), [tab], [] as DataSet[]);
-  const { data: tasks, reload: reloadTasks } = useAsync(() => tasksApi.list(), [tab], [] as Task[]);
+  const { data: tasks, reload: reloadTasks } = useAsync(() => tasksApi.list(pid), [pid, tab], [] as Task[]);
 
   // 条件跳转必须放在全部 hooks 之后，避免 hooks 数量不一致
   if (!tab) return <Navigate to={`/project/${pid}/data-factory/templates`} replace />;

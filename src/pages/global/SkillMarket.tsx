@@ -1,3 +1,4 @@
+import { MarketList } from "@/components/business/MarketList";
 import { useState } from "react";
 import { skillHubApi } from "@/api";
 import type { HubSkill, HubSkillDetail } from "@/api/types";
@@ -17,6 +18,19 @@ const RISK_LABEL: Record<string, string> = { high: "高危", medium: "中危", l
 const VERSION_TAG_LABEL: Record<string, string> = { beta: "测试版", stable: "稳定版", archived: "归档版" };
 
 export function SkillMarket() {
+  const [library, setLibrary] = useState(false);
+  return <div>
+    <div className="flex gap-2 mb-4">
+      <Btn v={library ? "secondary" : "primary"} onClick={() => setLibrary(false)}>项目可执行技能</Btn>
+      <Btn v={library ? "primary" : "secondary"} onClick={() => setLibrary(true)}>技能包与发布管理</Btn>
+    </div>
+    {library ? <PackageLibrary /> : <MarketList isMcp={false} executableOnly />}
+  </div>;
+}
+
+const DESIGN_PACKAGES = new Set(["SK-builtin-frontend-design", "SK-builtin-web-design-guidelines", "SK-builtin-prototype"]);
+
+function PackageLibrary() {
   const [category, setCategory] = useState("全部");
   const [lLevel, setLLevel] = useState("");
   const [keyword, setKeyword] = useState("");
@@ -62,24 +76,9 @@ export function SkillMarket() {
     }
   };
 
-  return (
-    <div>
-      <div className="flex gap-2 mb-4 items-center">
-        {CATEGORIES.map((c) => (
-          <button key={c} onClick={() => setCategory(c)}
-            className={cx("px-3 h-7 rounded-full text-xs border", category === c ? "bg-brand-500 text-white border-brand-500" : "bg-white border-ink-300")}>{c}</button>
-        ))}
-        <Select opts={["", "L1", "L2", "L3"]} value={lLevel} onChange={(e) => setLLevel(e.target.value)} className="h-7" />
-        <div className="flex-1" />
-        <Input placeholder="搜索名称/描述" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-        <Btn v="secondary" onClick={() => setExternalOpen(true)}>接入外部市场</Btn>
-        {canEdit && <Btn onClick={() => setCreating(true)}>发布 Skill</Btn>}
-      </div>
-
-      {data.length === 0 ? <Card><Empty text="市场中暂无 Skill，点击右上角「发布 Skill」创建" /></Card> : (
-        <div className="grid grid-cols-3 gap-4">
-          {data.map((s) => (
-            <Card key={s.id}>
+  const design = data.filter(s => DESIGN_PACKAGES.has(s.id));
+  const packageCard = (s: HubSkill) => (
+<Card key={s.id}>
               <div className="flex justify-between items-start">
                 <div className="font-medium text-sm">{s.name}</div>
                 <Tag t={ONLINE_LABEL[s.onlineStatus] ?? s.onlineStatus} c={s.onlineStatus === "online" ? "green" : s.onlineStatus === "hard_offline" ? "red" : "gray"} />
@@ -103,7 +102,30 @@ export function SkillMarket() {
                 </div>
               </div>
             </Card>
-          ))}
+  );
+
+  return (
+    <div>
+      <div className="flex gap-2 mb-4 items-center">
+        {CATEGORIES.map((c) => (
+          <button key={c} onClick={() => setCategory(c)}
+            className={cx("px-3 h-7 rounded-full text-xs border", category === c ? "bg-brand-500 text-white border-brand-500" : "bg-white border-ink-300")}>{c}</button>
+        ))}
+        <Select opts={["", "L1", "L2", "L3"]} value={lLevel} onChange={(e) => setLLevel(e.target.value)} className="h-7" />
+        <div className="flex-1" />
+        <Input placeholder="搜索名称/描述" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+        <Btn v="secondary" onClick={() => setExternalOpen(true)}>接入外部市场</Btn>
+        {canEdit && <Btn onClick={() => setCreating(true)}>发布 Skill</Btn>}
+      </div>
+
+      {data.length === 0 ? <Card><Empty text="市场中暂无 Skill，点击右上角「发布 Skill」创建" /></Card> : (
+        <div className="grid grid-cols-3 gap-4">
+          {data.filter(s => !DESIGN_PACKAGES.has(s.id)).map(packageCard)}
+          {design.length > 0 && <Card title="设计与原型工具">
+            <details><summary className="cursor-pointer text-sm">查看 {design.length} 个技能包</summary>
+              <div className="mt-3 space-y-2">{design.map(packageCard)}</div>
+            </details>
+          </Card>}
         </div>
       )}
 

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "baseline": "请求 200",
+      "observed": "请求 504",
+      "first_change": "客户端超时改成 100ms"
+    },
+    "expected_status": "review",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "baseline": "请求 200",
+      "observed": "请求 200",
+      "first_change": "回滚提交"
+    },
+    "expected_status": "block",
+    "finding": ""
+  }
+]

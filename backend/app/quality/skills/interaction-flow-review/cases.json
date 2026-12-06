@@ -1,0 +1,18 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "入口：设置；取消回到列表；失败允许重试"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "入口：设置；失败允许重试"
+    },
+    "expected_status": "review",
+    "finding": "退出"
+  }
+]

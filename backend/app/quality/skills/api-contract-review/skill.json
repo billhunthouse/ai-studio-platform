@@ -1,0 +1,35 @@
+{
+  "id": "api-contract-review",
+  "title": "API 契约评审",
+  "agent": "architecture",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查方法、状态码、版本或稳定性声明",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "方法",
+      "pattern": "\\b(GET|POST|PUT|PATCH|DELETE)\\b",
+      "action": "声明 HTTP 方法及路径",
+      "on_match": false
+    },
+    {
+      "id": "状态码",
+      "pattern": "\\b[2-5]\\d{2}\\b",
+      "action": "声明成功与失败状态码",
+      "on_match": false
+    },
+    {
+      "id": "版本",
+      "pattern": "版本|\\bv\\d+\\b",
+      "action": "记录版本或稳定性策略",
+      "on_match": false
+    }
+  ]
+}

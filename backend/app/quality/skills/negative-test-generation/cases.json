@@ -1,0 +1,55 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "constraints": [
+        {
+          "id": "C-1",
+          "invalid_input": "超出大小限制",
+          "expected_error": "返回文件过大",
+          "precondition": "已打开文件上传页，文件超过页面标明的上限",
+          "steps": [
+            "选择超限文件并提交",
+            "读取上传提示"
+          ]
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "constraints": [
+        {
+          "id": "C-1",
+          "invalid_input": "大文件",
+          "expected_error": "报错"
+        },
+        {
+          "id": "C-1",
+          "invalid_input": "空文件",
+          "expected_error": "报错"
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  },
+  {
+    "name": "缺少操作步骤",
+    "input": {
+      "constraints": [
+        {
+          "id": "C-1",
+          "invalid_input": "超出大小限制",
+          "expected_error": "返回文件过大",
+          "precondition": "已打开文件上传页，文件超过页面标明的上限"
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": "复现条件不完整"
+  }
+]

@@ -1,0 +1,109 @@
+[
+  {
+    "name": "分页与可见性联合设计",
+    "input": {
+      "scope": {
+        "changed": [
+          "列表分页"
+        ],
+        "covered": [
+          "列表分页"
+        ]
+      },
+      "partitions": {
+        "source": "AC-分页",
+        "field": "每页数量",
+        "precondition": "商品列表已有 12 件可售商品",
+        "action": "提交商品查询并检查响应",
+        "validExpected": "HTTP 200，返回条数不超过请求值",
+        "invalidExpected": "HTTP 400，响应提示每页数量无效",
+        "valid": [
+          "3"
+        ],
+        "invalid": [
+          "空字符串"
+        ]
+      },
+      "interval": {
+        "source": "AC-分页",
+        "field": "每页数量",
+        "precondition": "商品列表已有 12 件可售商品",
+        "action": "提交商品查询并检查响应",
+        "validExpected": "HTTP 200，返回条数不超过请求值",
+        "invalidExpected": "HTTP 400，响应提示每页数量无效",
+        "minimum": 1,
+        "maximum": 5
+      },
+      "decision": {
+        "source": "AC-可见性",
+        "field": "商品上架状态",
+        "precondition": "已准备上架和下架商品各一件",
+        "action": "查询对应商品，检查结果列表",
+        "conditions": [
+          "已上架"
+        ],
+        "rows": [
+          {
+            "when": [
+              true
+            ],
+            "then": "包含该商品",
+            "caseType": "正向"
+          },
+          {
+            "when": [
+              false
+            ],
+            "then": "列表中无该商品",
+            "caseType": "负向"
+          }
+        ]
+      }
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "完整输入",
+    "input": {
+      "criteria": [
+        {
+          "id": "REQ-1",
+          "expectation": "关闭时保留草稿",
+          "precondition": "存在未保存的草稿",
+          "steps": [
+            "输入内容后关闭编辑器",
+            "重新打开草稿"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "id": "C-1",
+          "invalid_input": "超出大小限制",
+          "expected_error": "返回文件过大",
+          "precondition": "已打开文件上传页，文件超过页面标明的上限",
+          "steps": [
+            "选择超限文件并提交",
+            "读取上传提示"
+          ]
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "缺少复现条件或评审依据",
+    "input": {
+      "criteria": [
+        {
+          "id": "AC-1",
+          "expectation": "保留草稿"
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

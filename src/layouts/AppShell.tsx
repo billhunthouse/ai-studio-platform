@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { Layer } from "@/api/types";
 import { MENUS, resolveNav, tabHref, type MenuItem } from "@/config/menu";
@@ -23,6 +23,7 @@ const MENU_ICONS: Record<string, IconName> = {
   app: "phone",
   ai: "sparkles",
   knowledge: "book",
+  quality: "shield",
   tasks: "clipboard",
   models: "database",
   system: "activity",
@@ -46,6 +47,7 @@ const PAGE_HINTS: Record<string, string> = {
   repos: "接入代码仓库（只读克隆）、同步提交并绑定项目本地路径",
   data: "环境台账、造数模板与数据产出（参数化数据集 / 环境实例回收）",
   tasks: "查看后台任务、缺陷工单（草稿两阶段）、Agent 评测与版本对比",
+  quality: "引用项目证据，运行质量 Skills 并审批结果",
   models: "配置模型供应商、路由与连通性",
   system: "管理平台用户、环境与通知",
   audit: "查看平台操作审计与变更记录",
@@ -62,7 +64,7 @@ const SIDEBAR_GROUPS: Record<Layer, { label: string; keys: string[] }[]> = {
     { label: "核心流程", keys: ["overview", "requirements", "trace", "testcases"] },
     { label: "自动化", keys: ["api", "webui", "unit", "mp", "app"] },
     { label: "智能与知识", keys: ["ai", "knowledge"] },
-    { label: "交付", keys: ["repos", "data", "tasks"] },
+    { label: "交付", keys: ["repos", "data", "quality", "tasks"] },
   ],
   admin: [
     { label: "模型", keys: ["models"] },
@@ -79,6 +81,7 @@ function groupMenus(menus: MenuItem[], layer: Layer) {
 
 export function AppShell({ layer }: { layer: Layer }) {
   const location = useLocation();
+  const [mobileNav, setMobileNav] = useState(false);
   const navigate = useNavigate();
   const { projectId, projectName, toasts, setProjectId } = useApp();
   const { user, isAdmin, logout } = useAuth();
@@ -94,6 +97,13 @@ export function AppShell({ layer }: { layer: Layer }) {
   useEffect(() => {
     if (layer === "project" && nav.pid && nav.pid !== projectId) setProjectId(nav.pid);
   }, [layer, nav.pid, projectId, setProjectId]);
+
+  useEffect(() => { setMobileNav(false); }, [location.pathname]);
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileNav(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
 
   const goTab = (tabPath: string) => navigate(tabHref(layer, projectId, tabPath));
   const goMenu = (menuKey: string) => {
@@ -112,8 +122,9 @@ export function AppShell({ layer }: { layer: Layer }) {
 
   return (
     <div className="flex h-screen flex-col bg-surface text-ink-800">
-      <header className="flex h-14 shrink-0 items-center border-b border-white/5 bg-ink-950 px-4 text-ink-300">
-        <button onClick={() => navigate("/dashboard")} className="flex w-[216px] shrink-0 items-center gap-2.5 text-left">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-y-2 border-b border-white/5 bg-ink-950 px-4 py-2 text-ink-300 md:h-14 md:flex-nowrap md:py-0">
+        <button aria-expanded={mobileNav} aria-controls="project-navigation" onClick={() => setMobileNav(!mobileNav)} className="mr-3 min-h-10 rounded border border-white/20 px-3 text-xs text-white md:hidden">{mobileNav ? "收起导航" : "导航"}</button>
+        <button onClick={() => navigate("/dashboard")} className="flex w-auto md:w-[216px] shrink-0 items-center gap-2.5 text-left">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-500 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_4px_12px_rgba(45,91,255,0.35)]">
             <Icon name="sparkles" size={15} />
           </span>
@@ -122,7 +133,7 @@ export function AppShell({ layer }: { layer: Layer }) {
         </button>
 
         <div className="min-w-2 flex-1" />
-        <div className="flex items-center gap-4">
+        <div className="flex w-full flex-wrap items-center gap-3 md:w-auto md:flex-nowrap md:gap-4">
           <ProjectSwitcher />
           <NotificationCenter />
           <div className="flex items-center gap-2.5 border-l border-white/10 pl-4">
@@ -136,8 +147,9 @@ export function AppShell({ layer }: { layer: Layer }) {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[232px] shrink-0 flex-col overflow-y-auto border-r border-line bg-white">
+      <div className="relative flex min-h-0 flex-1">
+        {mobileNav && <button aria-label="收起导航遮罩" onClick={() => setMobileNav(false)} className="absolute inset-0 z-20 bg-ink-950/30 md:hidden" />}
+        <aside id="project-navigation" className={cx("w-[232px] shrink-0 flex-col overflow-y-auto border-r border-line bg-white md:static md:flex", mobileNav ? "absolute inset-y-0 left-0 z-30 flex" : "hidden")}>
           <div className="px-5 pb-3 pt-5">
             <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-ink-400">{layer === "project" ? "项目空间" : layer === "admin" ? "管理后台" : "工作空间"}</div>
             <div className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-ink-800">
@@ -193,7 +205,7 @@ export function AppShell({ layer }: { layer: Layer }) {
           </div>
 
           <div className="border-t border-ink-100 px-5 py-4 text-[10px] leading-5 text-ink-400">
-            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />服务正常</div>
+            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />项目导航</div>
             <div className="mt-1">测试开发平台 · v1.0</div>
           </div>
         </aside>
@@ -229,7 +241,7 @@ export function AppShell({ layer }: { layer: Layer }) {
               <div className="h-4" />
             )}
           </div>
-          <div className="mx-auto w-full max-w-[1600px] p-6 pb-16 lg:p-8">
+          <div className="mx-auto w-full max-w-[1600px] p-3 pb-16 sm:p-6 lg:p-8">
             <ErrorBoundary inline resetKey={`${location.pathname}${location.search}`}>
               <Suspense fallback={<div className="grid h-40 place-items-center text-xs text-ink-500">加载中…</div>}>
                 <Outlet />

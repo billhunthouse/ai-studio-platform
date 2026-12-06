@@ -14,8 +14,11 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, one_liner, pipeline as pipeline_router, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, one_liner, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
+from .routers import runtime as quality_runtime
+from .runtime import service as runtime_service
+from . import knowledge_jobs
 
 logger = logging.getLogger("ai-test-platform")
 
@@ -23,6 +26,7 @@ logger = logging.getLogger("ai-test-platform")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     seed_all()
+    runtime_service.initialize()
     try:
         added = external_market.seed_market_builtin()
         market_registry.ensure_defaults()
@@ -122,6 +126,8 @@ for router in (
     agent_registry.router,
     orchestrator.router,
     pipeline_router.router,
+    quality.router,
+    quality_runtime.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

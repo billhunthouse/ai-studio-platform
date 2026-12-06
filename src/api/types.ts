@@ -472,8 +472,9 @@ export interface Skill {
   description: string;
   category: string;
   kind: "Skill" | "MCP";
-  calls: number;
+  calls: number | null;
   version: string;
+  contract?: { tool: string; input: Record<string, unknown>; output: Record<string, unknown>; examples: unknown[] };
   prompt?: string;
   source?: string;
   params: { name: string; type: string; required: boolean; desc: string }[];
@@ -556,6 +557,9 @@ export interface McpServer {
 
 /* ============ 知识库 ============ */
 export interface KnowledgeBase {
+  vectorStatus?: string;
+  embeddingModel?: string;
+  indexedChunks?: number;
   id: string;
   name: string;
   description: string;
@@ -577,6 +581,12 @@ export interface KbDocument {
 }
 
 export interface RecallHit {
+  id: string;
+  docId: string;
+  retrievalMode?: string;
+  scoreType?: string;
+  sourceSha256?: string;
+  reranker?: string;
   doc: string;
   chunkIndex: number;
   content: string;
@@ -613,6 +623,8 @@ export interface Conversation {
 }
 
 export interface ChatConfig {
+  retrievalMode?: "keyword" | "hybrid";
+  rerank?: boolean;
   model: string;
   kbIds: string[];
   systemPrompt: string;
@@ -647,6 +659,9 @@ export interface WorkflowRun {
 
 /* ============ 任务与报告 ============ */
 export interface Task {
+  projectId?: string;
+  kind?: string;
+  runtime?: { runId?: string; status?: string; statusLabel?: string; verdict?: string; stage?: string; kbId?: string; processed?: number; total?: number; sourceHash?: string; model?: string };
   id: string;
   name: string;
   type: string;
@@ -670,6 +685,10 @@ export interface VersionSnapshot {
 
 /* ============ 管理员 ============ */
 export interface ModelProvider {
+  hasApiKey?: boolean;
+  httpStatus?: number | null;
+  checkedAt?: string | null;
+  lastError?: string;
   id: string;
   name: string;
   models: string;
@@ -763,7 +782,21 @@ export interface UserLLMConfig {
 }
 
 /* ============ 工作台 ============ */
+export interface CodexQuota {
+  plan: string | null;
+  checkedAt: string;
+  windows: {
+    bucket: string;
+    slot: "primary" | "secondary";
+    remaining: number;
+    used: number;
+    minutes: number | null;
+    resetsAt: number | null;
+  }[];
+}
+
 export interface DashboardData {
+  canReadCodexQuota: boolean;
   projects: Project[];
   todos: string[];
   activities: { user: string; action: string; time: string }[];
@@ -1769,5 +1802,169 @@ export interface TestRun {
     addedEdges?: number;
     runtimeOnlyNodes?: number;
     error?: string;
+  };
+}
+
+export type QualityStatus = "pass" | "review" | "block";
+export type QualityReview = "pending" | "approved" | "rejected";
+export type QualityEvidenceKind = "requirement" | "design" | "architecture" | "api" | "execution" | "ai" |
+  "security" | "performance" | "defect" | "other";
+
+export interface QualitySkill {
+  members?: string[];
+  id: string;
+  title: string;
+  agent: string;
+  version: string;
+  description: string;
+  tool: string;
+  modelEnabled: boolean;
+  checks: string[];
+  guide: string;
+  schema: { properties: Record<string, { type?: string }>; required?: string[] };
+  examples: { name: string; input: Record<string, unknown>; expected_status: string; finding: string }[];
+}
+
+export interface QualityCatalog {
+  agents: Record<string, string>;
+  skills: QualitySkill[];
+  outputSchema: Record<string, unknown>;
+  evidenceTypes: Record<QualityEvidenceKind, string>;
+}
+
+export interface QualityEvidenceSummary {
+  id: string;
+  kind: QualityEvidenceKind;
+  title: string;
+  createdAt: string;
+}
+
+export interface QualityEvidence extends QualityEvidenceSummary {
+  body: string;
+  source?: { id: string; version: string; kind: string };
+  analysisNote?: string;
+  analysis?: { requests: number; passed: boolean; metrics: {
+    key: "p95_ms" | "failure_rate"; value: number; limit: number; passed: boolean;
+  }[] };
+}
+
+export interface QualitySource {
+  id: string;
+  title: string;
+  version: string;
+  design: boolean;
+  api: boolean;
+}
+
+export interface QualityRunSummary {
+  id: string;
+  skill: string;
+  version: string;
+  agent: string;
+  createdAt: string;
+  createdBy: string;
+  review: QualityReview;
+  status: QualityStatus;
+  summary: string;
+}
+
+export interface QualityRun extends Omit<QualityRunSummary, "status" | "summary"> {
+  engine: string;
+  input: Record<string, unknown>;
+  evidenceIds: string[];
+  upstreamIds: string[];
+  reviewer?: string;
+  reviewNote?: string;
+  reviewedAt?: string;
+  result: {
+    status: QualityStatus;
+    summary: string;
+    findings: { severity: string; rule: string; evidence: string; action: string }[];
+    artifacts: { name: string; media_type: string; content: unknown }[];
+    advisory?: { model: string; findings: { quote: string; question: string }[]; excluded: number };
+  };
+}
+
+export interface QualityWorkspace {
+  appUrl: string;
+  canEdit: boolean;
+  canReview: boolean;
+  runs: QualityRunSummary[];
+  evidence: QualityEvidenceSummary[];
+}
+
+export interface RuntimeEnvironment {
+  id: string; name: string; apiUrl: string; webUrl: string; approvedBy: string;
+}
+export interface RuntimeRun {
+  id: string; taskId: string; projectId: string; status: string; stage: string;
+  graphVersion: string; error: string; createdAt: string; finishedAt: string | null;
+  environment: { name: string; apiUrl: string; webUrl: string };
+  approval: Record<string, unknown>;
+  output: { verdict?: string; planned?: number; executed?: number; passRate?: number; executionRate?: number; results?: Record<string, unknown>[] };
+  steps?: { id: string; name: string; mode: string; status: string; output: Record<string, unknown> }[];
+  artifacts?: { id: string; name: string; kind: string; sha256: string; provenance: Record<string, unknown>; content: Record<string, unknown>; download: boolean }[];
+  events?: { id: number; kind: string; detail: Record<string, unknown>; createdAt: string }[];
+}
+
+
+export interface EvaluationDataset {
+  version: string; scope: string; sha256: string; topK: number;
+  thresholds: { recallAtK: number; mrrAtK: number }; documents: number; queries: number;
+}
+export interface RetrievalEvaluationRun extends Omit<RuntimeRun, "output"> {
+  output: {
+    kind?: string; verdict?: string; scope?: string; datasetVersion?: string; datasetSha256?: string;
+    snapshot?: { kbId: string; indexId: string; sourceHash: string; model: string };
+    topK?: number; thresholds?: { recallAtK: number; mrrAtK: number };
+    metrics?: { recallAtK: number; mrrAtK: number }; planned?: number; executed?: number;
+    results?: { id: string; query: string; expected: string[]; actual: string[]; recall: number; reciprocalRank: number; durationMs: number }[];
+  };
+}
+
+
+export interface ModelEvaluationDataset {
+  version: string; scope: string; sha256: string; scenarios: number;
+  thresholds: { scenarioPassRate: number };
+}
+export interface ModelEvaluationRun extends Omit<RuntimeRun, "output"> {
+  output: {
+    verdict?: string; scope?: string; datasetVersion?: string; datasetSha256?: string;
+    modelSnapshot?: { model: string; modelDigest: string };
+    metrics?: { scenarioPassRate: number }; planned?: number; executed?: number;
+    usage?: { calls: number; inputTokens: number | null; outputTokens: number | null };
+    results?: { id: string; title: string; passed: boolean; durationMs: number;
+      checks: { name: string; passed: boolean; detail?: string }[];
+      actual: Record<string, unknown>; expected: Record<string, unknown>[];
+      modelCalls: Record<string, unknown>[] }[];
+  };
+}
+
+export interface RuntimeCorrection {
+  id: string; projectId: string; sourceRunId: string; status: string; createdBy: string;
+  proposalSha256: string; approval: Record<string, unknown>;
+  payload: { kind: string; applicationCodeModified: boolean; rationale: string; basis: string;
+    changes: { caseId: string; before: Record<string, unknown>; after: Record<string, unknown> }[] };
+  rerun: RuntimeRun | null; revalidationVerdict: string; applicationRepairVerified: boolean;
+}
+
+
+export interface CapabilityRequest {
+  idempotencyKey: string;
+  capability: "requirement" | "design";
+  requirement?: string;
+  upstreamRunId?: string;
+  repositoryId?: string;
+  sourceRefs?: { path: string }[];
+}
+export interface CapabilityRun extends Omit<RuntimeRun, "output"> {
+  output: {
+    kind?: "agent-capability"; capability?: "requirement" | "design";
+    status?: "draft"; executionVerified?: false; requirement?: string;
+    result?: { summary?: string; rules?: string[]; risks?: string[]; questions?: string[];
+      rationale?: string; apiCases?: Record<string, unknown>[]; webCases?: Record<string, unknown>[] };
+    evidence?: { sources: { path?: string; kind?: string; sha256: string; text: string }[] };
+    modelCalls?: Record<string, unknown>[]; validationIssues?: string[];
+    upstream?: { runId: string; artifactSha256: string } | null;
   };
 }

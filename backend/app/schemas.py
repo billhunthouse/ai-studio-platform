@@ -213,6 +213,8 @@ class KbCreate(BaseModel):
 
 
 class RecallRequest(BaseModel):
+    mode: Literal["keyword", "hybrid"] = "keyword"
+    rerank: bool = False
     query: str
     topK: int = 5
     kbId: str | None = None
@@ -227,6 +229,8 @@ class RenameRequest(BaseModel):
 
 
 class ChatConfigModel(BaseModel):
+    retrievalMode: Literal["keyword", "hybrid"] = "keyword"
+    rerank: bool = False
     model: str = "GPT-4o"
     kbIds: list[str] = Field(default_factory=list)
     systemPrompt: str = ""

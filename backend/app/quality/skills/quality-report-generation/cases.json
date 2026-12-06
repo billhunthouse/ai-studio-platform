@@ -1,0 +1,23 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "executions": [
+        {
+          "id": "E1",
+          "outcome": "passed"
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "executions": []
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

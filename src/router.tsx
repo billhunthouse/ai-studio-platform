@@ -29,6 +29,7 @@ const ProfileSecurity = page(() => import("@/pages/global/ProfileSecurity"), "Pr
 const ProfileAssets = page(() => import("@/pages/global/ProfileAssets"), "ProfileAssets");
 const ProfileKeys = page(() => import("@/pages/global/ProfileKeys"), "ProfileKeys");
 const ProfileLLM = page(() => import("@/pages/global/ProfileLLM"), "ProfileLLM");
+const Quality = page(() => import("@/pages/project/Quality"), "Quality");
 const Overview = page(() => import("@/pages/project/Overview"), "Overview");
 const RequirementList = page(() => import("@/pages/project/RequirementList"), "RequirementList");
 const RequirementDetail = page(() => import("@/pages/project/RequirementDetail"), "RequirementDetail");
@@ -132,6 +133,7 @@ export function AppRouter() {
         <Route path="/project/:pid" element={<Auth><ProjectLayout /></Auth>}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="overview" element={<Overview />} />
+          <Route path="quality/:qualityTab?" element={<Quality />} />
           <Route path="requirements" element={<RequirementList />} />
           <Route path="requirements/:rid" element={<RequirementDetail />} />
           <Route path="requirements-coverage" element={<RequirementCoverage />} />

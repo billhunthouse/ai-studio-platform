@@ -54,10 +54,13 @@ def openai_specs() -> list[dict[str, Any]]:
     ]
 
 
-def execute(name: str, pid: str, operator: str, args: dict[str, Any] | None = None) -> Any:
+def execute(name: str, pid: str, operator: str, args: dict[str, Any] | None = None, *, role: str) -> Any:
     tool = TOOLS.get(name)
     if not tool:
         raise HTTPException(404, f"工具不存在: {name}")
+    from .auth import ROLE_ADMIN, ROLE_DEVELOPER
+    if tool.scope == "write" and role not in {ROLE_ADMIN, ROLE_DEVELOPER}:
+        raise HTTPException(403, "写操作工具需要开发者或管理员权限")
     if not isinstance(args, dict):
         raise HTTPException(400, "工具参数必须是对象")
     return tool.handler(pid, operator, args)

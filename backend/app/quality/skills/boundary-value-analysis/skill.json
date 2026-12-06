@@ -1,0 +1,16 @@
+{
+  "id": "boundary-value-analysis",
+  "title": "边界值分析",
+  "agent": "analysis",
+  "version": "1.0.0",
+  "tool": "boundary-value-analysis",
+  "description": "计算闭区间整数边界及邻值，单点区间去重。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

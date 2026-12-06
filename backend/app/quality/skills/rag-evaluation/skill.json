@@ -1,0 +1,16 @@
+{
+  "id": "rag-evaluation",
+  "title": "RAG 评测",
+  "agent": "evaluation",
+  "version": "1.0.1",
+  "tool": "rag-evaluation",
+  "description": "按人工标注来源计算 Recall@K 和 Precision@K；同一相关片段只计一次命中。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

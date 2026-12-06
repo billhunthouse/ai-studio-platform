@@ -54,8 +54,8 @@ def _connectivity_check(svc: dict[str, Any]) -> dict[str, Any]:
         return result
     started = time.time()
     try:
-        import httpx
-        resp = httpx.get(endpoint, timeout=5.0, follow_redirects=True, verify=False)
+        from ..net_policy import checked_get
+        resp = checked_get(endpoint, timeout=5.0)
         result["latencyMs"] = int((time.time() - started) * 1000)
         result["reachable"] = resp.status_code < 500
         result["detail"] = f"HTTP {resp.status_code}"
@@ -301,10 +301,9 @@ def gateway_invoke(service_id: str, body: InvokeRequest, user: User = Depends(ge
     started = time.time()
     status, result = "success", {}
     try:
-        import httpx
-        resp = httpx.post(svc["endpoint"].rstrip("/") + "/invoke",
-                          json={"capability": body.capability, "params": body.params},
-                          timeout=10.0, verify=False)
+        from ..net_policy import checked_post
+        resp = checked_post(svc["endpoint"].rstrip("/") + "/invoke",
+                            json={"capability": body.capability, "params": body.params}, timeout=10.0)
         status = "success" if resp.status_code < 400 else "failed"
         result = {"httpStatus": resp.status_code, "bodySample": resp.text[:2000]}
     except Exception as exc:  # noqa: BLE001

@@ -42,5 +42,5 @@ def call_agent_tool(
         raise HTTPException(404, f"工具不存在: {name}")
     if tool.scope == "write" and project_role(pid, user, db) not in {ROLE_ADMIN, ROLE_DEVELOPER}:
         raise HTTPException(403, "写操作工具需要开发者或管理员权限")
-    result = agent_tools.execute(name, pid, user.name, body.args or {})
+    result = agent_tools.execute(name, pid, user.name, body.args or {}, role=project_role(pid, user, db))
     return ok({"tool": name, "result": result})

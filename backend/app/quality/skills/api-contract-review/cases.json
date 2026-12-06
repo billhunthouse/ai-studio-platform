@@ -1,0 +1,18 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "GET /profiles；响应 200、404；版本 v1"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "GET /profiles；版本 v1"
+    },
+    "expected_status": "review",
+    "finding": "状态码"
+  }
+]

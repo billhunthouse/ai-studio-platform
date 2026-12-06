@@ -555,6 +555,8 @@ def generate_requirement(
         "id": requirement.id,
         "version": requirement.version,
         "title": requirement.title,
+        "description": requirement.description,
+        "points": requirement.points,
         "prototype": requirement.prototype,
         "apiYaml": requirement.api_yaml,
         "generations": requirement.generations or [],
@@ -2049,21 +2051,9 @@ def evaluate_assertions(assertions: list[dict[str, Any]], status: int, body: str
 
 
 def validate_target(url: str) -> None:
-    parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise HTTPException(400, "URL 必须是以 http:// 或 https:// 开头的完整地址")
-    if "{{" in url:
-        raise HTTPException(400, "URL 仍包含 {{变量}}，请填写可访问的真实地址")
-    if settings.allow_private_targets:
-        return
-    try:
-        infos = socket.getaddrinfo(parsed.hostname, None)
-    except socket.gaierror as exc:
-        raise HTTPException(400, "无法解析目标主机") from exc
-    for info in infos:
-        address = ipaddress.ip_address(info[4][0])
-        if address.is_private or address.is_loopback or address.is_link_local:
-            raise HTTPException(400, "当前环境不允许访问内网地址")
+    """API 测试目标校验：统一走 net_policy（2026-12-05 评审整改 Q-13）。"""
+    from ..net_policy import ensure_target_allowed
+    ensure_target_allowed(url)
 
 
 @router.post("/api-defs/send")

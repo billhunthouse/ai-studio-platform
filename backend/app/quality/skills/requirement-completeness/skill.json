@@ -1,0 +1,35 @@
+{
+  "id": "requirement-completeness",
+  "title": "需求完整性",
+  "agent": "requirement",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查角色、触发与可验收结果是否留有明确证据",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "角色",
+      "pattern": "角色|用户|管理员",
+      "action": "标注发起角色及权限",
+      "on_match": false
+    },
+    {
+      "id": "触发",
+      "pattern": "当|触发|前置",
+      "action": "补充触发条件或前置状态",
+      "on_match": false
+    },
+    {
+      "id": "结果",
+      "pattern": "则|结果|返回",
+      "action": "描述可观察结果",
+      "on_match": false
+    }
+  ]
+}

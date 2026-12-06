@@ -1,0 +1,16 @@
+{
+  "id": "quality-report-generation",
+  "title": "质量报告生成",
+  "agent": "governance",
+  "version": "1.1.0",
+  "tool": "quality-report-generation",
+  "description": "汇总导入的用例执行记录（passed/failed/skipped/error 四态），分别给出计划通过率、已执行通过率、执行覆盖率与跳过率；缺失数据须显式标记。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}
