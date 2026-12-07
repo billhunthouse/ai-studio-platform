@@ -24,6 +24,23 @@ class LLMError(RuntimeError):
     pass
 
 
+def _http_error(response: httpx.Response) -> LLMError:
+    """把模型服务 4xx/5xx 的响应体摘要带进错误，避免只显示一个无用的状态码。"""
+    detail = ""
+    try:
+        body = response.json()
+        error = body.get("error") if isinstance(body, dict) else None
+        if isinstance(error, dict):
+            detail = str(error.get("message") or "")
+        if not detail and isinstance(body, dict):
+            detail = str(body.get("message") or body.get("detail") or "")
+    except (ValueError, TypeError):
+        detail = response.text
+    detail = " ".join(str(detail).split())[:300]
+    suffix = f"：{detail}" if detail else ""
+    return LLMError(f"模型服务返回 {response.status_code}{suffix}")
+
+
 def _extract_json(content: str) -> dict[str, Any]:
     text = content.strip()
     if text.startswith("```"):
@@ -62,7 +79,7 @@ def chat_json(system: str, user: str) -> dict[str, Any]:
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
     if response.status_code >= 400:
-        raise LLMError(f"模型服务返回 {response.status_code}")
+        raise _http_error(response)
     try:
         content = response.json()["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
@@ -148,7 +165,7 @@ def chat_text(system: str, user: str, model: str | None = None) -> tuple[str, di
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
     if response.status_code >= 400:
-        raise LLMError(f"模型服务返回 {response.status_code}")
+        raise _http_error(response)
     body = response.json()
     try:
         content = body["choices"][0]["message"]["content"]
@@ -321,7 +338,7 @@ def chat_with_tools(
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
     if response.status_code >= 400:
-        raise LLMError(f"模型服务返回 {response.status_code}")
+        raise _http_error(response)
     body = response.json()
     try:
         message = body["choices"][0]["message"]

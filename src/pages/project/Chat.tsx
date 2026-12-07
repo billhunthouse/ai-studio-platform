@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { aiApi, knowledgeApi } from "@/api";
-import type { ChatConfig, ChatMessage, Conversation, KnowledgeBase } from "@/api/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { aiApi, knowledgeApi, profileApi } from "@/api";
+import type { ChatConfig, ChatMessage, Conversation, KnowledgeBase, UserLLMConfig } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
-import { MODELS } from "@/config/constants";
 import { Btn, Drawer, Empty, Field, Input, Select, Tag, Textarea } from "@/components/ui";
 import { cx } from "@/lib/cx";
 
@@ -16,9 +15,12 @@ const QUICK = [
   { label: "当前安全问题", text: "当前最要紧的安全问题有哪些？" },
 ];
 
+const MODEL_PRESETS = ["deepseek-flash", "deepseek-v4-pro", "gpt-4o-mini"];
+
 export function Chat() {
   const { data: conversations, setData: setConversations } = useAsync(() => aiApi.conversations(), [], [] as Conversation[]);
-  const { data: config, setData: setConfig } = useAsync(() => aiApi.config(), [], { model: "GPT-4o", kbIds: [], systemPrompt: "" } as ChatConfig);
+  const { data: config, setData: setConfig } = useAsync(() => aiApi.config(), [], { model: "gpt-4o-mini", kbIds: [], systemPrompt: "" } as ChatConfig);
+  const { data: llmConfig, setData: setLlmConfig } = useAsync(() => profileApi.llmConfig(), [], null as UserLLMConfig | null);
   // 内建工具（地基二缺陷工具集）：助手对话中可由模型自动调用
   const { data: tools } = useAsync(() => aiApi.tools(), [], [] as { name: string; description: string; scope: string; tags: string[] }[]);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -33,6 +35,13 @@ export function Chat() {
   const { toast } = useApp();
 
   const selected = conversations.find((c) => c.id === selectedId) ?? conversations[0];
+  const modelOptions = useMemo(() => {
+    const options = [...MODEL_PRESETS];
+    for (const model of [config.model, llmConfig?.model]) {
+      if (model && !options.includes(model)) options.unshift(model);
+    }
+    return options;
+  }, [config.model, llmConfig?.model]);
 
   useEffect(() => {
     if (!selectedId && conversations[0]) setSelectedId(conversations[0].id);
@@ -43,6 +52,24 @@ export function Chat() {
   }, [selected?.id]);
 
   useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
+
+  const changeModel = async (model: string) => {
+    const previous = config;
+    setConfig({ ...config, model });
+    try {
+      // 用户配置了专属凭证时，模型名必须跟着用户配置走，否则全局旧模型名会被发给错误的模型服务。
+      if (llmConfig?.configured) {
+        await profileApi.saveLLMConfig({ model });
+        setLlmConfig({ ...llmConfig, model });
+      } else {
+        setConfig(await aiApi.saveConfig({ ...config, model }));
+      }
+      toast(`模型已切换为 ${model}`);
+    } catch (e) {
+      setConfig(previous);
+      toast(e instanceof Error ? e.message : "模型切换失败");
+    }
+  };
 
   const send = async (text?: string) => {
     const content = (text ?? input).trim();
@@ -69,6 +96,9 @@ export function Chat() {
       }, 18);
     } catch (e) {
       setStreaming(false);
+      // 请求失败时后端没有落库，撤掉乐观追加的消息并把原文放回输入框，避免界面出现重复的“幽灵消息”。
+      setMessages((list) => list.filter((m) => m.id !== userMessage.id));
+      setInput(content);
       toast(e instanceof Error ? e.message : "发送失败");
     }
   };
@@ -94,9 +124,17 @@ export function Chat() {
 
   const saveContext = async () => {
     if (!draftConfig) return;
-    setConfig(await aiApi.saveConfig(draftConfig));
-    setContextOpen(false);
-    toast("上下文配置已保存");
+    try {
+      setConfig(await aiApi.saveConfig(draftConfig));
+      if (llmConfig?.configured && draftConfig.model !== llmConfig.model) {
+        await profileApi.saveLLMConfig({ model: draftConfig.model });
+        setLlmConfig({ ...llmConfig, model: draftConfig.model });
+      }
+      setContextOpen(false);
+      toast("上下文配置已保存");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "保存失败");
+    }
   };
 
   return (
@@ -164,7 +202,7 @@ export function Chat() {
         </div>
 
         <div className="flex gap-2 p-3 border-t border-ink-100">
-          <Select opts={MODELS} value={config.model} onChange={(e) => setConfig({ ...config, model: e.target.value })} />
+          <Select opts={modelOptions} value={config.model} onChange={(e) => void changeModel(e.target.value)} />
           <Input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} placeholder="输入问题，Enter 发送" className="flex-1" />
           <Btn onClick={() => send()} disabled={streaming}>{streaming ? "生成中…" : "发送"}</Btn>
         </div>
@@ -191,7 +229,7 @@ export function Chat() {
 <Drawer open={contextOpen} title="上下文配置" onClose={() => setContextOpen(false)} footer={<><Btn v="ghost" onClick={() => setContextOpen(false)}>取消</Btn><Btn onClick={saveContext}>保存</Btn></>}>
         {draftConfig && (
           <div className="space-y-4">
-            <Field label="模型"><Select opts={MODELS} className="w-full" value={draftConfig.model} onChange={(e) => setDraftConfig({ ...draftConfig, model: e.target.value })} /></Field>
+            <Field label="模型"><Select opts={modelOptions} className="w-full" value={draftConfig.model} onChange={(e) => setDraftConfig({ ...draftConfig, model: e.target.value })} /></Field>
             <Field label="绑定知识库" as="div">
               <div className="space-y-2 mt-1">
                 {kbs.map((k) => (

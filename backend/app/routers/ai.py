@@ -11,6 +11,7 @@ from ..config import settings
 from ..kb import delete_chunks, index_text, search
 from ..models import User
 from ..llm import LLMError, LLMUnavailable, chat_text
+from ..llm_config import get_user_config
 from ..logic import now_label, uid, workflow_run
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
@@ -194,9 +195,22 @@ def delete_conversation(conversation_id: str, pid: str = Depends(project_scope))
     return ok(store.all("conversations", pid))
 
 
+def _effective_chat_config(user_id: str) -> dict[str, Any]:
+    """助手实际使用的配置：用户级模型配置优先于全局聊天配置。
+
+    个人中心填写的 base_url / api_key / model 是同一套凭证；全局 chatConfig 的模型名
+    若与之不一致（例如用户改用 DeepSeek，全局仍是 GPT-4o），请求会直接被模型服务拒绝。
+    """
+    config = dict(store.single("chatConfig", {}) or {})
+    user_cfg = get_user_config(user_id) or {}
+    if user_cfg.get("model"):
+        config["model"] = user_cfg["model"]
+    return config
+
+
 @router.get("/ai/config")
-def get_chat_config(_: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.single("chatConfig", {}))
+def get_chat_config(_: str = Depends(project_scope), user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return ok(_effective_chat_config(user.id))
 
 
 @router.put("/ai/config")
@@ -218,7 +232,7 @@ def send_message(
             "id": uid("CV"), "projectId": pid, "title": body.text[:16], "updatedAt": now_label(), "messages": [],
         }
     user_message = {"id": uid("M"), "role": "user", "content": body.text}
-    config = store.single("chatConfig", {}) or {}
+    config = _effective_chat_config(user.id)
     kb_ids = config.get("kbIds") or []
     if kb_ids:
         merged = []
