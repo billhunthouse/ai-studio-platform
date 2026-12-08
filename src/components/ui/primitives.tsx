@@ -160,20 +160,25 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 /* ---------------- Stat / Bars / Empty / Progress / Skeleton ---------------- */
+/** 统计口径提示（问号悬停气泡）：Stat 与自定义指标卡共用 */
+export function StatTip({ text }: { text: string }) {
+  return (
+    <span className="group relative inline-flex">
+      <span className="grid h-3.5 w-3.5 cursor-help place-items-center rounded-full border border-ink-300 text-[9px] leading-none text-ink-400">?</span>
+      <span className="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 hidden w-64 -translate-x-1/2 whitespace-normal rounded-lg border border-line bg-white p-3 text-left text-[11px] font-normal leading-5 text-ink-600 shadow-lg group-hover:block">
+        {text}
+      </span>
+    </span>
+  );
+}
+
 export function Stat({ label, value, delta, up = true, hint, icon, tip }: { label: string; value: ReactNode; delta?: string; up?: boolean; hint?: string; icon?: ReactNode; tip?: string }) {
   return (
     <section className="rounded-card border border-line bg-white p-5 shadow-card">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-1 text-[12px] font-medium text-ink-500">
           {label}
-          {tip && (
-            <span className="group relative inline-flex">
-              <span className="grid h-3.5 w-3.5 cursor-help place-items-center rounded-full border border-ink-300 text-[9px] leading-none text-ink-400">?</span>
-              <span className="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 hidden w-64 -translate-x-1/2 whitespace-normal rounded-lg border border-line bg-white p-3 text-left text-[11px] font-normal leading-5 text-ink-600 shadow-lg group-hover:block">
-                {tip}
-              </span>
-            </span>
-          )}
+          {tip && <StatTip text={tip} />}
         </div>
         {icon && <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink-50 text-ink-500">{icon}</span>}
       </div>

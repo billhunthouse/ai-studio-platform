@@ -124,10 +124,10 @@ export function TraceCenter() {
       {tab === "overview" && (
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="需求总数" value={overview?.requirementTotal ?? "--"} />
-            <Stat label="至少一层关联" value={overview ? `${Math.round(overview.linkedRate * 100)}%` : "--"} />
-            <Stat label="待确认" value={overview?.pendingRelationCount ?? "--"} />
-            <Stat label="待复核 stale" value={overview?.staleRelationCount ?? "--"} />
+            <Stat label="需求总数" value={overview?.requirementTotal ?? "--"} tip="口径：当前项目需求记录总数（含主需求与子需求），实时统计。" />
+            <Stat label="至少一层关联" value={overview ? `${Math.round(overview.linkedRate * 100)}%` : "--"} tip="口径：页面/接口/代码/数据表四层中至少一层存在可达关联的需求占比。说明：含待确认关联；「四层全通」口径见「需求管理 → 需求覆盖率」。" />
+            <Stat label="待确认" value={overview?.pendingRelationCount ?? "--"} tip="口径：扫描自动建链、状态为 proposed 的关联条数。说明：需人工确认后才计入正式追溯链，到「待确认」页签处理。" />
+            <Stat label="待复核 stale" value={overview?.staleRelationCount ?? "--"} tip="口径：代码变更后失效、状态为 stale 的关联条数。说明：需人工复核后确认保留或驳回。" />
           </div>
           <Card title="需求字段列表"
             extra={<span className="text-[11px] text-ink-400">仅主需求（功能点子需求在需求详情查看）· 点击任意行进入需求详情</span>}>

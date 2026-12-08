@@ -3,7 +3,7 @@ import { webuiApi } from "@/api";
 import type { UiBindingRow, UiQualityPayload } from "@/api/webui";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
-import { Btn, Card, Select, Table, Tag } from "@/components/ui";
+import { Btn, Card, Select, StatTip, Table, Tag } from "@/components/ui";
 import { CaseBindingModal } from "./CaseBindingModal";
 import { UiDedupPanel } from "./UiDedupPanel";
 
@@ -29,11 +29,11 @@ const TONE: Record<string, "green" | "blue" | "amber" | "gray" | "red"> = {
   ui_po: "green", ui_page_no_po: "amber", ui_ambiguous: "amber", api: "blue", manual: "gray", unbound: "red",
 };
 
-function Metric({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: "good" | "warn" | "bad" }) {
+function Metric({ label, value, sub, tone, tip }: { label: string; value: string | number; sub?: string; tone?: "good" | "warn" | "bad"; tip?: string }) {
   const color = tone === "good" ? "text-emerald-600" : tone === "warn" ? "text-amber-600" : tone === "bad" ? "text-rose-600" : "text-ink-900";
   return (
     <div className="rounded-xl border border-line bg-white px-4 py-3">
-      <div className="text-[11px] text-ink-500">{label}</div>
+      <div className="flex items-center gap-1 text-[11px] text-ink-500">{label}{tip && <StatTip text={tip} />}</div>
       <div className={`mt-1 text-xl font-semibold tabular-nums ${color}`}>{value}</div>
       {sub && <div className="mt-0.5 text-[10.5px] leading-4 text-ink-400">{sub}</div>}
     </div>
@@ -90,18 +90,23 @@ export function UiBindings() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Metric label="功能用例" value={s?.total ?? "—"} sub={l1 ? `去重后仅 ${l1.uniqueTitles} 个场景` : undefined} />
+        <Metric label="功能用例" value={s?.total ?? "—"} sub={l1 ? `去重后仅 ${l1.uniqueTitles} 个场景` : undefined}
+          tip="口径：当前项目功能用例总数（含重复副本）。说明：括号提示为按标题去重后的唯一场景数，重复副本可在下方「用例去重合并」处理。" />
         <Metric label="可执行（有页面有流程）" value={s?.runnable ?? "—"} tone="good"
-          sub={l1 ? `另有 ${l1.byKind["缺 Page Object"] ?? 0} 条缺 PO` : undefined} />
+          sub={l1 ? `另有 ${l1.byKind["缺 Page Object"] ?? 0} 条缺 PO` : undefined}
+          tip="口径：已绑定功能页面、且该页面存在可用 Page Object 流程的用例数。说明：只有可执行用例才能真实驱动浏览器运行。" />
         <Metric label="绑定已确认" value={`${l1?.bindingConfirmedRate ?? 0}%`}
           tone={(l1?.bindingConfirmedRate ?? 0) >= 80 ? "good" : "bad"}
-          sub={s ? `${s.confirmed} / ${s.bindable} 条应绑用例已确认` : undefined} />
+          sub={s ? `${s.confirmed} / ${s.bindable} 条应绑用例已确认` : undefined}
+          tip="口径：应绑定用例中经人工确认的占比。说明：低于 80% 时多数用例按规则猜测的绑定执行，通过率不能作为结论（见下方闸门提示）。" />
         <Metric label="有效通过率" value={`${l2?.effectivePassRate ?? 0}%`}
           tone={(l2?.effectivePassRate ?? 0) >= 95 ? "good" : "warn"}
-          sub={l2 ? `原始 ${l2.rawPassRate}%，其中 ${l2.ineffectiveExecuted} 次执行绑定存疑` : undefined} />
+          sub={l2 ? `原始 ${l2.rawPassRate}%，其中 ${l2.ineffectiveExecuted} 次执行绑定存疑` : undefined}
+          tip="口径：有效执行（排除绑定未确认等存疑运行）中的通过次数 ÷ 有效执行次数。说明：与「原始通过率」的差异即绑定质量对折旧的污染。" />
         <Metric label="页面 PO 覆盖" value={`${l4?.pagePoRate ?? 0}%`}
           tone={(l4?.pagePoRate ?? 0) >= 80 ? "good" : "warn"}
-          sub={l4 ? `${l4.pagesWithPo} / ${l4.pagesTotal} 个页面有自动化流程` : undefined} />
+          sub={l4 ? `${l4.pagesWithPo} / ${l4.pagesTotal} 个页面有自动化流程` : undefined}
+          tip="口径：已有 Page Object 流程的页面数 ÷ 应覆盖页面总数。说明：覆盖不足时用例无法执行，先到「元素库」补齐页面流程。" />
       </div>
 
       {quality && (

@@ -94,10 +94,10 @@ export function UnitTests() {
   return (
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-4">
-        <Stat label="单元用例" value={unitCases.length} />
-        <Stat label="最近行覆盖率" value={latest?.coverage?.percent != null ? `${latest.coverage.percent}%` : "—"} />
-        <Stat label="运行状态" value={cfg?.enabled ? "已开启" : "未开启"} />
-        <Stat label="运行器" value={cfg?.runner ?? "pytest"} />
+        <Stat label="单元用例" value={unitCases.length} tip="口径：当前项目登记的单元测试用例数（pytest，真实执行）。" />
+        <Stat label="最近行覆盖率" value={latest?.coverage?.percent != null ? `${latest.coverage.percent}%` : "—"} tip="口径：最近一次仓库级单测运行的行覆盖率（覆盖率工具采集的真实执行数据）。说明：取自最近一次运行，非全量趋势。" />
+        <Stat label="运行状态" value={cfg?.enabled ? "已开启" : "未开启"} tip="口径：仓库级单测运行开关。说明：需项目负责人在此开启后，平台才允许真实执行该仓库的单元测试。" />
+        <Stat label="运行器" value={cfg?.runner ?? "pytest"} tip="口径：当前使用的单测运行框架。说明：当前支持 pytest（Python）。" />
       </div>
 
       <Card title="仓库级单测运行"

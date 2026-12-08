@@ -72,10 +72,10 @@ export function ApiReports() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-4 gap-4">
-        <Stat label="报告总数" value={data.length} />
-        <Stat label="最近通过率" value={latest ? `${Math.round((latest.passed / latest.total) * 100)}%` : "-"} />
-        <Stat label="失败用例" value={data.reduce((n, r) => n + (r.total - r.passed), 0)} />
-        <Stat label="平均耗时" value={avgSeconds !== null ? formatSeconds(avgSeconds) : "-"} />
+        <Stat label="报告总数" value={data.length} tip="口径：当前项目执行报告记录总数，每执行一次套件/批量用例生成一份。" />
+        <Stat label="最近通过率" value={latest ? `${Math.round((latest.passed / latest.total) * 100)}%` : "-"} tip="口径：最近一次执行报告的 通过条数 ÷ 执行总条数。说明：仅反映最近一次执行，趋势见报告列表。" />
+        <Stat label="失败用例" value={data.reduce((n, r) => n + (r.total - r.passed), 0)} tip="口径：全部报告中失败条数的累计（Σ（总数-通过））。说明：同一条用例在多次执行中失败会重复计数。" />
+        <Stat label="平均耗时" value={avgSeconds !== null ? formatSeconds(avgSeconds) : "-"} tip="口径：全部报告执行耗时的算术平均值。说明：含失败与中断的报告。" />
       </div>
 
       <Card>
