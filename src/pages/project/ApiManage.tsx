@@ -39,7 +39,7 @@ export function ApiManage() {
   const imported = params.get("imported") === "1";
   const importedParam = params.get("count");
   const [module, setModule] = useState("全部");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [open, setOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [yaml, setYaml] = useState("");

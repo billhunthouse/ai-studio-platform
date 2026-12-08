@@ -6,7 +6,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { useConfirmCards } from "@/hooks/useConfirmCards";
 import { useApp } from "@/store/app";
 import { Btn, Drawer, Empty, Field, Input, Select, Tag, Textarea } from "@/components/ui";
-import { ChatArtifactLinks, ConfirmCardView, TestLaunchTemplates } from "@/components/business";
+import { ChatMessageBubble, TestLaunchTemplates } from "@/components/business";
 import { cx } from "@/lib/cx";
 
 const QUICK = [
@@ -32,6 +32,7 @@ export function Chat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [waitSec, setWaitSec] = useState(0);
   const [contextOpen, setContextOpen] = useState(false);
   const [launchMode, setLaunchMode] = useState(false);
   const [params] = useSearchParams();
@@ -91,13 +92,18 @@ export function Chat() {
     if (!content || streaming) return;
     setInput("");
     setStreaming(true);
+    setWaitSec(0);
     const userMessage: ChatMessage = { id: `local-${Date.now()}`, role: "user", content };
-    setMessages((list) => [...list, userMessage]);
+    // 等待态气泡：LLM + 工具循环可能持续数十秒，先给出可见反馈
+    const pendingMessage: ChatMessage = { id: `pending-${Date.now()}`, role: "assistant", content: "" };
+    setMessages((list) => [...list, userMessage, pendingMessage]);
+    const waitTimer = window.setInterval(() => setWaitSec((s) => s + 1), 1000);
     try {
       const res = await aiApi.send(selected?.id ?? "", content);
       if (!selectedId) setSelectedId(res.conversationId);
+      window.clearInterval(waitTimer);
       const placeholder: ChatMessage = { ...res.message, content: "" };
-      setMessages((list) => [...list, placeholder]);
+      setMessages((list) => [...list.filter((m) => m.id !== pendingMessage.id), placeholder]);
       let i = 0;
       timer.current = window.setInterval(() => {
         i += 3;
@@ -110,9 +116,10 @@ export function Chat() {
         }
       }, 18);
     } catch (e) {
+      window.clearInterval(waitTimer);
       setStreaming(false);
       // 请求失败时后端没有落库，撤掉乐观追加的消息并把原文放回输入框，避免界面出现重复的“幽灵消息”。
-      setMessages((list) => list.filter((m) => m.id !== userMessage.id));
+      setMessages((list) => list.filter((m) => m.id !== userMessage.id && m.id !== pendingMessage.id));
       setInput(content);
       toast(e instanceof Error ? e.message : "发送失败");
     }
@@ -188,40 +195,15 @@ export function Chat() {
         <div className="flex-1 overflow-auto p-4 space-y-4">
           {messages.length === 0 && <Empty text="开始提问，或使用下方快捷指令" />}
           {messages.map((m) => (
-            <div key={m.id} className={cx("max-w-[75%] px-3 py-2 rounded-lg text-xs leading-relaxed whitespace-pre-wrap", m.role === "user" ? "ml-auto bg-brand-500 text-white" : "bg-ink-100 text-ink-800")}>
-              {m.content || "…"}
-              {m.role === "assistant" && m.citations && m.citations.length > 0 && (
-                <div className="mt-2 pt-2 border-t border-line/70 space-y-1">
-                  <div className="text-[10px] text-ink-500">引用来源</div>
-                  {m.citations.map((c) => (
-                    <div key={`${c.doc}-${c.chunk}`} className="flex justify-between gap-2 text-[11px] text-ink-500">
-                      <span className="truncate">{c.doc} · {c.chunk}</span>
-                      <span className="text-brand-600 shrink-0">{c.score.toFixed(2)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0 && (
-                <div className="mt-2 pt-2 border-t border-line/70 text-[11px] text-ink-500">
-                  <div className="text-[10px] text-ink-500">工具调用</div>
-                  {m.toolCalls.map((t, i) => <div key={`${t.name}-${i}`} className="font-mono">{t.name}({t.args}) → {t.result}</div>)}
-                </div>
-              )}
-              {m.role === "assistant" && m.usage && (
-                <div className="mt-1 text-[10px] text-ink-500">Token：{m.usage.prompt} 输入 / {m.usage.completion} 输出</div>
-              )}
-              {m.role === "assistant" && <ChatArtifactLinks toolCalls={m.toolCalls} projectId={projectId} />}
-              {m.role === "assistant" && m.confirm && (
-                <div id={`confirm-card-${m.confirm.id}`}>
-                  <ConfirmCardView
-                    card={m.confirm}
-                    onSubmit={(summary) => submitConfirm(m.id, summary)}
-                    onSkip={() => skipConfirm(m.id)}
-                    onPark={() => void parkConfirm(m.id)}
-                  />
-                </div>
-              )}
-            </div>
+            <ChatMessageBubble
+              key={m.id}
+              m={m}
+              projectId={projectId}
+              waitSec={waitSec}
+              onConfirmSubmit={submitConfirm}
+              onConfirmSkip={skipConfirm}
+              onConfirmPark={(id) => void parkConfirm(id)}
+            />
           ))}
         </div>
 

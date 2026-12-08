@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { defectsApi } from "@/api";
 import type { Defect, DefectDraft } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -23,7 +23,8 @@ export function Defects() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"defects" | "drafts">("defects");
   const [status, setStatus] = useState("全部状态");
-  const [query, setQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const { data: stats, reload: reloadStats } = useAsync(() => defectsApi.stats(), [], null);
   const { data: defects, reload: reloadDefects } = useAsync(() => defectsApi.list(), [], [] as Defect[]);
   const { data: drafts, reload: reloadDrafts } = useAsync(() => defectsApi.drafts("待确认"), [], [] as DefectDraft[]);
