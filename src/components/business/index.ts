@@ -7,6 +7,7 @@ export { VersionDiff } from "./VersionDiff";
 export { MonacoEditor } from "./MonacoEditor";
 export { PrototypeRenderer } from "./PrototypeRenderer";
 export { DetailDrawer } from "./DetailDrawer";
+export { OnboardingChecklist } from "./OnboardingChecklist";
 export { ErrorBoundary } from "./ErrorBoundary";
 export { PrototypeEditor } from "./PrototypeEditor";
 export { RequirementSplit } from "./RequirementSplit";

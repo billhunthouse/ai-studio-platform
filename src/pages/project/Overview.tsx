@@ -2,28 +2,45 @@ import { projectsApi, tasksApi } from "@/api";
 import type { Project } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
-import { Bars, Card, Stat, Table } from "@/components/ui";
+import { useNavigate } from "react-router-dom";
+import { Bars, Card, Empty, Stat, Table } from "@/components/ui";
 
 export function Overview() {
   const { projectId } = useApp();
+  const navigate = useNavigate();
   const { data: project } = useAsync<Project | null>(() => projectsApi.get(projectId).then((p) => p ?? null), [projectId], null);
   const { data: tasks } = useAsync(() => tasksApi.list(), [], []);
 
   if (!project) return <div className="h-40 grid place-items-center text-xs text-ink-500">加载中…</div>;
 
+  const isFresh = !project.requirementCount && !project.caseCount && !project.apiCount;
+
   return (
     <div className="space-y-4">
+      {isFresh && (
+        <Card>
+          <Empty
+            title="项目还没有内容"
+            description="这里是项目概览，汇总需求、用例、接口与执行情况。第一步：接入代码仓库自动挖掘需求，或先到「需求管理」手工新建一条需求。"
+            actionText="接入仓库"
+            onAction={() => navigate(`/project/${projectId}/repos`)}
+            linkText="去需求管理"
+            onLink={() => navigate(`/project/${projectId}/requirements`)}
+          />
+        </Card>
+      )}
       <div className="grid grid-cols-5 gap-4">
-        <Stat label="需求数" value={project.requirementCount} delta="4" />
-        <Stat label="用例数" value={project.caseCount} delta="86" />
-        <Stat label="接口数" value={project.apiCount} />
-        <Stat label="生成任务" value={project.taskCount} />
-        <Stat label="测试通过率" value={`${project.passRate}%`} delta="1.2%" />
+        <Stat label="需求数" value={project.requirementCount} delta="4" tip="口径：当前项目需求记录总数（含主需求与子需求），实时统计。" />
+        <Stat label="用例数" value={project.caseCount} delta="86" tip="口径：当前项目测试用例总数（功能/API/自动化），实时统计。" />
+        <Stat label="接口数" value={project.apiCount} tip="口径：当前项目接口定义总数（含手工新建、OpenAPI 导入、扫描同步），实时统计。" />
+        <Stat label="生成任务" value={project.taskCount} tip="口径：当前项目异步任务记录总数（AI 生成/执行/扫描等），实时统计。" />
+        <Stat label="测试通过率" value={`${project.passRate}%`} delta="1.2%" tip="口径：通过用例 ÷ 实际执行用例。说明：当前取项目登记值，尚未接入实时执行汇总，实时结果见「任务与报告」。" />
       </div>
 
       <div className="grid grid-cols-3 gap-4">
         <Card title="近 7 日执行通过率" className="col-span-2">
           <Bars data={[82, 88, 76, 91, 85, 94, 90]} color="bg-emerald-500" />
+          <div className="mt-2 text-[10px] leading-4 text-ink-400">口径：按日统计执行通过率（通过 ÷ 实际执行，跳过不计）。当前为示例数据，接入真实执行汇总后自动替换。</div>
         </Card>
         <Card title="用例分布">
           {[["API", 58, "bg-brand-500"], ["WebUI", 24, "bg-indigo-500"], ["App", 12, "bg-violet-500"], ["手工", 6, "bg-ink-400"]].map(([l, v, c]) => (

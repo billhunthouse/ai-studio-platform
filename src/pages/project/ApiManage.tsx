@@ -37,6 +37,7 @@ export function ApiManage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const imported = params.get("imported") === "1";
+  const importedParam = params.get("count");
   const [module, setModule] = useState("全部");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -138,7 +139,7 @@ export function ApiManage() {
 
   return (
     <div className="space-y-3">
-      {imported && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-md px-4 py-2">{importedCount ? `已从「接口设计生成」导入 ${importedCount} 个接口定义` : "接口已存在，未新增"}</div>}
+      {imported && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-md px-4 py-2">{(() => { const n = importedParam ? Number(importedParam) : importedCount; return n ? `已从「接口设计生成」导入 ${n} 个接口定义` : "接口已存在，未新增"; })()}</div>}
       <div className="grid grid-cols-4 gap-4">
         <Card title="接口目录">
           {modules.map((d) => (
@@ -180,7 +181,14 @@ export function ApiManage() {
             })}
             loading={loading}
             empty="还没有接口定义"
-            emptyAction={<Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>}
+            emptyGuide={{
+              title: "还没有接口定义",
+              description: "这里是接口目录，接口用例与调试都基于接口定义。第一步：导入 OpenAPI 文档，或到「需求管理 → 需求详情 → 接口设计」一键导入。",
+              actionText: "导入 OpenAPI",
+              onAction: () => setImportOpen(true),
+              linkText: "去需求管理导入",
+              onLink: () => navigate(`/project/${projectId}/requirements`),
+            }}
             actions={(i) => (
               <>
                 {obligationByApi.get(`${list[i].method} ${list[i].path}`)?.gap ? (

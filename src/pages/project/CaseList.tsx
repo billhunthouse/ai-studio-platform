@@ -470,7 +470,14 @@ export function CaseList() {
           })}
           loading={loading}
           empty="当前项目还没有测试用例"
-          emptyAction={<Btn size="sm" onClick={openCreate}>+ 新建用例</Btn>}
+          emptyGuide={{
+            title: "当前项目还没有测试用例",
+            description: "这里是测试用例库，管理功能/API/自动化用例。第一步：用 AI 从需求批量生成用例，或手工新建一条。",
+            actionText: "AI 生成用例",
+            onAction: () => navigate(`/project/${pid}/testcases/generate`),
+            linkText: "手工新建",
+            onLink: openCreate,
+          }}
           onRowClick={(i) => navigate(`/project/${pid}/testcases/${encodeURIComponent(list[i].id)}`)}
           actions={(i) => {
             const ct = caseTypeOf(list[i]);

@@ -153,6 +153,14 @@ export function TraceCenter() {
                 const r = mainReqs?.[i];
                 if (r) navigate(`/project/${projectId}/requirements/${r.id}`);
               }}
+              emptyGuide={{
+                title: "暂无需求数据",
+                description: "这里是追溯中心，展示「需求 → 页面 → 接口 → 代码 → 数据表」的关联链路。第一步：到「仓库接入」接入并扫描代码仓库，再到「需求管理」新建或挖掘需求。",
+                actionText: "去仓库接入",
+                onAction: () => navigate(`/project/${projectId}/repos`),
+                linkText: "去需求管理",
+                onLink: () => navigate(`/project/${projectId}/requirements`),
+              }}
             />
           </Card>
         </>

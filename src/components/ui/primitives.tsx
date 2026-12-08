@@ -160,11 +160,21 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 /* ---------------- Stat / Bars / Empty / Progress / Skeleton ---------------- */
-export function Stat({ label, value, delta, up = true, hint, icon }: { label: string; value: ReactNode; delta?: string; up?: boolean; hint?: string; icon?: ReactNode }) {
+export function Stat({ label, value, delta, up = true, hint, icon, tip }: { label: string; value: ReactNode; delta?: string; up?: boolean; hint?: string; icon?: ReactNode; tip?: string }) {
   return (
     <section className="rounded-card border border-line bg-white p-5 shadow-card">
       <div className="flex items-start justify-between gap-3">
-        <div className="text-[12px] font-medium text-ink-500">{label}</div>
+        <div className="flex items-center gap-1 text-[12px] font-medium text-ink-500">
+          {label}
+          {tip && (
+            <span className="group relative inline-flex">
+              <span className="grid h-3.5 w-3.5 cursor-help place-items-center rounded-full border border-ink-300 text-[9px] leading-none text-ink-400">?</span>
+              <span className="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 hidden w-64 -translate-x-1/2 whitespace-normal rounded-lg border border-line bg-white p-3 text-left text-[11px] font-normal leading-5 text-ink-600 shadow-lg group-hover:block">
+                {tip}
+              </span>
+            </span>
+          )}
+        </div>
         {icon && <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink-50 text-ink-500">{icon}</span>}
       </div>
       <div className="mt-3 flex items-baseline gap-2">
@@ -201,14 +211,61 @@ export function Bars({ data, color = "bg-brand-500", labels }: { data: number[];
   );
 }
 
-export function Empty({ text = "暂无数据", className, action }: { text?: string; className?: string; action?: ReactNode }) {
+export function Empty({
+  text = "暂无数据",
+  className,
+  action,
+  title,
+  description,
+  actionText,
+  onAction,
+  linkText,
+  onLink,
+}: {
+  text?: string;
+  className?: string;
+  action?: ReactNode;
+  /** 空态引导：标题（说明这是什么区域） */
+  title?: string;
+  /** 空态引导：引导文案（这个页面的用途与下一步该做什么） */
+  description?: string;
+  /** 空态引导：主操作按钮文案，配合 onAction 使用 */
+  actionText?: string;
+  onAction?: () => void;
+  /** 空态引导：次操作链接文案，配合 onLink 使用 */
+  linkText?: string;
+  onLink?: () => void;
+}) {
+  const guided = title || description || (actionText && onAction);
+  if (!guided) {
+    return (
+      <div className={cx("flex min-h-60 flex-col items-center justify-center gap-3 px-6 py-10 text-center", className)}>
+        <div className="grid h-11 w-11 place-items-center rounded-full border border-dashed border-ink-300 bg-ink-50 text-ink-400">
+          <Icon name="inbox" size={20} />
+        </div>
+        <div className="max-w-sm text-[13px] leading-6 text-ink-500">{text}</div>
+        {action}
+      </div>
+    );
+  }
   return (
     <div className={cx("flex min-h-60 flex-col items-center justify-center gap-3 px-6 py-10 text-center", className)}>
       <div className="grid h-11 w-11 place-items-center rounded-full border border-dashed border-ink-300 bg-ink-50 text-ink-400">
         <Icon name="inbox" size={20} />
       </div>
-      <div className="max-w-sm text-[13px] leading-6 text-ink-500">{text}</div>
-      {action}
+      {title && <div className="text-[14px] font-semibold text-ink-800">{title}</div>}
+      <div className="max-w-sm text-[13px] leading-6 text-ink-500">{description ?? text}</div>
+      {(actionText && onAction) || (linkText && onLink) || action ? (
+        <div className="mt-1 flex items-center gap-3">
+          {actionText && onAction && <Btn size="sm" onClick={onAction}>{actionText}</Btn>}
+          {linkText && onLink && (
+            <button type="button" onClick={onLink} className="text-[12px] font-medium text-brand-600 hover:text-brand-700 hover:underline">
+              {linkText}
+            </button>
+          )}
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }

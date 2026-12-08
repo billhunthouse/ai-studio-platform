@@ -11,6 +11,7 @@ export function Table({
   actions,
   empty = "暂无数据",
   emptyAction,
+  emptyGuide,
   loading = false,
   onRowClick,
 }: {
@@ -19,6 +20,8 @@ export function Table({
   actions?: (i: number) => ReactNode;
   empty?: string;
   emptyAction?: ReactNode;
+  /** 空态引导：见 Empty 组件的引导 props */
+  emptyGuide?: { title?: string; description?: string; actionText?: string; onAction?: () => void; linkText?: string; onLink?: () => void };
   loading?: boolean;
   onRowClick?: (i: number) => void;
 }) {
@@ -45,7 +48,7 @@ export function Table({
           {!loading && rows.length === 0 && (
             <tr>
               <td colSpan={columnCount} className="px-3 py-2">
-                <Empty text={empty} action={emptyAction} />
+                <Empty text={empty} action={emptyAction} {...(emptyGuide ?? {})} />
               </td>
             </tr>
           )}

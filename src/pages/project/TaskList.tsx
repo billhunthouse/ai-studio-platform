@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { Task } from "@/api/types";
 import { useApp, useTasks } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
@@ -11,7 +12,8 @@ import { DetailDrawer } from "@/components/business";
  * 历史演示数据（taskHistory 种子）不再混入——看到的每一条都有真实执行轨迹。
  */
 export function TaskList() {
-  const { pauseTask, retryTask, removeTask, clearCompleted, toast } = useApp();
+  const { pauseTask, retryTask, removeTask, clearCompleted, toast, projectId } = useApp();
+  const navigate = useNavigate();
   const tasks = useTasks();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("全部状态");
@@ -27,11 +29,11 @@ export function TaskList() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-4 gap-4">
-        <Stat label="任务总数" value={tasks.length} />
-        <Stat label="进行中" value={tasks.filter((t) => t.status === "进行中").length} />
-        <Stat label="已完成" value={tasks.filter((t) => t.status === "已完成").length} />
-        <Stat label="失败" value={tasks.filter((t) => t.status === "失败").length} />
-        <Stat label="已暂停" value={tasks.filter((t) => t.status === "已暂停").length} />
+        <Stat label="任务总数" value={tasks.length} tip="口径：当前项目任务记录总数（AI 生成/套件执行/扫描等），按任务表实时计数。" />
+        <Stat label="进行中" value={tasks.filter((t) => t.status === "进行中").length} tip="口径：状态为「进行中」的任务数，实时计数；含暂停后续跑的子任务。" />
+        <Stat label="已完成" value={tasks.filter((t) => t.status === "已完成").length} tip="口径：状态为「已完成」的任务数，实时计数；含执行后有失败用例的任务（完成≠全部通过）。" />
+        <Stat label="失败" value={tasks.filter((t) => t.status === "失败").length} tip="口径：状态为「失败」的任务数（任务级失败，如执行器异常），实时计数。" />
+        <Stat label="已暂停" value={tasks.filter((t) => t.status === "已暂停").length} tip="口径：状态为「已暂停」的任务数，实时计数；可在列表中恢复或重试。" />
       </div>
 
       <Card title="任务列表">
@@ -48,6 +50,14 @@ export function TaskList() {
             t.status,
             t.startedAt,
           ])}
+          emptyGuide={{
+            title: "暂无任务",
+            description: "这里是任务中心，AI 生成、套件执行、仓库扫描等异步任务都会出现在这里并实时推进。第一步：发起一个 AI 生成用例任务试试。",
+            actionText: "去发起 AI 生成用例",
+            onAction: () => navigate(`/project/${projectId}/testcases/generate`),
+            linkText: "去 API 套件执行",
+            onLink: () => navigate(`/project/${projectId}/api/suites`),
+          }}
           actions={(i) => (
             <>
               <Btn v="ghost" onClick={() => setDetail(list[i])}>详情</Btn>

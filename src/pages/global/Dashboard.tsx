@@ -4,8 +4,8 @@ import { dashboardApi } from "@/api";
 import type { DashboardData } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
-import { Bars, Btn, Card, Icon, Select, Skeleton, Stat, Tag } from "@/components/ui";
-import { ProjectCreateModal } from "@/components/business";
+import { Bars, Btn, Card, Empty, Icon, Select, Skeleton, Stat, Tag } from "@/components/ui";
+import { ProjectCreateModal, OnboardingChecklist } from "@/components/business";
 
 const STAT_META = [
   { icon: "folder" as const, hint: "当前可访问的项目" },
@@ -13,6 +13,14 @@ const STAT_META = [
   { icon: "check" as const, hint: "近 7 天执行结果" },
   { icon: "database" as const, hint: "较上月 -24%" },
 ];
+
+/** 统计口径说明（与后端实际计算逻辑逐条核对；汇总卡当前为种子基线，如实标注） */
+const STAT_TIPS: Record<string, string> = {
+  "我的项目": "口径：统计当前账号可访问的项目总数。说明：该卡为平台汇总展示（初始为示例基线），实时项目数以「我的项目」列表为准。",
+  "本周生成用例": "口径：统计本周 AI 生成并落库的用例数。说明：该卡为平台汇总展示（初始为示例基线），实时生成记录见「任务与报告」。",
+  "测试通过率": "口径：通过用例 ÷ 实际执行用例（跳过不计）。说明：该卡为平台汇总展示（初始为示例基线），项目级通过率见「项目概览」。",
+  "本月 Token 消耗": "口径：本月全部 AI 调用的输入+输出 Token 合计。说明：该卡为平台汇总展示（初始为示例基线），按日明细见下方趋势图。",
+};
 
 export function Dashboard() {
   const [createOpen, setCreateOpen] = useState(false);
@@ -71,9 +79,11 @@ export function Dashboard() {
         </div>
       </section>
 
+      <OnboardingChecklist projects={data.projects} onCreateProject={() => setCreateOpen(true)} />
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {data.stats.map((stat, index) => (
-          <Stat key={stat.label} label={stat.label} value={stat.value} delta={stat.delta} up={stat.up} hint={STAT_META[index]?.hint} icon={<Icon name={STAT_META[index]?.icon ?? "activity"} size={16} />} />
+          <Stat key={stat.label} label={stat.label} value={stat.value} delta={stat.delta} up={stat.up} hint={STAT_META[index]?.hint} tip={STAT_TIPS[stat.label]} icon={<Icon name={STAT_META[index]?.icon ?? "activity"} size={16} />} />
         ))}
       </div>
 
@@ -97,6 +107,7 @@ export function Dashboard() {
             </div>
           </div>
           <Bars data={data.tokenTrend} labels={["一", "二", "三", "四", "五", "六", "日"]} />
+          <div className="mt-2 text-[10px] leading-4 text-ink-400">口径：按日汇总全部 AI 调用的 Token 消耗（单位：M）。当前为示例基线数据，接入真实计量后自动替换。</div>
         </Card>
 
         <Card title="告警提示" extra={<span className="text-[11px] text-ink-500">{data.alerts.length} 条</span>}>
@@ -121,6 +132,14 @@ export function Dashboard() {
           </div>
         }>
           <div className="space-y-1">
+            {data.projects.length === 0 && (
+              <Empty
+                title="还没有项目"
+                description="项目是测试工作的空间：需求、用例、接口、执行都在项目里。第一步：新建一个项目空间。"
+                actionText="新建项目空间"
+                onAction={() => setCreateOpen(true)}
+              />
+            )}
             {data.projects.map((project) => (
               <button key={project.id} onClick={() => navigate(`/project/${project.id}/overview`)} className="group flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-ink-50">
                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-[11px] font-semibold text-brand-600">{project.name.slice(0, 1)}</span>

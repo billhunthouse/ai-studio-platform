@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { defectsApi } from "@/api";
 import type { Defect, DefectDraft } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -18,7 +19,8 @@ const NEXT: Record<string, string[]> = {
 };
 
 export function Defects() {
-  const { toast } = useApp();
+  const { toast, projectId } = useApp();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<"defects" | "drafts">("defects");
   const [status, setStatus] = useState("全部状态");
   const [query, setQuery] = useState("");
@@ -103,12 +105,26 @@ export function Defects() {
                 d.source, d.assignee || "—", d.slaDueAt,
               ])}
               actions={(i) => <Btn v="ghost" onClick={() => setDetail(list[i])}>详情</Btn>}
+              emptyGuide={{
+                title: "暂无缺陷",
+                description: "这里是缺陷管理，缺陷主要来自测试执行失败生成的草稿（在「缺陷草稿」页签确认转正），也可手工登记。没有缺陷说明当前质量良好，或还没有执行过测试。",
+                actionText: "去执行测试",
+                onAction: () => navigate(`/project/${projectId}/api/suites`),
+                linkText: "查看缺陷草稿",
+                onLink: () => setTab("drafts"),
+              }}
             />
           </>
         ) : (
           <Table
             cols={["ID", "标题", "来源", "关联用例", "失败原因", "时间"]}
             rows={drafts.map((d) => [d.id, d.title, d.source, d.caseId || "—", d.detail, d.createdAt])}
+            emptyGuide={{
+              title: "暂无待确认草稿",
+              description: "测试执行失败会自动生成缺陷草稿，在这里人工确认后才转正为缺陷。没有草稿说明近期执行没有失败，或失败已处理完。",
+              actionText: "去执行测试",
+              onAction: () => navigate(`/project/${projectId}/api/suites`),
+            }}
             actions={(i) => (
               <>
                 <Btn v="ghost" onClick={() => { setConfirming(drafts[i]); setConfirmForm({ severity: "P2", assignee: "" }); }}>确认转正</Btn>

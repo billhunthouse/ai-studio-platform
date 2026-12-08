@@ -5,7 +5,7 @@ import type { KnowledgeBase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
-import { Btn, Card, Field, Input, Modal, Select, Stat, Tag, Textarea } from "@/components/ui";
+import { Btn, Card, Empty, Field, Input, Modal, Select, Stat, Tag, Textarea } from "@/components/ui";
 
 export function KnowledgeList() {
   const { data, setData } = useAsync(() => knowledgeApi.list(), [], [] as KnowledgeBase[]);
@@ -53,6 +53,20 @@ export function KnowledgeList() {
       </div>
 
       <div className="grid grid-cols-2 gap-4">
+        {data.length === 0 && (
+          <div className="col-span-2">
+            <Card>
+              <Empty
+                title="还没有知识库"
+                description="这里是项目知识库，需求文档、接口说明、历史用例都可以沉淀在这里，供 AI 生成用例与 AI 助手检索。第一步：新建一个知识库，然后上传文档。"
+                actionText="新建知识库"
+                onAction={() => setOpen(true)}
+                linkText="去学习中心了解"
+                onLink={() => navigate(`/project/${projectId}/knowledge/learning`)}
+              />
+            </Card>
+          </div>
+        )}
         {data.map((k) => (
           <Card key={k.id} title={k.name} extra={<Tag t={k.status} />}>
             <div className="text-xs text-ink-500 h-8">{k.description}</div>
