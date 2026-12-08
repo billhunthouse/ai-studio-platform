@@ -33,6 +33,8 @@ export function Chat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const streamingRef = useRef(false);
+  useEffect(() => { streamingRef.current = streaming; }, [streaming]);
   const [waitSec, setWaitSec] = useState(0);
   const [contextOpen, setContextOpen] = useState(false);
   const [launchMode, setLaunchMode] = useState(false);
@@ -92,7 +94,7 @@ export function Chat() {
 
   const send = async (text?: string, opts?: { credentialOk?: boolean }) => {
     const content = (text ?? input).trim();
-    if (!content || streaming) return;
+    if (!content || streamingRef.current) return;
     // 凭据纪律：疑似凭据明文先拦截提示，用户选择「仍要发送」才放行
     if (!opts?.credentialOk && looksLikeCredential(content)) {
       setCredentialPending(content);
@@ -148,7 +150,7 @@ export function Chat() {
     if (selectedId === id) setSelectedId(next[0]?.id ?? "");
   };
 
-  const { submitConfirm, parkConfirm, skipConfirm } = useConfirmCards(selected, messages, setMessages, projectId, toast, (text: string) => void send(text));
+  const { submitConfirm, parkConfirm, skipConfirm } = useConfirmCards(selected, messages, setMessages, projectId, toast, (text: string) => void send(text), () => streamingRef.current || timer.current !== null);
 
   const openContext = () => {
     setDraftConfig(config);

@@ -13,6 +13,7 @@ export function useConfirmCards(
   projectId: string,
   toast: (text: string) => void,
   send: (text: string) => void,
+  isStreaming?: () => boolean,
 ) {
   const parkedTasks = useRef<Record<string, string>>({}); // cardId → 任务记录 id
 
@@ -29,6 +30,15 @@ export function useConfirmCards(
 
   const submitConfirm = (messageId: string, summary: string) => {
     updateConfirm(messageId, "submitted", false);
+    // 回复仍在生成（打字机/工具循环）时直接 send 会被 streaming 守卫丢弃——等流结束再回传
+    if (isStreaming?.()) {
+      toast("回复生成中，答复将在生成完成后自动提交");
+      const timer = window.setInterval(() => {
+        if (!isStreaming()) { window.clearInterval(timer); send(summary); }
+      }, 500);
+      window.setTimeout(() => window.clearInterval(timer), 180000);
+      return;
+    }
     send(summary);
   };
 
