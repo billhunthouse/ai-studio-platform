@@ -7,7 +7,7 @@ export const tasksApi = {
   /** 历史演示数据（taskHistory 种子，只读，将逐步退役） */
   history: () => get<Task[]>("/tasks/history"),
   get: (id: string) => get<Task>(`/tasks/${encodeURIComponent(id)}`),
-  create: (name: string, type: string) => post<Task>("/tasks", { name, type }),
+  create: (name: string, type: string, link?: string) => post<Task>("/tasks", { name, type, link }),
   finish: (id: string, ok: boolean, result?: string) =>
     post<Task>(`/tasks/${encodeURIComponent(id)}/finish`, { ok, result }),
   cancel: (id: string) => post<Task>(`/tasks/${encodeURIComponent(id)}/cancel`),

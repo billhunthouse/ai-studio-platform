@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { aiApi, knowledgeApi, profileApi } from "@/api";
 import type { ChatConfig, ChatMessage, Conversation, KnowledgeBase, UserLLMConfig } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
+import { useConfirmCards } from "@/hooks/useConfirmCards";
 import { useApp } from "@/store/app";
 import { Btn, Drawer, Empty, Field, Input, Select, Tag, Textarea } from "@/components/ui";
+import { ChatArtifactLinks, ConfirmCardView, TestLaunchTemplates } from "@/components/business";
 import { cx } from "@/lib/cx";
 
 const QUICK = [
@@ -30,9 +33,21 @@ export function Chat() {
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [launchMode, setLaunchMode] = useState(false);
+  const [params] = useSearchParams();
   const [draftConfig, setDraftConfig] = useState<ChatConfig | null>(null);
   const timer = useRef<number | null>(null);
-  const { toast } = useApp();
+  const { toast, projectId } = useApp();
+
+  // 从任务悬浮窗带参进入：选中会话并滚动定位确认卡
+  useEffect(() => {
+    const cid = params.get("conversation");
+    if (cid && conversations.some((c) => c.id === cid)) setSelectedId(cid);
+  }, [params, conversations]);
+  useEffect(() => {
+    const cardId = params.get("card");
+    if (cardId) document.getElementById(`confirm-card-${cardId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [params, messages]);
 
   const selected = conversations.find((c) => c.id === selectedId) ?? conversations[0];
   const modelOptions = useMemo(() => {
@@ -117,6 +132,8 @@ export function Chat() {
     if (selectedId === id) setSelectedId(next[0]?.id ?? "");
   };
 
+  const { submitConfirm, parkConfirm, skipConfirm } = useConfirmCards(selected, messages, setMessages, projectId, toast, (text: string) => void send(text));
+
   const openContext = () => {
     setDraftConfig(config);
     setContextOpen(true);
@@ -193,11 +210,36 @@ export function Chat() {
               {m.role === "assistant" && m.usage && (
                 <div className="mt-1 text-[10px] text-ink-500">Token：{m.usage.prompt} 输入 / {m.usage.completion} 输出</div>
               )}
+              {m.role === "assistant" && <ChatArtifactLinks toolCalls={m.toolCalls} projectId={projectId} />}
+              {m.role === "assistant" && m.confirm && (
+                <div id={`confirm-card-${m.confirm.id}`}>
+                  <ConfirmCardView
+                    card={m.confirm}
+                    onSubmit={(summary) => submitConfirm(m.id, summary)}
+                    onSkip={() => skipConfirm(m.id)}
+                    onPark={() => void parkConfirm(m.id)}
+                  />
+                </div>
+              )}
             </div>
           ))}
         </div>
 
+        {launchMode && (
+          <TestLaunchTemplates
+            onPick={(prompt) => { setInput(prompt); setLaunchMode(false); }}
+            onClose={() => setLaunchMode(false)}
+          />
+        )}
+
         <div className="px-4 py-2 border-t border-ink-100 flex gap-2">
+          <button
+            onClick={() => setLaunchMode((v) => !v)}
+            className={cx("px-2 py-1 rounded-full border text-[11px] font-medium", launchMode ? "border-brand-500 bg-brand-50 text-brand-600" : "border-ink-300 text-ink-600 hover:border-brand-500")}
+          >
+            发起测试
+          </button>
+          <span className="w-px self-stretch bg-ink-100" />
           {QUICK.map((q) => <button key={q.label} onClick={() => { setInput(q.text); }} className="px-2 py-1 rounded-full border border-ink-300 text-[11px] text-ink-600 hover:border-brand-500">{q.label}</button>)}
         </div>
 

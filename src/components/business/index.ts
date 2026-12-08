@@ -20,3 +20,6 @@ export { AgentRunPanel } from "./AgentRunPanel";
 export { PrdDocument } from "./PrdDocument";
 export { McpConfigPreview } from "./McpConfigPreview";
 export { StepShotsGallery } from "./StepShotsGallery";
+export { TestLaunchTemplates, LAUNCH_TEMPLATES } from "./TestLaunchTemplates";
+export { ChatArtifactLinks } from "./ChatArtifactLinks";
+export { ConfirmCardView } from "./ConfirmCard";

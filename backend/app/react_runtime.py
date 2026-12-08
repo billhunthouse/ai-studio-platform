@@ -211,6 +211,9 @@ def run_react(
                 "name": call["name"],
                 "args": json.dumps(args, ensure_ascii=False)[:300],
                 "result": summary,
+                # 结构化回引：编排类工具输出 agentRunId 时透传，供消息组装确认卡等载荷
+                **({"ref": {"agentRunId": output["agentRunId"]}}
+                   if isinstance(output, dict) and output.get("agentRunId") else {}),
             })
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": payload})
 

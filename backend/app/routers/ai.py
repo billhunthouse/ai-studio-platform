@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
 
 from ..auth import get_current_user, project_editor_scope, project_scope
 from ..config import settings
@@ -195,6 +196,32 @@ def delete_conversation(conversation_id: str, pid: str = Depends(project_scope))
     return ok(store.all("conversations", pid))
 
 
+class ConfirmPatch(BaseModel):
+    status: str  # submitted / skipped / pending
+    parked: bool | None = None
+
+
+@router.patch("/ai/conversations/{conversation_id}/messages/{message_id}/confirm")
+def patch_confirm(
+    conversation_id: str,
+    message_id: str,
+    body: ConfirmPatch,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """更新确认卡状态（提交/跳过/挂起），刷新后可恢复。"""
+    if body.status not in ("pending", "submitted", "skipped"):
+        raise HTTPException(400, "非法确认卡状态")
+    conversation = must_doc("conversations", conversation_id, pid)
+    for message in conversation.get("messages", []):
+        if message.get("id") == message_id and message.get("confirm"):
+            message["confirm"]["status"] = body.status
+            if body.parked is not None:
+                message["confirm"]["parked"] = body.parked
+            store.put("conversations", conversation_id, conversation)
+            return ok(message["confirm"])
+    raise HTTPException(404, "确认卡不存在")
+
+
 def _effective_chat_config(user_id: str) -> dict[str, Any]:
     """助手实际使用的配置：用户级模型配置优先于全局聊天配置。
 
@@ -277,12 +304,47 @@ def send_message(
         ),
         "usage": usage,
     }
+    # 结构化确认卡：编排类工具产出 agentRunId 时，附「编排计划确认」卡（首个生产者）
+    confirm = _build_confirm_card(tool_traces, body.text)
+    if confirm:
+        assistant_message["confirm"] = confirm
     conversation.setdefault("messages", []).extend([user_message, assistant_message])
     conversation["updatedAt"] = now_label()
     if conversation["title"] == "新会话":
         conversation["title"] = body.text[:16]
     store.put("conversations", conversation["id"], conversation)
     return ok({"conversationId": conversation["id"], "userMessage": user_message, "message": assistant_message})
+
+
+def _build_confirm_card(tool_traces: list[dict[str, Any]], task_text: str) -> dict[str, Any] | None:
+    """从工具调用留痕组装结构化确认卡（首个生产者：主控编排计划确认）。
+
+    触发条件：trace 带 ref.agentRunId（orchestrate_agents 输出透传）。
+    勾选项为编排计划中的 Skill 序列；确认结果由前端格式化为用户消息回传。
+    """
+    run_id = next((t.get("ref", {}).get("agentRunId") for t in tool_traces if t.get("ref", {}).get("agentRunId")), None)
+    if not run_id:
+        return None
+    from ..agent_registry import AGENT_RUNS_COLLECTION
+    from ..store import store
+
+    run = store.get(AGENT_RUNS_COLLECTION, run_id)
+    if not run:
+        return None
+    skill_ids = [s for s in (run.get("skillId") or "").split(",") if s]
+    skills = {s.get("id"): s.get("name", s.get("id")) for s in store.all("skills")}
+    return {
+        "id": uid("CF"),
+        "kind": "orchestration_plan",
+        "title": "编排计划确认",
+        "description": f"任务「{task_text[:60]}」已编排 {len(skill_ids)} 个技能。勾掉不需要的技能，选择下一步后提交。",
+        "items": [{"key": sid, "label": skills.get(sid, sid)} for sid in skill_ids],
+        "nextOptions": ["按计划执行", "调整计划"],
+        "freeTextPlaceholder": "要补充或修改的内容（可不填）",
+        "status": "pending",
+        "parked": False,
+        "agentRunId": run_id,
+    }
 
 
 def _answer_with_tools(

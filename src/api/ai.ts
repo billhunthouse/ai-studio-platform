@@ -10,6 +10,9 @@ export const aiApi = {
   createConversation: (title = "新会话") => post<Conversation>("/ai/conversations", { title }),
   renameConversation: (id: string, title: string) => patch<Conversation[]>(`/ai/conversations/${encodeURIComponent(id)}`, { title }),
   removeConversation: (id: string) => del<Conversation[]>(`/ai/conversations/${encodeURIComponent(id)}`),
+  /** 更新确认卡状态（提交/跳过/挂起），刷新后可恢复 */
+  patchConfirm: (conversationId: string, messageId: string, status: "pending" | "submitted" | "skipped", parked?: boolean) =>
+    patch<import("./types").ConfirmCard>(`/ai/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/confirm`, { status, parked }),
   async send(conversationId: string, text: string) {
     const id = conversationId || (await post<Conversation>("/ai/conversations", { title: text.slice(0, 16) })).id;
     return post<{ conversationId: string; userMessage: ChatMessage; message: ChatMessage }>(

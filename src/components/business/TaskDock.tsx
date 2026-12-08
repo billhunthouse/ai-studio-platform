@@ -25,11 +25,12 @@ export function TaskDock() {
         <div className="max-h-64 overflow-y-auto border-t border-ink-100">
           {tasks.length === 0 && <div className="px-4 py-7 text-center text-xs text-ink-500">暂无后台任务</div>}
           {tasks.map((t) => (
-            <div key={t.id} className="border-b border-ink-100 px-4 py-3 text-xs last:border-0">
+            <div key={t.id} className={cx("border-b border-ink-100 px-4 py-3 text-xs last:border-0", t.payload?.link && "cursor-pointer hover:bg-ink-50")}
+              onClick={() => { if (t.payload?.link) navigate(t.payload.link); }}>
               <div className="flex justify-between gap-2">
                 <span className="truncate text-ink-700">{t.name}</span>
                 <span className={cx("shrink-0 text-[11px]", t.status === "已完成" ? "text-emerald-600" : t.status === "失败" ? "text-rose-600" : t.status === "已暂停" ? "text-amber-600" : "text-brand-600")}>
-                  {t.status === "进行中" ? `${t.progress}%` : t.status}
+                  {t.status === "进行中" ? (t.type === "待人工确认" ? "待处理" : `${t.progress}%`) : t.status}
                 </span>
               </div>
               <div className="mt-2 h-1 rounded-full bg-ink-100">

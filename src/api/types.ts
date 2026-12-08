@@ -596,12 +596,27 @@ export interface ToolCall {
   result: string;
 }
 
+/** 结构化确认卡（助手消息可携带）：勾选/下拉/文本域表单，支持转后台等待 */
+export interface ConfirmCard {
+  id: string;
+  kind: string;
+  title: string;
+  description: string;
+  items: { key: string; label: string }[];
+  nextOptions: string[];
+  freeTextPlaceholder?: string;
+  status: "pending" | "submitted" | "skipped";
+  parked?: boolean;
+  agentRunId?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
   citations?: Citation[];
   toolCalls?: ToolCall[];
+  confirm?: ConfirmCard;
   usage?: { prompt: number; completion: number };
 }
 
@@ -657,6 +672,8 @@ export interface Task {
   finishedAt?: string;
   logs: string[];
   result?: string;
+  /** 附加载荷：如「待人工确认」任务的站内跳转链接 */
+  payload?: { link?: string };
 }
 
 export interface VersionSnapshot {
