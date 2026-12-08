@@ -6,11 +6,25 @@ import { cx } from "@/lib/cx";
  * 支持：## 标题、**加粗**、`行内代码`、```代码块、| 表格 |、- / 1. 列表、--- 分割线、段落。
  * 不渲染原始 HTML（纯文本转义），不引第三方依赖。
  */
-export function MdView({ text, className }: { text: string; className?: string }) {
+export function MdView({ text, className, onExportTable, onExportCode }: {
+  text: string;
+  className?: string;
+  /** 提供时表格块展示「导出 CSV」（第三参为同类块序号） */
+  onExportTable?: (head: string[], rows: string[][], seq: number) => void;
+  /** 提供时代码块展示「下载」（第三参为同类块序号） */
+  onExportCode?: (code: string, lang: string, seq: number) => void;
+}) {
   const blocks = useMemo(() => splitBlocks(text), [text]);
+  // 同类块序号（产物登记坐标准确到块）
+  const seqOf = useMemo(() => {
+    const m = new Map<Block_, number>();
+    const counter: Record<string, number> = {};
+    for (const b of blocks) { counter[b.kind] = (counter[b.kind] ?? -1) + 1; m.set(b, counter[b.kind]); }
+    return m;
+  }, [blocks]);
   return (
     <div className={cx("space-y-2 text-[12px] leading-relaxed", className)}>
-      {blocks.map((b, i) => <Block key={i} block={b} />)}
+      {blocks.map((b, i) => <Block key={i} block={b} seq={seqOf.get(b) ?? 0} onExportTable={onExportTable} onExportCode={onExportCode} />)}
     </div>
   );
 }
@@ -85,8 +99,7 @@ function splitRow(line: string): string[] {
   return line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 }
 
-/** 行内：**加粗**、`行内代码` */
-function inline(text: string): ReactNode[] {
+/** 行内：**加粗**、`行内代码` */function inline(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
   const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
   let last = 0, m: RegExpExecArray | null, k = 0;
@@ -101,7 +114,7 @@ function inline(text: string): ReactNode[] {
   return parts;
 }
 
-function Block({ block }: { block: Block_ }) {
+function Block({ block, seq, onExportTable, onExportCode }: { block: Block_; seq: number; onExportTable?: (head: string[], rows: string[][], seq: number) => void; onExportCode?: (code: string, lang: string, seq: number) => void }) {
   switch (block.kind) {
     case "heading": {
       const cls = block.level <= 2 ? "text-[13px] font-semibold text-current" : "text-[12px] font-semibold text-current";
@@ -109,14 +122,30 @@ function Block({ block }: { block: Block_ }) {
     }
     case "code":
       return (
-        <pre className="overflow-x-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-5 text-ink-100">
-          {block.lang && <div className="mb-1 text-[10px] text-ink-400">{block.lang}</div>}
-          {block.code}
-        </pre>
+        <div className="relative">
+          <pre className="overflow-x-auto rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-5 text-ink-100">
+            {block.lang && <div className="mb-1 text-[10px] text-ink-400">{block.lang}</div>}
+            {block.code}
+          </pre>
+          {onExportCode && (
+            <button type="button" onClick={() => onExportCode(block.code, block.lang, seq)}
+              className="absolute right-2 top-2 rounded border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] text-ink-200 hover:bg-white/20">
+              下载
+            </button>
+          )}
+        </div>
       );
     case "table":
       return (
         <div className="overflow-x-auto rounded-lg border border-line/60">
+          {onExportTable && (
+            <div className="flex justify-end border-b border-line/40 bg-ink-800/5 px-2 py-1">
+              <button type="button" onClick={() => onExportTable(block.head, block.rows, seq)}
+                className="text-[10px] font-medium text-brand-600 hover:underline">
+                导出 CSV
+              </button>
+            </div>
+          )}
           <table className="w-full border-collapse text-[11px]">
             <thead>
               <tr className="bg-ink-800/5">
@@ -144,4 +173,20 @@ function Block({ block }: { block: Block_ }) {
     default:
       return <div className="whitespace-pre-wrap">{inline(block.text)}</div>;
   }
+}
+
+/** 从 Markdown 文本提取产物块（产物中心按来源坐标重新提取用）：block 坐标 "table:<n>" / "code:<n>"（n 为该类型块的出现序号） */
+export function extractArtifact(text: string, blockSpec: string): { filenameHint: string; content: string; mime: string } | null {
+  const [kind, idxText] = blockSpec.split(":");
+  const idx = Number(idxText);
+  const blocks = splitBlocks(text).filter((b) => b.kind === kind);
+  const target = blocks[idx];
+  if (!target) return null;
+  if (target.kind === "table") {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const csv = [target.head, ...target.rows].map((r) => r.map(esc).join(",")).join("\n");
+    return { filenameHint: "表格", content: "﻿" + csv, mime: "text/csv;charset=utf-8" };
+  }
+  if (target.kind === "code") return { filenameHint: target.lang || "code", content: target.code, mime: "text/plain;charset=utf-8" };
+  return null;
 }

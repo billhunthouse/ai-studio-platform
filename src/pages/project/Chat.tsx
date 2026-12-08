@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { aiApi, knowledgeApi, profileApi } from "@/api";
 import type { ChatConfig, ChatMessage, Conversation, KnowledgeBase, UserLLMConfig } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useConfirmCards } from "@/hooks/useConfirmCards";
+import { looksLikeCredential } from "@/lib/credentials";
 import { useApp } from "@/store/app";
 import { Btn, Drawer, Empty, Field, Input, Select, Tag, Textarea } from "@/components/ui";
 import { ChatMessageBubble, TestLaunchTemplates } from "@/components/business";
@@ -35,7 +36,9 @@ export function Chat() {
   const [waitSec, setWaitSec] = useState(0);
   const [contextOpen, setContextOpen] = useState(false);
   const [launchMode, setLaunchMode] = useState(false);
+  const [credentialPending, setCredentialPending] = useState<string | null>(null);
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const [draftConfig, setDraftConfig] = useState<ChatConfig | null>(null);
   const timer = useRef<number | null>(null);
   const { toast, projectId } = useApp();
@@ -87,9 +90,15 @@ export function Chat() {
     }
   };
 
-  const send = async (text?: string) => {
+  const send = async (text?: string, opts?: { credentialOk?: boolean }) => {
     const content = (text ?? input).trim();
     if (!content || streaming) return;
+    // 凭据纪律：疑似凭据明文先拦截提示，用户选择「仍要发送」才放行
+    if (!opts?.credentialOk && looksLikeCredential(content)) {
+      setCredentialPending(content);
+      return;
+    }
+    setCredentialPending(null);
     setInput("");
     setStreaming(true);
     setWaitSec(0);
@@ -199,6 +208,7 @@ export function Chat() {
               key={m.id}
               m={m}
               projectId={projectId}
+              conversationId={selected?.id}
               waitSec={waitSec}
               onConfirmSubmit={submitConfirm}
               onConfirmSkip={skipConfirm}
@@ -230,6 +240,15 @@ export function Chat() {
           <Input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} placeholder="输入问题，Enter 发送" className="flex-1" />
           <Btn onClick={() => send()} disabled={streaming}>{streaming ? "生成中…" : "发送"}</Btn>
         </div>
+
+        {credentialPending !== null && (
+          <div className="flex items-center gap-3 border-t border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-800">
+            <span className="flex-1">检测到疑似凭据（密码/令牌/密钥）。建议放入「数据工厂 → 环境台账」，脚本中用 ${"{变量名}"} 引用，凭据加密存储不回显。</span>
+            <Btn v="ghost" size="sm" onClick={() => { setCredentialPending(null); navigate(`/project/${projectId}/data-factory/envs?create=1`); }}>去登记</Btn>
+            <Btn v="ghost" size="sm" onClick={() => setCredentialPending(null)}>取消</Btn>
+            <Btn size="sm" onClick={() => void send(credentialPending, { credentialOk: true })}>仍要发送</Btn>
+          </div>
+        )}
       </section>
 
             <Drawer open={toolsOpen} title="可用工具" onClose={() => setToolsOpen(false)}>

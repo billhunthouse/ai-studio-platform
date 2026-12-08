@@ -759,6 +759,8 @@ export interface Asset {
   project: string;
   size: string;
   createdAt: string;
+  /** 对话产物来源坐标（内容不重复存储，下载时从会话重新提取） */
+  source?: { conversationId?: string | null; messageId?: string | null; block?: string | null };
 }
 
 export interface ApiKey {

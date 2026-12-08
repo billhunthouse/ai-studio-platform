@@ -25,3 +25,4 @@ export { ChatArtifactLinks } from "./ChatArtifactLinks";
 export { ConfirmCardView } from "./ConfirmCard";
 export { MdView } from "./MdView";
 export { ChatMessageBubble } from "./ChatMessageBubble";
+export { StageProgress, deriveStages } from "./StageProgress";

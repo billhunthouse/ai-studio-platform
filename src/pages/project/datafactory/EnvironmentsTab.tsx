@@ -12,7 +12,8 @@ const EMPTY = {
 /** 环境台账：用途 / owner / 数据基线版本 / 凭证（密文落库）——对应 QA 文档 §4.6 */
 export function EnvironmentsTab({ envs, reload }: { envs: LedgerEnv[]; reload: () => void }) {
   const { toast } = useApp();
-  const [open, setOpen] = useState(false);
+  // 外部引导直达：?create=1 直接打开登记表单（凭据纪律：对话提示条引导至此）
+  const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get("create") === "1");
   const [form, setForm] = useState({ ...EMPTY });
   const [busy, setBusy] = useState(false);
 
@@ -47,6 +48,7 @@ export function EnvironmentsTab({ envs, reload }: { envs: LedgerEnv[]; reload: (
       title="环境台账"
       extra={<Btn onClick={() => setOpen(true)}>登记环境</Btn>}
     >
+      <div className="mb-3 text-[11px] text-ink-500">凭据加密存储、不回显；脚本与接口调试中用 ${"{变量名}"} 引用同名凭据。</div>
       <Table
         cols={["名称", "地址", "用途", "负责人", "数据基线", "凭证", "操作"]}
         rows={envs.map((e) => [
