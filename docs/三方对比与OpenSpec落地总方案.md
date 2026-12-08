@@ -170,12 +170,14 @@ explore（可选）→ propose（proposal+design+specs delta+tasks）→ 人工�
 |---|---|---|---|
 | 1 | 体验地基 | #4 引导体系、#11 口径说明、#7 联动补齐 | auth-and-shell / workbench / 各模块空态 |
 | 2 | 对话入口 | #1 发起测试、#3 确认卡 | ai-assistant |
-| 3 | AI 行为工程 | #2 流程骨架、#8 凭据纪律、#9 快路慢路、#10 产物归档 | ai-assistant / test-cases / api-testing |
+| 3 | AI 行为工程 | #2 流程骨架、#8 凭据纪律、#9 快路慢路、#10 产物归档、**R1 工具缺省仓库修正** | ai-assistant / test-cases / api-testing |
 | 4 | 对外集成 | #5 质量门禁、#14 Webhook/缺陷系统 | admin-platform / auth-and-shell |
 | 5 | 执行架构 | #13 拉模式节点、#6 归因三分法、#16 审批队列 | webui-automation / app-automation / tasks-reports |
 | 6 | 知识与评测 | #15 评测集+矛盾检测、#25 版本对比 | knowledge-base / tasks-reports |
 | 7 | 数据与用量 | #12 用量页、#17 工具集扩充 | data-factory / profile |
 | 8 | 远期储备 | #20-#28 先各建 explore 文档存疑 | — |
+
+*R 系列为真实使用暴露的问题（非竞品借鉴）：R1 = 工具缺省仓库修正——对话工具缺省 repoId 靠猜导致「仓库不存在」报错；改为缺省时先列可用仓库再选，猜不到就如实回答「项目下有哪些仓库」（批次 2 验收走查发现，2026-12-08 确认纳入批次 3）。*
 
 ### 7.4 给 Claude Code 的长期约束（已生效的继续保持，新增三条）
 
