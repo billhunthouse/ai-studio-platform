@@ -43,6 +43,63 @@ def _enable(client, headers, enabled=True):
                       json={"enabled": enabled, "runner": "pytest", "timeoutSeconds": 120})
 
 
+def test_runner_detection_and_config_guard(app_client, admin_headers, tmp_path: Path) -> None:
+    """运行器配置：auto/pytest/maven 均可选；按仓库 pom.xml 自动识别。"""
+    from app.test_runner import detect_runner, effective_runner
+
+    java = tmp_path / "java"
+    java.mkdir()
+    (java / "pom.xml").write_text("<project/>", encoding="utf-8")
+    py = tmp_path / "py"
+    py.mkdir()
+    (py / "test_x.py").write_text("def test_x(): pass\n", encoding="utf-8")
+    assert detect_runner({"path": str(java)}) == "maven"
+    assert detect_runner({"path": str(py)}) == "pytest"
+    assert effective_runner({"path": str(java)}, "auto") == "maven"
+    assert effective_runner({"path": str(java)}, "pytest") == "pytest"
+
+    saved = app_client.put("/api/v1/trace/tests/config", headers=admin_headers,
+                           json={"enabled": False, "runner": "maven", "timeoutSeconds": 120})
+    assert saved.status_code == 200
+    assert saved.json()["data"]["runner"] == "maven"
+    assert "repoRunners" in saved.json()["data"]
+    # 恢复默认，避免影响后续用例
+    app_client.put("/api/v1/trace/tests/config", headers=admin_headers,
+                   json={"enabled": False, "runner": "auto", "timeoutSeconds": 180})
+
+
+def test_maven_report_parsing(tmp_path: Path) -> None:
+    """surefire XML 汇总用例数/失败详情；JaCoCo XML 汇总行覆盖率。"""
+    from app.test_runner import _classify_maven, _jacoco_coverage, _surefire_counts
+
+    reports = tmp_path / "mod" / "target"
+    surefire = reports / "surefire-reports"
+    surefire.mkdir(parents=True)
+    (surefire / "TEST-demo.xml").write_text(
+        '<testsuite tests="3" failures="1" errors="0" skipped="1">'
+        '<testcase classname="demo.T" name="ok"/>'
+        '<testcase classname="demo.T" name="bad"><failure message="assert 1 == 2"/></testcase>'
+        '<testcase classname="demo.T" name="skip"><skipped/></testcase></testsuite>', encoding="utf-8")
+    counts, failures = _surefire_counts(tmp_path)
+    assert counts == {"passed": 1, "failed": 1, "errors": 0, "skipped": 1}
+    assert failures[0]["test"] == "demo.T.bad"
+
+    jacoco = reports / "site" / "jacoco"
+    jacoco.mkdir(parents=True)
+    (jacoco / "jacoco.xml").write_text(
+        '<report name="mod"><package name="demo"><sourcefile name="T.java">'
+        '<counter type="LINE" missed="8" covered="2"/></sourcefile></package>'
+        '<counter type="LINE" missed="8" covered="2"/></report>', encoding="utf-8")
+    cov = _jacoco_coverage(tmp_path)
+    assert cov["percent"] == 20.0
+    assert cov["files"][0]["file"].endswith("T.java")
+
+    assert _classify_maven(0, counts, "", 1)[0] == "failed"
+    assert _classify_maven(0, {"passed": 0, "failed": 0, "errors": 1, "skipped": 0},
+                           "Unable to obtain connection from database", 1)[0] == "env-issue"
+    assert _classify_maven(0, {"passed": 0, "failed": 0, "errors": 0, "skipped": 0}, "", 0)[0] == "no-tests"
+
+
 def test_default_disabled_and_runner_guard(app_client, admin_headers, tmp_path: Path) -> None:
     root = _make_repo(tmp_path, body="def test_add():\n    assert True\n")
     _repo_doc("ecommerce", "R-TR-DIS", root)

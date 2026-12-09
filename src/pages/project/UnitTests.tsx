@@ -5,9 +5,11 @@ import { testRunsApi } from "@/api/test-runs";
 import type { Repo, TestCase, TestRun, TestRunConfig } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
-import { Btn, Card, Empty, Stat, Table, Tag } from "@/components/ui";
+import { Btn, Card, Empty, Select, Stat, Table, Tag } from "@/components/ui";
 
-/** 单元测试：pytest 断言骨架用例（挖掘联动生成）+ 仓库级真实单测运行与行覆盖率 */
+const RUNNER_LABEL: Record<string, string> = { auto: "自动识别", pytest: "pytest（Python）", maven: "Maven（Java）" };
+
+/** 单元测试：断言骨架用例（挖掘联动生成）+ 仓库级真实单测运行与行覆盖率（pytest / Maven） */
 export function UnitTests() {
   const { toast, setDockOpen } = useApp();
   const navigate = useNavigate();
@@ -53,12 +55,26 @@ export function UnitTests() {
     return out;
   })();
 
+  const persistConfig = async (patch: { enabled: boolean; runner: string; timeoutSeconds: number }) => {
+    await testRunsApi.saveConfig(patch);
+    reloadCfg();
+  };
+
   const toggleEnabled = async () => {
     if (!cfg) return;
     try {
-      await testRunsApi.saveConfig({ enabled: !cfg.enabled, runner: cfg.runner, timeoutSeconds: cfg.timeoutSeconds });
-      reloadCfg();
+      await persistConfig({ enabled: !cfg.enabled, runner: cfg.runner, timeoutSeconds: cfg.timeoutSeconds });
       toast(cfg.enabled ? "单测运行已关闭" : "单测运行已开启");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "保存失败");
+    }
+  };
+
+  const saveRunner = async (runner: string) => {
+    if (!cfg) return;
+    try {
+      await persistConfig({ enabled: cfg.enabled, runner, timeoutSeconds: cfg.timeoutSeconds });
+      toast(`运行器已设为${RUNNER_LABEL[runner] ?? runner}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "保存失败");
     }
@@ -97,7 +113,13 @@ export function UnitTests() {
         <Stat label="单元用例" value={unitCases.length} tip="口径：当前项目登记的单元测试用例数（pytest，真实执行）。" />
         <Stat label="最近行覆盖率" value={latest?.coverage?.percent != null ? `${latest.coverage.percent}%` : "—"} tip="口径：最近一次仓库级单测运行的行覆盖率（覆盖率工具采集的真实执行数据）。说明：取自最近一次运行，非全量趋势。" />
         <Stat label="运行状态" value={cfg?.enabled ? "已开启" : "未开启"} tip="口径：仓库级单测运行开关。说明：需项目负责人在此开启后，平台才允许真实执行该仓库的单元测试。" />
-        <Stat label="运行器" value={cfg?.runner ?? "pytest"} tip="口径：当前使用的单测运行框架。说明：当前支持 pytest（Python）。" />
+        <div>
+          <div className="text-[12px] text-ink-500">单测运行器</div>
+          <Select className="mt-1 w-full" opts={Object.entries(RUNNER_LABEL).map(([value, label]) => ({ value, label }))}
+            value={cfg?.runner ?? "auto"} disabled={!cfg}
+            onChange={(e) => void saveRunner(e.target.value)} />
+          <div className="mt-1 text-[10px] text-ink-400">自动识别：有 pom.xml 用 Maven，其余用 pytest</div>
+        </div>
       </div>
 
       <Card title="仓库级单测运行"
@@ -111,12 +133,16 @@ export function UnitTests() {
           <Empty text="没有已就绪的后端仓库：先在「仓库接入」完成克隆" />
         ) : (
           <Table
-            cols={["仓库", "系统", "路径"]}
-            rows={backendRepos.map((r) => [r.name, r.system || "—", <span key="p" className="font-mono text-[10px]">{r.path}</span>])}
+            cols={["仓库", "系统", "路径", "运行器"]}
+            rows={backendRepos.map((r) => {
+              const label = cfg?.runner === "auto" ? (cfg?.repoRunners?.[r.id] ?? "pytest") : (cfg?.runner ?? "pytest");
+              return [r.name, r.system || "—", <span key="p" className="font-mono text-[10px]">{r.path}</span>,
+                <span key="r" className="text-[11px]">{label === "maven" ? "Maven（Java）" : "pytest（Python）"}</span>];
+            })}
             actions={(i) => (
               <Btn v="secondary" size="sm" loading={running === backendRepos[i].id}
                 disabled={!cfg?.enabled}
-                title={cfg?.enabled ? "运行该仓库的 pytest 单测并采集行覆盖率" : "请先开启单测运行"}
+                title={cfg?.enabled ? "运行该仓库单测并采集行覆盖率" : "请先开启单测运行"}
                 onClick={() => void runRepo(backendRepos[i])}>运行单测</Btn>
             )}
           />

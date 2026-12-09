@@ -1782,6 +1782,7 @@ export interface TestRunConfig {
   enabled: boolean;
   runner: string;
   timeoutSeconds: number;
+  repoRunners: Record<string, string>;
   note: string;
 }
 
@@ -1803,6 +1804,7 @@ export interface TestRun {
     files: { file: string; percent: number; statements: number; covered: number }[];
   };
   outputTail: string;
+  failures?: { test: string; kind: string; message: string }[];
   runtime?: {
     observed: number;
     addedEdges?: number;
