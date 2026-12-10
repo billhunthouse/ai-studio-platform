@@ -146,3 +146,21 @@ def test_topic_overlap_not_fulltext_similarity(app_client, admin_headers) -> Non
     from app import kb_contradiction
     candidates = kb_contradiction.detect("ecommerce", "KBX")
     assert any(c["kind"] == kb_contradiction.OPPOSITE for c in candidates)
+
+
+def test_kb_list_counts_are_real(app_client, admin_headers) -> None:
+    """回归：知识库列表的文档数/切片数必须按真实数据统计，不能用存量字段（曾显示 846 实际 4）。"""
+    from app.store import store
+    for coll in ("kbs", "kbDocs", "kbChunks"):
+        for item in list(store.all(coll)):
+            store.delete(coll, item["id"])
+    store.put("kbs", "KBX", {"id": "KBX", "projectId": "ecommerce", "name": "假统计库",
+                             "docs": 99, "chunks": 888, "embedding": "bge-m3", "status": "已完成"})
+    store.put("kbDocs", "DX", {"id": "DX", "projectId": "ecommerce", "kbId": "KBX", "filename": "a.md"})
+    for i in range(3):
+        store.put("kbChunks", f"CX{i}", {"id": f"CX{i}", "projectId": "ecommerce", "kbId": "KBX",
+                                         "docId": "DX", "index": i, "content": f"片段{i}"})
+    rows = app_client.get("/api/v1/knowledge", headers=admin_headers).json()["data"]
+    kb = next(r for r in rows if r["id"] == "KBX")
+    assert kb["docs"] == 1, "文档数应为真实值"
+    assert kb["chunks"] == 3, "切片数应为真实值"

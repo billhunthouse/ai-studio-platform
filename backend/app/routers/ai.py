@@ -51,7 +51,17 @@ def must_doc(collection: str, doc_id: str, pid: str) -> dict[str, Any]:
 # ---------------- knowledge ----------------
 @router.get("/knowledge")
 def list_knowledge(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.all("kbs", pid))
+    """知识库列表：文档数/切片数按真实数据实时统计（不信任存量字段，避免展示与事实不符）。"""
+    docs = store.all("kbDocs", pid)
+    chunk_counts: dict[str, int] = {}
+    for chunk in store.all("kbChunks", pid):
+        kb_id = chunk.get("kbId", "")
+        chunk_counts[kb_id] = chunk_counts.get(kb_id, 0) + 1
+    rows = []
+    for kb in store.all("kbs", pid):
+        doc_count = sum(1 for d in docs if d.get("kbId") == kb["id"])
+        rows.append({**kb, "docs": doc_count, "chunks": chunk_counts.get(kb["id"], 0)})
+    return ok(rows)
 
 
 @router.post("/knowledge")
