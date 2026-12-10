@@ -55,7 +55,6 @@
 | S22 | 知识库列表 | `/project/:pid/knowledge` | `screens/22-knowledge-list.png` | 知识库与文档数量 |
 | S23 | 文档管理 | `/project/:pid/knowledge/documents` | `screens/23-knowledge-documents.png` | 文档上传、解析、切片 |
 | S24 | 召回测试 | `/project/:pid/knowledge/recall` | `screens/24-knowledge-recall.png` | 检索查询与召回结果 |
-| S25 | 学习中心 | `/project/:pid/knowledge/learning` | `screens/25-knowledge-learning.png` | 课程内容与学习进度 |
 | S26 | 任务列表 | `/project/:pid/tasks` | `screens/26-task-list.png` | 后台任务、进度与重试 |
 | S27 | Agent 评测 | `/project/:pid/tasks/agent-eval` | `screens/27-agent-eval.png` | 评测集与结果 |
 | S28 | 版本对比 | `/project/:pid/tasks/compare` | `screens/28-version-compare.png` | 版本差异与变更 |

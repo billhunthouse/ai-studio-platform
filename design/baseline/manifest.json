@@ -250,16 +250,6 @@
       "notes": ""
     },
     {
-      "id": "S25",
-      "file": "screens/25-knowledge-learning.png",
-      "group": "项目层 · AI 与知识",
-      "title": "学习中心",
-      "route": "/project/:pid/knowledge/learning",
-      "purpose": "课程内容与学习进度",
-      "state": "default",
-      "notes": ""
-    },
-    {
       "id": "S26",
       "file": "screens/26-task-list.png",
       "group": "项目层 · AI 与知识",
