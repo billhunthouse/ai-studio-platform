@@ -558,7 +558,8 @@ def probe_sample(method: str, path: str, schema: dict | None, env: Env = DEMO_EN
 
 
 # ---------------------------------------------------------------- 主入口
-def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | None = None) -> dict:
+def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | None = None,
+             project_id: str | None = None) -> dict:
     """执行一条用例，返回运行报告。schema_lookup(path,method)->schema|None 由调用方注入。"""
     env = env or DEMO_ENV
     related = (case.get("relatedApi") or "").strip()
@@ -623,6 +624,25 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
                 baseline_count = int(float(_before["rows"][0][0]))
             except (ValueError, TypeError, IndexError):
                 baseline_count = None
+
+    # 变量函数：请求体 / 查询串 / 断言期望值在发出前求值（每次执行各自求值）
+    if project_id:
+        from .data_tools import variable_resolver
+
+        try:
+            if body:
+                body = variable_resolver.resolve_deep(body, {}, project_id)
+            if query:
+                query = variable_resolver.resolve(query, {}, project_id)
+            if case.get("assertions"):
+                case = dict(case)
+                case["assertions"] = [
+                    {**item, **({"expected": variable_resolver.resolve(str(item["expected"]), {}, project_id)}
+                                if isinstance(item.get("expected"), str) else {})}
+                    for item in case["assertions"]
+                ]
+        except variable_resolver.VariableError as exc:
+            return {"verdict": "无法执行", "detail": f"变量解析失败：{exc}"}
 
     token = TOKENS.for_path(path, env)
     import uuid as _uuid

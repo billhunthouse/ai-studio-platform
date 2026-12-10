@@ -3,6 +3,7 @@ import { appAutoApi } from "@/api";
 import type { Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
+import { VariableHint } from "@/components/business";
 import { Btn, Card, Empty, Field, Input, Select, Skeleton, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { AppCaseGenerateModal } from "./app/AppCaseGenerateModal";
@@ -207,6 +208,7 @@ export function UiFlow() {
       <Card title="节点配置" className="[&>div]:p-4">
         {current ? (
           <div className="space-y-3 text-xs">
+            <VariableHint className="mb-3" examples={["${td_phone()}", "${td_name()}", "${timestamp()}"]} />
             <Field label="步骤名称"><Input className="w-full" value={current.label} onChange={(e) => update(current.id, { label: e.target.value })} /></Field>
             <Field label="节点类型"><Input className="w-full" value={current.type} readOnly /></Field>
             {FIELDS[current.type]?.map((f) => (

@@ -791,7 +791,7 @@ def _run_job(job_id: str, pid: str, batch_id: str, cases: list[dict[str, Any]],
             case_id = case.get("id")
             job["current"] = {"caseId": case_id, "title": case.get("title")}
             try:
-                report = run_case(case, schema_lookup=lookup, force=force)
+                report = run_case(case, schema_lookup=lookup, force=force, project_id=pid)
                 verdict = report.get("verdict") or "无法执行"
                 detail = report.get("detail") or ""
                 http = (report.get("actual") or {}).get("http")

@@ -2033,3 +2033,128 @@ export interface PerfDashboard {
   running: number;
   recent: PerfExecution[];
 }
+
+/* ============ 数据工厂工具箱 ============ */
+export interface ToolParam {
+  name: string;
+  label: string;
+  type: "string" | "text" | "int" | "number" | "bool";
+  required: boolean;
+  default: unknown;
+  example: unknown;
+  description: string;
+}
+
+export interface ToolDef {
+  key: string;
+  name: string;
+  category: string;
+  description: string;
+  params: ToolParam[];
+  returns: string;
+  supportsVariable: boolean;
+  available: boolean;
+  /** 缺失的依赖模块名（available=false 时有值） */
+  requires: string[];
+  sensitive: boolean;
+}
+
+export interface ToolCatalog {
+  categories: { category: string; label: string; tools: ToolDef[] }[];
+  total: number;
+}
+
+export type ToolResultKind = "text" | "json" | "list" | "bool" | "number" | "image";
+
+export interface ToolResult {
+  value: unknown;
+  kind: ToolResultKind;
+  download?: { filename: string; mime: string; dataUrl: string } | null;
+}
+
+export interface VariableFunctionDef {
+  key: string;
+  name: string;
+  category: string;
+  description: string;
+  params: ToolParam[];
+  available: boolean;
+  requires: string[];
+  hidden: boolean;
+}
+
+export interface ToolRecord {
+  id: string;
+  projectId: string;
+  toolKey: string;
+  toolName: string;
+  category: string;
+  input: Record<string, unknown>;
+  output: unknown;
+  tags: string[];
+  createdBy: string;
+  createdAt: string;
+  masked: boolean;
+}
+
+export interface ToolStats {
+  total: number;
+  byCategory: Record<string, number>;
+  topTools: [string, number][];
+  recent: ToolRecord[];
+  customFunctions: number;
+}
+
+export interface VariableFunctionParam {
+  name: string;
+  label?: string;
+  example?: string;
+  description?: string;
+}
+
+export interface VariableFunction {
+  id: string;
+  projectId: string;
+  name: string;
+  category: string;
+  description: string;
+  params: VariableFunctionParam[];
+  script: string;
+  dsl?: AiDsl | null;
+  enabled: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiDslField {
+  name: string;
+  kind: "tool" | "enum" | "template" | "literal" | "array";
+  tool?: string;
+  args?: Record<string, unknown>;
+  values?: unknown[];
+  value?: unknown;
+  count?: number;
+  of?: AiDslField;
+}
+
+export interface AiDsl {
+  version?: number;
+  rootType?: "array" | "object" | "scalar_array";
+  count?: number;
+  fields: AiDslField[];
+  unique?: string[];
+  note?: string;
+}
+
+export interface AiCompileResult {
+  dsl: AiDsl;
+  attempts: number;
+  log: string[];
+}
+
+export interface AiExecuteResult {
+  rows: Record<string, unknown>[];
+  columns: string[];
+  count: number;
+}

@@ -298,6 +298,7 @@ def _capture(page, media: Path | None, name: str) -> str:
 
 def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool = True,
                  pool: "BrowserPool | None" = None, run_id: str = "",
+                 project_id: str | None = None,
                  record_video: bool = True, step_shots: bool = True) -> dict[str, Any]:
     """执行一条已编译用例：取 context → 逐步执行 → 每步截图 + 录屏 → 释放。
 
@@ -305,6 +306,20 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
     便于执行记录里逐步回放，而不是只给一句"通过"。
     pool 为空时用全局单例；后台任务传入自己的 isolated 池，避免跨线程复用。
     """
+    # 变量函数：步骤参数（输入值、断言期望值等）在执行时求值
+    if project_id:
+        from .data_tools import variable_resolver
+
+        try:
+            ir_case = dict(ir_case)
+            ir_case["steps"] = variable_resolver.resolve_deep(
+                [dict(step) if isinstance(step, StepIR) else step for step in ir_case.get("steps") or []],
+                {}, project_id)
+        except variable_resolver.VariableError as exc:
+            return {"caseId": ir_case.get("caseId", "case"), "verdict": "无法执行",
+                    "steps": [], "detail": f"变量解析失败：{exc}", "assertions": 0,
+                    "assertionsPassed": 0, "finalUrl": "", "pageText": "", "screenshot": "", "durationMs": 0}
+
     p = pool or POOL
     media = ui_media.run_dir(run_id) if run_id else None
     browser, page, release = p.acquire(video_dir=str(media) if (media and record_video) else None)

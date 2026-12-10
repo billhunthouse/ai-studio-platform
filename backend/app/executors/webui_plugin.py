@@ -40,6 +40,7 @@ class WebUiPlugin:
         pool = BrowserPool(isolated=True)
         try:
             report = run_compiled(ir, delay_ms=int(ctx.get("delay_ms", 300)), pool=pool,
+                              project_id=ctx.get("project_id"),
                                   run_id=ctx.get("run_id"))
         finally:
             try:

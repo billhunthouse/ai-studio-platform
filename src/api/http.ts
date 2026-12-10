@@ -123,4 +123,20 @@ export async function download(path: string): Promise<Blob> {
   return response.blob();
 }
 
+export async function downloadPost(path: string, body: unknown): Promise<Blob> {
+  const send = () => fetch(BASE + path, {
+    method: "POST",
+    credentials: "include",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+  });
+  let response = await send();
+  if (response.status === 401) {
+    const token = await refreshAccessToken();
+    if (token) response = await send();
+  }
+  if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`);
+  return response.blob();
+}
+
 export { BASE as API_BASE };

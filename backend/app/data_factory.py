@@ -107,32 +107,54 @@ def delete_template(pid: str, template_id: str) -> None:
     store.delete(TEMPLATES, template_id)
 
 # ---------------------------------------------------------------- 数据集（形态一：纯本地，零外部风险）
-def _field_value(field: dict[str, Any], seq: int, row: dict[str, Any]) -> Any:
-    from .templating import substitute
-
+def _field_value(field: dict[str, Any], seq: int, row: dict[str, Any],
+                 project_id: str | None = None) -> Any:
     ftype = field.get("type", "const")
     if ftype == "seq":
         return seq
     if ftype == "name":
-        return f"{field.get('prefix') or '测试用户'}{seq:03d}"
-    if ftype == "phone":
-        return f"139{seq:08d}"[-11:]
-    if ftype == "email":
-        return f"user{seq:03d}@example.com"
-    if ftype == "uuid":
-        return f"{seq:08d}-test-{seq * 7:06d}"
-    if ftype == "template":
-        return substitute(str(field.get("value") or ""), {"seq": seq, **row})
-    return field.get("value", "")
+        raw: Any = f"{field.get('prefix') or '测试用户'}{seq:03d}"
+    elif ftype == "phone":
+        raw = f"139{seq:08d}"[-11:]
+    elif ftype == "email":
+        raw = f"user{seq:03d}@example.com"
+    elif ftype == "uuid":
+        raw = f"{seq:08d}-test-{seq * 7:06d}"
+    elif ftype == "template":
+        raw = str(field.get("value") or "")
+    else:
+        raw = field.get("value", "")
+    # 字段值支持 ${函数名(参数)} 与 ${变量}：每行各自求值，同一表达式多次引用也各自求值
+    if isinstance(raw, str) and ("${" in raw or "{{" in raw):
+        from .data_tools import variable_resolver
+
+        raw = variable_resolver.resolve(raw, {"seq": seq, **row}, project_id)
+    return raw
 
 
-def build_dataset_rows(fields: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
-    """逐行生成；字段可引用本行已生成字段（行内关联一致，如姓名/手机号/邮箱同一人）。"""
+def build_dataset_rows(fields: list[dict[str, Any]], count: int,
+                       project_id: str | None = None,
+                       errors: list[str] | None = None) -> list[dict[str, Any]]:
+    """逐行生成；字段可引用本行已生成字段（行内关联一致）。
+
+    变量解析失败只让当前行失败（记录进 errors），不阻断其余行。
+    """
+    from .data_tools.variable_resolver import VariableError
+
     rows: list[dict[str, Any]] = []
     for seq in range(1, count + 1):
         row: dict[str, Any] = {}
+        failed = False
         for field in fields:
-            row[str(field.get("name"))] = _field_value(field, seq, row)
+            try:
+                row[str(field.get("name"))] = _field_value(field, seq, row, project_id)
+            except VariableError as exc:
+                failed = True
+                if errors is not None:
+                    errors.append(f"第 {seq} 行字段「{field.get('name')}」：{exc}")
+                break
+        if failed:
+            continue
         rows.append(row)
     return rows
 
@@ -246,6 +268,7 @@ def create_dataset(
     count: int,
     schema: dict[str, Any] | None = None,
     schema_columns: list[str] | None = None,
+    row_errors: list[str] | None = None,
     template_id: str = "",
     run_id: str = "",
     task_id: str = "",
@@ -256,7 +279,7 @@ def create_dataset(
             columns = [c for c in schema_columns if c in columns] + [c for c in columns if c not in schema_columns]
             rows = [{c: row.get(c) for c in columns} for row in rows]
     else:
-        rows = build_dataset_rows(fields, count)
+        rows = build_dataset_rows(fields, count, project_id=pid, errors=row_errors)
         columns = [str(f.get("name")) for f in fields]
     doc: dict[str, Any] = {
         "id": _next_id(DATASETS, "DS"),
@@ -498,13 +521,15 @@ def run_executor(task: dict, report) -> str:
     count = int(payload.get("count") or template.get("count") or 20)
     report(10, f"模板「{template['name']}」，目标 {count} 条")
     if template["kind"] == "dataset":
+        row_errors: list[str] = []
         doc = create_dataset(
             pid, name=f"{template['name']} · {count} 行", fields=template.get("fields") or [],
             count=count, schema=template.get("jsonSchema") or None,
             schema_columns=template.get("schemaColumns") or None,
-            template_id=template["id"], task_id=task["id"],
+            template_id=template["id"], task_id=task["id"], row_errors=row_errors,
         )
-        return f"已生成数据集 {doc['id']}（{doc['rowCount']} 行，零外部副作用）"
+        suffix = f"，{len(row_errors)} 行因变量解析失败被跳过" if row_errors else ""
+        return f"已生成数据集 {doc['id']}（{doc['rowCount']} 行，零外部副作用{suffix}）"
 
     env = (environments.get_env_by_id(pid, template.get("envId") or "")
            or environments.get_env(pid))

@@ -25,6 +25,7 @@ class ApiPlugin:
             schema_lookup=ctx.get("schema_lookup"),
             force=bool(ctx.get("force", False)),
             env=ctx.get("env"),
+            project_id=ctx.get("project_id"),
         )
 
 

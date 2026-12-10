@@ -7,12 +7,16 @@ import { Btn, Card, Stat, Table, Tag } from "@/components/ui";
 import { EnvironmentsTab } from "./datafactory/EnvironmentsTab";
 import { TemplatesTab } from "./datafactory/TemplatesTab";
 import { DatasetsTab } from "./datafactory/DatasetsTab";
+import { ToolboxTab } from "./datafactory/ToolboxTab";
+import { VariableFunctionsTab } from "./datafactory/VariableFunctionsTab";
+import { AiFactoryTab } from "./datafactory/AiFactoryTab";
 
-type TabKey = "envs" | "templates" | "tasks" | "datasets";
+type TabKey = "envs" | "templates" | "tasks" | "datasets" | "tools" | "functions" | "ai";
 
 const PATH: Record<TabKey, string> = {
   envs: "data-factory/envs", templates: "data-factory/templates",
   tasks: "data-factory/tasks", datasets: "data-factory/datasets",
+  tools: "data-factory/tools", functions: "data-factory/functions", ai: "data-factory/ai",
 };
 
 /**
@@ -71,6 +75,9 @@ export function DataFactory() {
         </Card>
       )}
       {tab === "datasets" && <DatasetsTab datasets={datasets} reload={reloadDatasets} />}
+      {tab === "tools" && <ToolboxTab />}
+      {tab === "functions" && <VariableFunctionsTab />}
+      {tab === "ai" && <AiFactoryTab />}
     </div>
   );
 }

@@ -323,6 +323,14 @@ def execute(task: dict[str, Any], report) -> str:
     error = ""
     started = time.time()
     steps_in = payload.get("irSteps") or []
+    # 变量函数：步骤里的输入值 / 断言期望值 / 等待条件在真正下发设备前求值
+    if steps_in:
+        from .data_tools import variable_resolver
+
+        try:
+            steps_in = variable_resolver.resolve_deep(steps_in, {}, task.get("projectId"))
+        except variable_resolver.VariableError as exc:
+            raise RuntimeError(f"步骤变量解析失败：{exc}") from exc
     if device and device.get("status") != "在线":
         raise RuntimeError(f"设备 {device.get('name') or device_id} 不在线，无法执行")
 

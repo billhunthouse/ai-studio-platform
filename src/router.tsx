@@ -204,6 +204,9 @@ export function AppRouter() {
           <Route path="data-factory/templates" element={<DataFactory />} />
           <Route path="data-factory/tasks" element={<DataFactory />} />
           <Route path="data-factory/datasets" element={<DataFactory />} />
+          <Route path="data-factory/tools" element={<DataFactory />} />
+          <Route path="data-factory/functions" element={<DataFactory />} />
+          <Route path="data-factory/ai" element={<DataFactory />} />
           <Route path="tasks/agent-eval" element={<AgentEval />} />
           <Route path="tasks/gate" element={<QualityGate />} />
           <Route path="tasks/approvals" element={<Approvals />} />

@@ -5,6 +5,7 @@ import type { ApiResponse, Assertion, DataSet } from "@/api/types";
 import { DatasetRunner } from "@/components/business/DatasetRunner";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
+import { VariableHint } from "@/components/business";
 import { useAuth } from "@/store/auth";
 import { Btn, Card, Input, Select, Table, Tag, Textarea } from "@/components/ui";
 import { cx } from "@/lib/cx";
@@ -346,6 +347,7 @@ export function ApiDebug() {
 
         {tab === "Headers" && (
           <div className="mt-3 space-y-2">
+            <VariableHint />
             <div className="rounded-lg bg-ink-50/60 px-3 py-2 text-[11px] leading-5 text-ink-600">
               Authorization 请求头由平台按所选身份自动注入（当前：<b>{effectiveAuth === "admin" ? "管理端 admin" : effectiveAuth === "customer" ? "C 端会员 张三" : "不注入"}</b>），无需手动填写 token。
             </div>
