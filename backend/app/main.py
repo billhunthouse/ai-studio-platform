@@ -14,7 +14,7 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
 
 logger = logging.getLogger("ai-test-platform")
@@ -39,6 +39,11 @@ async def lifespan(_: FastAPI):
     interrupted = task_runner.mark_interrupted()
     if interrupted:
         logger.warning("服务重启，%d 个进行中任务已标记为中断", interrupted)
+    from .perf import runner as perf_runner
+
+    perf_interrupted = perf_runner.mark_interrupted()
+    if perf_interrupted:
+        logger.warning("服务重启，%d 个进行中压测已标记为中断", perf_interrupted)
     scheduler.start()  # 套件 cron 定时调度（地基一 W4）
     yield
 
@@ -135,6 +140,7 @@ for router in (
     quality.router,
     integrations.router,
     approvals.router,
+    performance.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

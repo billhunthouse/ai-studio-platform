@@ -38,3 +38,4 @@ export { qualityApi } from "./quality";
 export { integrationsApi } from "./integrations";
 export { approvalsApi } from "./approvals";
 export type { Approval } from "./approvals";
+export { perfApi } from "./performance";

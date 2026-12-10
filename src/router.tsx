@@ -72,6 +72,11 @@ const UiFlow = page(() => import("@/pages/project/UiFlow"), "UiFlow");
 const AppRuns = page(() => import("@/pages/project/AppRuns"), "AppRuns");
 const AppCases = page(() => import("@/pages/project/AppCases"), "AppCases");
 const AppGovernance = page(() => import("@/pages/project/AppGovernance"), "AppGovernance");
+const PerfOverview = page(() => import("@/pages/project/performance/PerfOverview"), "PerfOverview");
+const PerfScenarios = page(() => import("@/pages/project/performance/ScenarioList"), "ScenarioList");
+const PerfScenarioEditor = page(() => import("@/pages/project/performance/ScenarioEditor"), "ScenarioEditor");
+const PerfExecutions = page(() => import("@/pages/project/performance/ExecutionList"), "ExecutionList");
+const PerfExecutionReport = page(() => import("@/pages/project/performance/ExecutionReport"), "ExecutionReport");
 const Chat = page(() => import("@/pages/project/Chat"), "Chat");
 const Workflow = page(() => import("@/pages/project/Workflow"), "Workflow");
 const FlowTemplates = page(() => import("@/pages/project/FlowTemplates"), "FlowTemplates");
@@ -175,6 +180,11 @@ export function AppRouter() {
           <Route path="app/cases" element={<AppCases />} />
           <Route path="app/runs" element={<AppRuns />} />
           <Route path="app/governance" element={<AppGovernance />} />
+          <Route path="perf" element={<PerfOverview />} />
+          <Route path="perf/scenarios" element={<PerfScenarios />} />
+          <Route path="perf/scenarios/:sid" element={<PerfScenarioEditor />} />
+          <Route path="perf/runs" element={<PerfExecutions />} />
+          <Route path="perf/runs/:runId" element={<PerfExecutionReport />} />
           <Route path="ai/chat" element={<Chat />} />
           <Route path="ai/workflow" element={<Workflow />} />
           <Route path="flow/templates" element={<FlowTemplates />} />

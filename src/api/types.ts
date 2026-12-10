@@ -1882,3 +1882,154 @@ export interface KbConflict {
   left: { doc: string; chunkIndex: number; content: string };
   right: { doc: string; chunkIndex: number; content: string };
 }
+
+/* ============ 性能测试 ============ */
+export type PerfMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+
+export interface PerfExtractor {
+  /** 提取到 VU 上下文中的变量名 */
+  name: string;
+  type: "jsonpath" | "regex" | "header";
+  /** jsonpath 表达式 / 正则 / 响应头名 */
+  expr: string;
+  /** 命中序号，0 表示第一个 */
+  index?: number;
+  defaultValue?: string;
+  required?: boolean;
+}
+
+export interface PerfAssertion {
+  type: "status" | "rt" | "contains" | "notContains" | "jsonEquals";
+  /** status 时为期望状态码；rt 时为毫秒上限；jsonEquals 时为 jsonpath */
+  target?: string;
+  /** 期望值：状态码 / 毫秒 / 文本 / JSON 期望值 */
+  expected: string;
+}
+
+export interface PerfStep {
+  id: string;
+  name: string;
+  method: PerfMethod;
+  url: string;
+  headers: { name: string; value: string }[];
+  params: { name: string; value: string }[];
+  bodyType: "none" | "json" | "form" | "text";
+  body: string;
+  /** 秒，0 表示不等待 */
+  thinkTime: number;
+  extractors: PerfExtractor[];
+  assertions: PerfAssertion[];
+}
+
+export interface PerfThreadModel {
+  vus: number;
+  rampUpSeconds: number;
+  /** 二选一：持续时长（秒）或总循环次数 */
+  durationSeconds: number;
+  loops: number;
+}
+
+export interface PerfScenario {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string;
+  status: "草稿" | "就绪" | "已归档";
+  projectRef: string;
+  thread: PerfThreadModel;
+  variables: { name: string; value: string }[];
+  steps: PerfStep[];
+  datasetId: string;
+  sla: PerfSlaConfig;
+  createdAt: string;
+  updatedAt: string;
+  /** 列表接口附带的派生字段 */
+  stepCount?: number;
+  lastRun?: { id: string; status: string; startedAt: string; verdict?: string } | null;
+}
+
+export interface PerfSlaConfig {
+  p95Ms: number;
+  errorRatePercent: number;
+  minTps: number;
+}
+
+export interface PerfDataset {
+  id: string;
+  projectId: string;
+  name: string;
+  fileName: string;
+  delimiter: string;
+  hasHeader: boolean;
+  columns: string[];
+  rowCount: number;
+  createdAt: string;
+}
+
+export type PerfExecutionStatus = "排队中" | "运行中" | "已完成" | "失败" | "已停止";
+
+export interface PerfExecution {
+  id: string;
+  projectId: string;
+  scenarioId: string;
+  scenarioName: string;
+  status: PerfExecutionStatus;
+  /** 样本数 */
+  samples: number;
+  errorRate: number;
+  p90: number;
+  p95: number;
+  p99: number;
+  tps: number;
+  startedAt: string;
+  finishedAt?: string;
+  error?: string;
+  /** 终态汇总是否已落库 */
+  finalized: boolean;
+  sla?: PerfSlaResult;
+  aiAnalysis?: PerfAiAnalysis;
+}
+
+export interface PerfSlaResult {
+  verdict: "达标" | "有风险" | "不达标" | "证据不足";
+  items: { key: string; label: string; actual: number; threshold: number; pass: boolean }[];
+  note?: string;
+  /** k6 原生 threshold 结论，与后端判定不一致时前端展示差异 */
+  k6ThresholdPassed?: boolean | null;
+}
+
+export interface PerfAiAnalysis {
+  available: boolean;
+  message?: string;
+  summary?: string;
+  suggestions?: string[];
+  conflict?: boolean;
+  model?: string;
+  createdAt?: string;
+}
+
+export interface PerfMetricPoint {
+  t: string;
+  avgRt: number;
+  p95Rt: number;
+  tps: number;
+  errorRate: number;
+  vus: number;
+}
+
+export interface PerfMetricsSnapshot {
+  running: boolean;
+  /** 指标来源：live=跑测中内存聚合；history=Prometheus；none=无历史 */
+  source: "live" | "history" | "none";
+  points: PerfMetricPoint[];
+  transactions: { name: string; count: number; errorRate: number; p95: number; tps: number }[];
+  note?: string;
+}
+
+export interface PerfDashboard {
+  projects: number;
+  scenarios: number;
+  executions: number;
+  running: number;
+  recent: PerfExecution[];
+}

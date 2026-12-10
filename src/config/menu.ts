@@ -41,6 +41,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     ] },
     // 执行记录已合并进「自动化用例」单页联动；保留 hidden 页签让旧的 /app/runs 链接仍能正确解析面包屑并重定向。
     { key: "app", label: "App 自动化", tabs: [{ label: "设备管理", path: "app" }, { label: "UI Flow 编排", path: "app/flow" }, { label: "自动化用例", path: "app/cases" }, { label: "执行记录", path: "app/runs", hidden: true }, { label: "治理看板", path: "app/governance" }] },
+    { key: "perf", label: "性能测试", tabs: [{ label: "压测概览", path: "perf" }, { label: "压测场景", path: "perf/scenarios" }, { label: "执行记录", path: "perf/runs" }, { label: "压测场景编辑", path: "perf/scenarios/:sid", hidden: true }, { label: "执行详情", path: "perf/runs/:runId", hidden: true }] },
     { key: "ai", label: "助手", tabs: [{ label: "对话助手", path: "ai/chat" }, { label: "工作流编排器", path: "ai/workflow" }] },
     { key: "flow", label: "流程规范", tabs: [{ label: "流程模板", path: "flow/templates" }, { label: "运行记录", path: "flow/runs" }, { label: "体系看板", path: "flow/dashboard" }] },
     { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回与评测", path: "knowledge/recall" }, { label: "矛盾检测", path: "knowledge/contradictions" }] },

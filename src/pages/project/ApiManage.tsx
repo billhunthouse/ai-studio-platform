@@ -8,6 +8,7 @@ import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
 import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
 import { cx } from "@/lib/cx";
+import { PerfImportModal } from "./api/PerfImportModal";
 
 const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "DELETE", "PATCH"];
 const SAMPLE_YAML = `openapi: 3.0.3
@@ -33,6 +34,7 @@ export function ApiManage() {
     () => traceApi.obligations().catch(() => null), [], null);
   const [genResult, setGenResult] = useState<ApiCaseGenResult | null>(null);
   const [genBusy, setGenBusy] = useState("");
+  const [perfOpen, setPerfOpen] = useState(false);
   const { projectId, toast } = useApp();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -152,6 +154,7 @@ export function ApiManage() {
           <Toolbar placeholder="搜索路径/名称" onSearch={setQuery} filters={<span />}>
             <Btn v="secondary" size="sm" loading={syncing} onClick={() => void syncTrace()}
               title="把代码扫描出的接口加载进来（幂等，按服务分组，仅当前项目）">同步扫描接口</Btn>
+            <Btn v="secondary" size="sm" onClick={() => setPerfOpen(true)}>导入到性能测试</Btn>
             <Btn v="secondary" size="sm" onClick={() => setImportOpen(true)}>导入 OpenAPI</Btn>
             <Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>
           </Toolbar>
@@ -271,6 +274,7 @@ export function ApiManage() {
           </div>
         )}
       </Modal>
+      <PerfImportModal open={perfOpen} apis={data} onClose={() => setPerfOpen(false)} />
     </div>
   );
 }
