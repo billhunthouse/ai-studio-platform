@@ -124,6 +124,14 @@ def finish(task: dict[str, Any], success: bool, result: str | None = None) -> di
         f"[{_clock()}] {'任务完成' if success else '任务失败'}{('：' + result) if result else ''}",
     ]
     store.put(COLLECTION, task["id"], task)
+    # 事件回调（批次 4）：任务完成/失败触发订阅的 Webhook，失败不影响主流程
+    from . import webhooks
+
+    webhooks.dispatch(
+        task.get("projectId", ""),
+        "任务完成" if success else "任务失败",
+        {"taskId": task["id"], "name": task.get("name"), "type": task.get("type"), "result": result},
+    )
     return task
 
 

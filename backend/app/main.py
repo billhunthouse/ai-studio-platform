@@ -14,7 +14,7 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, one_liner, pipeline as pipeline_router, prd, projects, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
 
 logger = logging.getLogger("ai-test-platform")
@@ -46,6 +46,16 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="AI 测试开发平台 API", version="1.0.0", lifespan=lifespan)
 
 app.middleware("http")(audit_middleware)
+
+
+@app.middleware("http")
+async def api_key_readonly_middleware(request: Request, call_next):
+    """API Key 全局只读约束：携带 X-Api-Key 的非 GET 请求一律 403（先于各路由的 JWT 校验）。"""
+    if request.headers.get("x-api-key") and request.method != "GET":
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse({"code": 403, "message": "API Key 仅支持只读访问", "data": None}, status_code=403)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -122,6 +132,8 @@ for router in (
     agent_registry.router,
     orchestrator.router,
     pipeline_router.router,
+    quality.router,
+    integrations.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

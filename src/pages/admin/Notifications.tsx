@@ -4,6 +4,7 @@ import type { NotificationChannel } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Field, Input, Modal, Select, Switch, Table, Toolbar } from "@/components/ui";
+import { DefectSystemPanel, WebhookPanel } from "./IntegrationPanels";
 
 const EMPTY = { name: "", type: "飞书 Webhook", event: "任务失败", target: "" };
 
@@ -32,7 +33,7 @@ export function Notifications() {
   };
 
   return (
-    <>
+    <div className="space-y-4">
       <Card>
         <Toolbar placeholder="搜索渠道/事件" onSearch={setQuery} filters={<Select opts={["全部类型", "飞书 Webhook", "邮件", "企业微信"]} value={type} onChange={(e) => setType(e.target.value)} />}>
           <Btn onClick={() => setOpen(true)}>+ 添加渠道</Btn>
@@ -63,6 +64,9 @@ export function Notifications() {
           <Field label="接收地址" hint="Webhook URL 或邮箱地址"><Input className="w-full font-mono" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></Field>
         </div>
       </Modal>
-    </>
+
+      <WebhookPanel />
+      <DefectSystemPanel />
+    </div>
   );
 }

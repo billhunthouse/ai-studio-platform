@@ -34,3 +34,5 @@ export { traceApi } from "./trace";
 export { prdApi } from "./prd";
 export type { PrdDoc, PrdResponse, PrdStatus } from "./prd";
 export { skillHubApi, mcpMarketApi, securityCenterApi, flowApi, marketRegistryApi } from "./market";
+export { qualityApi } from "./quality";
+export { integrationsApi } from "./integrations";

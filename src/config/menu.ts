@@ -46,7 +46,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回测试", path: "knowledge/recall" }, { label: "学习中心", path: "knowledge/learning" }] },
     { key: "repos", label: "仓库接入", tabs: [{ label: "仓库列表", path: "repos" }, { label: "导入流水线", path: "repos/import" }] },
     { key: "data", label: "数据工厂", tabs: [{ label: "环境台账", path: "data-factory/envs" }, { label: "造数模板", path: "data-factory/templates" }, { label: "造数任务", path: "data-factory/tasks" }, { label: "数据产出", path: "data-factory/datasets" }] },
-    { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "缺陷管理", path: "tasks/defects" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }] },
+    { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "缺陷管理", path: "tasks/defects" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }, { label: "质量门禁", path: "tasks/gate" }] },
   ],
   admin: [
     { key: "models", label: "全局模型配置", tabs: [{ label: "模型供应商", path: "models/providers" }, { label: "模型路由规则", path: "models/routing" }, { label: "连接测试", path: "models/test" }] },

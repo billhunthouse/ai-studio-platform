@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta, date
 from typing import Any
@@ -288,6 +289,8 @@ def create_key(body: ApiKeyCreate, user: User = Depends(get_current_user)) -> di
         "id": f"AK-{secrets.token_hex(5)}",
         "name": body.name,
         "prefix": secret[:13],
+        # 存哈希用于 X-Api-Key 鉴权（此前只存前缀，Key 无法真正用于接口调用）
+        "secretHash": hashlib.sha256(secret.encode("utf-8")).hexdigest(),
         "createdAt": date.today().isoformat(),
         "lastUsed": "-",
         "status": "启用",

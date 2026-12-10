@@ -991,6 +991,8 @@ export interface Defect {
   assignee: string;
   reporter: string;
   slaDueAt: string;
+  /** 外部缺陷系统推送结果（批次 4，确认转正时单向推送） */
+  externalPush?: { system: string; ok: boolean; statusCode?: number; error?: string; at: string }[];
   reopenCount: number;
   comments: DefectComment[];
   draftId: string;

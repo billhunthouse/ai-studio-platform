@@ -85,6 +85,7 @@ const TaskList = page(() => import("@/pages/project/TaskList"), "TaskList");
 const Defects = page(() => import("@/pages/project/Defects"), "Defects");
 const DataFactory = page(() => import("@/pages/project/DataFactory"), "DataFactory");
 const AgentEval = page(() => import("@/pages/project/AgentEval"), "AgentEval");
+const QualityGate = page(() => import("@/pages/project/QualityGate"), "QualityGate");
 const VersionCompare = page(() => import("@/pages/project/VersionCompare"), "VersionCompare");
 const Providers = page(() => import("@/pages/admin/Providers"), "Providers");
 const ModelRouting = page(() => import("@/pages/admin/ModelRouting"), "ModelRouting");
@@ -192,6 +193,7 @@ export function AppRouter() {
           <Route path="data-factory/tasks" element={<DataFactory />} />
           <Route path="data-factory/datasets" element={<DataFactory />} />
           <Route path="tasks/agent-eval" element={<AgentEval />} />
+          <Route path="tasks/gate" element={<QualityGate />} />
           <Route path="tasks/compare" element={<VersionCompare />} />
         </Route>
 

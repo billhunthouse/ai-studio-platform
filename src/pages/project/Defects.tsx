@@ -150,6 +150,19 @@ export function Defects() {
           { label: "负责人", value: detail.assignee || "未指派" },
           { label: "SLA 截止", value: detail.slaDueAt },
           { label: "重开次数", value: String(detail.reopenCount) },
+          ...(detail.externalPush?.length ? [{
+            label: "外部推送",
+            value: (
+              <div className="space-y-1">
+                {detail.externalPush.map((p, i) => (
+                  <div key={i} className="text-[11px]">
+                    <Tag t={p.ok ? "成功" : "失败"} c={p.ok ? "green" : "red"} dot={false} /> {p.system}
+                    {p.error ? `：${p.error}` : p.statusCode ? `（${p.statusCode}）` : ""}
+                  </div>
+                ))}
+              </div>
+            ),
+          }] : []),
         ] : []}
         footer={detail ? (NEXT[detail.status] ?? []).map((to) => (
           <Btn key={to} v={to === "已拒绝" ? "danger" : "ghost"} onClick={() => void transit(detail, to)}>→ {to}</Btn>
