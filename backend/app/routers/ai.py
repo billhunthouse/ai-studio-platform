@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from ..auth import get_current_user, project_editor_scope, project_scope
+from .. import task_runner
 from ..config import settings
 from ..kb import delete_chunks, index_text, search
 from ..models import User
@@ -162,6 +163,139 @@ def kb_doc_chunks(doc_id: str, pid: str = Depends(project_scope)) -> dict[str, A
 @router.post("/knowledge/recall")
 def recall(body: RecallRequest, pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(search(pid, body.query, body.topK, getattr(body, "kbId", None)))
+
+
+# ---------------- 知识库评测集（批次 6） ----------------
+class EvalSetCreate(BaseModel):
+    name: str
+    kbId: str | None = None
+
+
+class EvalQuestionCreate(BaseModel):
+    question: str
+    expectDoc: str = ""
+    points: str = ""
+
+
+class EvalImport(BaseModel):
+    text: str
+
+
+@router.get("/knowledge/evalsets")
+def list_evalsets(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.list_evalsets(pid))
+
+
+@router.post("/knowledge/evalsets")
+def create_evalset(body: EvalSetCreate, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    if not body.name.strip():
+        raise HTTPException(400, "评测集名称不能为空")
+    return ok(kb_eval.create_evalset(pid, body.name, body.kbId))
+
+
+@router.delete("/knowledge/evalsets/{evalset_id}")
+def delete_evalset(evalset_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    kb_eval.delete_evalset(pid, evalset_id)
+    return ok(True)
+
+
+@router.get("/knowledge/evalsets/{evalset_id}/questions")
+def list_eval_questions(evalset_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.list_questions(pid, evalset_id))
+
+
+@router.post("/knowledge/evalsets/{evalset_id}/questions")
+def add_eval_question(evalset_id: str, body: EvalQuestionCreate, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.add_question(pid, evalset_id, body.question, body.expectDoc, body.points))
+
+
+@router.delete("/knowledge/eval-questions/{question_id}")
+def delete_eval_question(question_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    kb_eval.delete_question(pid, question_id)
+    return ok(True)
+
+
+@router.post("/knowledge/evalsets/{evalset_id}/import")
+def import_eval_questions(evalset_id: str, body: EvalImport, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.import_questions(pid, evalset_id, body.text))
+
+
+@router.post("/knowledge/evalsets/{evalset_id}/run")
+def run_eval(evalset_id: str, topK: int = 5, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.run_eval(pid, evalset_id, topK))
+
+
+@router.get("/knowledge/evalsets/{evalset_id}/runs")
+def list_eval_runs(evalset_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.list_runs(pid, evalset_id))
+
+
+# ---------------- 矛盾检测（批次 6） ----------------
+class ContradictionRun(BaseModel):
+    kbId: str
+    mode: str = "rules"
+
+
+class ConflictAction(BaseModel):
+    action: str  # confirm / ignore
+
+
+def _contradiction_executor(task: dict[str, Any], report) -> str:
+    from .. import kb_contradiction
+
+    pid = task.get("projectId", "")
+    payload = task.get("payload") or {}
+    report(10, "读取知识库切片")
+    result = kb_contradiction.run_detection(pid, payload.get("kbId", ""), payload.get("mode", "rules"))
+    report(90, f"检测完成：新增 {result['created']}、更新 {result['updated']}、跳过已忽略 {result['ignoredSkipped']}")
+    return f"扫描 {result['scanned']} 个候选，新增 {result['created']} 条冲突"
+
+
+task_runner.register("kb_contradiction", _contradiction_executor)
+
+
+@router.post("/knowledge/contradictions/run")
+def run_contradiction(body: ContradictionRun, pid: str = Depends(project_scope),
+                      user: User = Depends(get_current_user)) -> dict[str, Any]:
+    if not body.kbId:
+        raise HTTPException(400, "请选择知识库")
+    task = task_runner.dispatch(pid, "知识库矛盾检测", "检测", user.name,
+                                kind="kb_contradiction", payload={"kbId": body.kbId, "mode": body.mode})
+    return ok(task)
+
+
+@router.get("/knowledge/contradictions")
+def list_contradictions(kbId: str | None = None, status: str | None = None,
+                        pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_contradiction
+
+    return ok(kb_contradiction.list_conflicts(pid, kbId, status))
+
+
+@router.post("/knowledge/contradictions/{conflict_id}/handle")
+def handle_contradiction(conflict_id: str, body: ConflictAction, pid: str = Depends(project_scope),
+                         user: User = Depends(get_current_user)) -> dict[str, Any]:
+    from .. import kb_contradiction
+
+    return ok(kb_contradiction.handle(pid, conflict_id, body.action, user.name))
 
 
 # ---------------- chat ----------------

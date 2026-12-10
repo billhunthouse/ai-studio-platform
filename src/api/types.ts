@@ -727,6 +727,26 @@ export interface NotificationChannel {
   event: string;
   target: string;
   status: string;
+  /** channel=平台渠道，hook=项目事件回调；统一走同一套发送与投递记录 */
+  source?: "channel" | "hook";
+  projectId?: string;
+  secret?: string;
+}
+
+export interface NotificationDelivery {
+  id: string;
+  channelId: string;
+  channelName: string;
+  channelType: string;
+  source?: string;
+  event: string;
+  ok: boolean;
+  statusCode: number;
+  durationMs: number;
+  error?: string;
+  at: string;
+  test?: boolean;
+  retryOf?: string;
 }
 
 export interface AuditLog {
@@ -1813,4 +1833,52 @@ export interface TestRun {
     runtimeOnlyNodes?: number;
     error?: string;
   };
+}
+
+/* ============ 知识库评测集与矛盾检测（批次 6） ============ */
+export interface EvalSet {
+  id: string;
+  name: string;
+  kbId?: string;
+  questionCount: number;
+  lastRun: { hitRate: number | null; at: string; total: number } | null;
+}
+
+export interface EvalQuestion {
+  id: string;
+  question: string;
+  expectDoc: string;
+  points: string[];
+}
+
+export interface EvalRunDetail {
+  questionId: string;
+  question: string;
+  expectDoc: string;
+  hit: boolean | null;
+  topDocs: string[];
+  pointCoverage: number | null;
+  costMs: number;
+}
+
+export interface EvalRun {
+  id: string;
+  createdAt: string;
+  hitRate: number | null;
+  hitDelta: number | null;
+  scoredCount: number;
+  totalCount: number;
+  pointCoverage: number | null;
+  details: EvalRunDetail[];
+}
+
+export interface KbConflict {
+  id: string;
+  kind: string;
+  reason: string;
+  status: "待确认" | "已确认" | "已忽略";
+  similarity: number;
+  handledBy?: string;
+  left: { doc: string; chunkIndex: number; content: string };
+  right: { doc: string; chunkIndex: number; content: string };
 }

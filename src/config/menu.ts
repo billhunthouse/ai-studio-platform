@@ -43,7 +43,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     { key: "app", label: "App 自动化", tabs: [{ label: "设备管理", path: "app" }, { label: "UI Flow 编排", path: "app/flow" }, { label: "自动化用例", path: "app/cases" }, { label: "执行记录", path: "app/runs", hidden: true }, { label: "治理看板", path: "app/governance" }] },
     { key: "ai", label: "助手", tabs: [{ label: "对话助手", path: "ai/chat" }, { label: "工作流编排器", path: "ai/workflow" }] },
     { key: "flow", label: "流程规范", tabs: [{ label: "流程模板", path: "flow/templates" }, { label: "运行记录", path: "flow/runs" }, { label: "体系看板", path: "flow/dashboard" }] },
-    { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回测试", path: "knowledge/recall" }, { label: "学习中心", path: "knowledge/learning" }] },
+    { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回与评测", path: "knowledge/recall" }, { label: "矛盾检测", path: "knowledge/contradictions" }] },
     { key: "repos", label: "仓库接入", tabs: [{ label: "仓库列表", path: "repos" }, { label: "导入流水线", path: "repos/import" }] },
     { key: "data", label: "数据工厂", tabs: [{ label: "环境台账", path: "data-factory/envs" }, { label: "造数模板", path: "data-factory/templates" }, { label: "造数任务", path: "data-factory/tasks" }, { label: "数据产出", path: "data-factory/datasets" }] },
     { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "缺陷管理", path: "tasks/defects" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }, { label: "质量门禁", path: "tasks/gate" }, { label: "待审批", path: "tasks/approvals" }] },

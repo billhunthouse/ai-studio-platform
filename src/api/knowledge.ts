@@ -16,4 +16,29 @@ export const knowledgeApi = {
   removeDoc: (id: string) => del<null>(`/knowledge/docs/${encodeURIComponent(id)}`),
   chunks: (docId: string) => get<{ index: number; content: string }[]>(`/knowledge/docs/${encodeURIComponent(docId)}/chunks`),
   recall: (query: string, topK = 5) => post<RecallHit[]>("/knowledge/recall", { query, topK }),
+
+  /** 评测集（批次 6） */
+  evalsets: () => get<import("./types").EvalSet[]>("/knowledge/evalsets"),
+  createEvalset: (name: string, kbId?: string) => post<import("./types").EvalSet>("/knowledge/evalsets", { name, kbId }),
+  removeEvalset: (id: string) => del<boolean>(`/knowledge/evalsets/${encodeURIComponent(id)}`),
+  evalQuestions: (id: string) => get<import("./types").EvalQuestion[]>(`/knowledge/evalsets/${encodeURIComponent(id)}/questions`),
+  addEvalQuestion: (id: string, body: { question: string; expectDoc?: string; points?: string }) =>
+    post<import("./types").EvalQuestion>(`/knowledge/evalsets/${encodeURIComponent(id)}/questions`, body),
+  removeEvalQuestion: (questionId: string) => del<boolean>(`/knowledge/eval-questions/${encodeURIComponent(questionId)}`),
+  importEvalQuestions: (id: string, text: string) =>
+    post<{ added: number; skipped: number }>(`/knowledge/evalsets/${encodeURIComponent(id)}/import`, { text }),
+  runEval: (id: string, topK = 5) =>
+    post<import("./types").EvalRun>(`/knowledge/evalsets/${encodeURIComponent(id)}/run?topK=${topK}`),
+  evalRuns: (id: string) => get<import("./types").EvalRun[]>(`/knowledge/evalsets/${encodeURIComponent(id)}/runs`),
+
+  /** 矛盾检测（批次 6） */
+  runContradiction: (kbId: string) => post<{ id: string }>("/knowledge/contradictions/run", { kbId }),
+  contradictions: (params: { kbId?: string; status?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.kbId) qs.set("kbId", params.kbId);
+    if (params.status) qs.set("status", params.status);
+    return get<import("./types").KbConflict[]>(`/knowledge/contradictions${qs.toString() ? `?${qs}` : ""}`);
+  },
+  handleConflict: (id: string, action: "confirm" | "ignore") =>
+    post<import("./types").KbConflict>(`/knowledge/contradictions/${encodeURIComponent(id)}/handle`, { action }),
 };
