@@ -1,1 +1,0 @@
-class RadarDemoController { void c() {} }

@@ -10,6 +10,8 @@ build/
 __pycache__/
 *.pyc
 .pytest_cache/
+# 测试运行产生的临时 git 仓库（每次跑测试都会让工作区变脏）
+backend/.pytest_*/
 .planning/
 backend/uploads/
 backend/data/repos/

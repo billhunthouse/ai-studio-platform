@@ -1,1 +1,0 @@
-ALTER TABLE demo ADD COLUMN x bigint;

@@ -1,1 +1,0 @@
-class RadarBareController { void g() {} }

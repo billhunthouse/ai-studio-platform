@@ -1,1 +1,0 @@
-class OrderClient { String url = "/api/orders"; }
