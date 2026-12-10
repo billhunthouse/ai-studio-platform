@@ -39,3 +39,5 @@ export { integrationsApi } from "./integrations";
 export { approvalsApi } from "./approvals";
 export type { Approval } from "./approvals";
 export { perfApi } from "./performance";
+export { usageApi } from "./usage";
+export type { UsageSummary } from "./usage";

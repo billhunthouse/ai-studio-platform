@@ -51,7 +51,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
   ],
   admin: [
     { key: "models", label: "全局模型配置", tabs: [{ label: "模型供应商", path: "models/providers" }, { label: "模型路由规则", path: "models/routing" }, { label: "连接测试", path: "models/test" }] },
-    { key: "system", label: "系统管理", tabs: [{ label: "用户管理", path: "system/users" }, { label: "环境检测", path: "system/health" }, { label: "通知配置", path: "system/notifications" }] },
+    { key: "system", label: "系统管理", tabs: [{ label: "用户管理", path: "system/users" }, { label: "环境检测", path: "system/health" }, { label: "通知配置", path: "system/notifications" }, { label: "用量统计", path: "system/usage" }] },
     { key: "audit", label: "平台审计", tabs: [{ label: "审计日志", path: "audit/logs" }] },
   ],
 };

@@ -98,6 +98,7 @@ const ModelRouting = page(() => import("@/pages/admin/ModelRouting"), "ModelRout
 const ConnectionTest = page(() => import("@/pages/admin/ConnectionTest"), "ConnectionTest");
 const Users = page(() => import("@/pages/admin/Users"), "Users");
 const Health = page(() => import("@/pages/admin/Health"), "Health");
+const Usage = page(() => import("@/pages/admin/Usage"), "Usage");
 const Notifications = page(() => import("@/pages/admin/Notifications"), "Notifications");
 const AuditLogPage = page(() => import("@/pages/admin/AuditLog"), "AuditLogPage");
 
@@ -216,6 +217,7 @@ export function AppRouter() {
           <Route path="models/test" element={<ConnectionTest />} />
           <Route path="system/users" element={<Users />} />
           <Route path="system/health" element={<Health />} />
+          <Route path="system/usage" element={<Usage />} />
           <Route path="system/notifications" element={<Notifications />} />
           <Route path="audit/logs" element={<AuditLogPage />} />
         </Route>

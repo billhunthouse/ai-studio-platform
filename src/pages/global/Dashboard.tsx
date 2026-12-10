@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { dashboardApi } from "@/api";
+import { dashboardApi, usageApi } from "@/api";
 import type { DashboardData } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
@@ -27,6 +27,8 @@ export function Dashboard() {
   const { data, loading, error, reload } = useAsync<DashboardData | null>(() => dashboardApi.get(), [], null);
   const navigate = useNavigate();
   const { projectId } = useApp();
+  // 工作台 Token 趋势读真实用量（批次 7）：无记录时显示空态，不展示示例基线
+  const { data: usage } = useAsync(() => usageApi.summary(7), [], null);
 
   if (loading) {
     return (
@@ -52,6 +54,7 @@ export function Dashboard() {
   }
 
   const totalTokens = data.tokenTrend.reduce((sum, value) => sum + value, 0);
+  const realTokens = ((usage?.totalTokens ?? 0) / 1_000_000);
 
   return (
     <div className="space-y-4">
@@ -91,23 +94,28 @@ export function Dashboard() {
         <Card
           title="Token 与算力消耗趋势"
           className="xl:col-span-2"
-          extra={<Select opts={["近 7 天", "近 30 天"]} />}
+          extra={<Select opts={["近 7 天"]} />}
         >
-          <div className="mb-2 flex items-end justify-between gap-4">
-            <div>
-              <div className="text-[11px] text-ink-500">本周累计</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="tabular-nums text-[24px] font-semibold tracking-[-0.03em] text-ink-900">{totalTokens.toFixed(1)}M</span>
-                <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">↓ 24%</span>
+          {!usage || usage.calls === 0 ? (
+            <div className="grid h-44 place-items-center text-center text-[12px] text-ink-500">
+              暂无调用记录
+              <div className="mt-1 text-[11px] text-ink-400">发起一次 AI 生成（需求拆分 / 用例生成）后即可看到真实消耗</div>
+            </div>
+          ) : (
+            <>
+              <div className="mb-2 flex items-end justify-between gap-4">
+                <div>
+                  <div className="text-[11px] text-ink-500">近 7 天累计</div>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="tabular-nums text-[24px] font-semibold tracking-[-0.03em] text-ink-900">{realTokens.toFixed(2)}M</span>
+                    <span className="text-[11px] text-ink-500">{usage.calls} 次调用</span>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-4 text-[11px] text-ink-500">
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-brand-500" />Token</span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-ink-200" />基线</span>
-            </div>
-          </div>
-          <Bars data={data.tokenTrend} labels={["一", "二", "三", "四", "五", "六", "日"]} />
-          <div className="mt-2 text-[10px] leading-4 text-ink-400">口径：按日汇总全部 AI 调用的 Token 消耗（单位：M）。当前为示例基线数据，接入真实计量后自动替换。</div>
+              <Bars data={usage.trend.map((p) => p.tokens)} labels={usage.trend.map((p) => p.date.slice(5))} />
+              <div className="mt-2 text-[10px] leading-4 text-ink-400">口径：按日汇总全部成功模型调用的输入 + 输出 token；无调用的日期计 0。</div>
+            </>
+          )}
         </Card>
 
         <Card title="告警提示" extra={<span className="text-[11px] text-ink-500">{data.alerts.length} 条</span>}>

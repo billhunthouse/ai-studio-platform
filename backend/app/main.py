@@ -14,7 +14,7 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
 
 logger = logging.getLogger("ai-test-platform")
@@ -84,10 +84,15 @@ async def llm_user_middleware(request: Request, call_next):
         except Exception:  # noqa: BLE001 - 解析失败按匿名处理
             user_id = None
     token = current_user_id.set(user_id)
+    # 用量记账需要知道请求属于哪个项目（批次 7）
+    from .llm_config import current_project_id
+
+    project_token = current_project_id.set(request.headers.get("x-project-id") or None)
     try:
         return await call_next(request)
     finally:
         current_user_id.reset(token)
+        current_project_id.reset(project_token)
 
 
 app.add_middleware(
@@ -141,6 +146,7 @@ for router in (
     integrations.router,
     approvals.router,
     performance.router,
+    usage_router.router,
 ):
     app.include_router(router, prefix="/api/v1")
 
