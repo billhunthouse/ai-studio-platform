@@ -44,6 +44,17 @@ export function ApiReports() {
     }
   };
 
+  /** 人工改判业务归因（三分法）：以人工结论覆盖默认映射，技术类别不变 */
+  const retriage = async (report: ApiReport, index: number, triage: string) => {
+    try {
+      const updated = await apiTestApi.retriage(report.id, index, triage);
+      setDetail((current) => (current && current.id === report.id ? { ...current, failures: updated.failures, details: updated.details ?? current.details } : current));
+      toast(`已改判为「${triage}」`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "改判失败");
+    }
+  };
+
   /** 生成/重新生成 AI 归因；结果回写到当前抽屉（模型不可用时规则聚类照常展示） */
   const runAnalysis = async (reportId: string, refresh = false) => {
     setAnalyzing(true);
@@ -124,6 +135,28 @@ export function ApiReports() {
               </div>
             )}
 
+            {/* 业务归因三分法（批次 5）：默认由技术类别映射，可人工改判 */}
+            {detail.failures.length > 0 && (() => {
+              const counts = { 缺陷候选: 0, 测试数据问题: 0, 环境问题: 0 } as Record<string, number>;
+              for (const f of detail.failures) {
+                const t = f.triage || "缺陷候选";
+                counts[t] = (counts[t] ?? 0) + 1;
+              }
+              return (
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="text-xs font-medium">业务归因（三分法）</div>
+                    <span className="text-[10px] text-ink-400">默认映射仅为线索，请人工确认</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Tag t={`缺陷候选 ${counts["缺陷候选"]}`} c="red" dot={false} />
+                    <Tag t={`测试数据问题 ${counts["测试数据问题"]}`} c="amber" dot={false} />
+                    <Tag t={`环境问题 ${counts["环境问题"]}`} c="gray" dot={false} />
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* AI 归因（W4 可选增强）：规则聚类之上的模型解释；不可用时规则结论照常展示 */}
             {detail.failures.length > 0 && (
               <div className="rounded-lg border border-ink-100 p-3">
@@ -178,15 +211,27 @@ export function ApiReports() {
             <div>
               <div className="text-xs font-medium mb-2">失败明细</div>
               {detail.failures.length === 0 && <div className="text-xs text-ink-500">本次执行无失败用例</div>}
-              {detail.failures.map((f) => (
-                <div key={f.case} className="border border-rose-100 bg-rose-50/50 rounded p-2 mb-2 text-xs">
+              {detail.failures.map((f, idx) => (
+                <div key={`${f.case}-${idx}`} className="border border-rose-100 bg-rose-50/50 rounded p-2 mb-2 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="text-ink-800 font-medium">{f.case}</span>
                     {f.category && <Tag t={f.category} c={CLUSTER_COLOR[f.category] ?? "gray"} dot={false} />}
+                    <Tag t={f.triage || "缺陷候选"} c={f.triage === "环境问题" ? "gray" : f.triage === "测试数据问题" ? "amber" : "red"} dot={false} />
                     <span className="flex-1" />
-                    <Btn v="ghost" onClick={() => void fileDraft(detail, f.case, f.error)}>提单</Btn>
+                    <select
+                      className="h-6 rounded border border-ink-200 bg-white px-1 text-[11px] text-ink-600"
+                      value={f.triage || "缺陷候选"}
+                      onChange={(e) => void retriage(detail, idx, e.target.value)}
+                      aria-label="改判业务归因"
+                    >
+                      {["缺陷候选", "测试数据问题", "环境问题"].map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                    {(f.triage || "缺陷候选") === "缺陷候选" && (
+                      <Btn v="ghost" onClick={() => void fileDraft(detail, f.case, f.error)}>提缺陷草稿</Btn>
+                    )}
                   </div>
                   <div className="text-rose-600 mt-1">{f.error}</div>
+                  {f.triageBy && <div className="mt-0.5 text-[10px] text-ink-400">已由 {f.triageBy} 改判</div>}
                 </div>
               ))}
               <div className="text-[10px] text-ink-400">执行失败已自动生成缺陷草稿（缺陷管理 → 待确认草稿）；此处可针对单条失败补充提单。</div>

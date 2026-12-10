@@ -65,6 +65,33 @@ def _device_for_project(device_id: str, project_id: str) -> dict[str, Any]:
     return device
 
 
+@router.get("/nodes")
+def list_nodes(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(app_nodes.list_nodes(pid))
+
+
+class PriorityBody(BaseModel):
+    priority: int = Field(ge=-1000, le=1000)
+
+
+@router.patch("/nodes/{node_id}/priority")
+def set_node_priority(node_id: str, body: PriorityBody, _: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    try:
+        node = app_nodes.set_priority(node_id, body.priority)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return ok({"id": node["id"], "priority": node.get("priority", 0)})
+
+
+@router.delete("/nodes/{node_id}")
+def delete_node(node_id: str, _: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    try:
+        app_nodes.delete_node(node_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return ok(True)
+
+
 @router.post("/nodes/pair-codes")
 def create_pair_code(body: PairCodeBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
     app_nodes.stale_nodes_offline()

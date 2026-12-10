@@ -36,3 +36,5 @@ export type { PrdDoc, PrdResponse, PrdStatus } from "./prd";
 export { skillHubApi, mcpMarketApi, securityCenterApi, flowApi, marketRegistryApi } from "./market";
 export { qualityApi } from "./quality";
 export { integrationsApi } from "./integrations";
+export { approvalsApi } from "./approvals";
+export type { Approval } from "./approvals";

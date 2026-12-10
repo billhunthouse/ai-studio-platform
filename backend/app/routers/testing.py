@@ -2252,8 +2252,9 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         "time": datetime.now().strftime("%H:%M"), "result": result_text,
         "failures": [
             {"case": r["title"] or r["caseId"], "error": r["detail"] or f"判定 {r['verdict']}",
-             "category": r.get("category", "")}
-            for r in results if r["verdict"] in ("不符", "无法执行")
+             "category": r.get("category", ""), "triage": r.get("triage", ""),
+             "caseId": r.get("caseId", ""), "triageBy": r.get("triageBy", "")}
+            for r in results if r["verdict"] in ("不符", "无法执行", "失败")
         ],
         "clusters": clusters,
         "skipped": skipped,
@@ -2313,6 +2314,40 @@ def run_suite(
 @router.get("/api-reports")
 def list_reports(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(store.all("reports", pid))
+
+
+class TriageBody(BaseModel):
+    index: int  # 失败项下标（报告 failures 数组）
+    triage: str
+
+
+@router.patch("/api-reports/{report_id}/triage")
+def retriage_failure(
+    report_id: str,
+    body: TriageBody,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """人工改判业务归因（批次 5 三分法）：覆盖默认映射，技术类别不变（可追溯）。"""
+    from ..failure_cluster import TRIAGE_VALUES
+
+    if body.triage not in TRIAGE_VALUES:
+        raise HTTPException(400, f"业务归因必须是 {'/'.join(TRIAGE_VALUES)} 之一")
+    report = must_doc("reports", report_id, pid)
+    failures = report.get("failures") or []
+    if not (0 <= body.index < len(failures)):
+        raise HTTPException(404, "失败项不存在")
+    failures[body.index]["triage"] = body.triage
+    failures[body.index]["triageBy"] = user.name
+    # details 同步（按 caseId 对齐，保持两处一致）
+    case_id = failures[body.index].get("caseId")
+    if case_id:
+        for item in report.get("details") or []:
+            if item.get("caseId") == case_id and item.get("verdict") in ("不符", "无法执行", "失败"):
+                item["triage"] = body.triage
+                item["triageBy"] = user.name
+    store.put("reports", report_id, report)
+    return ok(report)
 
 
 @router.post("/api-reports/{report_id}/ai-analysis")

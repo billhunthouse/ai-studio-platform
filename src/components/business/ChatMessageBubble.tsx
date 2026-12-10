@@ -1,8 +1,10 @@
+import { Link } from "react-router-dom";
 import type { ChatMessage } from "@/api/types";
 import { profileApi } from "@/api";
 import { useApp } from "@/store/app";
 import { downloadText } from "@/lib/download";
 import { ChatArtifactLinks, ConfirmCardView, MdView, StageProgress, deriveStages } from "@/components/business";
+import { Icon } from "@/components/ui";
 import { cx } from "@/lib/cx";
 
 const CODE_EXT: Record<string, string> = { python: "py", py: "py", typescript: "ts", ts: "ts", javascript: "js", js: "js", yaml: "yaml", yml: "yml", java: "java", sql: "sql", json: "json", shell: "sh", bash: "sh" };
@@ -77,6 +79,15 @@ export function ChatMessageBubble({
         return derived ? <StageProgress stages={derived.stages} current={derived.current} /> : null;
       })()}
       {m.role === "assistant" && <ChatArtifactLinks toolCalls={m.toolCalls} projectId={projectId} />}
+      {m.role === "assistant" && m.content.includes("已提交审批") && (
+        <div className="mt-2 flex items-center gap-2 border-t border-line/70 pt-2 text-[10px] text-ink-500">
+          写操作已转人工审批：
+          <Link to={`/project/${projectId}/tasks/approvals`} className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-600 hover:bg-brand-100">
+            去待审批处理
+            <Icon name="chevron-right" size={11} />
+          </Link>
+        </div>
+      )}
       {m.role === "assistant" && m.confirm && (
         <div id={`confirm-card-${m.confirm.id}`}>
           <ConfirmCardView

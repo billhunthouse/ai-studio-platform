@@ -1,4 +1,4 @@
-import { API_BASE, del, get, getAccessToken, getActiveProjectId, post, put } from "./http";
+import { API_BASE, del, get, getAccessToken, getActiveProjectId, patch, post, put } from "./http";
 import type {
   AppCase, AppCaseRunResult, AppCompileResult, AppGeneratePreview, AppGovernance,
   AppHealSuggestion, AppIrStep, AppPairCode, AppPanelCommand,
@@ -45,6 +45,11 @@ export const appAutoApi = {
     post<AppPanelCommand>(`/app/devices/${encodeURIComponent(deviceId)}/panel/commands`, { type, payload }),
   panelCommandResult: (deviceId: string, commandId: string) =>
     get<AppPanelCommand>(`/app/devices/${encodeURIComponent(deviceId)}/panel/commands/${encodeURIComponent(commandId)}`),
+  /** 执行节点（批次 5）：列表 / 优先级 / 删除 */
+  nodes: () => get<{ id: string; name: string; platform: string; os: string; capabilities: string[]; status: string; priority: number; lastHeartbeat: string; deviceCount: number }[]>("/app/nodes"),
+  setNodePriority: (id: string, priority: number) =>
+    patch<{ id: string; priority: number }>(`/app/nodes/${encodeURIComponent(id)}/priority`, { priority }),
+  deleteNode: (id: string) => del<boolean>(`/app/nodes/${encodeURIComponent(id)}`),
   toggleDevice: (id: string) => post<Device[]>(`/app/devices/${encodeURIComponent(id)}/toggle`),
   releaseDevice: (id: string) => post<Device[]>(`/app/devices/${encodeURIComponent(id)}/release`),
   flows: () => get<FlowNode[]>("/app/flows"),

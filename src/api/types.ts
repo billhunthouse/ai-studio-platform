@@ -379,7 +379,7 @@ export interface ApiReport {
   duration: string;
   time: string;
   result: string;
-  failures: { case: string; error: string; category?: string }[];
+  failures: { case: string; error: string; category?: string; triage?: string; triageBy?: string; caseId?: string }[];
   suiteId?: string;
   createdAt?: string;
   skipped?: number;

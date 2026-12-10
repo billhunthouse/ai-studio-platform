@@ -17,6 +17,8 @@ from .store import store
 PAIR_CODE_TTL = 10 * 60
 HEARTBEAT_TTL = 45
 COMMAND_TIMEOUT = 180
+# 池化领取宽限期：存在更高优先级在线节点时，新命令先留给他们一段时间，避免低优先级先轮询抢走
+PRIORITY_GRACE = 30
 
 
 def _now() -> str:
@@ -110,6 +112,47 @@ def stale_nodes_offline() -> None:
                 store.put("devices", device["id"], device)
 
 
+def list_nodes(project_id: str) -> list[dict[str, Any]]:
+    """节点列表（批次 5）：状态/能力/优先级/最近在线/关联设备数。令牌摘要不外泄。"""
+    stale_nodes_offline()
+    devices = store.all("devices", project_id)
+    rows = []
+    for node in store.all("appNodes", project_id):
+        linked = [d for d in devices if d.get("nodeId") == node["id"]]
+        rows.append({
+            "id": node["id"],
+            "name": node.get("name"),
+            "platform": node.get("platform") or "Android",
+            "os": node.get("os") or "",
+            "capabilities": node.get("capabilities") or [],
+            "status": node.get("status") or "离线",
+            "priority": int(node.get("priority") or 0),
+            "lastHeartbeat": node.get("lastHeartbeat") or "",
+            "deviceCount": len(linked),
+        })
+    return sorted(rows, key=lambda r: (-r["priority"], r["name"] or ""))
+
+
+def set_priority(node_id: str, priority: int) -> dict[str, Any]:
+    node = store.get("appNodes", node_id)
+    if not node:
+        raise ValueError("节点不存在")
+    node["priority"] = int(priority)
+    store.put("appNodes", node_id, node)
+    return node
+
+
+def delete_node(node_id: str) -> None:
+    """删除节点并级联删除其关联的本地设备（设备随节点接入而生，节点不在设备即失效）。"""
+    node = store.get("appNodes", node_id)
+    if not node:
+        raise ValueError("节点不存在")
+    for device in store.all("devices", str(node.get("projectId") or "")):
+        if device.get("nodeId") == node_id:
+            store.delete("devices", device["id"])
+    store.delete("appNodes", node_id)
+
+
 def create_command(node_id: str, command_type: str, payload: dict[str, Any]) -> dict[str, Any]:
     node = store.get("appNodes", node_id)
     if not node or node.get("status") != "在线":
@@ -125,15 +168,51 @@ def create_command(node_id: str, command_type: str, payload: dict[str, Any]) -> 
 
 
 def claim_command(node_id: str) -> dict[str, Any] | None:
-    pending = [c for c in store.all("appNodeCommands")
-               if c.get("nodeId") == node_id and c.get("status") == "排队中"]
-    if not pending:
+    """领取命令（批次 5）：先领指定自己的，再按优先级领池中命令。
+
+    池化规则：项目内「未指定节点」的排队命令按创建顺序，供最高优先级在线节点领取；
+    负数优先级为兜底节点，仅当没有其他在线节点时才接手。
+    """
+    node = store.get("appNodes", node_id)
+    project_id = str((node or {}).get("projectId") or "")
+
+    def _claim(command: dict[str, Any]) -> dict[str, Any]:
+        command["status"] = "执行中"
+        command["startedAt"] = _now()
+        command["claimedBy"] = node_id
+        store.put("appNodeCommands", command["id"], command)
+        return command
+
+    mine = [c for c in store.all("appNodeCommands")
+            if c.get("nodeId") == node_id and c.get("status") == "排队中"]
+    if mine:
+        return _claim(mine[0])
+
+    if not project_id or not node or node.get("status") != "在线":
         return None
-    command = pending[0]
-    command["status"] = "执行中"
-    command["startedAt"] = _now()
-    store.put("appNodeCommands", command["id"], command)
-    return command
+    priority = int(node.get("priority") or 0)
+    online = [n for n in store.all("appNodes", project_id) if n.get("status") == "在线"]
+    others_online = [n for n in online if n["id"] != node_id and int(n.get("priority") or 0) >= 0]
+    if priority < 0 and others_online:
+        return None  # 兜底节点：有普通节点在线时让位
+    pool = [c for c in store.all("appNodeCommands", project_id)
+            if c.get("status") == "排队中" and not c.get("nodeId")]
+    if not pool:
+        return None
+    higher_exists = any(int(n.get("priority") or 0) > priority for n in online if n["id"] != node_id)
+    for command in pool:
+        # 宽限期：更高优先级节点在线时，新命令先不抢；超过宽限期后任何节点可领，避免饿死
+        if higher_exists and _age_seconds(command.get("createdAt")) < PRIORITY_GRACE:
+            continue
+        return _claim(command)
+    return None
+
+
+def _age_seconds(iso: str | None) -> float:
+    try:
+        return max(0.0, (datetime.now(UTC) - datetime.fromisoformat(str(iso))).total_seconds())
+    except (TypeError, ValueError):
+        return float("inf")
 
 
 def finish_command(node_id: str, command_id: str, result: dict[str, Any], error: str = "") -> dict[str, Any]:

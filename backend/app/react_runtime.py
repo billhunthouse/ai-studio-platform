@@ -93,16 +93,35 @@ def _schema(properties: dict[str, Any], required: list[str] | None = None) -> di
     }
 
 
-def registry_from_agent_tools(pid: str, operator: str) -> "ToolRegistry":
+def registry_from_agent_tools(pid: str, operator: str, approval_mode: bool = True) -> "ToolRegistry":
     """把平台内建工具集（agent_tools.TOOLS）适配为通用 ReAct 的 ToolRegistry。
 
     agent_tools 的 handler 签名为 (pid, operator, args)，这里把 pid/operator
     绑定进闭包，统一成 react_runtime 的 (args) -> Any 单参签名。
+
+    approval_mode（批次 5）：写操作工具不直接执行，改为生成审批项并回填
+    「已提交审批」的结果——AI 能提出写意图，但要人点头才落地。
     """
-    from . import agent_tools
+    from . import agent_tools, approvals
+
+    def _enqueue(tool: "agent_tools.Tool", args: dict[str, Any]) -> dict[str, Any]:
+        record = approvals.create(pid, tool.name, args, operator)
+        return {
+            "approvalId": record["id"],
+            "status": "已提交审批",
+            "note": "该写操作未执行。请告知用户到「任务与报告 → 待审批」通过后执行。",
+        }
 
     registry = ToolRegistry()
     for tool in agent_tools.TOOLS.values():
+        if approval_mode and tool.scope == "write":
+            registry.register(
+                tool.name,
+                f"{tool.description}（写操作：调用将转为待审批，不会立即执行）",
+                tool.parameters,
+                lambda args, _t=tool: _enqueue(_t, args),
+            )
+            continue
         registry.register(
             tool.name,
             tool.description,

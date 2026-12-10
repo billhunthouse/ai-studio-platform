@@ -1,4 +1,4 @@
-import { del, get, post } from "./http";
+import { del, get, patch, post } from "./http";
 import type { AiAnalysis, ApiDefinitionInput, ApiEndpoint, ApiReport, ApiResponse, ApiSuite, Assertion, AssertionResult, HttpMethod, Task } from "./types";
 
 /** 接口用例生成结果（含自检执行） */
@@ -54,6 +54,9 @@ export const apiTestApi = {
   /** 真实执行套件（地基一 W2）：后台任务驱动，返回任务记录，进度在任务悬浮窗可见 */
   runSuite: (id: string) => post<Task>(`/api-suites/${encodeURIComponent(id)}/run`),
   reports: () => get<ApiReport[]>("/api-reports"),
+  /** 人工改判业务归因（三分法，批次 5） */
+  retriage: (reportId: string, index: number, triage: string) =>
+    patch<ApiReport>(`/api-reports/${encodeURIComponent(reportId)}/triage`, { index, triage }),
   /** AI 失败归因（可选增强）：模型不可用时返回 unavailable，规则聚类不受影响 */
   aiAnalysis: (reportId: string, refresh = false) =>
     post<AiAnalysis>(`/api-reports/${encodeURIComponent(reportId)}/ai-analysis${refresh ? "?refresh=true" : ""}`),

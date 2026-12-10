@@ -145,8 +145,8 @@ def test_chat_tool_loop(app_client, admin_headers, monkeypatch) -> None:
     assert trace["result"] == "ok"
 
 
-def test_chat_tool_error_is_fed_back(app_client, admin_headers, monkeypatch) -> None:
-    """工具执行失败（如非法状态流转）不能中断对话：错误作为工具结果回传模型。"""
+def test_chat_write_tool_is_intercepted(app_client, admin_headers, monkeypatch) -> None:
+    """批次 5：对话中的写工具不再直接执行，而是转为待审批（错误反馈由只读工具用例覆盖）。"""
     rounds: list[list[dict]] = []
 
     def fake_chat_with_tools(messages, _tools, _model=None):
@@ -172,4 +172,6 @@ def test_chat_tool_error_is_fed_back(app_client, admin_headers, monkeypatch) -> 
     message = resp.json()["data"]["message"]
     assert message["content"] == "该缺陷不存在。"
     trace = next(t for t in message["toolCalls"] if t["name"] == "transition_defect")
-    assert trace["result"].startswith("error")
+    assert trace["result"] == "ok"  # 已转为审批，不再执行真实流转
+    approvals = app_client.get("/api/v1/approvals", headers=admin_headers).json()["data"]
+    assert any(a["toolName"] == "transition_defect" and a["status"] == "待审批" for a in approvals)

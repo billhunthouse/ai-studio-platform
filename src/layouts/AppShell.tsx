@@ -73,11 +73,11 @@ const SIDEBAR_GROUPS: Record<Layer, { label: string; keys: string[] }[]> = {
 
 type SidebarGroup = { label: string; key: string; items: MenuItem[]; layer: Layer };
 
-function groupMenus(menus: MenuItem[], layer: Layer, labelPrefix = ""): SidebarGroup[] {
+function groupMenus(menus: MenuItem[], layer: Layer): SidebarGroup[] {
   return SIDEBAR_GROUPS[layer]
     .map((group) => ({
       key: `${layer}-${group.label}`,
-      label: `${labelPrefix}${group.label}`,
+      label: group.label,
       layer,
       items: menus.filter((menu) => group.keys.includes(menu.key)),
     }))
@@ -96,10 +96,13 @@ export function AppShell({ layer }: { layer: Layer }) {
   const visibleTabs = menu.tabs.filter((t) => !t.hidden);
   const globalMenus = MENUS.global.filter((m) => (m.key !== "team" && m.key !== "mcp") || isAdmin);
   const layerMenus = layer === "global" ? globalMenus : MENUS[layer];
-  // 管理后台：保留项目层完整菜单，平台管理菜单嵌在下方，避免进入后台后项目菜单整体消失
+  // 管理后台：保留项目层完整菜单，平台管理菜单作为单个分组嵌在下方，避免进入后台后项目菜单整体消失
   const groups: SidebarGroup[] =
     layer === "admin"
-      ? [...groupMenus(MENUS.project, "project"), ...groupMenus(MENUS.admin, "admin", "平台管理 · ")]
+      ? [
+          ...groupMenus(MENUS.project, "project"),
+          { key: "admin-platform", label: "平台管理", layer: "admin", items: MENUS.admin },
+        ]
       : groupMenus(layerMenus, layer);
 
   useEffect(() => {
