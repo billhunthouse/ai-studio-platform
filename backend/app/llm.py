@@ -55,6 +55,17 @@ def _extract_json(content: str) -> dict[str, Any]:
     return value
 
 
+def _record_usage(model: str, usage: dict[str, Any]) -> None:
+    """用量记账（批次 7）：失败绝不影响调用。项目上下文由中间件注入。"""
+    from . import usage as usage_service
+    from .llm_config import current_project_id
+
+    try:
+        usage_service.record(model, usage, current_project_id.get())
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def chat_json(system: str, user: str) -> dict[str, Any]:
     base_url, api_key, model = _effective_config()
     if not api_key:
@@ -80,10 +91,16 @@ def chat_json(system: str, user: str) -> dict[str, Any]:
         raise LLMError(f"模型服务不可达：{exc}") from exc
     if response.status_code >= 400:
         raise _http_error(response)
+    body = response.json()
     try:
-        content = response.json()["choices"][0]["message"]["content"]
+        content = body["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise LLMError("模型响应结构不正确") from exc
+    raw_usage = body.get("usage") or {}
+    _record_usage(model, {
+        "prompt": int(raw_usage.get("prompt_tokens") or 0),
+        "completion": int(raw_usage.get("completion_tokens") or 0),
+    })
     return _extract_json(content)
 
 
@@ -172,10 +189,12 @@ def chat_text(system: str, user: str, model: str | None = None) -> tuple[str, di
     except (KeyError, IndexError, TypeError) as exc:
         raise LLMError("模型响应结构不正确") from exc
     usage = body.get("usage") or {}
-    return str(content), {
+    parsed = {
         "prompt": int(usage.get("prompt_tokens") or 0),
         "completion": int(usage.get("completion_tokens") or 0),
     }
+    _record_usage(model, parsed)
+    return str(content), parsed
 
 
 def _terms(text: str) -> set[str]:
@@ -353,12 +372,14 @@ def chat_with_tools(
         for index, call in enumerate(message.get("tool_calls") or [])
     ]
     usage = body.get("usage") or {}
+    parsed = {
+        "prompt": int(usage.get("prompt_tokens") or 0),
+        "completion": int(usage.get("completion_tokens") or 0),
+    }
+    _record_usage(str(payload.get("model") or ""), parsed)
     return {
         "content": str(message.get("content") or ""),
         "toolCalls": tool_calls,
         "rawMessage": message,
-        "usage": {
-            "prompt": int(usage.get("prompt_tokens") or 0),
-            "completion": int(usage.get("completion_tokens") or 0),
-        },
+        "usage": parsed,
     }
