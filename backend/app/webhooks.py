@@ -24,6 +24,8 @@ DELIVERIES = "webhookDeliveries"
 DEFECT_SYSTEMS = "defectSystems"
 
 EVENTS = ["任务完成", "任务失败", "缺陷新增"]
+# HTTP 头值必须是 ASCII：头里传事件码，中文事件名放载荷
+EVENT_CODES = {"任务完成": "task.completed", "任务失败": "task.failed", "缺陷新增": "defect.created"}
 MAX_DELIVERIES = 200
 
 
@@ -67,7 +69,7 @@ def _deliver(hook: dict[str, Any], pid: str, event: str, summary: dict[str, Any]
                 headers={
                     "Content-Type": "application/json",
                     "X-Hub-Signature-256": _sig(hook.get("secret", ""), body),
-                    "X-Hub-Event": event,
+                    "X-Hub-Event": EVENT_CODES.get(event, "unknown"),
                 },
             )
         record.update({"ok": resp.is_success, "statusCode": resp.status_code,

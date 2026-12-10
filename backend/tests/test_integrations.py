@@ -88,3 +88,17 @@ def test_defect_confirm_pushes_external(app_client, admin_headers, monkeypatch) 
                            json={"severity": "P1", "assignee": ""})
     assert resp.status_code == 200, resp.text
     assert any(c["url"] == "https://zentao.example.com/api" for c in _FakeClient.calls), "转正应推送外部缺陷系统"
+
+
+def test_webhook_headers_are_ascii(app_client, admin_headers, monkeypatch) -> None:
+    """回归：HTTP 头值必须是 ASCII——中文事件名不能进头（真实投递曾因此失败）。"""
+    _setup(monkeypatch)
+    _create_hook(app_client, admin_headers)
+    app_client.post("/api/v1/tasks", headers=admin_headers, json={"name": "头编码验收", "type": "生成"})
+    tasks = app_client.get("/api/v1/tasks", headers=admin_headers).json()["data"]
+    app_client.post(f"/api/v1/tasks/{tasks[0]['id']}/finish", headers=admin_headers, json={"ok": False})
+    call = _FakeClient.calls[0]
+    for value in call["headers"].values():
+        value.encode("ascii")  # 非 ASCII 会抛 UnicodeEncodeError
+    assert call["headers"]["X-Hub-Event"] == "task.failed"
+    assert json.loads(call["content"])["event"] == "任务失败"  # 中文在载荷里

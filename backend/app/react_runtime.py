@@ -197,6 +197,7 @@ def run_react(
                 args = {}
             if not isinstance(args, dict):
                 args = {}
+            output = None  # 异常分支不产出结果，下面按「无回引」处理
             try:
                 output = tools.execute(call["name"], args)
                 payload = _result_payload(output)
