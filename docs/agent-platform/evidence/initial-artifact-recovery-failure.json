@@ -1,0 +1,418 @@
+{
+  "id": "QX-517686c3a16b4f8490d23b1a61297f47",
+  "taskId": "QT-04bec70fd6ac4e1598c49a5a463f04b6",
+  "projectId": "ecommerce",
+  "status": "failed",
+  "stage": "execute",
+  "graphVersion": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "本地验收：核对GET用例、指定商城和冻结脚本哈希；管理员自审留痕",
+    "decision": "approved",
+    "reviewedAt": "2026-12-05T18:01:44.337015+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+  },
+  "output": {},
+  "error": "RuntimeError: 执行器没有输出用例结果：..                                                                       [100%]\n-------------------- generated xml file: /output/junit.xml ---------------------\n2 passed in 0.09s",
+  "createdAt": "2026-12-05T18:01:43.220360+00:00",
+  "finishedAt": "2026-12-05T18:01:46.576494+00:00",
+  "steps": [
+    {
+      "id": "QS-af223ffcca5d4751bf8387d0d5e805b2",
+      "name": "intake",
+      "version": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "商品列表业务码为0；未登录查询订单必须被拒绝。本次只读检查，不操作支付或用户数据。",
+              "sha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+            }
+          ],
+          "requirementSha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+        }
+      },
+      "startedAt": "2026-12-05T18:01:43.920260+00:00",
+      "finishedAt": "2026-12-05T18:01:43.929460+00:00"
+    },
+    {
+      "id": "QS-9c52a0bf1baf479baeef5d4316d626c6",
+      "name": "requirement",
+      "version": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "商品列表业务码为0；未登录查询订单必须被拒绝。本次只读检查，不操作支付或用户数据。"
+          ],
+          "summary": "依据提交材料建立规则清单，未执行模型语义推理。",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:01:43.933110+00:00",
+      "finishedAt": "2026-12-05T18:01:43.937553+00:00"
+    },
+    {
+      "id": "QS-b709bdcbba7e41baa399202155e5989f",
+      "name": "plan",
+      "version": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [],
+          "capabilities": [
+            "api"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-05T18:01:43.941430+00:00",
+      "finishedAt": "2026-12-05T18:01:43.947502+00:00"
+    },
+    {
+      "id": "QS-5e440a4913a043f9986482c25f558d35",
+      "name": "design",
+      "version": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [
+            {
+              "id": "products",
+              "body": null,
+              "path": "/api/products",
+              "title": "商品列表业务成功",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "orders_unauthenticated",
+              "body": null,
+              "path": "/api/orders",
+              "title": "未登录拒绝订单查询",
+              "method": "GET",
+              "status": 401,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 40100,
+                  "operator": "equals"
+                }
+              ]
+            }
+          ],
+          "webCases": [],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:01:43.949661+00:00",
+      "finishedAt": "2026-12-05T18:01:43.953790+00:00"
+    },
+    {
+      "id": "QS-2628e1a515f64262a5baf4a04d08d0af",
+      "name": "review",
+      "version": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-05T18:01:43.955760+00:00",
+      "finishedAt": "2026-12-05T18:01:43.962796+00:00"
+    },
+    {
+      "id": "QS-fdb614a42db6414d938e3d13a4c318d8",
+      "name": "script",
+      "version": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"products\", \"body\": null, \"path\": \"/api/products\", \"title\": \"商品列表业务成功\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"orders_unauthenticated\", \"body\": null, \"path\": \"/api/orders\", \"title\": \"未登录拒绝订单查询\", \"method\": \"GET\", \"status\": 401, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 40100, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "scriptHash": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+      },
+      "startedAt": "2026-12-05T18:01:43.970410+00:00",
+      "finishedAt": "2026-12-05T18:01:43.977066+00:00"
+    },
+    {
+      "id": "QS-2a4a85cda0e346e9b9d5bb58d65909b2",
+      "name": "execute",
+      "version": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+      "mode": "deterministic",
+      "status": "failed",
+      "output": {
+        "error": "执行器没有输出用例结果：..                                                                       [100%]\n-------------------- generated xml file: /output/junit.xml ---------------------\n2 passed in 0.09s"
+      },
+      "startedAt": "2026-12-05T18:01:45.063697+00:00",
+      "finishedAt": "2026-12-05T18:01:46.569393+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-571ae36335f94b3cb00894c5f38e03a9",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "17a9f4eda4c26ed9cd8c736508c97db24852a2d6b3b7daf9c049d70f33cdf982",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "商品列表业务码为0；未登录查询订单必须被拒绝。本次只读检查，不操作支付或用户数据。",
+            "sha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+          }
+        ],
+        "requirementSha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-27fb89abf766406c9cb5bfc4b120ecb0",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-a9167a8aed4946388e083462c267928a",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "ed59c78408eed803320fcd5832c545677dbd39bf00d50cd3efd1ad727aab382c",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "c5cf8b7d45e89087da2f255c2bd1f6b76b27e01c6939195ee3aaa32c65a0b4a1",
+        "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"products\", \"body\": null, \"path\": \"/api/products\", \"title\": \"商品列表业务成功\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"orders_unauthenticated\", \"body\": null, \"path\": \"/api/orders\", \"title\": \"未登录拒绝订单查询\", \"method\": \"GET\", \"status\": 401, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 40100, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "c842eb6c2455c15890ca2aa2b16c811eba253e70cc71322151f25e33fa72e747"
+      },
+      "createdAt": "2026-12-05T18:01:43.220360+00:00"
+    },
+    {
+      "id": 2,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-0ed0f0012e2e4eac"
+      },
+      "createdAt": "2026-12-05T18:01:43.856284+00:00"
+    },
+    {
+      "id": 3,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:01:43.920260+00:00"
+    },
+    {
+      "id": 4,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:01:43.928071+00:00"
+    },
+    {
+      "id": 5,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:01:43.933110+00:00"
+    },
+    {
+      "id": 6,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:01:43.936237+00:00"
+    },
+    {
+      "id": 7,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:01:43.941430+00:00"
+    },
+    {
+      "id": 8,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:01:43.946180+00:00"
+    },
+    {
+      "id": 9,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:01:43.949661+00:00"
+    },
+    {
+      "id": 10,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:01:43.952368+00:00"
+    },
+    {
+      "id": 11,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:01:43.955760+00:00"
+    },
+    {
+      "id": 12,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:01:43.961443+00:00"
+    },
+    {
+      "id": 13,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:01:43.970410+00:00"
+    },
+    {
+      "id": 14,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:01:43.975701+00:00"
+    },
+    {
+      "id": 15,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-05T18:01:43.982722+00:00"
+    },
+    {
+      "id": 16,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "本地验收：核对GET用例、指定商城和冻结脚本哈希；管理员自审留痕",
+        "decision": "approved",
+        "reviewedAt": "2026-12-05T18:01:44.337015+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+      },
+      "createdAt": "2026-12-05T18:01:44.324661+00:00"
+    },
+    {
+      "id": 17,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-0ed0f0012e2e4eac"
+      },
+      "createdAt": "2026-12-05T18:01:45.002435+00:00"
+    },
+    {
+      "id": 18,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:01:45.063697+00:00"
+    },
+    {
+      "id": 19,
+      "kind": "node_failed",
+      "detail": {
+        "node": "execute",
+        "error": "执行器没有输出用例结果：..                                                                       [100%]\n-------------------- generated xml file: /output/junit.xml ---------------------\n2 passed in 0.09s"
+      },
+      "createdAt": "2026-12-05T18:01:46.567089+00:00"
+    },
+    {
+      "id": 20,
+      "kind": "failed",
+      "detail": {
+        "error": "RuntimeError: 执行器没有输出用例结果：..                                                                       [100%]\n-------------------- generated xml file: /output/junit.xml ---------------------\n2 passed in 0.09s"
+      },
+      "createdAt": "2026-12-05T18:01:46.574647+00:00"
+    }
+  ]
+}

@@ -29,12 +29,19 @@ def build(state, source):
     manifest={'schemaVersion':1,'graphVersion':service.graph_version(),'environment':state['environment'],
               'capabilities':caps,'allowWrites':state['request']['allowWrites'],'scripts':scripts,
               'executors':executors,'tools':tools,'policy':policy()}
+    if state['request'].get('repositoryExecution'):
+        manifest['repositoryDesignSha256']=service.digest(state['request']['repositoryExecution'])
     return manifest,performance
 
 
 def verify(state):
+    if state['request'].get('repositoryExecution'):
+        from .repository_testing import execution_origin
+        execution_origin(state)
     from .sandbox import policy
     manifest=state['executionManifest']
+    if state['request'].get('repositoryExecution') and manifest.get('repositoryDesignSha256')!=service.digest(state['request']['repositoryExecution']):
+        raise RuntimeError('仓库设计来源与审批清单不一致')
     if service.digest(manifest)!=state['manifestHash'] or state['approval'].get('manifestSha256')!=state['manifestHash']:
         raise RuntimeError('执行清单与已审批哈希不匹配')
     if manifest['graphVersion']!=service.graph_version() or manifest['environment']!=state['environment'] or manifest['policy']!=policy():

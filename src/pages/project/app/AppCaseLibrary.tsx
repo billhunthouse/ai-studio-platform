@@ -97,6 +97,14 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
           </>}
           loading={loading}
           empty="暂无自动化用例，可在 UI Flow 生成草稿或使用批量生成"
+          emptyGuide={{
+            title: "暂无自动化用例",
+            description: "这里是 App 自动化用例库，脚本跑在真实设备上。第一步：到「设备池」接入一台手机或模拟器，再到「UI Flow」编排流程生成草稿。",
+            actionText: "接入设备",
+            onAction: () => navigate(`/project/${projectId}/app`),
+            linkText: "去 UI Flow 编排",
+            onLink: () => navigate(`/project/${projectId}/app/flow`),
+          }}
         />
       </Card>
 

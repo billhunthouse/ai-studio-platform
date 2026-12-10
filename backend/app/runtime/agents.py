@@ -31,6 +31,12 @@ class TestDesign(BaseModel):
 
 def intake(state):
     request=state['request']; sources=[]
+    if request.get('repositoryExecution'):
+        from .repository_testing import execution_origin, lineage
+        origin=execution_origin(state); evidence={'sources':origin['result']['snapshot']['sources'], 'lineage':lineage(origin)}
+        service.artifact(state['run_id'],'input-evidence.json','source',evidence)
+        service.artifact(state['run_id'],'repository-lineage.json','lineage',lineage(origin))
+        return {'evidence':evidence}
     repo_id=request.get('repositoryId')
     if repo_id:
         # Repository collection is defined by the existing service, not guessed by clients.
@@ -55,6 +61,9 @@ def intake(state):
 
 def requirement(state):
     request=state['request']; calls=[]
+    if request.get('repositoryExecution'):
+        rules=request['repositoryExecution']['result']['upstream']['approval']['rules']
+        return {'analysis':{'summary':'使用已审核仓库规则，不重新推理','rules':[r['statement'] for r in rules],'risks':[],'questions':[]},'modelCalls':[]}
     if request['mode']=='model':
         payload,call=model_gateway.call(REQUIREMENT_PROMPT,
             {'requirement':request['requirement'],'sources':state['evidence']['sources']},RequirementAnalysis.model_json_schema())
@@ -146,6 +155,9 @@ def report(state):
             'scriptSha256':state.get('scriptHash'),'manifestSha256':state.get('manifestHash'),'capabilities':state['plan']['capabilities'],
             'source':'platform-executor' if state.get('execution') or state.get('toolResults') else 'no-execution',
             'designReview':state.get('review',{}),'unverified':state.get('unverified',[])}
+    if state['request'].get('repositoryExecution'):
+        from .repository_testing import lineage
+        output['repositoryLineage']=lineage(state['request']['repositoryExecution'])
     service.artifact(state['run_id'],'quality-report.json','report',output,provenance={'origin':'platform-executor'})
     return {'report':output}
 

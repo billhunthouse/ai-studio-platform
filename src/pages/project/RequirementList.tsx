@@ -13,6 +13,7 @@ import {
   Input,
   Modal,
   Select,
+  StatTip,
   Textarea,
   Toolbar,
 } from "@/components/ui"
@@ -246,16 +247,17 @@ export function RequirementList() {
       <Card>
         <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
           {[
-            ["业务模块", moduleRoots.length, "按主需求分组"],
-            ["独立需求", standaloneRoots.length, "文档或单条需求"],
-            ["子需求", subCount, "已拆分的功能点"],
-            ["需求总数", data.length, "当前项目范围"],
+            ["业务模块", moduleRoots.length, "按主需求分组", "口径：有子需求的顶层需求数。说明：业务模块按主需求分组组织，一个主需求即一个模块。"],
+            ["独立需求", standaloneRoots.length, "文档或单条需求", "口径：无子需求的顶层需求数（独立需求文档或单条需求）。"],
+            ["子需求", subCount, "已拆分的功能点", "口径：AI 拆分或手工建立的子需求（功能点）总数。"],
+            ["需求总数", data.length, "当前项目范围", "口径：当前项目需求记录总数（含主需求与子需求），实时统计。"],
             [
               "需求覆盖率",
               cover ? `${Math.round(cover.requirementCoverage * 100)}%` : "—",
               cover
                 ? `已验证 ${Math.round(cover.verifiedCoverage * 100)}% · ${cover.detail.caseNotRun}/${cover.detail.caseTotal} 条用例未执行`
                 : "点击查看覆盖缺口",
+              "口径：已关联用例的需求 ÷ 需求总数；已验证 = 有用例执行通过的需求占比。说明：详细口径与缺口清单点击进入「需求覆盖率」页。",
             ],
             [
               "质量评估",
@@ -263,13 +265,15 @@ export function RequirementList() {
               reviewedCount > 0
                 ? `已评估 ${reviewedCount} 条 · 需整改 ${needFixCount}`
                 : "点击批量评估全部需求",
+              "口径：已评估需求最新一次评估分的均值（0-100 分，四维度评估）。说明：需整改 = 最新评分 <60 分的需求条数。",
             ],
             [
               "补全规则",
               needFixCount > 0 ? `${needFixCount} 条` : "—",
               "基于评估建议补全业务规则与验收标准",
+              "口径：质量评估中评分 <60 分的需求条数。说明：点击后按评估建议批量补全业务规则与验收标准，补全结果为草稿需人工确认。",
             ],
-          ].map(([label, value, hint]) => {
+          ].map(([label, value, hint, tip]) => {
             const clickable =
               label === "需求覆盖率" ||
               label === "质量评估" ||
@@ -294,8 +298,9 @@ export function RequirementList() {
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="text-[11px] font-medium text-ink-500">
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-ink-500">
                     {label}
+                    {typeof tip === "string" && tip ? <StatTip text={tip} /> : null}
                   </div>
                   <Icon
                     name={

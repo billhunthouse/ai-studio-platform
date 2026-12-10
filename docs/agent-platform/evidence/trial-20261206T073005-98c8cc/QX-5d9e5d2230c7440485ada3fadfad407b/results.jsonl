@@ -1,0 +1,2 @@
+{"id": "products", "title": "商品列表业务成功", "kind": "api", "outcome": "failed", "assertions": 0, "httpStatus": 200, "error": "code: expected -999, got 0", "durationMs": 54.78}
+{"id": "orders_unauthenticated", "title": "未登录拒绝订单查询", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 401, "responseKeys": ["code", "msg", "traceId"], "durationMs": 10.26}

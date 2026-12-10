@@ -140,9 +140,12 @@ export function TraceEntity() {
           {isApi && (
             <>
               <Card title="接口契约"
-                extra={hasContract
-                  ? <Tag t={String(e.source ?? "") === "CODE_SCAN" ? "扫描自代码" : "人工登记"} c="gray" />
-                  : <Tag t="待补充" c="amber" />}>
+                extra={<span className="flex items-center gap-1">
+                  {String(e.status ?? "") === "stale" && <Tag t="已失效" c="red" />}
+                  {hasContract
+                    ? <Tag t={String(e.source ?? "") === "CODE_SCAN" ? "扫描自代码" : "人工登记"} c="gray" />
+                    : <Tag t="待补充" c="amber" />}
+                </span>}>
                 <Row label="请求方法">
                   <span className="font-mono font-semibold">{apiMethod}</span>
                   <span className="ml-2 font-mono text-ink-600">{apiPath}</span>
@@ -160,6 +163,13 @@ export function TraceEntity() {
                 <div className="rounded-card border border-amber-200 bg-amber-50/60 px-5 py-4 text-[12px] leading-6 text-amber-800">
                   该接口在代码里能定位到实现，但还没有登记请求/响应契约。
                   建议在需求的「详细设计」里补一份 OpenAPI 片段，重新扫描后会自动合并。
+                </div>
+              )}
+
+              {String(e.status ?? "") === "stale" && (
+                <div className="rounded-card border border-red-200 bg-red-50/60 px-5 py-4 text-[12px] leading-6 text-red-800">
+                  该接口在最新一次代码扫描中未再出现（可能已删除或改名）。
+                  历史确认的关系仍然保留，如代码已恢复会自动复活；如确认废弃，可在追溯中心驳回相关关系。
                 </div>
               )}
 

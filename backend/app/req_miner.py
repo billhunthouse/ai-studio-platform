@@ -11,6 +11,9 @@
 """
 from __future__ import annotations
 
+import contextvars
+from contextlib import contextmanager
+
 import re
 import uuid as _uuid
 from typing import Any
@@ -80,8 +83,25 @@ def _spine(path: str) -> tuple[str, str] | None:
     return None
 
 
+_RESOURCE_NAMES: contextvars.ContextVar[dict] = contextvars.ContextVar(
+    "req_miner_resource_names", default={})
+
+
+@contextmanager
+def _names(names):
+    """临时叠加资源中文词典（scan_profile.resourceCn 项目级合并结果）。
+
+    用 contextvars 而非模块变量：并发导入任务（不同项目不同画像）互不串扰。"""
+    token = _RESOURCE_NAMES.set(dict(names or {}))
+    try:
+        yield
+    finally:
+        _RESOURCE_NAMES.reset(token)
+
+
 def _cn(resource: str) -> str:
-    return RESOURCE_CN.get(resource, resource)
+    names = _RESOURCE_NAMES.get()
+    return names.get(resource) or RESOURCE_CN.get(resource, resource)
 
 
 def _role_of(auth: str, path: str) -> str:
@@ -93,7 +113,13 @@ def _role_of(auth: str, path: str) -> str:
     return "访客"
 
 
-def mine(db: Session, pid: str) -> dict[str, Any]:
+def mine(db: Session, pid: str, resource_names=None) -> dict[str, Any]:
+    """预览（resource_names：scan_profile 资源词典覆盖，可空）。"""
+    with _names(resource_names):
+        return _mine(db, pid)
+
+
+def _mine(db: Session, pid: str) -> dict[str, Any]:
     """预览：从接口资产聚类出 系统→模块→功能点 需求草案树（不落库）。"""
     apis = db.scalars(select(TraceApi).where(
         TraceApi.project_id == pid, TraceApi.status == "active").order_by(TraceApi.path)).all()
@@ -171,9 +197,10 @@ def _ensure_relation(db: Session, pid: str, src_id: str, api_id: str) -> bool:
     return True
 
 
-def apply(db: Session, pid: str, module_keys: list[str] | None = None) -> dict[str, Any]:
+def apply(db: Session, pid: str, module_keys: list[str] | None = None,
+          resource_names=None) -> dict[str, Any]:
     """落库：模块→主需求（待评审），功能点→子需求，需求→接口 proposed 关系。幂等。"""
-    preview = mine(db, pid)
+    preview = mine(db, pid, resource_names)
     wanted = set(module_keys or [])
 
     existing = {

@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { aiApi, knowledgeApi } from "@/api";
-import type { ChatConfig, ChatMessage, Conversation, KnowledgeBase } from "@/api/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { aiApi, knowledgeApi, profileApi } from "@/api";
+import type { ChatConfig, ChatMessage, Conversation, KnowledgeBase, UserLLMConfig } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
+import { useConfirmCards } from "@/hooks/useConfirmCards";
+import { looksLikeCredential } from "@/lib/credentials";
 import { useApp } from "@/store/app";
-import { MODELS } from "@/config/constants";
 import { Btn, Drawer, Empty, Field, Input, Select, Tag, Textarea } from "@/components/ui";
+import { ChatMessageBubble, TestLaunchTemplates } from "@/components/business";
 import { cx } from "@/lib/cx";
 
 const QUICK = [
@@ -16,9 +19,12 @@ const QUICK = [
   { label: "当前安全问题", text: "当前最要紧的安全问题有哪些？" },
 ];
 
+const MODEL_PRESETS = ["deepseek-flash", "deepseek-v4-pro", "gpt-4o-mini"];
+
 export function Chat() {
   const { data: conversations, setData: setConversations } = useAsync(() => aiApi.conversations(), [], [] as Conversation[]);
-  const { data: config, setData: setConfig } = useAsync(() => aiApi.config(), [], { model: "GPT-4o", kbIds: [], systemPrompt: "" } as ChatConfig);
+  const { data: config, setData: setConfig } = useAsync(() => aiApi.config(), [], { model: "gpt-4o-mini", kbIds: [], systemPrompt: "" } as ChatConfig);
+  const { data: llmConfig, setData: setLlmConfig } = useAsync(() => profileApi.llmConfig(), [], null as UserLLMConfig | null);
   // 内建工具（地基二缺陷工具集）：助手对话中可由模型自动调用
   const { data: tools } = useAsync(() => aiApi.tools(), [], [] as { name: string; description: string; scope: string; tags: string[] }[]);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -27,12 +33,36 @@ export function Chat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const streamingRef = useRef(false);
+  useEffect(() => { streamingRef.current = streaming; }, [streaming]);
+  const [waitSec, setWaitSec] = useState(0);
   const [contextOpen, setContextOpen] = useState(false);
+  const [launchMode, setLaunchMode] = useState(false);
+  const [credentialPending, setCredentialPending] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const [draftConfig, setDraftConfig] = useState<ChatConfig | null>(null);
   const timer = useRef<number | null>(null);
-  const { toast } = useApp();
+  const { toast, projectId } = useApp();
+
+  // 从任务悬浮窗带参进入：选中会话并滚动定位确认卡
+  useEffect(() => {
+    const cid = params.get("conversation");
+    if (cid && conversations.some((c) => c.id === cid)) setSelectedId(cid);
+  }, [params, conversations]);
+  useEffect(() => {
+    const cardId = params.get("card");
+    if (cardId) document.getElementById(`confirm-card-${cardId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [params, messages]);
 
   const selected = conversations.find((c) => c.id === selectedId) ?? conversations[0];
+  const modelOptions = useMemo(() => {
+    const options = [...MODEL_PRESETS];
+    for (const model of [config.model, llmConfig?.model]) {
+      if (model && !options.includes(model)) options.unshift(model);
+    }
+    return options;
+  }, [config.model, llmConfig?.model]);
 
   useEffect(() => {
     if (!selectedId && conversations[0]) setSelectedId(conversations[0].id);
@@ -44,18 +74,47 @@ export function Chat() {
 
   useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
 
-  const send = async (text?: string) => {
+  const changeModel = async (model: string) => {
+    const previous = config;
+    setConfig({ ...config, model });
+    try {
+      // 用户配置了专属凭证时，模型名必须跟着用户配置走，否则全局旧模型名会被发给错误的模型服务。
+      if (llmConfig?.configured) {
+        await profileApi.saveLLMConfig({ model });
+        setLlmConfig({ ...llmConfig, model });
+      } else {
+        setConfig(await aiApi.saveConfig({ ...config, model }));
+      }
+      toast(`模型已切换为 ${model}`);
+    } catch (e) {
+      setConfig(previous);
+      toast(e instanceof Error ? e.message : "模型切换失败");
+    }
+  };
+
+  const send = async (text?: string, opts?: { credentialOk?: boolean }) => {
     const content = (text ?? input).trim();
-    if (!content || streaming) return;
+    if (!content || streamingRef.current) return;
+    // 凭据纪律：疑似凭据明文先拦截提示，用户选择「仍要发送」才放行
+    if (!opts?.credentialOk && looksLikeCredential(content)) {
+      setCredentialPending(content);
+      return;
+    }
+    setCredentialPending(null);
     setInput("");
     setStreaming(true);
+    setWaitSec(0);
     const userMessage: ChatMessage = { id: `local-${Date.now()}`, role: "user", content };
-    setMessages((list) => [...list, userMessage]);
+    // 等待态气泡：LLM + 工具循环可能持续数十秒，先给出可见反馈
+    const pendingMessage: ChatMessage = { id: `pending-${Date.now()}`, role: "assistant", content: "" };
+    setMessages((list) => [...list, userMessage, pendingMessage]);
+    const waitTimer = window.setInterval(() => setWaitSec((s) => s + 1), 1000);
     try {
       const res = await aiApi.send(selected?.id ?? "", content);
       if (!selectedId) setSelectedId(res.conversationId);
+      window.clearInterval(waitTimer);
       const placeholder: ChatMessage = { ...res.message, content: "" };
-      setMessages((list) => [...list, placeholder]);
+      setMessages((list) => [...list.filter((m) => m.id !== pendingMessage.id), placeholder]);
       let i = 0;
       timer.current = window.setInterval(() => {
         i += 3;
@@ -68,7 +127,11 @@ export function Chat() {
         }
       }, 18);
     } catch (e) {
+      window.clearInterval(waitTimer);
       setStreaming(false);
+      // 请求失败时后端没有落库，撤掉乐观追加的消息并把原文放回输入框，避免界面出现重复的“幽灵消息”。
+      setMessages((list) => list.filter((m) => m.id !== userMessage.id && m.id !== pendingMessage.id));
+      setInput(content);
       toast(e instanceof Error ? e.message : "发送失败");
     }
   };
@@ -87,6 +150,8 @@ export function Chat() {
     if (selectedId === id) setSelectedId(next[0]?.id ?? "");
   };
 
+  const { submitConfirm, parkConfirm, skipConfirm } = useConfirmCards(selected, messages, setMessages, projectId, toast, (text: string) => void send(text), () => streamingRef.current || timer.current !== null);
+
   const openContext = () => {
     setDraftConfig(config);
     setContextOpen(true);
@@ -94,9 +159,17 @@ export function Chat() {
 
   const saveContext = async () => {
     if (!draftConfig) return;
-    setConfig(await aiApi.saveConfig(draftConfig));
-    setContextOpen(false);
-    toast("上下文配置已保存");
+    try {
+      setConfig(await aiApi.saveConfig(draftConfig));
+      if (llmConfig?.configured && draftConfig.model !== llmConfig.model) {
+        await profileApi.saveLLMConfig({ model: draftConfig.model });
+        setLlmConfig({ ...llmConfig, model: draftConfig.model });
+      }
+      setContextOpen(false);
+      toast("上下文配置已保存");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "保存失败");
+    }
   };
 
   return (
@@ -133,41 +206,51 @@ export function Chat() {
         <div className="flex-1 overflow-auto p-4 space-y-4">
           {messages.length === 0 && <Empty text="开始提问，或使用下方快捷指令" />}
           {messages.map((m) => (
-            <div key={m.id} className={cx("max-w-[75%] px-3 py-2 rounded-lg text-xs leading-relaxed whitespace-pre-wrap", m.role === "user" ? "ml-auto bg-brand-500 text-white" : "bg-ink-100 text-ink-800")}>
-              {m.content || "…"}
-              {m.role === "assistant" && m.citations && m.citations.length > 0 && (
-                <div className="mt-2 pt-2 border-t border-line/70 space-y-1">
-                  <div className="text-[10px] text-ink-500">引用来源</div>
-                  {m.citations.map((c) => (
-                    <div key={`${c.doc}-${c.chunk}`} className="flex justify-between gap-2 text-[11px] text-ink-500">
-                      <span className="truncate">{c.doc} · {c.chunk}</span>
-                      <span className="text-brand-600 shrink-0">{c.score.toFixed(2)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0 && (
-                <div className="mt-2 pt-2 border-t border-line/70 text-[11px] text-ink-500">
-                  <div className="text-[10px] text-ink-500">工具调用</div>
-                  {m.toolCalls.map((t, i) => <div key={`${t.name}-${i}`} className="font-mono">{t.name}({t.args}) → {t.result}</div>)}
-                </div>
-              )}
-              {m.role === "assistant" && m.usage && (
-                <div className="mt-1 text-[10px] text-ink-500">Token：{m.usage.prompt} 输入 / {m.usage.completion} 输出</div>
-              )}
-            </div>
+            <ChatMessageBubble
+              key={m.id}
+              m={m}
+              projectId={projectId}
+              conversationId={selected?.id}
+              waitSec={waitSec}
+              onConfirmSubmit={submitConfirm}
+              onConfirmSkip={skipConfirm}
+              onConfirmPark={(id) => void parkConfirm(id)}
+            />
           ))}
         </div>
 
+        {launchMode && (
+          <TestLaunchTemplates
+            onPick={(prompt) => { setInput(prompt); setLaunchMode(false); }}
+            onClose={() => setLaunchMode(false)}
+          />
+        )}
+
         <div className="px-4 py-2 border-t border-ink-100 flex gap-2">
+          <button
+            onClick={() => setLaunchMode((v) => !v)}
+            className={cx("px-2 py-1 rounded-full border text-[11px] font-medium", launchMode ? "border-brand-500 bg-brand-50 text-brand-600" : "border-ink-300 text-ink-600 hover:border-brand-500")}
+          >
+            发起测试
+          </button>
+          <span className="w-px self-stretch bg-ink-100" />
           {QUICK.map((q) => <button key={q.label} onClick={() => { setInput(q.text); }} className="px-2 py-1 rounded-full border border-ink-300 text-[11px] text-ink-600 hover:border-brand-500">{q.label}</button>)}
         </div>
 
         <div className="flex gap-2 p-3 border-t border-ink-100">
-          <Select opts={MODELS} value={config.model} onChange={(e) => setConfig({ ...config, model: e.target.value })} />
+          <Select opts={modelOptions} value={config.model} onChange={(e) => void changeModel(e.target.value)} />
           <Input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} placeholder="输入问题，Enter 发送" className="flex-1" />
           <Btn onClick={() => send()} disabled={streaming}>{streaming ? "生成中…" : "发送"}</Btn>
         </div>
+
+        {credentialPending !== null && (
+          <div className="flex items-center gap-3 border-t border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-800">
+            <span className="flex-1">检测到疑似凭据（密码/令牌/密钥）。建议放入「数据工厂 → 环境台账」，脚本中用 ${"{变量名}"} 引用，凭据加密存储不回显。</span>
+            <Btn v="ghost" size="sm" onClick={() => { setCredentialPending(null); navigate(`/project/${projectId}/data-factory/envs?create=1`); }}>去登记</Btn>
+            <Btn v="ghost" size="sm" onClick={() => setCredentialPending(null)}>取消</Btn>
+            <Btn size="sm" onClick={() => void send(credentialPending, { credentialOk: true })}>仍要发送</Btn>
+          </div>
+        )}
       </section>
 
             <Drawer open={toolsOpen} title="可用工具" onClose={() => setToolsOpen(false)}>
@@ -191,7 +274,7 @@ export function Chat() {
 <Drawer open={contextOpen} title="上下文配置" onClose={() => setContextOpen(false)} footer={<><Btn v="ghost" onClick={() => setContextOpen(false)}>取消</Btn><Btn onClick={saveContext}>保存</Btn></>}>
         {draftConfig && (
           <div className="space-y-4">
-            <Field label="模型"><Select opts={MODELS} className="w-full" value={draftConfig.model} onChange={(e) => setDraftConfig({ ...draftConfig, model: e.target.value })} /></Field>
+            <Field label="模型"><Select opts={modelOptions} className="w-full" value={draftConfig.model} onChange={(e) => setDraftConfig({ ...draftConfig, model: e.target.value })} /></Field>
             <Field label="绑定知识库" as="div">
               <div className="space-y-2 mt-1">
                 {kbs.map((k) => (

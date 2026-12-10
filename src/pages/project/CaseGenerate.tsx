@@ -163,7 +163,9 @@ export function CaseGenerate() {
           </Field>
 
           <Field label="输入来源">
-            <Select value={src} onChange={(e) => setSrc(e.target.value)} opts={["需求文档", "PRD 文档（代码还原）", "原型：会员中心", "接口设计：会员中心 API"]} className="w-full" />
+            <Select value={src} onChange={(e) => setSrc(e.target.value)}
+              opts={["需求文档", "PRD 文档（代码还原）", "原型：会员中心", "接口设计：会员中心 API"].includes(src) ? ["需求文档", "PRD 文档（代码还原）", "原型：会员中心", "接口设计：会员中心 API"] : [src, "需求文档", "PRD 文档（代码还原）", "原型：会员中心", "接口设计：会员中心 API"]}
+              className="w-full" />
           </Field>
 
           {/* 关联需求：多选 + 搜索 */}

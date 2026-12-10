@@ -1,0 +1,5 @@
+{
+  "path": "backend/app/main.py",
+  "sha256": "4f0132b7da45a6fd592f9b4b6b90a326985c6f195f887c5e9bb3e70f321ba5b1",
+  "excerpt": "@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n"
+}

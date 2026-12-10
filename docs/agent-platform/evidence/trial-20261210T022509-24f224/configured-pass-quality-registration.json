@@ -1,0 +1,71 @@
+{
+  "id": "QR-bdddec865ea24125b848b65296bb97e0",
+  "projectId": "ecommerce",
+  "skill": "quality-report-generation",
+  "agent": "governance",
+  "version": "1.1.0",
+  "engine": "deterministic",
+  "skillSnapshot": {
+    "id": "quality-report-generation",
+    "version": "1.1.0",
+    "sha256": "3cdc0b3573a14005593cdf37a34d80195f00a873455fe3cea06378cfe23ecf28"
+  },
+  "input": {
+    "executions": [
+      {
+        "id": "QX-22971237b97f4ec2a34d6b8143620dd6:api:products",
+        "outcome": "passed"
+      },
+      {
+        "id": "QX-22971237b97f4ec2a34d6b8143620dd6:api:orders_unauthenticated",
+        "outcome": "passed"
+      }
+    ]
+  },
+  "provenance": {
+    "origin": "platform-execution",
+    "verified": true,
+    "executionRunIds": [
+      "QX-22971237b97f4ec2a34d6b8143620dd6"
+    ]
+  },
+  "result": {
+    "summary": "汇总 2 条执行记录：通过 2、失败 0、错误 0、跳过 0。",
+    "status": "pass",
+    "findings": [],
+    "artifacts": [
+      {
+        "name": "质量报告.json",
+        "content": {
+          "total": 2,
+          "planned": 2,
+          "executed": 2,
+          "passed": 2,
+          "failed": [],
+          "errors": [],
+          "skipped": [],
+          "counts": {
+            "planned": 2,
+            "executed": 2,
+            "passed": 2,
+            "failed": 0,
+            "error": 0,
+            "skipped": 0
+          },
+          "pass_rate": 100.0,
+          "executed_pass_rate": 100.0,
+          "execution_rate": 100.0,
+          "skip_rate": 0.0
+        },
+        "media_type": "application/json"
+      }
+    ]
+  },
+  "evidenceIds": [],
+  "evidenceRefs": [],
+  "upstreamIds": [],
+  "createdAt": "2026-12-10T02:25:15.456009+00:00",
+  "createdBy": "张伟",
+  "createdById": "U-001",
+  "review": "pending"
+}

@@ -23,14 +23,30 @@ MAX_SEARCH_FILES = 20000
 
 
 def _resolve_repo(pid: str, repo_id: str = "") -> tuple[dict[str, Any], dict[str, Any]]:
-    """返回 (仓库记录, 调用图)。默认第一个已就绪的后端仓库。"""
+    """返回 (仓库记录, 调用图)。默认第一个已就绪的后端仓库。
+
+    R1 容错：repoId 猜错时不裸报 404，列出项目可用仓库引导重试；
+    无可用仓库时如实说明并引导「仓库接入」。
+    """
     if repo_id:
-        repo = repos_service.get_repo(pid, repo_id)
+        repo = store.get(repos_service.COLLECTION, repo_id, pid)
+        if not repo:
+            available = [
+                f"{r['id']}（{r.get('name')}，{r.get('role') or 'backend'}）"
+                for r in repos_service.list_repos(pid)
+            ]
+            raise HTTPException(400, (
+                f"仓库不存在: {repo_id}。当前项目可用仓库：{'、'.join(available) if available else '无'}。"
+                "请使用上述可用仓库的 id 作为 repoId 重试；若用户关心有哪些仓库，请如实列出。"
+                "不要连续用猜测的仓库名重试。"
+            ))
+        repo.setdefault("role", "backend")
+        repo.setdefault("system", repo.get("name", ""))
     else:
         ready = [r for r in repos_service.list_repos(pid)
                  if r.get("status") == "已就绪" and (r.get("role") or "backend") != "frontend"]
         if not ready:
-            raise HTTPException(400, "项目内没有已就绪的后端仓库：请先在「仓库接入」完成克隆")
+            raise HTTPException(400, "项目内没有已就绪的后端仓库：请先在「仓库接入」完成克隆。请如实告知用户当前项目下没有可用仓库。")
         repo = ready[0]
     graph = callgraph.get_graph(pid, repo["id"])
     if not graph:
@@ -188,7 +204,7 @@ def _schema(properties: dict[str, Any], required: list[str] | None = None) -> di
     return {"type": "object", "properties": properties, "required": required or [], "additionalProperties": False}
 
 
-REPO_PARAM = {"type": "string", "description": "仓库 ID（可省略：默认第一个已就绪的后端仓库）"}
+REPO_PARAM = {"type": "string", "description": "仓库 ID（可省略：默认项目内第一个已就绪的后端仓库；不确定有哪些仓库时请省略，不要猜测仓库名）"}
 
 agent_tools.register(agent_tools.Tool(
     "search_symbol", "在代码图谱中按名称/文件搜索函数，返回文件:行号、是否被测试走到、被调用次数",

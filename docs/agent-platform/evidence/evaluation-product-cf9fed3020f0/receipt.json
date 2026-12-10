@@ -1,0 +1,7 @@
+{
+  "status": "failed",
+  "scope": "Product retrieval evaluation using real local embeddings and vector service",
+  "kbId": "KB-EVAL-9c82b0468ffb04a6cebbddc4",
+  "indexTaskId": "KI-c0c9985b32ea4e8c9c917423a15c53f2",
+  "error": "AssertionError: Locator expected to be enabled\nActual value: disabled \nCall log:\n  - Expect \"to_be_enabled\" get_by_role(\"button\", name=\"开始固定评测\", exact=True) with timeout 10000ms\n  - waiting for get_by_role(\"button\", name=\"开始固定评测\", exact=True)\n    24 × locator resolved to <button disabled class=\"inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-offset-2 disab"
+}

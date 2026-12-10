@@ -1,0 +1,12 @@
+{
+  "command": [
+    "/Users/imac/Desktop/AI_Studio/\u65b9\u6848\u4ea4\u4e92\u9875\u9762\u8bbe\u8ba1/backend/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests/test_runtime_corrections.py",
+    "tests/test_quality_runtime.py",
+    "-q"
+  ],
+  "exitCode": 0,
+  "seconds": 8.19
+}

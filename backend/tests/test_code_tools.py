@@ -108,3 +108,28 @@ def test_code_tools_are_read_only(app_client, admin_headers, tmp_path: Path) -> 
     for name in ("search_symbol", "explain_method", "find_api", "list_untested_functions",
                  "search_source", "security_findings"):
         assert tools[name]["scope"] == "read"
+
+
+def test_unknown_repo_lists_available(app_client, admin_headers, tmp_path: Path) -> None:
+    """R1：猜错 repoId 时返回可用仓库清单与重试引导，而非裸 404。"""
+    _seed(tmp_path)
+    resp = _call(app_client, admin_headers, "search_symbol", {"keyword": "createOrder", "repoId": "backend"})
+    assert resp.status_code in (200, 400)
+    detail = resp.json()
+    text = str(detail.get("detail") or detail)
+    assert "仓库不存在" in text
+    assert "R-QA" in text and "问代码服务" in text  # 可用仓库清单
+    assert "重试" in text
+
+
+def test_unknown_repo_no_repos_guides_onboarding(app_client, admin_headers) -> None:
+    """R1：项目无任何仓库时，引导到「仓库接入」并如实说明。"""
+    from app.store import store
+    from app.routers.testing import project_scope  # noqa: F401  # 确保应用已装配
+    # 隔离：清空默认项目仓库，避免受同文件其他测试的种子污染
+    for r in list(store.all("repos")):
+        store.delete("repos", r["id"])
+    resp = _call(app_client, admin_headers, "search_symbol", {"keyword": "x", "repoId": "ghost"})
+    text = str(resp.json().get("detail") or resp.json())
+    assert "仓库不存在" in text
+    assert "可用仓库：无" in text

@@ -140,6 +140,38 @@ def get_current_user(
     return user
 
 
+def get_user_or_apikey(
+    request: Request,
+    x_api_key: str | None = Header(default=None, alias="X-Api-Key"),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """API Key（X-Api-Key）或 JWT 双通道鉴权。
+
+    API Key 通道仅放行只读 GET：写操作 403；Key 校验命中（secretHash）且启用才生效，
+    每次使用更新 lastUsed。无 X-Api-Key 头时回退 JWT（get_current_user 语义）。
+    """
+    if not x_api_key:
+        return get_current_user(request, credentials, db)
+    if request.method != "GET":
+        raise HTTPException(403, "API Key 仅支持只读访问")
+    from .store import store
+
+    digest = hashlib.sha256(x_api_key.encode("utf-8")).hexdigest()
+    record = next((k for k in store.all("apiKeys") if k.get("secretHash") == digest), None)
+    if not record or record.get("status") != "启用":
+        raise HTTPException(401, "API Key 无效或已停用")
+    user = db.get(User, record.get("userId"))
+    if not user or user.status != "启用":
+        raise HTTPException(401, "API Key 无效或已停用")
+    record["lastUsed"] = datetime.now(UTC).strftime("%Y-%m-%d %H:%M")
+    store.put("apiKeys", record["id"], record)
+    request.state.user_id = user.id
+    request.state.user_name = user.name
+    request.state.via_api_key = True
+    return user
+
+
 def require_roles(*roles: str):
     def dependency(user: User = Depends(get_current_user)) -> User:
         if user.role not in roles:

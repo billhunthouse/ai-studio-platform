@@ -1,0 +1,2 @@
+{"id": "desktop", "title": "Chromium桌面", "kind": "web", "outcome": "passed", "assertions": 1, "consoleErrors": [], "screenshot": "desktop.png", "durationMs": 3023.38}
+{"id": "mobile", "title": "Chromium移动视口", "kind": "web", "outcome": "passed", "assertions": 1, "consoleErrors": [], "screenshot": "mobile.png", "durationMs": 1890.48}

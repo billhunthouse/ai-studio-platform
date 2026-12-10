@@ -44,7 +44,7 @@ def tracked(name,fn):
                 return step.output
             if not step:
                 step=Step(id=service.identifier('QS'),run_id=run.id,name=name,agent_version=run.graph_version,
-                    mode=state['request']['mode'] if name in {'requirement','design','capability_generate'} else 'deterministic',
+                    mode=state['request']['mode'] if name in {'requirement','design','capability_generate','repository_generate'} else 'deterministic',
                     status='running',input_hash=fingerprint)
                 db.add(step)
             service.event(db,run.id,'node_started',node=name);db.commit()

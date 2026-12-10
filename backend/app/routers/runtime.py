@@ -222,3 +222,36 @@ def list_capabilities(pid: Read, db: DB):
 @router.post('/capabilities/{run_id}/review')
 def review_capability(run_id: str, body: capabilities.CapabilityReview, pid: Review, user: Actor, db: DB):
     return ok(service.public_run(capabilities.review(db, pid, user.id, user.role == ROLE_ADMIN, run_id, body)))
+
+
+from ..runtime import repository_testing as repository
+
+@router.get('/repository-tests')
+def repository_runs(pid: Read, db: DB):
+    rows = db.scalars(select(Run).join(Task, Run.task_id == Task.id).where(
+        Run.project_id == pid, Task.request['kind'].astext.in_(repository.KINDS)).order_by(Run.created_at.desc()).limit(100))
+    return ok([service.public_run(r) for r in rows])
+
+@router.post('/repository-tests')
+def repository_profile(body: repository.ProfileInput, pid: Edit, user: Actor, db: DB):
+    return ok(service.public_run(repository.submit_profile(db, pid, user.id, body)))
+
+@router.post('/repository-tests/{run_id}/review')
+def repository_review(run_id: str, body: repository.Review, pid: Review, user: Actor, db: DB):
+    return ok(service.public_run(repository.review(db, pid, user.id, user.role == ROLE_ADMIN, run_id, body)))
+
+@router.post('/repository-tests/{run_id}/design')
+def repository_design(run_id: str, body: repository.Reference, pid: Edit, user: Actor, db: DB):
+    return ok(service.public_run(repository.submit_design(db, pid, user.id, run_id, body)))
+
+@router.post('/repository-tests/{run_id}/execute')
+def repository_execute(run_id: str, body: repository.ExecutionInput, pid: Edit, user: Actor, db: DB):
+    return ok(service.public_run(repository.execute(db, pid, user.id, run_id, body)))
+
+@router.get('/repository-refs/{repo_id}')
+def repository_refs(repo_id: str, pid: Read):
+    from .. import repos
+    from ..runtime.repository_snapshot import git
+    repo = repos.get_repo(pid, repo_id)
+    refs = git(repo['path'], 'for-each-ref', '--format=%(refname:short)', 'refs/heads', 'refs/remotes', 'refs/tags').decode().splitlines()
+    return ok({'refs': refs, 'head': git(repo['path'], 'rev-parse', 'HEAD').decode().strip()})

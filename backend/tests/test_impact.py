@@ -150,7 +150,8 @@ def test_snapshot_analysis_end_to_end(app_client, admin_headers, tmp_path: Path)
     # 未登记文件必须显式列出，不能静默丢弃
     assert "src/main/java/Unregistered.java" in result["unmatchedFiles"]
     # 边界声明随结果返回
-    assert len(result["boundaries"]) == 3
+    assert len(result["boundaries"]) == 4
+    assert any("不动点" in b for b in result["boundaries"])
     assert result["runId"].startswith("IMP-")
 
     # 历史分析记录

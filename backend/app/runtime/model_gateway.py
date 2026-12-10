@@ -25,12 +25,14 @@ def snapshot():
     return {'model':settings.quality_model_name,'modelDigest':matches[0]['digest'],'endpointSha256':digest(endpoint)}
 
 
-def call(system,payload,schema,*,expected_model=None):
+def call(system,payload,schema,*,expected_model=None,context_tokens=None):
     started=time.perf_counter(); before=snapshot()
     if expected_model is not None and before!=expected_model:
         raise RuntimeError('模型配置或权重摘要与提交快照不一致，请创建新运行')
+    options=dict(OPTIONS)
+    if context_tokens is not None: options['num_ctx']=context_tokens
     request={'model':settings.quality_model_name,'stream':False,'think':False,'format':schema,
-             'options':dict(OPTIONS),
+             'options':options,
              'messages':[{'role':'system','content':system+SYSTEM_SUFFIX},
                          {'role':'user','content':json.dumps(payload,ensure_ascii=False)}]}
     response=checked_post(settings.quality_model_url.rstrip('/')+'/api/chat',timeout=settings.quality_model_timeout_seconds,
@@ -40,7 +42,7 @@ def call(system,payload,schema,*,expected_model=None):
     if body.get('model')!=before['model']: raise RuntimeError('模型返回名称与请求不一致')
     trace={**before,'promptVersion':PROMPT_VERSION,'promptSha256':digest(system+SYSTEM_SUFFIX),
            'requestSha256':digest(request),'schemaSha256':digest(schema),'payloadSha256':digest(payload),
-           'responseSha256':digest(body),'options':dict(OPTIONS),'inputTokens':body.get('prompt_eval_count'),
+           'responseSha256':digest(body),'options':options,'inputTokens':body.get('prompt_eval_count'),
            'outputTokens':body.get('eval_count'),'durationMs':round((time.perf_counter()-started)*1000),
            'requestTimeoutSeconds':settings.quality_model_timeout_seconds,
            'provider':'ollama-local','billing':'local-compute-no-token-invoice',

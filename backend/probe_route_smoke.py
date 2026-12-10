@@ -42,7 +42,6 @@ PROJECT_ROUTES = [
     "knowledge",
     "knowledge/documents",
     "knowledge/recall",
-    "knowledge/learning",
     "tasks",
     "tasks/agent-eval",
     "tasks/compare",

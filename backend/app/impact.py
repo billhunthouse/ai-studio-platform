@@ -185,13 +185,24 @@ def grade_risk(affected: int, uncovered: int, cases: int) -> dict[str, Any]:
     return {"level": level, "reasons": reasons or [f"受影响接口 {affected} 个，均有用例覆盖"]}
 
 
+METHOD_WALK_MAX_DEPTH = 12
+METHOD_WALK_MAX_VISITED = 2000
+
+
 def method_entries(pid: str, changed_ids: list[str], graph: dict[str, Any],
-                   db: Session) -> dict[str, list[dict[str, Any]]]:
-    """方法级：变更方法经调用图反查 → 入口方法 → 接口。返回 {api_id: [{method, depth, path}]}。"""
+                   db: Session, *, max_depth: int = METHOD_WALK_MAX_DEPTH,
+                   max_visited: int = METHOD_WALK_MAX_VISITED) -> dict[str, Any]:
+    """方法级：变更方法经调用图**不动点**反查 → 入口方法 → 接口（P1 升级）。
+
+    旧版固定 3 层：「改的是深层 Service/Util 方法」时到不了 Controller，只能漏报。
+    现沿调用方走到收敛（上限 max_depth 层 / max_visited 节点，防大图与环）。
+    返回 {"hits": {api_id: [{method, depth, path}]}, "truncated", "maxDepth"}。
+    """
     from . import callgraph as cg
 
     methods = graph.get("methods") or {}
-    ancestry = cg.ancestors(methods, changed_ids)
+    ancestry, truncated = cg.ancestors_fixpoint(
+        methods, changed_ids, max_depth=max_depth, max_visited=max_visited)
     candidates: dict[str, dict[str, Any]] = {
         m: {"minDepth": 0, "path": [m]} for m in changed_ids if m in methods
     }
@@ -213,7 +224,13 @@ def method_entries(pid: str, changed_ids: list[str], graph: dict[str, Any],
             "depth": info["minDepth"],
             "path": info["path"],
         })
-    return hits
+    return {
+        "hits": hits,
+        "truncated": truncated,
+        "maxDepth": max((i["depth"] for items in hits.values() for i in items),
+                        default=0),
+        "walkLimit": max_depth,
+    }
 
 
 def analyze(pid: str, changed: list[dict[str, str]], db: Session, *,
@@ -230,7 +247,8 @@ def analyze(pid: str, changed: list[dict[str, str]], db: Session, *,
             TraceCodeArtifact.project_id == pid, TraceCodeArtifact.status == "active")
     ).all()
     api_rows = {row.id: row for row in db.scalars(
-        select(TraceApi).where(TraceApi.project_id == pid)).all()}
+        select(TraceApi).where(
+            TraceApi.project_id == pid, TraceApi.status == "active")).all()}
 
     # 文件 → 代码产物 → 接口
     by_api: dict[str, set[str]] = {}

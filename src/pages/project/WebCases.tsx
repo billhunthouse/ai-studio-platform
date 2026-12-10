@@ -173,9 +173,18 @@ export function WebCases() {
           <Btn v="primary" size="sm" onClick={() => setOneLinerOpen(true)}>一句话生成</Btn>
         </div>}>
         {groups.length === 0 ? (
-          <Empty text={appOnly
-            ? "当前项目未探测到 Web/H5 平台，功能用例属于 App 端；请到「App 自动化 → 自动化用例」查看与生成草稿"
-            : "暂无 Web 用例：可在「需求管理 → 从代码挖掘」勾选同步生成，或手工新建功能用例"} />
+          appOnly ? (
+            <Empty text="当前项目未探测到 Web/H5 平台，功能用例属于 App 端；请到「App 自动化 → 自动化用例」查看与生成草稿" />
+          ) : (
+            <Empty
+              title="暂无 Web 用例"
+              description="这里是 Web 自动化用例库，按页面聚合管理。第一步：用「录制回放」在真实浏览器里录一遍操作自动生成脚本，或到「需求管理 → 从代码挖掘」同步生成草稿。"
+              actionText="去录制回放"
+              onAction={() => navigate(`/project/${projectId}/webui/recorder`)}
+              linkText="一句话生成"
+              onLink={() => setOneLinerOpen(true)}
+            />
+          )
         ) : (
           <Table
             cols={["页面 / 流程", "用例数", "P0", "P1", "P2", "可执行", "最近执行"]}

@@ -1508,5 +1508,120 @@
     "path": "evidence/task-002-schema-audit-20261206/zero-row-probes.json",
     "bytes": 1882,
     "sha256": "65c987c01d1610c2e1cb2936ee93499a039957ca7e5185e50b9183fdabfb29df"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/design.json",
+    "bytes": 311086,
+    "sha256": "a2739fc3a74d2192a472a62fa54af35df31bacfaaa9a00f385acaf2bcac55786"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/negative/.exit-code",
+    "bytes": 1,
+    "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/negative/junit.xml",
+    "bytes": 3106,
+    "sha256": "6ecb3849553ceac2cd860583bad800af91c23dc9535b5ade2549a1532b60cea6"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/negative/results.jsonl",
+    "bytes": 216,
+    "sha256": "5a4156c2bf7ec25d73ee04a2bf18d4bc834e0ee6a7e03b1f0ef7612218a14c09"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/negative/runner.log",
+    "bytes": 3160,
+    "sha256": "10acbd2b9a827fc3f6ed27771f6db40cdd4c11d7f8475160241d71789e27ad7a"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/negative.json",
+    "bytes": 118699,
+    "sha256": "9276a3a3382b9ca0f7bf4b8ca63d52ee69780c4191f92759ae786c605a3a63a2"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/positive/.exit-code",
+    "bytes": 1,
+    "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/positive/junit.xml",
+    "bytes": 324,
+    "sha256": "f9fe10065283188fcd2be994f82de773ddf08d0799acfb1d579c4da6d892da1d"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/positive/results.jsonl",
+    "bytes": 183,
+    "sha256": "6f7baa5f3613145708c47bfb2b6633a563711058e73b6c2637b2977540ac6620"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/positive/runner.log",
+    "bytes": 178,
+    "sha256": "d31334829dc919a92beffb91cd9c2ba2ee0da9f30254cce28ec88ee23bb94d81"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/positive.json",
+    "bytes": 115817,
+    "sha256": "902bf2b63518e2a7f89d93ff06bac7b03fb522e59a87b9ad569f427dc0ce0388"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/profile.json",
+    "bytes": 190850,
+    "sha256": "5bdbe41524d41a020f9a52a9e930a79deb8dfc3103655832a04873fd0574d034"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/receipt.json",
+    "bytes": 3581,
+    "sha256": "46909d6902122d75928f3650101def6ce65ea17c50000687a7fa90140b879cb9"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/rejected-first.json",
+    "bytes": 308419,
+    "sha256": "7987394b8ccc7154545e30ee3203b6de7876db9c9dac37c48e42945582c7ee12"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/rejected-second.json",
+    "bytes": 329755,
+    "sha256": "d09e96d6d0822696bcb1c9f7da6e4c3620fa7465104ee57179016e4a6d6954aa"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/release-backend.txt",
+    "bytes": 2619,
+    "sha256": "f18e073f7950728877e1ca8c1ab4549e6e7f5cefbe7d3353c837ebfacfd936ce"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/release-build.txt",
+    "bytes": 10693,
+    "sha256": "33b2d6ceaa154243ec403d4fe3c25867994c4ce862616a517bb7e26241d66603"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/release-frontend.txt",
+    "bytes": 229,
+    "sha256": "bc4442ad00ef2ecb5a8bcaac449edf9e5ba89f7d927f69319c05d09d8c002bf3"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/release-types.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/repository-design-desktop.png",
+    "bytes": 206951,
+    "sha256": "f125258c055c6ff546177038efb5ee3e16b247d1a94371f4e94d7e5c13c46cc4"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/repository-design-mobile.png",
+    "bytes": 100702,
+    "sha256": "a7b9d82e5dcca3c8ed5d7148bd334f227b6e7495966d848a893e7c447a0a957e"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/repository-report-mobile.png",
+    "bytes": 72763,
+    "sha256": "88c66444b4efc9f03f2b077f99edbb1d1f8c19fcea23626b911f431bf01dafc5"
+  },
+  {
+    "path": "evidence/repository-runtime-20261208/ui-acceptance.txt",
+    "bytes": 96,
+    "sha256": "c7505a4b3f0f772b132d70da9a5b237c0f78022262b3ec95b76ab9ce0b4c8bc3"
   }
 ]

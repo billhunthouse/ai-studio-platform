@@ -1,4 +1,4 @@
-"""Built-in quality workflows scoped to AI Studio projects."""
+"""Built-in quality workflows and the read-only CI quality gate."""
 from __future__ import annotations
 
 import hashlib
@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from jsonschema import ValidationError as SchemaError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import func, select
@@ -17,18 +17,21 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ..auth import (
-    ROLE_ADMIN, ROLE_DEVELOPER, ROLE_REVIEWER, get_current_user,
+    ROLE_ADMIN, ROLE_DEVELOPER, ROLE_REVIEWER, get_current_user, get_user_or_apikey,
     project_editor_scope, project_reviewer_scope, project_role, project_scope,
 )
 from .. import tasks as task_service
 from ..db import get_db
-from ..models import Document, Requirement, User
+from ..models import Document, Project, ProjectMember, Requirement, User
+from ..defect_service import OPEN_STATUSES, stats as defect_stats
+from ..store import store
 from ..quality import advisory
 from ..quality.engine import AGENTS, CATALOG, CATALOG_DIGESTS, OUTPUT, OUTPUT_VALIDATOR, execute
 from ..quality.imports import junit_quality_input, performance_summary
 from ..response import ok
 
 router = APIRouter(prefix="/quality", tags=["quality"])
+quality_gate_router = APIRouter(tags=["quality-gate"])
 READ = Annotated[str, Depends(project_scope)]
 EDIT = Annotated[str, Depends(project_editor_scope)]
 REVIEW = Annotated[str, Depends(project_reviewer_scope)]
@@ -352,3 +355,47 @@ def review_run(key: Key, body: ReviewDecision, pid: REVIEW, user: Actor, db: DB)
                 "executor": row.data.get("createdBy"), "executorId": row.data.get("createdById")}
     db.commit()
     return ok(row.data)
+
+
+GATE_DISCLAIMER = "结果为回归范围线索，不直接作为门禁阻断；阻断阈值由项目自行在 CI 中配置"
+
+
+@quality_gate_router.get("/quality-gate")
+def quality_gate(
+    x_project_id: str | None = Header(default=None, alias="X-Project-Id"),
+    user: User = Depends(get_user_or_apikey),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    if not x_project_id:
+        raise HTTPException(400, "缺少 X-Project-Id")
+    project = db.get(Project, x_project_id)
+    if not project or project.status == "已归档":
+        raise HTTPException(404, "项目不存在或已归档")
+    if user.role != ROLE_ADMIN:
+        member = db.scalar(
+            select(ProjectMember).where(
+                ProjectMember.project_id == x_project_id, ProjectMember.user_id == user.id
+            )
+        )
+        if not member:
+            raise HTTPException(403, "不是该项目成员")
+
+    pid = x_project_id
+    # 最近执行通过率（通过 ÷ 实际执行，跳过不计；与执行报告页一致）
+    reports = store.all("reports", pid)
+    latest = max(reports, key=lambda r: str(r.get("finishedAt") or r.get("startedAt") or ""), default=None)
+    defects = defect_stats(pid)
+    open_p0p1 = sum(
+        1 for d in store.all("defects", pid)
+        if d.get("status") in OPEN_STATUSES and d.get("severity") in ("P0", "P1")
+    )
+    return ok({
+        "projectId": pid,
+        "passRate": round(latest["passed"] / latest["total"], 4) if latest and latest.get("total") else None,
+        "passed": latest.get("passed") if latest else 0,
+        "total": latest.get("total") if latest else 0,
+        "lastExecutedAt": (latest.get("finishedAt") or latest.get("startedAt")) if latest else None,
+        "openDefects": defects["open"],
+        "openP0P1": open_p0p1,
+        "disclaimer": GATE_DISCLAIMER,
+    })

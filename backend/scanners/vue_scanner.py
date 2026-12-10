@@ -70,6 +70,12 @@ class PageFact:
     apis: list[str] = field(default_factory=list)  # 归一化接口路径
 
 
+def _plain_dsn(dsn: str) -> str:
+    """settings.database_url 带 SQLAlchemy driver 前缀（postgresql+psycopg://），
+    psycopg 直连需剥掉（与 app/db_check.py 的约定一致）。"""
+    return dsn.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
 def parse_routes(router_file: Path) -> list[PageFact]:
     """行级状态机解析 vue-router 配置：path/component/title + children 嵌套前缀。"""
     pages: list[PageFact] = []
@@ -127,18 +133,24 @@ def resolve_component(repo: Path, component: str) -> Path | None:
     return None
 
 
-def page_apis(repo: Path, component: Path) -> list[str]:
-    """页面组件 + 其 @/ 一级导入文件里的接口字面量（归一化去重）。"""
-    literals: set[str] = set()
+def _component_files(repo: Path, component: Path) -> list[Path]:
+    """页面组件 + 其 @/ 一级导入（page_apis 的读取范围，增量判定复用）。"""
+    files = [component]
     try:
         text = component.read_text(encoding="utf-8", errors="ignore")
     except OSError:
-        return []
-    literals |= extract_literals(text)
+        return files
     for imp in _RE_IMPORT_FROM.findall(text):
         target = resolve_component(repo, imp)
-        if not target:
-            continue
+        if target:
+            files.append(target)
+    return files
+
+
+def page_apis(repo: Path, component: Path) -> list[str]:
+    """页面组件 + 其 @/ 一级导入文件里的接口字面量（归一化去重）。"""
+    literals: set[str] = set()
+    for target in _component_files(repo, component):
         try:
             literals |= extract_literals(target.read_text(encoding="utf-8", errors="ignore"))
         except OSError:
@@ -162,19 +174,56 @@ def _first_segment(path: str) -> str:
     return segs[0] if segs else ""
 
 
-def write_db(dsn: str, project: str, system: str, pages: list[PageFact]) -> dict[str, int]:
-    stats = {"pages": 0, "pageApiLinks": 0, "reqPageLinks": 0}
+def scan_incremental(repo: Path, system: str, changed: set[str],
+                     deleted: set[str]) -> tuple[list[PageFact], set[str]]:
+    """组件级增量（P2）：只重扫「组件或其 @/ 一级导入发生变更」的页面。
+
+    返回 (需更新的 PageFact, 本轮处理的 page_id 集合)——write_db 以
+    only_pages 限定只 upsert/stale 这些页面，未触及页面与其关系保持原样。
+    组件被删除（resolve 失败）的页面也会处理：其接口关系应标失效。"""
+    def _norm(p: str) -> str:
+        return p.replace("\\", "/").lstrip("./")
+
+    touched = {_norm(f) for f in changed} | {_norm(f) for f in deleted}
+    router = repo / "src" / "router" / "index.ts"
+    if not router.is_file():
+        raise SystemExit(f"未找到 vue-router 配置: {router}")
+    out: list[PageFact] = []
+    processed: set[str] = set()
+    for p in parse_routes(router):
+        comp = resolve_component(repo, p.component)
+        if comp:
+            files = _component_files(repo, comp)
+            hit = any(f.relative_to(repo).as_posix() in touched for f in files)
+            if not hit:
+                continue  # 组件与一级导入都没变：跳过
+        else:
+            # 组件缺失：仅当它的预期路径在本次删除集中才处理（两边都去扩展名比较）
+            expected = _norm(p.component.replace("@/", "src/")).rpartition(".")[0]
+            if not any(t.rpartition(".")[0] == expected for t in touched):
+                continue
+        processed.add(f"page:{system}:{p.path}")
+        out.append(PageFact(path=p.path, name=p.name, component=p.component,
+                            apis=page_apis(repo, comp) if comp else []))
+    return out, processed
+
+
+def write_db(dsn: str, project: str, system: str, pages: list[PageFact],
+             profile=None, only_pages: set[str] | None = None) -> dict[str, int]:
+    """落库（staging 语义，P0 改造）：未再见到的页面与其 CODE_SCAN 关系标 stale
+    而非删除（人工确认/rejected 不动，note/审计保留）；全程单事务。
+
+    profile：scan_profile——resource_cn/page_aliases 叠加在内置默认之上。
+    only_pages：增量模式（P2）——只处理集合内的 page_id，跳过全局面失效
+    标记（未触及的页面与其关系保持原样）。"""
+    from .profile import DEFAULT_PROFILE
+    profile = profile or DEFAULT_PROFILE
+    resource_cn = {**RESOURCE_CN, **profile.resource_cn}
+    page_aliases = {**PAGE_MODULE_ALIASES, **profile.page_aliases}
+    stats = {"pages": 0, "pageApiLinks": 0, "reqPageLinks": 0, "staled": 0}
     page_ids = [f"page:{system}:{p.path}" for p in pages]
-    with psycopg.connect(dsn, autocommit=True) as conn:
+    with psycopg.connect(_plain_dsn(dsn)) as conn:
         with conn.cursor() as cur:
-            # 幂等：清掉本仓库上一轮的 CODE_SCAN 页面与相关关系（HUMAN/AI_INFER 不动）
-            cur.execute(
-                """DELETE FROM trace_relations WHERE project_id=%s AND source='CODE_SCAN'
-                   AND ((src_type='page' AND src_id = ANY(%s)) OR (dst_type='page' AND dst_id = ANY(%s)))""",
-                (project, page_ids, page_ids))
-            cur.execute(
-                """DELETE FROM trace_pages WHERE project_id=%s AND id = ANY(%s)""",
-                (project, page_ids))
 
             # 接口路径 → api id（项目内）
             cur.execute("SELECT id, method, path FROM trace_apis WHERE project_id=%s AND status='active'",
@@ -196,14 +245,17 @@ def write_db(dsn: str, project: str, system: str, pages: list[PageFact]) -> dict
 
             for p in pages:
                 pid = f"page:{system}:{p.path}"
+                if only_pages is not None and pid not in only_pages:
+                    continue  # 增量模式：未触及的页面不处理（关系保持原样）
                 seg = _first_segment(p.path)
-                domain = RESOURCE_CN.get(seg, seg)
+                domain = resource_cn.get(seg, seg)
                 cur.execute(
                     """INSERT INTO trace_pages (id, project_id, name, feature_domain, status,
                                                 prototype_ref, description)
                        VALUES (%s,%s,%s,%s,'active',%s,%s)
                        ON CONFLICT (project_id, name, feature_domain) DO UPDATE
-                       SET id=EXCLUDED.id, description=EXCLUDED.description""",
+                       SET id=EXCLUDED.id, description=EXCLUDED.description,
+                           prototype_ref=EXCLUDED.prototype_ref, status='active'""",
                     (pid, project, p.name or p.path, domain, p.component,
                      f"路由 {p.path} · 组件 {p.component} · 来源 {system}（vue_scanner）"))
                 stats["pages"] += 1
@@ -223,19 +275,30 @@ def write_db(dsn: str, project: str, system: str, pages: list[PageFact]) -> dict
                                VALUES (%s,%s,'page',%s,'TRIGGERS','api',%s,
                                        'CODE_SCAN',95,'confirmed',%s)
                                ON CONFLICT (project_id, src_type, src_id, rel_type, dst_type, dst_id)
-                               DO NOTHING""",
+                               DO UPDATE SET status = CASE
+                                   WHEN trace_relations.status = 'stale' THEN 'confirmed'
+                                   ELSE trace_relations.status END""",
                             (str(uuid.uuid4()), project, pid, api_id,
                              f"组件 {p.component} 字面量调用"))
-                        stats["pageApiLinks"] += cur.rowcount
+                        stats["pageApiLinks"] += 1
                         # 接口 id 形如 api:GET:/api/...；服务归属查 trace_apis.service
                         cur.execute("SELECT service FROM trace_apis WHERE id=%s", (api_id,))
                         row = cur.fetchone()
                         if row and row[0]:
                             svc_votes[row[0]] = svc_votes.get(row[0], 0) + 1
 
+                # 本页本轮未再见到的扫描关系 → stale（人工确认/rejected 不动）
+                cur.execute(
+                    """UPDATE trace_relations SET status='stale', updated_at=now()
+                       WHERE project_id=%s AND source='CODE_SCAN' AND rel_type='TRIGGERS'
+                       AND src_type='page' AND src_id=%s AND status='confirmed'
+                       AND confirmed_by IS NULL AND NOT (dst_id = ANY(%s))""",
+                    (project, pid, list(seen)))
+                stats["staled"] += cur.rowcount
+
                 # 需求 → 页面（推断：页面首段 == 挖掘模块 key，或经同义词表桥接；
                 # 多服务取接口投票多数；一页可服务多模块）
-                seg_keys = [seg] + PAGE_MODULE_ALIASES.get(seg, [])
+                seg_keys = [seg] + page_aliases.get(seg, [])
                 candidates: list[tuple[str, str]] = []
                 for k in seg_keys:
                     candidates.extend(mined.get(k) or [])
@@ -254,6 +317,26 @@ def write_db(dsn: str, project: str, system: str, pages: list[PageFact]) -> dict
                         (str(uuid.uuid4()), project, pick_rid, pid,
                          f"页面路径首段 /{seg} 匹配挖掘模块（含同义词桥接，待确认）"))
                     stats["reqPageLinks"] += cur.rowcount
+
+            # staging 收尾：本轮未再见到的页面 → stale，其扫描关系一并 stale。
+            # pages 为空时跳过（多半是路由文件未找到，避免误把全部页面标失效）；
+            # 增量模式（only_pages）不做全局失效——未触及的页面不在本轮管辖范围
+            if page_ids and only_pages is None:
+                cur.execute(
+                    """UPDATE trace_pages SET status='stale', updated_at=now()
+                       WHERE project_id=%s AND status='active' AND id LIKE %s
+                       AND NOT (id = ANY(%s))""",
+                    (project, f"page:{system}:%", page_ids))
+                stats["staled"] += cur.rowcount
+                cur.execute(
+                    """UPDATE trace_relations r SET status='stale', updated_at=now()
+                       FROM trace_pages tp
+                       WHERE r.project_id=%s AND r.source='CODE_SCAN' AND r.rel_type='TRIGGERS'
+                       AND r.src_type='page' AND r.src_id = tp.id
+                       AND tp.project_id=%s AND tp.status='stale'
+                       AND r.status='confirmed' AND r.confirmed_by IS NULL""",
+                    (project, project))
+                stats["staled"] += cur.rowcount
     return stats
 
 

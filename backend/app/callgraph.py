@@ -148,6 +148,17 @@ def parse_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
     return methods
 
 
+def _parse_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
+    """优先 tree-sitter AST（scanners/java_ast：精确方法边界、注释/字符串免疫）；
+    依赖缺失或解析失败时回退正则实现。"""
+    try:
+        from scanners import java_ast
+        parsed = java_ast.parse_methods(text, rel_path) if java_ast.available() else None
+    except ImportError:
+        parsed = None
+    return parsed if parsed is not None else parse_methods(text, rel_path)
+
+
 def _java_files(root: Path, include_tests: bool) -> list[Path]:
     files: list[Path] = []
     for path in root.rglob("*.java"):
@@ -168,8 +179,8 @@ def scan_repo(root: Path) -> dict[str, Any]:
         try:
             if path.stat().st_size > MAX_FILE_BYTES:
                 continue
-            parsed = parse_methods(path.read_text(encoding="utf-8", errors="ignore"),
-                                   path.relative_to(root).as_posix())
+            parsed = _parse_methods(path.read_text(encoding="utf-8", errors="ignore"),
+                                    path.relative_to(root).as_posix())
         except OSError:
             continue
         for method in parsed:
@@ -317,6 +328,47 @@ def chain(methods: dict[str, dict[str, Any]], entry_id: str, depth: int = MAX_DE
     }
 
 
+FIXPOINT_MAX_DEPTH = 12
+FIXPOINT_MAX_VISITED = 2000
+
+
+def ancestors_fixpoint(
+    methods: dict[str, dict[str, Any]], changed_ids: list[str], *,
+    max_depth: int = FIXPOINT_MAX_DEPTH, max_visited: int = FIXPOINT_MAX_VISITED,
+) -> tuple[dict[str, dict[str, Any]], bool]:
+    """不动点反向游走（P1 升级，替代固定 3 层）：
+
+    沿调用方一直走到收敛——入口方法（Controller）之上通常没有调用方，
+    游走自然终止；max_depth / max_visited 是大图与环上的安全上限。
+    返回 ({method_id: {minDepth, path}}, truncated)：
+    BFS 逐层展开保证 minDepth 最短；visited 去重保证每节点只展开一次。"""
+    reverse = reverse_index(methods)
+    result: dict[str, dict[str, Any]] = {}
+    queue: list[tuple[str, int, list[str]]] = [
+        (s, 0, [s]) for s in changed_ids if s in methods]
+    visited = set(changed_ids)
+    truncated = False
+    while queue:
+        if len(visited) >= max_visited:
+            truncated = True
+            break
+        current, level, path = queue.pop(0)
+        if level >= max_depth:
+            if reverse.get(current):  # 还有未展开的调用方才算截断
+                truncated = True
+            continue
+        for caller in reverse.get(current, []):
+            if caller in path:
+                continue
+            new_path = [caller, *path]
+            if caller not in result or level + 1 < result[caller]["minDepth"]:
+                result[caller] = {"minDepth": level + 1, "path": new_path}
+            if caller not in visited:
+                visited.add(caller)
+                queue.append((caller, level + 1, new_path))
+    return result, truncated
+
+
 def ancestors(methods: dict[str, dict[str, Any]], changed_ids: list[str],
               depth: int = MAX_DEPTH) -> dict[str, dict[str, Any]]:
     """从变更方法反向追溯调用方（最多 depth 层），返回 {method_id: {minDepth, path}}。"""
@@ -457,11 +509,11 @@ def changed_methods(repo: Path, base_ref: str, head_ref: str) -> dict[str, Any]:
     for path, lines in hunks.items():
         disk = repo / path
         if disk.is_file():
-            current[path] = parse_methods(disk.read_text(encoding="utf-8", errors="ignore"), path)
+            current[path] = _parse_methods(disk.read_text(encoding="utf-8", errors="ignore"), path)
         if lines["old"]:
             try:
                 text = _git("-C", str(repo), "show", f"{base_ref}:{path}")
-                old[path] = parse_methods(text, path)
+                old[path] = _parse_methods(text, path)
             except RuntimeError:
                 old[path] = []
 

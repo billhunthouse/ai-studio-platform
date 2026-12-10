@@ -25,7 +25,10 @@ def process(run_id,worker_id,checkpointer,worker_version=None):
             if run.graph_version!=(worker_version or service.graph_version()): raise RuntimeError('运行绑定的Graph版本与当前代码不同，请创建新运行')
             initial={'run_id':run.id,'project_id':run.project_id,'request':task.request,'environment':run.environment}
             decision=dict(run.approval)
-        if initial['request'].get('kind') == 'retrieval-evaluation':
+        if initial['request'].get('kind') in {'repository-profile', 'repository-design'}:
+            from .repository_testing import build as build_repository
+            graph=build_repository(checkpointer)
+        elif initial['request'].get('kind') == 'retrieval-evaluation':
             from .retrieval_evaluation import build as build_evaluation
             graph=build_evaluation(checkpointer)
         elif initial['request'].get('kind') == 'model-semantic-evaluation':

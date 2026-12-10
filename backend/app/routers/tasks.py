@@ -31,6 +31,7 @@ router = APIRouter()
 class TaskCreate(BaseModel):
     name: str
     type: str = "生成"
+    link: str | None = None  # 站内跳转链接（如「待人工确认」任务的来源会话定位）
 
 
 class TaskFinish(BaseModel):
@@ -75,7 +76,7 @@ def create_task(
     pid: str = Depends(project_editor_scope),
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    return ok(task_service.create(pid, body.name, body.type, user.name))
+    return ok(task_service.create(pid, body.name, body.type, user.name, payload={"link": body.link} if body.link else None))
 
 
 @router.post("/tasks/{task_id}/finish")

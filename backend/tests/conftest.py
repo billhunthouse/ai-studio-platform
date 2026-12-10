@@ -4,7 +4,12 @@ import os
 import tempfile
 from pathlib import Path
 
-os.environ["DATABASE_URL"] = "postgresql+psycopg://ai:ai_local_password@127.0.0.1:55432/ai_test_platform_test"
+# 默认用共享测试库；并行会话（多窗口/多 agent 同时跑 pytest）可用 TEST_DATABASE_URL
+# 指向独立库，避免两边 session fixture 互相 drop 表导致伪失败。
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://ai:ai_local_password@127.0.0.1:55432/ai_test_platform_test",
+)
 os.environ["APP_ENV"] = "test"
 os.environ["APP_SECRET"] = "test-secret-for-pytest-only-0123456789"
 os.environ["SEED_ADMIN_PASSWORD"] = "Admin@12345"

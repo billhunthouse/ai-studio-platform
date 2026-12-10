@@ -26,3 +26,7 @@ langgraph==1.2.25
 langgraph-checkpoint-postgres==3.2.1
 PyYAML==6.0.3
 qdrant-client==1.16.2
+
+# AST 解析（scanners/java_ast：Java Controller 精确提取 + 证据行号；不可用时自动回退正则）
+tree-sitter>=0.24
+tree-sitter-java>=0.23

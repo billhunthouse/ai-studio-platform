@@ -67,6 +67,14 @@ def list_runs(repoId: str = "", limit: int = 20, pid: str = Depends(project_scop
     return ok(test_runner.list_runs(pid, repoId, max(1, min(limit, 50))))
 
 
+@router.get("/runs/{run_id}")
+def run_detail(run_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    doc = test_runner.get_run(pid, run_id)
+    if not doc:
+        raise HTTPException(404, f"单测运行记录不存在：{run_id}")
+    return ok(doc)
+
+
 def _rerun(pid: str, payload: dict[str, Any], user_name: str, src: dict[str, Any]) -> dict[str, Any]:
     return task_runner.dispatch(pid, src.get("name") or "运行单测", src.get("type") or "单测",
                                 user_name, kind="test_run", payload=payload)

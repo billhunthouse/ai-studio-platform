@@ -1,0 +1,12 @@
+{
+  "command": [
+    "/Users/imac/Desktop/AI_Studio/方案交互页面设计/backend/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "-ra"
+  ],
+  "cwd": "/Users/imac/Desktop/AI_Studio/方案交互页面设计/backend",
+  "exitCode": 0,
+  "seconds": 46.75
+}

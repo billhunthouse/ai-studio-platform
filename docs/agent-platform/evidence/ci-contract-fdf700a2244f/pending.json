@@ -1,0 +1,11 @@
+{
+  "contractVersion": "quality-ci-v1",
+  "action": "inspect",
+  "exitCode": 3,
+  "runId": "QX-46945ae3ce324e1b8bd699a5be400794",
+  "reason": "任务尚未产生终态质量结论",
+  "status": "queued",
+  "verdict": null,
+  "manifestSha256": null,
+  "snapshotSha256": "cbc8a43e7c7b82febf451ffd14dd78e3d79dcfdb7f07f1c77c1e9d53f965919c"
+}

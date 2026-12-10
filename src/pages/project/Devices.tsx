@@ -6,6 +6,7 @@ import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Input, Modal, Select, Skeleton, Stat, Tag, Toolbar } from "@/components/ui";
 import { DetailDrawer } from "@/components/business";
 import { AppDevicePanel } from "./app/AppDevicePanel";
+import { ExecutionNodes } from "./app/ExecutionNodes";
 
 const OS_OPTIONS = ["全部系统", "Android", "iOS"];
 const GROUP_OPTIONS = ["全部分组", "核心机型", "低端机型", "模拟器", "云测机器"];
@@ -108,6 +109,8 @@ export function Devices() {
         <Stat label="离线" value={stats.offline} hint="需检查心跳" />
       </div>
 
+      <ExecutionNodes />
+
       <Card title="设备池" className="[&>div]:p-4" extra={<Tag t={`${filtered.length} / ${data.length} 台`} c="blue" dot={false} />}>
         <Toolbar
           placeholder="搜索设备 / 分组 / 当前任务"
@@ -121,7 +124,7 @@ export function Devices() {
             </>
           }
         >
-          <Btn v="ghost" onClick={() => { setPairCode(null); setPairOpen(true); }}>接入 Mac 助手</Btn>
+          <Btn v="ghost" id="pair-assistant-btn" onClick={() => { setPairCode(null); setPairOpen(true); }}>接入 Mac 助手</Btn>
         </Toolbar>
 
         {loading ? (

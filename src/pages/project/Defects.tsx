@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { defectsApi } from "@/api";
 import type { Defect, DefectDraft } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -18,10 +19,12 @@ const NEXT: Record<string, string[]> = {
 };
 
 export function Defects() {
-  const { toast } = useApp();
+  const { toast, projectId } = useApp();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<"defects" | "drafts">("defects");
   const [status, setStatus] = useState("全部状态");
-  const [query, setQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const { data: stats, reload: reloadStats } = useAsync(() => defectsApi.stats(), [], null);
   const { data: defects, reload: reloadDefects } = useAsync(() => defectsApi.list(), [], [] as Defect[]);
   const { data: drafts, reload: reloadDrafts } = useAsync(() => defectsApi.drafts("待确认"), [], [] as DefectDraft[]);
@@ -103,12 +106,26 @@ export function Defects() {
                 d.source, d.assignee || "—", d.slaDueAt,
               ])}
               actions={(i) => <Btn v="ghost" onClick={() => setDetail(list[i])}>详情</Btn>}
+              emptyGuide={{
+                title: "暂无缺陷",
+                description: "这里是缺陷管理，缺陷主要来自测试执行失败生成的草稿（在「缺陷草稿」页签确认转正），也可手工登记。没有缺陷说明当前质量良好，或还没有执行过测试。",
+                actionText: "去执行测试",
+                onAction: () => navigate(`/project/${projectId}/api/suites`),
+                linkText: "查看缺陷草稿",
+                onLink: () => setTab("drafts"),
+              }}
             />
           </>
         ) : (
           <Table
             cols={["ID", "标题", "来源", "关联用例", "失败原因", "时间"]}
             rows={drafts.map((d) => [d.id, d.title, d.source, d.caseId || "—", d.detail, d.createdAt])}
+            emptyGuide={{
+              title: "暂无待确认草稿",
+              description: "测试执行失败会自动生成缺陷草稿，在这里人工确认后才转正为缺陷。没有草稿说明近期执行没有失败，或失败已处理完。",
+              actionText: "去执行测试",
+              onAction: () => navigate(`/project/${projectId}/api/suites`),
+            }}
             actions={(i) => (
               <>
                 <Btn v="ghost" onClick={() => { setConfirming(drafts[i]); setConfirmForm({ severity: "P2", assignee: "" }); }}>确认转正</Btn>
@@ -133,6 +150,19 @@ export function Defects() {
           { label: "负责人", value: detail.assignee || "未指派" },
           { label: "SLA 截止", value: detail.slaDueAt },
           { label: "重开次数", value: String(detail.reopenCount) },
+          ...(detail.externalPush?.length ? [{
+            label: "外部推送",
+            value: (
+              <div className="space-y-1">
+                {detail.externalPush.map((p, i) => (
+                  <div key={i} className="text-[11px]">
+                    <Tag t={p.ok ? "成功" : "失败"} c={p.ok ? "green" : "red"} dot={false} /> {p.system}
+                    {p.error ? `：${p.error}` : p.statusCode ? `（${p.statusCode}）` : ""}
+                  </div>
+                ))}
+              </div>
+            ),
+          }] : []),
         ] : []}
         footer={detail ? (NEXT[detail.status] ?? []).map((to) => (
           <Btn key={to} v={to === "已拒绝" ? "danger" : "ghost"} onClick={() => void transit(detail, to)}>→ {to}</Btn>

@@ -14,11 +14,12 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, auth, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, market_registry, mcp, mcp_connect, mcp_market, one_liner, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
 from .routers import runtime as quality_runtime
 from .runtime import service as runtime_service
 from . import knowledge_jobs
+from .skills import registry as skill_registry
 
 logger = logging.getLogger("ai-test-platform")
 
@@ -26,6 +27,9 @@ logger = logging.getLogger("ai-test-platform")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     seed_all()
+    skill_registry.reload()
+    logger.info("平台 Skill 注册表已加载：%d 个（核心=%s）", len(skill_registry.skills),
+                skill_registry.health()["ready"])
     runtime_service.initialize()
     try:
         added = external_market.seed_market_builtin()
@@ -43,6 +47,11 @@ async def lifespan(_: FastAPI):
     interrupted = task_runner.mark_interrupted()
     if interrupted:
         logger.warning("服务重启，%d 个进行中任务已标记为中断", interrupted)
+    from .perf import runner as perf_runner
+
+    perf_interrupted = perf_runner.mark_interrupted()
+    if perf_interrupted:
+        logger.warning("服务重启，%d 个进行中压测已标记为中断", perf_interrupted)
     scheduler.start()  # 套件 cron 定时调度（地基一 W4）
     yield
 
@@ -50,6 +59,16 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="AI 测试开发平台 API", version="1.0.0", lifespan=lifespan)
 
 app.middleware("http")(audit_middleware)
+
+
+@app.middleware("http")
+async def api_key_readonly_middleware(request: Request, call_next):
+    """API Key 全局只读约束：携带 X-Api-Key 的非 GET 请求一律 403（先于各路由的 JWT 校验）。"""
+    if request.headers.get("x-api-key") and request.method != "GET":
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse({"code": 403, "message": "API Key 仅支持只读访问", "data": None}, status_code=403)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -73,10 +92,15 @@ async def llm_user_middleware(request: Request, call_next):
         except Exception:  # noqa: BLE001 - 解析失败按匿名处理
             user_id = None
     token = current_user_id.set(user_id)
+    # 用量记账需要知道请求属于哪个项目（批次 7）
+    from .llm_config import current_project_id
+
+    project_token = current_project_id.set(request.headers.get("x-project-id") or None)
     try:
         return await call_next(request)
     finally:
         current_user_id.reset(token)
+        current_project_id.reset(project_token)
 
 
 app.add_middleware(
@@ -127,7 +151,12 @@ for router in (
     orchestrator.router,
     pipeline_router.router,
     quality.router,
+    quality.quality_gate_router,
     quality_runtime.router,
+    integrations.router,
+    approvals.router,
+    performance.router,
+    usage_router.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

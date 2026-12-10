@@ -43,7 +43,7 @@ export function RealCoverageCard({ repoId }: { repoId: string }) {
     if (next && !window.confirm(
       "开启后，平台会在**临时副本**中执行该仓库的单元测试（含仓库代码与依赖脚本），环境变量已清洗、带超时限制。\n\n仅建议对信任的仓库开启。确定开启？")) return;
     try {
-      setConfig(await testRunsApi.saveConfig({ enabled: next, runner: "pytest", timeoutSeconds: config.timeoutSeconds }));
+      setConfig(await testRunsApi.saveConfig({ enabled: next, runner: config.runner, timeoutSeconds: config.timeoutSeconds }));
       toast(next ? "已开启真实单测运行" : "已关闭真实单测运行");
     } catch (err) {
       toast(err instanceof Error ? err.message : "保存失败");
@@ -74,7 +74,7 @@ export function RealCoverageCard({ repoId }: { repoId: string }) {
       title="测试覆盖（真实运行）"
       extra={
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-ink-400">当前仅支持 pytest · 与静态估算分开</span>
+          <span className="text-[10px] text-ink-400">支持 pytest / Maven（自动识别） · 与静态估算分开</span>
           <Btn v={config?.enabled ? "ghost" : "secondary"} size="sm" onClick={() => void toggle()}>
             {config?.enabled ? "已开启（点此关闭）" : "未开启（点此开启）"}
           </Btn>
@@ -86,7 +86,7 @@ export function RealCoverageCard({ repoId }: { repoId: string }) {
       {!config?.enabled && (
         <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-[11px] text-amber-700">
           真实运行默认关闭：打开后会执行仓库里的测试代码与依赖脚本。平台只在临时副本中运行、清洗环境变量、限制超时，
-          但请只对信任的仓库开启。当前不支持 Node/jest（需隔离安装依赖）。
+          但请只对信任的仓库开启。Python 仓库用 pytest，Java 仓库用 Maven（surefire / JaCoCo）；暂不支持 Node/jest。
         </div>
       )}
 
@@ -142,8 +142,8 @@ export function RealCoverageCard({ repoId }: { repoId: string }) {
           )}
 
           <div className="text-[10px] text-ink-400">
-            真实结果来自在临时副本中执行 pytest（pytest-cov）；静态估算按调用关系推算，两者不可直接比较，
-            这里只展示真实执行结果。
+            真实结果来自在临时副本中执行 pytest（pytest-cov）或 Maven（surefire / JaCoCo）；静态估算按调用关系推算，
+            两者不可直接比较，这里只展示真实执行结果。
           </div>
         </div>
       )}

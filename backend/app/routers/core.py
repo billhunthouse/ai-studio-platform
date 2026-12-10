@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta, date
 from typing import Any
@@ -21,10 +22,12 @@ from ..auth import (
 from ..codex_quota import QuotaUnavailable, subscription_quota
 from ..config import settings
 from ..db import get_db
+from ..logic import now_label
 from ..models import Invite, Project, ProjectMember, RefreshToken, User
 from ..quality.engine import CATALOG, MARKET_SKILLS
 from ..quality.market import market_entry
 from ..response import ok
+from pydantic import BaseModel
 from ..schemas import (
     ApiKeyCreate, InviteMember, PasswordChange, PermissionsUpdate, ProfileUpdate, RoleUpdate, SkillUpdate,
 )
@@ -270,6 +273,38 @@ def list_assets(user: User = Depends(get_current_user)) -> dict[str, Any]:
     return ok([item for item in store.all("assets") if item.get("userId") in (None, user.id)])
 
 
+class AssetRegister(BaseModel):
+    name: str
+    type: str  # 文档 / 表格 / 脚本 / 报告
+    project: str = ""
+    size: str = ""
+    # 对话产物：内容不重复存储，记录来源坐标，下载时从会话重新提取
+    sourceConversationId: str | None = None
+    sourceMessageId: str | None = None
+    sourceBlock: str | None = None  # table:<序号> / code:<序号>
+
+
+@router.post("/profile/assets")
+def register_asset(body: AssetRegister, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """登记产物元数据（批次 3 产物中心）：内容不重复存储，仅存来源坐标。"""
+    record = {
+        "id": f"AS-{secrets.token_hex(5)}",
+        "name": body.name,
+        "type": body.type,
+        "project": body.project,
+        "size": body.size or "—",
+        "createdAt": now_label(),
+        "userId": user.id,
+        "source": {
+            "conversationId": body.sourceConversationId,
+            "messageId": body.sourceMessageId,
+            "block": body.sourceBlock,
+        },
+    }
+    store.put("assets", record["id"], record)
+    return ok(record)
+
+
 @router.get("/profile/keys")
 def list_keys(user: User = Depends(get_current_user)) -> dict[str, Any]:
     return ok([item for item in store.all("apiKeys") if item.get("userId") in (None, user.id)])
@@ -282,6 +317,8 @@ def create_key(body: ApiKeyCreate, user: User = Depends(get_current_user)) -> di
         "id": f"AK-{secrets.token_hex(5)}",
         "name": body.name,
         "prefix": secret[:13],
+        # 存哈希用于 X-Api-Key 鉴权（此前只存前缀，Key 无法真正用于接口调用）
+        "secretHash": hashlib.sha256(secret.encode("utf-8")).hexdigest(),
         "createdAt": date.today().isoformat(),
         "lastUsed": "-",
         "status": "启用",

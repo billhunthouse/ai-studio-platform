@@ -1,0 +1,85 @@
+昨天 19:01
+你说：
+FDE实战训练营_完整课程资源目录与推进清单 (1)(2).md
+
+当前项目是一个测试平台，你可以启动它， 然后请参考这个FDE实战文档中的定位：是一个  **通用 AI 测试与质量体系**：需求/设计/架构评审、测试分析、用例生成、自动化脚本、执行诊断、AI 评测、安全性能、质量治理。
+质量平台是独立产品，可以接入任意业务 App，而不是订单管理系统里的一个测试子模块。 结合框架要求进行优化：  
+
+## 四、独立 AI 测试与质量平台
+
+### 1. 平台核心功能
+
+项目接入、需求评审、产品设计评审、架构评审、测试分析、用例生成、自动化生成、执行诊断、AI 评测、安全性能、质量治理。
+
+### 2. 十大专业 Agent
+
+| Agent                  | 职责               | Tools 示例          |
+| ---------------------- | ---------------- | ----------------- |
+| Requirement Review     | 需求完整性、歧义、冲突      | 文档解析、规则检查         |
+| Product Design Review  | 页面、交互、原型评审       | 原型解析、截图分析         |
+| Architecture Review    | 架构、数据库、API 评审    | 代码仓库、API Schema   |
+| Test Analysis          | 测试范围、风险、场景       | 需求解析、知识库          |
+| Test Case Generation   | 测试用例生成           | 用例管理、模板           |
+| Automation Script      | 自动化脚本生成          | Playwright、Pytest |
+| Execution & Diagnosis  | 执行、失败分类、根因       | 执行器、日志解析          |
+| AI Evaluation          | RAG、LLM、Agent 评测 | 模型调用、评测引擎         |
+| Security & Performance | 安全、性能分析          | 安全扫描、k6           |
+| Quality Governance     | 质量评估、发布风险        | 指标计算、报告           |
+
+以上是逻辑职责，不要求初期建设十个独立服务。采用“主控 Agent + 专业 Agent + Skills + Tools”混合架构。
+  设计要求的skills： 
+
+首批 30 个 Skills
+需求分析：`requirement-completeness`、`requirement-ambiguity`、`business-rule-analysis`、`acceptance-criteria-check`
+产品设计：`page-structure-review`、`interaction-flow-review`、`ui-consistency-check`
+架构设计：`architecture-review`、`database-design-review`、`api-contract-review`、`security-design-review`
+测试分析：`test-scope-analysis`、`equivalence-partitioning`、`boundary-value-analysis`、`decision-table-analysis`
+用例生成：`test-case-generation`、`negative-test-generation`、`test-data-generation`
+自动化：`api-test-generation`、`playwright-script-generation`、`automation-code-review`
+执行诊断：`failure-classification`、`bug-root-cause-analysis`、`flaky-test-analysis`
+AI 评测：`prompt-evaluation`、`rag-evaluation`、`agent-evaluation`
+质量治理：`defect-risk-analysis`、`quality-report-generation`、`release-readiness-check`
+
+每个 Skill 至少包含 SKILL.md、输入输出 Schema、专业规则、正反例、Tools、质量检查规则、示例任务、测试用例和版本信息。   并从专业的角度先进行分析，查看哪里设计的是否有冗余或者不合理的地方， 进行完善，  分析之后就直接开发， 然后写一个可清晰查看的清单，哪些完成了开发，哪些待开发
+
+…
+显示更多
+星期五19:01
+用时 18m 29s
+ChatGPT 说：
+
+TestForge 已改造为独立的 AI 测试与质量平台，并在本机启动。打开工作台 · 
+查看开发与待开发清单
+
+已完成：任意业务项目接入、项目级证据与任务隔离、10 类专业 Agent 职责、30 个可执行 Skills，以及报告、人工审批和发布门禁。十大职责共用一个调度器，各 Skill 保有独立的规则、输入契约、版本和正反例。订单系统保留为独立演示入口。
+
+已验证：61 个 Skill 样例通过。浏览器跑通了双项目切换、JUnit 导入、审批、门禁和制品下载。生成的 pytest 与 Playwright 脚本均实际执行通过，k6 摘要也成功导入并展示了 P95 延迟和失败率。
+
+待开发：平台内的隔离执行器与 CI 回调、多人权限、仓库与原型接入、自动化 AI 评测运行器。本地 Ollama 辅助评审已实现，当前仅验证了模拟响应，真实模型效果待验收。
+
+网页预览
+网站
+打开
+星期五19:19
+你说：
+
+请启动这个平台，我查看一下效果 
+
+星期五19:32
+用时 13s
+ChatGPT 说：
+
+TestForge 正在运行，已在默认浏览器打开。查看平台 · 查看订单系统演示
+
+星期五19:32
+最新一条回复
+提示
+后续消息现在可以引导正在进行的对话。按 ⌘⏎ 可将消息加入队列。
+默认使用“排队”
+
+
+
+
+请求批准
+GPT-6.2 Astra
+高

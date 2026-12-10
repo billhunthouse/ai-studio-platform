@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "checks": [
+    "KB ID deep link",
+    "truthful chunk status",
+    "reparse invalidates index",
+    "enqueue from UI",
+    "live task detail refresh",
+    "390px width"
+  ],
+  "pageErrors": [],
+  "width": {
+    "scroll": 390,
+    "viewport": 390
+  }
+}

@@ -45,7 +45,6 @@ PAGES = [
     ("22-knowledge-list.png", "ai", "知识库列表", "/project/:pid/knowledge", "知识库与文档数量", "default", ""),
     ("23-knowledge-documents.png", "ai", "文档管理", "/project/:pid/knowledge/documents", "文档上传、解析、切片", "default", ""),
     ("24-knowledge-recall.png", "ai", "召回测试", "/project/:pid/knowledge/recall", "检索查询与召回结果", "default", ""),
-    ("25-knowledge-learning.png", "ai", "学习中心", "/project/:pid/knowledge/learning", "课程内容与学习进度", "default", ""),
     ("26-task-list.png", "ai", "任务列表", "/project/:pid/tasks", "后台任务、进度与重试", "default", ""),
     ("27-agent-eval.png", "ai", "Agent 评测", "/project/:pid/tasks/agent-eval", "评测集与结果", "default", ""),
     ("28-version-compare.png", "ai", "版本对比", "/project/:pid/tasks/compare", "版本差异与变更", "default", ""),

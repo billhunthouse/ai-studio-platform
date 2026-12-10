@@ -86,6 +86,29 @@ def get_repo(pid: str, repo_id: str) -> dict[str, Any]:
     return doc
 
 
+def update_profile(pid: str, repo_id: str, raw: dict[str, Any]) -> dict[str, Any]:
+    """保存仓库的扫描画像（scan_profile，P1 去硬编码）。"""
+    from scanners import profile as profile_mod
+
+    repo = get_repo(pid, repo_id)
+    try:
+        repo["scanProfile"] = profile_mod.validate_profile(raw)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    store.put(COLLECTION, repo["id"], repo)
+    return repo
+
+
+def resource_names_for(pid: str) -> dict[str, str]:
+    """项目级资源中文词典：各仓库 scanProfile.resourceCn 的合并（后者覆盖前者）。"""
+    from scanners import profile as profile_mod
+
+    names: dict[str, str] = {}
+    for r in list_repos(pid):
+        names.update(profile_mod.from_repo(r).resource_cn)
+    return names
+
+
 def create_repo(pid: str, *, name: str, url: str, branch: str, actor: str,
                 role: str = "backend", system: str = "") -> dict[str, Any]:
     """登记仓库。role 区分前后端（影响分析与联动依赖它）；system 是所属系统名（默认=仓库名）。"""
@@ -197,6 +220,79 @@ def clone_executor(task: dict, report) -> str:
     return f"已克隆到 {dest}（{repo['commit'] or '未知提交'}，{repo['sizeMb']}MB）"
 
 
+def _parse_name_status(text: str) -> tuple[set[str], set[str]]:
+    """解析 git diff --name-status 输出 → (变更文件, 删除文件)。
+
+    R(改名) 记为 旧路径删除 + 新路径变更；M/A/T 为变更；D 为删除。"""
+    changed: set[str] = set()
+    deleted: set[str] = set()
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        code = parts[0]
+        if code.startswith("R") and len(parts) >= 3:
+            deleted.add(parts[1])
+            changed.add(parts[2])
+        elif code == "D":
+            deleted.add(parts[1])
+        elif code[0] in ("M", "A", "T"):
+            changed.add(parts[1])
+    return changed, deleted
+
+
+def _changed_files(dest: Path) -> tuple[set[str], set[str]] | None:
+    """fetch 之后、reset 之前计算 HEAD→FETCH_HEAD 的变更集（浅克隆两侧 tree 都在）。
+    None = 无法计算（调用方全量兜底）。"""
+    proc = _git("-C", str(dest), "diff", "--name-status", "HEAD", "FETCH_HEAD")
+    if proc.returncode != 0:
+        return None
+    return _parse_name_status(proc.stdout)
+
+
+# 变更集超过该阈值时增量不划算，直接全量重扫
+RESCAN_FULL_THRESHOLD = 500
+
+
+def _rescan_after_sync(pid: str, repo: dict[str, Any],
+                       diff: tuple[set[str], set[str]] | None) -> str:
+    """sync 后的自动重扫（增量链路闭环）：
+    有变更集且插件支持 → 增量扫描（失效结论标 stale）；否则全量兜底。
+    重扫失败不回滚已完成的同步，失败原因写入仓库 lastScan。"""
+    from .config import settings
+    from scanners import registry as scanner_registry
+    from scanners.results import ScanResult, ScanWarning
+
+    root = Path(repo["path"])
+    if diff is not None and not diff[0] and not diff[1]:
+        return "无文件变更，跳过重扫"
+    plugins = scanner_registry.detect_for(root, repo.get("role") or "")
+    if not plugins:
+        return "无扫描器命中，未重扫"
+    dsn = str(settings.database_url)
+    full = diff is None or (len(diff[0]) + len(diff[1])) > RESCAN_FULL_THRESHOLD
+    results: list[ScanResult] = []
+    for p in plugins:
+        if not full and p.scan_changed is not None:
+            try:
+                results.append(p.scan_changed(root, pid, dsn, repo, diff[0], diff[1]))
+                continue
+            except Exception as exc:  # noqa: BLE001 —— 单插件失败不影响其余
+                results.append(ScanResult(
+                    plugin=p.key, ok=False, summary=f"增量重扫失败：{str(exc)[:200]}",
+                    warnings=[ScanWarning(message=f"{type(exc).__name__}: {exc}")]))
+                continue
+        r = scanner_registry.run_scan(p, root, pid, dsn, repo)
+        if full and diff is not None:
+            r.summary = f"变更集过大，全量重扫：{r.summary}"
+        elif full:
+            r.summary = f"无法计算变更集，全量重扫：{r.summary}"
+        elif p.scan_changed is None:
+            r.summary = f"插件不支持增量，全量重扫：{r.summary}"
+        results.append(r)
+    return "；".join(f"[{r.plugin}] {r.summary}" for r in results)
+
+
 def sync_executor(task: dict, report) -> str:
     pid = task["projectId"]
     repo = get_repo(pid, str((task.get("payload") or {}).get("repoId")))
@@ -204,10 +300,12 @@ def sync_executor(task: dict, report) -> str:
     if not dest.exists():
         raise RuntimeError(f"本地目录不存在：{dest}（请先克隆）")
     report(30, f"拉取 {repo['branch']} 最新提交")
+    diff: tuple[set[str], set[str]] | None = None
     try:
         fetch = _git("-C", str(dest), "fetch", "--depth", "1", "origin", repo["branch"], timeout=CLONE_TIMEOUT)
         if fetch.returncode != 0:
             raise RuntimeError((fetch.stderr or "git fetch 失败").strip()[:400])
+        diff = _changed_files(dest)  # 必须在 reset 之前算（reset 后 HEAD 即新提交）
         reset = _git("-C", str(dest), "reset", "--hard", "FETCH_HEAD")
         if reset.returncode != 0:
             raise RuntimeError((reset.stderr or "git reset 失败").strip()[:400])
@@ -221,7 +319,16 @@ def sync_executor(task: dict, report) -> str:
                  "lastSyncAt": now_label(), "sizeMb": _size_mb(dest)})
     store.put(COLLECTION, repo["id"], repo)
     _bind_project(pid, repo)
-    return f"已同步到 {repo['commit'] or '未知提交'}"
+
+    report(80, "同步完成，按变更集触发增量重扫")
+    try:
+        scan_msg = _rescan_after_sync(pid, repo, diff)
+        repo["lastScan"] = {"ok": True, "summary": scan_msg, "at": now_label()}
+    except Exception as exc:  # noqa: BLE001 —— 重扫失败不回滚已完成的同步
+        scan_msg = f"重扫失败：{str(exc)[:200]}"
+        repo["lastScan"] = {"ok": False, "summary": scan_msg, "at": now_label()}
+    store.put(COLLECTION, repo["id"], repo)
+    return f"已同步到 {repo['commit'] or '未知提交'}；{scan_msg}"
 
 
 def _fail(repo: dict[str, Any], message: str) -> None:

@@ -1,0 +1,28 @@
+{
+  "status": "passed",
+  "scope": "Audits persisted real commerce traces and current evidence hashes; does not rerun target tests",
+  "runs": [
+    {
+      "name": "commerce-pass",
+      "runId": "QX-25669c84e002462a989fbc79a493bef7",
+      "auditVerdict": "pass",
+      "qualityVerdict": "pass",
+      "artifactId": "QA-8eadb85b981c40c58297ec8d1faccfc2"
+    },
+    {
+      "name": "commerce-intentional-failure",
+      "runId": "QX-5d9e5d2230c7440485ada3fadfad407b",
+      "auditVerdict": "pass",
+      "qualityVerdict": "block",
+      "artifactId": "QA-66fa7cd27b0f48ff8cc536abfbe105aa"
+    },
+    {
+      "name": "commerce-tools",
+      "runId": "QX-e717157edb8b45df9d4c26d1eb0b0582",
+      "auditVerdict": "pass",
+      "qualityVerdict": "pass",
+      "artifactId": "QA-98217339a9a44cfdb2c3bcd75d1ddf2d"
+    }
+  ],
+  "browserErrors": []
+}

@@ -1,0 +1,338 @@
+[
+  {
+    "table": "yy_customer",
+    "field": "avatarUrl",
+    "column": "avatar_url",
+    "type": "String",
+    "line": 37,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomer.java",
+    "candidateSqlFiles": [
+      "postgres_yy_customer_avatar_v1_20260926.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_customer_service_review",
+    "field": "resultScore",
+    "column": "result_score",
+    "type": "Integer",
+    "line": 39,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerServiceReview.java",
+    "candidateSqlFiles": [
+      "postgres_yy_service_review_dimensions_20260926.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_customer_service_review",
+    "field": "serviceScore",
+    "column": "service_score",
+    "type": "Integer",
+    "line": 42,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerServiceReview.java",
+    "candidateSqlFiles": [
+      "postgres_yy_service_review_dimensions_20260926.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_customer_service_review",
+    "field": "environmentScore",
+    "column": "environment_score",
+    "type": "Integer",
+    "line": 45,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerServiceReview.java",
+    "candidateSqlFiles": [
+      "postgres_yy_service_review_dimensions_20260926.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_marketplace_sku",
+    "field": "quotaAmount",
+    "column": "quota_amount",
+    "type": "Long",
+    "line": 34,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceSku.java",
+    "candidateSqlFiles": [
+      "postgres_yy_marketplace_resource_quota_20260907.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_notification_setting",
+    "field": "configJson",
+    "column": "config_json",
+    "type": "String",
+    "line": 28,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyNotificationSetting.java",
+    "candidateSqlFiles": [
+      "postgres_yy_cloud.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "placedWechatOpenDigest",
+    "column": "placed_wechat_open_digest",
+    "type": "String",
+    "line": 74,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_placed_wechat_identity_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "placedWechatKeyVersion",
+    "column": "placed_wechat_key_version",
+    "type": "String",
+    "line": 77,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_placed_wechat_identity_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "deliveryMethod",
+    "column": "delivery_method",
+    "type": "String",
+    "line": 108,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_print_delivery_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "receiverName",
+    "column": "receiver_name",
+    "type": "String",
+    "line": 111,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_print_delivery_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "receiverPhone",
+    "column": "receiver_phone",
+    "type": "String",
+    "line": 114,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_print_delivery_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "receiverAddress",
+    "column": "receiver_address",
+    "type": "String",
+    "line": 117,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_print_delivery_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "mailFeeCent",
+    "column": "mail_fee_cent",
+    "type": "Long",
+    "line": 120,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_print_delivery_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "printStage",
+    "column": "print_stage",
+    "type": "String",
+    "line": 123,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_order_print_delivery_20261006.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_order",
+    "field": "cardInstanceId",
+    "column": "card_instance_id",
+    "type": "Long",
+    "line": 171,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "candidateSqlFiles": [
+      "postgres_yy_card_product_lifecycle_v1_20260909.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_photo_asset",
+    "field": "fileWidth",
+    "column": "file_width",
+    "type": "Integer",
+    "line": 79,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoAsset.java",
+    "candidateSqlFiles": [
+      "postgres_yy_photo_asset_dimensions_20260926.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_photo_asset",
+    "field": "fileHeight",
+    "column": "file_height",
+    "type": "Integer",
+    "line": 81,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoAsset.java",
+    "candidateSqlFiles": [
+      "postgres_yy_photo_asset_dimensions_20260926.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_photo_review_round",
+    "field": "deliveryBatchId",
+    "column": "delivery_batch_id",
+    "type": "Long",
+    "line": 28,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoReviewRound.java",
+    "candidateSqlFiles": [
+      "postgres_yy_photo_independent_delivery_v1_20261002.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_photo_selection_item",
+    "field": "customerRemark",
+    "column": "customer_remark",
+    "type": "String",
+    "line": 39,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionItem.java",
+    "candidateSqlFiles": [
+      "postgres_yy_photo_selection_item_remark_20261003.sql",
+      "postgres_yy_photo_selection_item_remark_revision_20261003.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_photo_selection_round",
+    "field": "priceAdjustAppliedCent",
+    "column": "price_adjust_applied_cent",
+    "type": "Long",
+    "line": 62,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionRound.java",
+    "candidateSqlFiles": [
+      "postgres_yy_photo_extra_charge_20260925.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_photo_selection_round",
+    "field": "priceAdjustAppliedAt",
+    "column": "price_adjust_applied_at",
+    "type": "java.util.Date",
+    "line": 65,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionRound.java",
+    "candidateSqlFiles": [
+      "postgres_yy_photo_extra_charge_20260925.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_portfolio_category",
+    "field": "parentId",
+    "column": "parent_id",
+    "type": "Long",
+    "line": 27,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPortfolioCategory.java",
+    "candidateSqlFiles": [
+      "postgres_yy_portfolio_category_series_v3_20260922.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_product",
+    "field": "serviceSubCategoryId",
+    "column": "service_sub_category_id",
+    "type": "Long",
+    "line": 52,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProduct.java",
+    "candidateSqlFiles": [
+      "postgres_yy_product_category_two_level_v1_20260907.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_product",
+    "field": "cardConfigJson",
+    "column": "card_config_json",
+    "type": "String",
+    "line": 77,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProduct.java",
+    "candidateSqlFiles": [
+      "postgres_yy_card_product_lifecycle_v1_20260909.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_product",
+    "field": "personScope",
+    "column": "person_scope",
+    "type": "String",
+    "line": 174,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProduct.java",
+    "candidateSqlFiles": [
+      "postgres_yy_product_person_scope_v1_20260906.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_product_category",
+    "field": "parentId",
+    "column": "parent_id",
+    "type": "Long",
+    "line": 36,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductCategory.java",
+    "candidateSqlFiles": [
+      "postgres_yy_product_category_two_level_v1_20260907.sql",
+      "postgres_yy_cloud.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_review_config",
+    "field": "notificationRecipientsJson",
+    "column": "notification_recipients_json",
+    "type": "String",
+    "line": 25,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyReviewConfig.java",
+    "candidateSqlFiles": [],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  },
+  {
+    "table": "yy_work_order_step",
+    "field": "rollupOnly",
+    "column": "rollup_only",
+    "type": "String",
+    "line": 45,
+    "source": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyWorkOrderStep.java",
+    "candidateSqlFiles": [
+      "postgres_yy_work_order_makeup_face_20260925.sql"
+    ],
+    "note": "Text matches only; candidates require dependency/content review before execution."
+  }
+]

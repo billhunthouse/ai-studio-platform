@@ -16,6 +16,15 @@ export interface AgentCasePreview {
   suspects: Array<{ title: string; existingTitle: string; score: number }>;
   suspectCount: number;
   bySection: Record<string, number>;
+  /** 平台统一 Skill 元信息 */
+  engine: "skill";
+  skillId?: string;
+  skillVersion?: string;
+  sourceLevel?: "L0" | "L1" | "L2";
+  qualityScore?: number;
+  degraded?: boolean;
+  automationSummary?: { A: number; B: number; C: number; D: number };
+  pendingQuestions?: string[];
 }
 
 export const testcasesApi = {

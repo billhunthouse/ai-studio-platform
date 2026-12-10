@@ -1,0 +1,67 @@
+{
+  "id": "QR-ecef2957f24b4722bda36fadc3d33b47",
+  "projectId": "ecommerce",
+  "skill": "quality-report-generation",
+  "agent": "governance",
+  "version": "1.1.0",
+  "engine": "deterministic",
+  "skillSnapshot": {
+    "id": "quality-report-generation",
+    "version": "1.1.0",
+    "sha256": "3cdc0b3573a14005593cdf37a34d80195f00a873455fe3cea06378cfe23ecf28"
+  },
+  "input": {
+    "executions": [
+      {
+        "id": "QX-50bdc6eb46b24641a8148d5a8e1e6c27:api:product-list-200",
+        "outcome": "passed"
+      }
+    ]
+  },
+  "provenance": {
+    "origin": "platform-execution",
+    "verified": true,
+    "executionRunIds": [
+      "QX-50bdc6eb46b24641a8148d5a8e1e6c27"
+    ]
+  },
+  "result": {
+    "summary": "汇总 1 条执行记录：通过 1、失败 0、错误 0、跳过 0。",
+    "status": "pass",
+    "findings": [],
+    "artifacts": [
+      {
+        "name": "质量报告.json",
+        "content": {
+          "total": 1,
+          "planned": 1,
+          "executed": 1,
+          "passed": 1,
+          "failed": [],
+          "errors": [],
+          "skipped": [],
+          "counts": {
+            "planned": 1,
+            "executed": 1,
+            "passed": 1,
+            "failed": 0,
+            "error": 0,
+            "skipped": 0
+          },
+          "pass_rate": 100.0,
+          "executed_pass_rate": 100.0,
+          "execution_rate": 100.0,
+          "skip_rate": 0.0
+        },
+        "media_type": "application/json"
+      }
+    ]
+  },
+  "evidenceIds": [],
+  "evidenceRefs": [],
+  "upstreamIds": [],
+  "createdAt": "2026-12-05T18:12:07.044460+00:00",
+  "createdBy": "张伟",
+  "createdById": "U-001",
+  "review": "pending"
+}

@@ -5,14 +5,17 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
+from .. import task_runner
 from ..auth import get_current_user, project_editor_scope, project_scope, project_role
 from ..db import get_db
-from sqlalchemy.orm import Session
 from ..config import settings
 from ..kb import delete_chunks, index_text, search
 from ..models import User
 from ..llm import LLMError, LLMUnavailable, chat_text
+from ..llm_config import get_user_config
 from ..logic import now_label, uid
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
@@ -53,7 +56,17 @@ def must_doc(collection: str, doc_id: str, pid: str, source=store) -> dict[str, 
 # ---------------- knowledge ----------------
 @router.get("/knowledge")
 def list_knowledge(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.all("kbs", pid))
+    """知识库列表：文档数/切片数按真实数据实时统计（不信任存量字段，避免展示与事实不符）。"""
+    docs = store.all("kbDocs", pid)
+    chunk_counts: dict[str, int] = {}
+    for chunk in store.all("kbChunks", pid):
+        kb_id = chunk.get("kbId", "")
+        chunk_counts[kb_id] = chunk_counts.get(kb_id, 0) + 1
+    rows = []
+    for kb in store.all("kbs", pid):
+        doc_count = sum(1 for d in docs if d.get("kbId") == kb["id"])
+        rows.append({**kb, "docs": doc_count, "chunks": chunk_counts.get(kb["id"], 0)})
+    return ok(rows)
 
 
 @router.post("/knowledge")
@@ -194,6 +207,139 @@ def index_knowledge(kb_id: str, pid: str = Depends(project_editor_scope),
     return ok(knowledge_jobs.submit(db, pid, kb_id, user.id))
 
 
+# ---------------- 知识库评测集（批次 6） ----------------
+class EvalSetCreate(BaseModel):
+    name: str
+    kbId: str | None = None
+
+
+class EvalQuestionCreate(BaseModel):
+    question: str
+    expectDoc: str = ""
+    points: str = ""
+
+
+class EvalImport(BaseModel):
+    text: str
+
+
+@router.get("/knowledge/evalsets")
+def list_evalsets(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.list_evalsets(pid))
+
+
+@router.post("/knowledge/evalsets")
+def create_evalset(body: EvalSetCreate, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    if not body.name.strip():
+        raise HTTPException(400, "评测集名称不能为空")
+    return ok(kb_eval.create_evalset(pid, body.name, body.kbId))
+
+
+@router.delete("/knowledge/evalsets/{evalset_id}")
+def delete_evalset(evalset_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    kb_eval.delete_evalset(pid, evalset_id)
+    return ok(True)
+
+
+@router.get("/knowledge/evalsets/{evalset_id}/questions")
+def list_eval_questions(evalset_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.list_questions(pid, evalset_id))
+
+
+@router.post("/knowledge/evalsets/{evalset_id}/questions")
+def add_eval_question(evalset_id: str, body: EvalQuestionCreate, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.add_question(pid, evalset_id, body.question, body.expectDoc, body.points))
+
+
+@router.delete("/knowledge/eval-questions/{question_id}")
+def delete_eval_question(question_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    kb_eval.delete_question(pid, question_id)
+    return ok(True)
+
+
+@router.post("/knowledge/evalsets/{evalset_id}/import")
+def import_eval_questions(evalset_id: str, body: EvalImport, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.import_questions(pid, evalset_id, body.text))
+
+
+@router.post("/knowledge/evalsets/{evalset_id}/run")
+def run_eval(evalset_id: str, topK: int = 5, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.run_eval(pid, evalset_id, topK))
+
+
+@router.get("/knowledge/evalsets/{evalset_id}/runs")
+def list_eval_runs(evalset_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_eval
+
+    return ok(kb_eval.list_runs(pid, evalset_id))
+
+
+# ---------------- 矛盾检测（批次 6） ----------------
+class ContradictionRun(BaseModel):
+    kbId: str
+    mode: str = "rules"
+
+
+class ConflictAction(BaseModel):
+    action: str  # confirm / ignore
+
+
+def _contradiction_executor(task: dict[str, Any], report) -> str:
+    from .. import kb_contradiction
+
+    pid = task.get("projectId", "")
+    payload = task.get("payload") or {}
+    report(10, "读取知识库切片")
+    result = kb_contradiction.run_detection(pid, payload.get("kbId", ""), payload.get("mode", "rules"))
+    report(90, f"检测完成：新增 {result['created']}、更新 {result['updated']}、跳过已忽略 {result['ignoredSkipped']}")
+    return f"扫描 {result['scanned']} 个候选，新增 {result['created']} 条冲突"
+
+
+task_runner.register("kb_contradiction", _contradiction_executor)
+
+
+@router.post("/knowledge/contradictions/run")
+def run_contradiction(body: ContradictionRun, pid: str = Depends(project_scope),
+                      user: User = Depends(get_current_user)) -> dict[str, Any]:
+    if not body.kbId:
+        raise HTTPException(400, "请选择知识库")
+    task = task_runner.dispatch(pid, "知识库矛盾检测", "检测", user.name,
+                                kind="kb_contradiction", payload={"kbId": body.kbId, "mode": body.mode})
+    return ok(task)
+
+
+@router.get("/knowledge/contradictions")
+def list_contradictions(kbId: str | None = None, status: str | None = None,
+                        pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from .. import kb_contradiction
+
+    return ok(kb_contradiction.list_conflicts(pid, kbId, status))
+
+
+@router.post("/knowledge/contradictions/{conflict_id}/handle")
+def handle_contradiction(conflict_id: str, body: ConflictAction, pid: str = Depends(project_scope),
+                         user: User = Depends(get_current_user)) -> dict[str, Any]:
+    from .. import kb_contradiction
+
+    return ok(kb_contradiction.handle(pid, conflict_id, body.action, user.name))
+
+
 # ---------------- chat ----------------
 @router.get("/ai/conversations")
 def list_conversations(pid: str = Depends(project_scope)) -> dict[str, Any]:
@@ -226,9 +372,45 @@ def delete_conversation(conversation_id: str, pid: str = Depends(project_scope))
     return ok(store.all("conversations", pid))
 
 
+class ConfirmPatch(BaseModel):
+    status: str  # submitted / skipped / pending
+    parked: bool | None = None
+
+
+@router.patch("/ai/conversations/{conversation_id}/messages/{message_id}/confirm")
+def patch_confirm(
+    conversation_id: str,
+    message_id: str,
+    body: ConfirmPatch,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """更新确认卡状态（提交/跳过/挂起），刷新后可恢复。"""
+    if body.status not in ("pending", "submitted", "skipped"):
+        raise HTTPException(400, "非法确认卡状态")
+    conversation = must_doc("conversations", conversation_id, pid)
+    for message in conversation.get("messages", []):
+        if message.get("id") == message_id and message.get("confirm"):
+            message["confirm"]["status"] = body.status
+            if body.parked is not None:
+                message["confirm"]["parked"] = body.parked
+            store.put("conversations", conversation_id, conversation)
+            return ok(message["confirm"])
+    raise HTTPException(404, "确认卡不存在")
+
+
+def _effective_chat_config(pid: str, user_id: str) -> dict[str, Any]:
+    """助手实际使用的配置：项目配置覆盖全局配置，用户模型配置优先。"""
+    config = dict(store.single("chatConfig", {}) or {})
+    config.update(store.get("chatConfigs", pid, pid) or {})
+    user_cfg = get_user_config(user_id) or {}
+    if user_cfg.get("model"):
+        config["model"] = user_cfg["model"]
+    return config
+
+
 @router.get("/ai/config")
-def get_chat_config(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.get("chatConfigs", pid, pid) or {})
+def get_chat_config(pid: str = Depends(project_scope), user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return ok(_effective_chat_config(pid, user.id))
 
 
 @router.put("/ai/config")
@@ -251,7 +433,7 @@ def send_message(
             "id": uid("CV"), "projectId": pid, "title": body.text[:16], "updatedAt": now_label(), "messages": [],
         }
     user_message = {"id": uid("M"), "role": "user", "content": body.text}
-    config = store.get("chatConfigs", pid, pid) or {}
+    config = _effective_chat_config(pid, user.id)
     kb_ids = config.get("kbIds") or []
     retrieve = search
     if config.get("retrievalMode") == "hybrid":
@@ -275,7 +457,10 @@ def send_message(
     system_prompt = config.get("systemPrompt") or "你是物业与测试领域的资深助手。"
     system = (
         f"{system_prompt}\n\n"
-        "回答时优先使用下方知识库片段；如果片段不足以回答，明确说明缺少什么，不要编造。"
+        "回答时优先使用下方知识库片段；如果片段不足以回答，明确说明缺少什么，不要编造。\n\n"
+        "行为规范：\n"
+        "1. 执行节奏：用户明示「一次做完/不用确认/直接做完」时跳过中间确认直接做到产出；未明示时按任务默认流程，在设计/生成类确认门停下等待用户确认。\n"
+        "2. 凭据纪律：不主动索要密码、令牌、密钥等凭据明文；生成脚本或配置时一律用 ${变量名} 引用，并说明需先在「数据工厂 → 环境台账」登记同名变量（凭据加密存储、不回显）。\n"
         f"\n\n知识库片段：\n{context}"
     )
     tool_traces: list[dict[str, Any]] = []
@@ -300,12 +485,47 @@ def send_message(
         ),
         "usage": usage,
     }
+    # 结构化确认卡：编排类工具产出 agentRunId 时，附「编排计划确认」卡（首个生产者）
+    confirm = _build_confirm_card(tool_traces, body.text)
+    if confirm:
+        assistant_message["confirm"] = confirm
     conversation.setdefault("messages", []).extend([user_message, assistant_message])
     conversation["updatedAt"] = now_label()
     if conversation["title"] == "新会话":
         conversation["title"] = body.text[:16]
     store.put("conversations", conversation["id"], conversation)
     return ok({"conversationId": conversation["id"], "userMessage": user_message, "message": assistant_message})
+
+
+def _build_confirm_card(tool_traces: list[dict[str, Any]], task_text: str) -> dict[str, Any] | None:
+    """从工具调用留痕组装结构化确认卡（首个生产者：主控编排计划确认）。
+
+    触发条件：trace 带 ref.agentRunId（orchestrate_agents 输出透传）。
+    勾选项为编排计划中的 Skill 序列；确认结果由前端格式化为用户消息回传。
+    """
+    run_id = next((t.get("ref", {}).get("agentRunId") for t in tool_traces if t.get("ref", {}).get("agentRunId")), None)
+    if not run_id:
+        return None
+    from ..agent_registry import AGENT_RUNS_COLLECTION
+    from ..store import store
+
+    run = store.get(AGENT_RUNS_COLLECTION, run_id)
+    if not run:
+        return None
+    skill_ids = [s for s in (run.get("skillId") or "").split(",") if s]
+    skills = {s.get("id"): s.get("name", s.get("id")) for s in store.all("skills")}
+    return {
+        "id": uid("CF"),
+        "kind": "orchestration_plan",
+        "title": "编排计划确认",
+        "description": f"任务「{task_text[:60]}」已编排 {len(skill_ids)} 个技能。勾掉不需要的技能，选择下一步后提交。",
+        "items": [{"key": sid, "label": skills.get(sid, sid)} for sid in skill_ids],
+        "nextOptions": ["按计划执行", "调整计划"],
+        "freeTextPlaceholder": "要补充或修改的内容（可不填）",
+        "status": "pending",
+        "parked": False,
+        "agentRunId": run_id,
+    }
 
 
 def _answer_with_tools(

@@ -5,7 +5,7 @@ import type { KnowledgeBase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp, useTasks } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
-import { Btn, Card, Field, Input, Modal, Select, Stat, Tag, Textarea } from "@/components/ui";
+import { Btn, Card, Empty, Field, Input, Modal, Select, Stat, Tag, Textarea } from "@/components/ui";
 
 export function KnowledgeList() {
   const { projectId, toast, isAdmin, projectRole } = useApp();
@@ -48,17 +48,29 @@ export function KnowledgeList() {
 
       <div className="flex justify-end gap-2"><Btn v="ghost" onClick={() => navigate(`/project/${projectId}/tasks`)}>查看索引任务</Btn><Btn disabled={!canEdit} onClick={() => setOpen(true)}>+ 新建知识库</Btn></div>
 
-      <div className="rounded-lg border border-brand-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-5 py-4 flex items-center gap-4">
-        <div className="w-10 h-10 rounded-lg bg-brand-500 text-white grid place-items-center text-xs font-semibold shrink-0">Wiki</div>
+      <div className="flex items-center gap-4 rounded-lg border border-brand-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-5 py-4">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-500 text-xs font-semibold text-white">Wiki</div>
         <div className="min-w-0">
           <div className="text-sm font-semibold text-ink-900">LLM-wiki 学习中心</div>
-          <div className="text-xs text-ink-600 mt-0.5">13 节课程 + 6 篇笔记，从需求、页面、接口、代码到数据表建立系统地图。</div>
+          <div className="mt-0.5 text-xs text-ink-600">13 节课程 + 6 篇笔记，从需求、页面、接口、代码到数据表建立系统地图。</div>
         </div>
         <div className="flex-1" />
         <Btn onClick={() => navigate(`/project/${projectId}/knowledge/learning`)}>进入学习中心</Btn>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {data.length === 0 && (
+          <div className="xl:col-span-2">
+            <Card>
+              <Empty
+                title="还没有知识库"
+                description="这里是项目知识库，需求文档、接口说明、历史用例都可以沉淀在这里，供 AI 生成用例与 AI 助手检索。第一步：新建一个知识库，然后上传文档。"
+                actionText="新建知识库"
+                onAction={() => setOpen(true)}
+              />
+            </Card>
+          </div>
+        )}
         {data.map((k) => (
           <Card key={k.id} title={k.name} extra={<Tag t={k.status} />}>
             <div className="text-xs text-ink-500 h-8">{k.description}</div>

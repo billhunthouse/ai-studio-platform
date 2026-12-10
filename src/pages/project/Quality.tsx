@@ -15,13 +15,15 @@ import { QualityModelEvaluations } from "./quality/QualityModelEvaluations";
 
 import { QualityCapabilities } from "./quality/QualityCapabilities";
 
-type Tab = "capabilities" | "agent" | "evidence" | "runs" | "skills" | "runtime" | "evaluations" | "model-evaluations";
+import { QualityRepository } from "./quality/QualityRepository";
+
+type Tab = "repository" | "capabilities" | "agent" | "evidence" | "runs" | "skills" | "runtime" | "evaluations" | "model-evaluations";
 
 export function Quality() {
   const { pid, qualityTab } = useParams<{ pid: string; qualityTab: string }>();
   if (!pid) return <Navigate to="/dashboard" replace />;
   const tab = qualityTab ?? "agent";
-  if (tab !== "capabilities" && tab !== "agent" && tab !== "evidence" && tab !== "runs" && tab !== "skills" && tab !== "runtime" && tab !== "evaluations" && tab !== "model-evaluations") {
+  if (tab !== "repository" && tab !== "capabilities" && tab !== "agent" && tab !== "evidence" && tab !== "runs" && tab !== "skills" && tab !== "runtime" && tab !== "evaluations" && tab !== "model-evaluations") {
     return <Navigate to={"/project/" + pid + "/quality"} replace />;
   }
   return <ProjectQuality key={pid} pid={pid} tab={tab} />;
@@ -43,6 +45,7 @@ function ProjectQuality({ pid, tab }: { pid: string; tab: Tab }) {
     setData({ catalog, workspace: updated });
   };
   const shared = { pid, api, workspace, catalog, refresh };
+  if (tab === "repository") return <QualityRepository pid={pid} canEdit={workspace.canEdit} canReview={workspace.canReview} />;
   if (tab === "capabilities") return <QualityCapabilities pid={pid} canEdit={workspace.canEdit} canReview={workspace.canReview} />;
   if (tab === "model-evaluations") return <QualityModelEvaluations pid={pid} canEdit={workspace.canEdit} />;
   if (tab === "evaluations") return <QualityEvaluations pid={pid} canEdit={workspace.canEdit} />;

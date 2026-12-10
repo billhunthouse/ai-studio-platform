@@ -1,5 +1,13 @@
-import { get, post, put } from "./http";
-import type { AuditLog, HealthService, ModelProvider, NotificationChannel, PlatformUser, RoutingRule } from "./types";
+import { del, get, post, put } from "./http";
+import type {
+  AuditLog,
+  HealthService,
+  ModelProvider,
+  NotificationChannel,
+  NotificationDelivery,
+  PlatformUser,
+  RoutingRule,
+} from "./types";
 
 export const adminApi = {
   providers: () => get<ModelProvider[]>("/admin/providers"),
@@ -20,6 +28,14 @@ export const adminApi = {
   addChannel: (input: { name: string; type: string; event: string; target: string }) =>
     post<NotificationChannel[]>("/admin/channels", input),
   toggleChannel: (id: string) => post<NotificationChannel[]>(`/admin/channels/${encodeURIComponent(id)}/toggle`),
+  deleteChannel: (id: string) => del<unknown>(`/admin/channels/${encodeURIComponent(id)}`),
+  testChannel: (id: string) => post<NotificationDelivery>(`/admin/channels/${encodeURIComponent(id)}/test`),
+  notificationSettings: () => get<{ enabled: boolean }>("/admin/notification-settings"),
+  saveNotificationSettings: (enabled: boolean) =>
+    put<{ enabled: boolean }>("/admin/notification-settings", { enabled }),
+  notificationDeliveries: () => get<NotificationDelivery[]>("/admin/notification-deliveries"),
+  retryDelivery: (id: string) =>
+    post<NotificationDelivery>(`/admin/notification-deliveries/${encodeURIComponent(id)}/retry`),
   audits: () => get<AuditLog[]>("/admin/audits"),
   audit: (id: string) => get<AuditLog>(`/admin/audits/${encodeURIComponent(id)}`),
 };

@@ -1,0 +1,27 @@
+{
+  "id": "platform.test-case-designer",
+  "name": "测试用例设计器",
+  "version": "1.0.0",
+  "scope": "platform",
+  "kind": "generation",
+  "entrypoint": "app.testcase_design.skill:TestCaseDesignerSkill",
+  "inputSchema": "input.schema.json",
+  "outputSchema": "output.schema.json",
+  "qualityGate": "scripts/validate_cases.py",
+  "requiredFiles": [
+    "SKILL.md",
+    "input.schema.json",
+    "output.schema.json",
+    "references/input-spec.md",
+    "references/coverage-dimensions.md",
+    "references/quality-rubric.md",
+    "references/automation-guide.md",
+    "scripts/validate_cases.py",
+    "scripts/build_input.py",
+    "tests/test_skill_contract.py"
+  ],
+  "minPlatformVersion": "1.0.0",
+  "status": "active",
+  "fallback": "degraded-rules",
+  "description": "根据需求、接口契约与已有用例生成结构化、可追溯、可评估自动化潜力的测试用例"
+}

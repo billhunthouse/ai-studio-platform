@@ -112,9 +112,16 @@ def test_sync_idempotent_and_data_lineage(app_client, admin_headers) -> None:
 def test_radar_notifications_include_topology(app_client, admin_headers, tmp_path) -> None:
     """雷达通知清单合并拓扑来源：svc-b 依赖 svc-a（受影响服务）→ 通知 svc-b。"""
     from app.db import SessionLocal
-    from app.trace_models import TraceCodeArtifact
+    from app.trace_models import TraceCodeArtifact, TraceSystem
 
     _seed_service_with_api()
+    # 自包含：本测试单独运行（-k 过滤）时没有 sync 用例建节点，自行补齐
+    with SessionLocal() as db:
+        for svc in ("svc-a", "svc-b"):
+            db.merge(TraceSystem(id=_nid("microservice", svc), project_id="ecommerce",
+                                 kind="microservice", name=svc, status="active",
+                                 source="CODE_SCAN"))
+        db.commit()
     with SessionLocal() as db:
         db.merge(TraceCodeArtifact(id="code:topo-a", project_id="ecommerce", repo="demo",
                                    service="svc-a", api_id="api:GET:/api/topo/a",

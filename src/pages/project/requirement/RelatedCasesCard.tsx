@@ -108,6 +108,25 @@ export function RelatedCasesCard({
                   </div>
                 ))}
               </div>
+              <div className="rounded-lg border border-line bg-ink-50/40 px-2.5 py-2 text-[10px] leading-4 text-ink-600">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>Skill：测试用例设计器 v{preview.skillVersion || "—"}</span>
+                  <span>来源等级：{preview.sourceLevel || "—"}</span>
+                  <span>质量自检：{preview.qualityScore ?? "—"}/100</span>
+                  <span>
+                    自动化：A {preview.automationSummary?.A ?? 0} · B {preview.automationSummary?.B ?? 0} · C {preview.automationSummary?.C ?? 0} · D {preview.automationSummary?.D ?? 0}
+                  </span>
+                </div>
+                {preview.degraded && (
+                  <div className="mt-1 text-amber-700">材料不完整，已使用规则模式生成（L1），请人工复核。</div>
+                )}
+                {!!preview.pendingQuestions?.length && (
+                  <div className="mt-1 text-ink-500">
+                    待确认：{preview.pendingQuestions.slice(0, 2).join("；")}
+                    {preview.pendingQuestions.length > 2 ? ` 等 ${preview.pendingQuestions.length} 项` : ""}
+                  </div>
+                )}
+              </div>
               <p className="text-[11px] text-ink-500">
                 标题完全一致的用例会自动跳过；疑似重复默认跳过，勾选后才一并生成。生成结果仍为草稿，需评审确认后入库。
               </p>

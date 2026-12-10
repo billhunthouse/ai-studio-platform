@@ -83,24 +83,28 @@ export function RequirementCoverage() {
           label="需求覆盖率"
           value={pct(data.requirementCoverage)}
           hint={`${d.withCase} / ${data.requirementTotal} 条需求已关联用例`}
+          tip="口径：已关联用例的需求数 ÷ 需求总数（含子需求）。说明：只要求「有关联」，不要求用例执行过。"
           icon={<Icon name="check" size={16} />}
         />
         <Stat
           label="已验证覆盖率"
           value={pct(data.verifiedCoverage)}
           hint={`${d.verified} / ${data.requirementTotal} 条的需求有用例执行通过`}
+          tip="口径：至少有一条关联用例执行通过的需求数 ÷ 需求总数。说明：以真实执行结果为据，未执行或执行未通过不计入。"
           icon={<Icon name="shield" size={16} />}
         />
         <Stat
           label="追溯覆盖率"
           value={pct(data.traceCoverage)}
           hint={`${d.traceFull} 条四层链路全通（页面/接口/代码/表）`}
+          tip="口径：页面、接口、代码、数据表四层关联全部打通（已确认关系）的需求数 ÷ 需求总数。说明：待确认关联不计入，先到「需求字段列 → 待确认」完成建链。"
           icon={<Icon name="activity" size={16} />}
         />
         <Stat
           label="AC 断言锚点率"
           value={pct(data.acAnchorRate)}
           hint={`${d.acStrong} / ${d.acTotal} 条验收标准命中 ≥2 级锚点`}
+          tip="口径：命中 ≥2 级断言锚点的验收标准（AC）数 ÷ AC 总数。说明：锚点来自规范化 PRD 的验收标准结构化分析，未还原 PRD 的需求其 AC 不计入分母。"
           icon={<Icon name="clipboard" size={16} />}
         />
       </div>

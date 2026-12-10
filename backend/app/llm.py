@@ -24,6 +24,23 @@ class LLMError(RuntimeError):
     pass
 
 
+def _http_error(response: httpx.Response) -> LLMError:
+    """把模型服务 4xx/5xx 的响应体摘要带进错误，避免只显示一个无用的状态码。"""
+    detail = ""
+    try:
+        body = response.json()
+        error = body.get("error") if isinstance(body, dict) else None
+        if isinstance(error, dict):
+            detail = str(error.get("message") or "")
+        if not detail and isinstance(body, dict):
+            detail = str(body.get("message") or body.get("detail") or "")
+    except (ValueError, TypeError):
+        detail = response.text
+    detail = " ".join(str(detail).split())[:300]
+    suffix = f"：{detail}" if detail else ""
+    return LLMError(f"模型服务返回 {response.status_code}{suffix}")
+
+
 def _extract_json(content: str) -> dict[str, Any]:
     text = content.strip()
     if text.startswith("```"):
@@ -36,6 +53,17 @@ def _extract_json(content: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise LLMError("模型返回的 JSON 结构不正确")
     return value
+
+
+def _record_usage(model: str, usage: dict[str, Any]) -> None:
+    """用量记账（批次 7）：失败绝不影响调用。项目上下文由中间件注入。"""
+    from . import usage as usage_service
+    from .llm_config import current_project_id
+
+    try:
+        usage_service.record(model, usage, current_project_id.get())
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def chat_json(system: str, user: str) -> dict[str, Any]:
@@ -62,11 +90,17 @@ def chat_json(system: str, user: str) -> dict[str, Any]:
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
     if response.status_code >= 400:
-        raise LLMError(f"模型服务返回 {response.status_code}")
+        raise _http_error(response)
+    body = response.json()
     try:
-        content = response.json()["choices"][0]["message"]["content"]
+        content = body["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise LLMError("模型响应结构不正确") from exc
+    raw_usage = body.get("usage") or {}
+    _record_usage(model, {
+        "prompt": int(raw_usage.get("prompt_tokens") or 0),
+        "completion": int(raw_usage.get("completion_tokens") or 0),
+    })
     return _extract_json(content)
 
 
@@ -148,17 +182,19 @@ def chat_text(system: str, user: str, model: str | None = None) -> tuple[str, di
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
     if response.status_code >= 400:
-        raise LLMError(f"模型服务返回 {response.status_code}")
+        raise _http_error(response)
     body = response.json()
     try:
         content = body["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise LLMError("模型响应结构不正确") from exc
     usage = body.get("usage") or {}
-    return str(content), {
+    parsed = {
         "prompt": int(usage.get("prompt_tokens") or 0),
         "completion": int(usage.get("completion_tokens") or 0),
     }
+    _record_usage(model, parsed)
+    return str(content), parsed
 
 
 def _terms(text: str) -> set[str]:
@@ -321,7 +357,7 @@ def chat_with_tools(
     except httpx.HTTPError as exc:
         raise LLMError(f"模型服务不可达：{exc}") from exc
     if response.status_code >= 400:
-        raise LLMError(f"模型服务返回 {response.status_code}")
+        raise _http_error(response)
     body = response.json()
     try:
         message = body["choices"][0]["message"]
@@ -336,12 +372,14 @@ def chat_with_tools(
         for index, call in enumerate(message.get("tool_calls") or [])
     ]
     usage = body.get("usage") or {}
+    parsed = {
+        "prompt": int(usage.get("prompt_tokens") or 0),
+        "completion": int(usage.get("completion_tokens") or 0),
+    }
+    _record_usage(str(payload.get("model") or ""), parsed)
     return {
         "content": str(message.get("content") or ""),
         "toolCalls": tool_calls,
         "rawMessage": message,
-        "usage": {
-            "prompt": int(usage.get("prompt_tokens") or 0),
-            "completion": int(usage.get("completion_tokens") or 0),
-        },
+        "usage": parsed,
     }

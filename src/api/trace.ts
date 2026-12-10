@@ -244,6 +244,67 @@ export interface TraceDetail {
   };
 }
 
+export interface TraceReleaseSummary {
+  requirementTotal: number;
+  linkedRequirementCount: number;
+  linkedRate: number;
+  confirmedRelationCount: number;
+  [key: string]: unknown;
+}
+
+export interface TraceRelease {
+  id: string;
+  version: string;
+  name?: string | null;
+  description: string;
+  changelog: Record<string, unknown>;
+  releasedAt?: string | null;
+  createdAt?: string | null;
+  createdBy?: string | null;
+  summary: TraceReleaseSummary;
+}
+
+export interface TraceReleaseSnapshot {
+  requirements: Array<{
+    id: string;
+    title: string;
+    status: string;
+    priority: string;
+    owner: string;
+    plannedRelease?: string | null;
+    releasedIn?: string | null;
+  }>;
+  relations: Array<{
+    id: string;
+    srcType: string;
+    srcId: string;
+    relType: string;
+    dstType: string;
+    dstId: string;
+    source: string;
+    confidence: number;
+  }>;
+  coverage: TraceReleaseSummary;
+}
+
+export interface TraceReleaseDetail extends TraceRelease {
+  snapshot: TraceReleaseSnapshot;
+}
+
+export interface TraceReleaseDiff {
+  requirements: {
+    added: TraceReleaseSnapshot["requirements"];
+    removed: TraceReleaseSnapshot["requirements"];
+    changed: Array<{ before: TraceReleaseSnapshot["requirements"][number]; after: TraceReleaseSnapshot["requirements"][number] }>;
+  };
+  relations: {
+    added: TraceReleaseSnapshot["relations"];
+    removed: TraceReleaseSnapshot["relations"];
+    changed: Array<{ before: TraceReleaseSnapshot["relations"][number]; after: TraceReleaseSnapshot["relations"][number] }>;
+  };
+  coverage: { from: TraceReleaseSummary; to: TraceReleaseSummary };
+}
+
 export interface ObligationItem {
   apiId: string; method: string; path: string; service: string; summary: string;
   obligations: { type: string; label: string; reason: string; evidence: string;
@@ -331,8 +392,10 @@ export const traceApi = {
       `/trace/relations?direction=${direction}` +
       `&entity_type=${encodeURIComponent(entityType)}&entity_id=${encodeURIComponent(entityId)}`
     ),
-  apis: () => get<Array<{ id: string; method: string; path: string; summary: string;
-    service: string; source: string; upstreamRequirementCount: number }>>("/trace/apis"),
+  apis: (status: "active" | "stale" | "all" = "active") =>
+    get<Array<{ id: string; method: string; path: string; summary: string;
+      service: string; source: string; status: string;
+      upstreamRequirementCount: number }>>(`/trace/apis?status=${status}`),
   /** 单接口完整契约（参数/请求体字段），供 API 调试面板联动真实业务 */
   apiContract: (method: string, path: string) =>
     get<{
@@ -353,4 +416,12 @@ export const traceApi = {
     ),
   relationsMeta: () => get<{ items: RelationMeta[]; categories: Record<string, string> }>(
     "/trace/relations/meta"),
+  releases: () => get<TraceRelease[]>("/trace/releases"),
+  createRelease: (body: { version: string; name?: string; description?: string }) =>
+    post<TraceRelease>("/trace/releases", body),
+  release: (releaseId: string) =>
+    get<TraceReleaseDetail>(`/trace/releases/${encodeURIComponent(releaseId)}`),
+  releaseDiff: (fromVersion: string, toVersion: string) =>
+    get<{ from: TraceRelease; to: TraceRelease; diff: TraceReleaseDiff }>(
+      `/trace/releases/diff?from_version=${encodeURIComponent(fromVersion)}&to_version=${encodeURIComponent(toVersion)}`),
 };

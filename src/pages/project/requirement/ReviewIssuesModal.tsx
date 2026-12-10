@@ -1,16 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ReviewDimension, ReviewIssue, ReviewStats } from "@/api/types";
 import { Btn, Empty, Icon, Modal, Select, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
-
-const SEVERITY_ORDER = ["blocker", "major", "minor", "suggestion"] as const;
-const SEVERITY_META: Record<string, { label: string; color: "red" | "amber" | "blue" | "gray"; order: number }> = {
-  blocker: { label: "阻断", color: "red", order: 0 },
-  major: { label: "中危", color: "amber", order: 1 },
-  minor: { label: "低危", color: "blue", order: 2 },
-  suggestion: { label: "建议", color: "gray", order: 3 },
-};
+import { SEVERITY_META, SEVERITY_ORDER } from "./reviewMeta";
 
 type Props = {
   open: boolean;
@@ -24,6 +17,8 @@ type Props = {
   issues: ReviewIssue[];
   dimensions: ReviewDimension[];
   enriching: boolean;
+  /** 打开时预选的严重度筛选（如从卡片的严重度 chip 进入）；弹窗内仍可自由切换 */
+  initialSeverity?: string;
   onClose: () => void;
   onEnrich: () => void;
 };
@@ -41,15 +36,21 @@ export function ReviewIssuesModal({
   issues,
   dimensions,
   enriching,
+  initialSeverity,
   onClose,
   onEnrich,
 }: Props) {
-  const [severity, setSeverity] = useState("all");
+  const [severity, setSeverity] = useState(initialSeverity ?? "all");
   const [dimension, setDimension] = useState("全部维度");
   const [copied, setCopied] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const navigate = useNavigate();
   const { pid } = useParams<{ pid: string }>();
+
+  // Modal 关闭时子树卸载但本组件 state 保留，因此每次打开时同步一次初始筛选
+  useEffect(() => {
+    if (open) setSeverity(initialSeverity ?? "all");
+  }, [open, initialSeverity]);
 
   /** 同类问题的长原文/建议默认收起，点开才看全文；标题直接跳需求详情。 */
   const compact = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -114,7 +115,7 @@ export function ReviewIssuesModal({
         <Btn v="ghost" onClick={onClose}>关闭</Btn>
         <Btn v="primary" loading={enriching} onClick={onEnrich}>
           <Icon name="sparkles" size={13} />
-          按评估建议补全需求
+          一键补全需求
         </Btn>
       </>}
     >

@@ -21,6 +21,7 @@ const MENU_ICONS: Record<string, IconName> = {
   api: "api",
   webui: "monitor",
   app: "phone",
+  perf: "activity",
   ai: "sparkles",
   knowledge: "book",
   quality: "shield",
@@ -38,10 +39,11 @@ const PAGE_HINTS: Record<string, string> = {
   team: "管理成员、角色与项目分配",
   profile: "管理个人资料、安全与访问密钥",
   overview: "项目健康度、用例与执行趋势",
-  requirements: "按业务模块组织需求，支持上传、拆分与生成用例",
+  requirements: "统一查看需求、测试覆盖与技术追踪，支持上传、拆分与生成用例",
   testcases: "编写、评审与导入导出测试用例",
   api: "管理接口定义、调试与执行报告",
   app: "管理设备、UI Flow、自动化用例与执行记录",
+  perf: "配置化压测：场景编排、实时指标与 SLA 判定",
   ai: "用知识库上下文驱动对话与工作流",
   knowledge: "管理知识库文档、切片与召回测试",
   repos: "接入代码仓库（只读克隆）、同步提交并绑定项目本地路径",
@@ -62,7 +64,7 @@ const SIDEBAR_GROUPS: Record<Layer, { label: string; keys: string[] }[]> = {
   ],
   project: [
     { label: "核心流程", keys: ["overview", "requirements", "trace", "testcases"] },
-    { label: "自动化", keys: ["api", "webui", "unit", "mp", "app"] },
+    { label: "自动化", keys: ["api", "webui", "unit", "mp", "app", "perf"] },
     { label: "智能与知识", keys: ["ai", "knowledge"] },
     { label: "交付", keys: ["repos", "data", "quality", "tasks"] },
   ],
@@ -73,9 +75,16 @@ const SIDEBAR_GROUPS: Record<Layer, { label: string; keys: string[] }[]> = {
   ],
 };
 
-function groupMenus(menus: MenuItem[], layer: Layer) {
+type SidebarGroup = { label: string; key: string; items: MenuItem[]; layer: Layer };
+
+function groupMenus(menus: MenuItem[], layer: Layer): SidebarGroup[] {
   return SIDEBAR_GROUPS[layer]
-    .map((group) => ({ ...group, items: menus.filter((menu) => group.keys.includes(menu.key)) }))
+    .map((group) => ({
+      key: `${layer}-${group.label}`,
+      label: group.label,
+      layer,
+      items: menus.filter((menu) => group.keys.includes(menu.key)),
+    }))
     .filter((group) => group.items.length > 0);
 }
 
@@ -83,7 +92,7 @@ export function AppShell({ layer }: { layer: Layer }) {
   const location = useLocation();
   const [mobileNav, setMobileNav] = useState(false);
   const navigate = useNavigate();
-  const { projectId, projectName, toasts, setProjectId } = useApp();
+  const { projectId, projectName, projects, toasts, setProjectId } = useApp();
   const { user, isAdmin, logout } = useAuth();
   const nav = resolveNav(location.pathname);
   const menu = nav.menu ?? MENUS[layer][0];
@@ -92,7 +101,14 @@ export function AppShell({ layer }: { layer: Layer }) {
   const visibleTabs = menu.tabs.filter((t) => !t.hidden);
   const globalMenus = MENUS.global.filter((m) => (m.key !== "team" && m.key !== "mcp") || isAdmin);
   const layerMenus = layer === "global" ? globalMenus : MENUS[layer];
-  const groups = groupMenus(layerMenus, layer);
+  // 管理后台：保留项目层完整菜单，平台管理菜单作为单个分组嵌在下方，避免进入后台后项目菜单整体消失
+  const groups: SidebarGroup[] =
+    layer === "admin"
+      ? [
+          ...groupMenus(MENUS.project, "project"),
+          { key: "admin-platform", label: "平台管理", layer: "admin", items: MENUS.admin },
+        ]
+      : groupMenus(layerMenus, layer);
 
   useEffect(() => {
     if (layer === "project" && nav.pid && nav.pid !== projectId) setProjectId(nav.pid);
@@ -106,9 +122,10 @@ export function AppShell({ layer }: { layer: Layer }) {
   }, []);
 
   const goTab = (tabPath: string) => navigate(tabHref(layer, projectId, tabPath));
-  const goMenu = (menuKey: string) => {
-    const target = MENUS[layer].find((m) => m.key === menuKey);
-    if (target) goTab(target.tabs[0].path);
+  const goMenu = (group: SidebarGroup, menuKey: string) => {
+    const target = MENUS[group.layer].find((m) => m.key === menuKey);
+    // 跨层入口用目标层生成路由：管理后台点击项目菜单需回到 /project/:pid/*
+    if (target) navigate(tabHref(group.layer, projectId || projects[0]?.id, target.tabs[0].path));
   };
 
   // 顶栏已去重，跨层入口改由侧边栏底部提供：项目空间（有当前项目时）、管理后台（仅管理员）
@@ -160,15 +177,15 @@ export function AppShell({ layer }: { layer: Layer }) {
 
           <div className="flex-1 px-3 pb-4">
             {groups.map((group) => (
-              <div key={group.label} className="pb-4">
+              <div key={group.key} className="pb-4">
                 <div className="px-2 pb-1.5 text-[10px] font-medium tracking-[0.12em] text-ink-400">{group.label}</div>
                 <div className="space-y-0.5">
                   {group.items.map((item) => {
-                    const active = menu.key === item.key;
+                    const active = menu.key === item.key && nav.layer === group.layer;
                     return (
                       <button
-                        key={item.key}
-                        onClick={() => goMenu(item.key)}
+                        key={`${group.layer}-${item.key}`}
+                        onClick={() => goMenu(group, item.key)}
                         aria-current={active ? "page" : undefined}
                         className={cx(
                           "flex h-9 w-full items-center gap-2.5 rounded-lg border-l-2 px-2.5 text-left text-[13px] transition-colors",

@@ -17,6 +17,23 @@ from typing import Any
 
 CATEGORIES = ["鉴权", "路由", "请求参数", "服务端", "网络", "断言"]
 
+# 业务归因三分法（批次 5）：技术类别 → 业务归因的默认映射（单一来源）
+# 口径：默认映射仅为线索，需人工确认；人工改判不改变技术类别（可追溯）。
+TRIAGE_VALUES = ["测试数据问题", "缺陷候选", "环境问题"]
+TRIAGE_BY_CATEGORY = {
+    "网络": "环境问题",
+    "鉴权": "测试数据问题",
+    "请求参数": "测试数据问题",
+    "服务端": "缺陷候选",
+    "断言": "缺陷候选",
+    "路由": "缺陷候选",
+}
+
+
+def triage_of(category: str) -> str:
+    """技术类别 → 业务归因默认值。"""
+    return TRIAGE_BY_CATEGORY.get(category, "缺陷候选")
+
 _NETWORK_HINTS = ("连接", "超时", "拒绝", "unreachable", "connection", "timeout", "refused", "name or service")
 
 
@@ -52,5 +69,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, int]:
             continue
         category = classify(item)
         item["category"] = category
+        if not item.get("triage"):
+            item["triage"] = triage_of(category)
         counts[category] = counts.get(category, 0) + 1
     return counts

@@ -1,0 +1,4 @@
+{"id": "products", "title": "视觉复测前商品接口只读健康检查", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 54.87}
+{"id": "desktop", "title": "Chromium桌面", "kind": "web", "outcome": "passed", "assertions": 1, "consoleErrors": [], "screenshot": "desktop.png", "durationMs": 2392.62}
+{"id": "mobile", "title": "Chromium移动视口", "kind": "web", "outcome": "passed", "assertions": 1, "consoleErrors": [], "screenshot": "mobile.png", "durationMs": 1622.43}
+{"id": "firefox", "title": "Firefox桌面", "kind": "web", "outcome": "passed", "assertions": 1, "consoleErrors": [], "screenshot": "firefox.png", "durationMs": 3616.15}

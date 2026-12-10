@@ -1,0 +1,92 @@
+{
+  "task": {
+    "id": "KI-1c1b189dc85f40e79d1a9d4c311dfaf6",
+    "projectId": "ecommerce",
+    "kbId": "KB-TJS9NF",
+    "name": "索引：检索实验-bbb784",
+    "type": "知识索引",
+    "kind": "knowledge-index",
+    "status": "已完成",
+    "progress": 100,
+    "trigger": "U-001",
+    "startedAt": "2026-12-06T06:31:26.359296+00:00",
+    "finishedAt": "2026-12-06T06:31:38.011543+00:00",
+    "logs": [
+      "2026-12-06T06:31:26.365068+00:00 已入队，共 3 个分块；完成前不发布新索引",
+      "2026-12-06T06:31:26.503308+00:00 独立Worker已领取",
+      "2026-12-06T06:31:38.004937+00:00 已建立 3/3 个分块，尚未发布",
+      "2026-12-06T06:31:38.011547+00:00 全部分块核验完成，已原子发布新索引"
+    ],
+    "result": "索引已发布",
+    "output": {
+      "model": "qwen3-embedding:0.6b",
+      "indexId": "KI-1c1b189dc85f40e79d1a9d4c311dfaf6",
+      "indexed": 3,
+      "collection": "quality_knowledge_abfcff456d21",
+      "sourceHash": "42518d9a9d3a249879faa2a6311db12b6a493d7cb07a0c2e1a85670e3c902137"
+    },
+    "runtime": {
+      "status": "completed",
+      "statusLabel": "索引已发布",
+      "processed": 3,
+      "total": 3,
+      "sourceHash": "42518d9a9d3a249879faa2a6311db12b6a493d7cb07a0c2e1a85670e3c902137",
+      "model": "qwen3-embedding:0.6b",
+      "kbId": "KB-TJS9NF"
+    }
+  },
+  "observations": [
+    {
+      "status": "queued",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "completed",
+      "processed": 3
+    }
+  ]
+}

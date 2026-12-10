@@ -1,0 +1,132 @@
+{
+  "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1",
+  "comparisonRunId": "QX-4d3fe15396394638beae806d0698de46",
+  "result": {
+    "counts": {
+      "passed": 5
+    },
+    "source": "platform-executor",
+    "planned": 5,
+    "results": [
+      {
+        "id": "products",
+        "kind": "api",
+        "title": "视觉复测前商品接口只读健康检查",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 54.87,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "desktop",
+        "kind": "web",
+        "title": "Chromium桌面",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 2392.62,
+        "screenshot": "desktop.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "mobile",
+        "kind": "web",
+        "title": "Chromium移动视口",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 1622.43,
+        "screenshot": "mobile.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "firefox",
+        "kind": "web",
+        "title": "Firefox桌面",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 3616.15,
+        "screenshot": "firefox.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "visual",
+        "kind": "visual",
+        "title": "已审批截图基线比较",
+        "outcome": "passed",
+        "threshold": 0.01,
+        "comparisons": [
+          {
+            "name": "firefox.png",
+            "changedRatio": 0.0
+          },
+          {
+            "name": "mobile.png",
+            "changedRatio": 0.0
+          },
+          {
+            "name": "desktop.png",
+            "changedRatio": 0.0
+          }
+        ],
+        "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+      }
+    ],
+    "verdict": "pass",
+    "executed": 5,
+    "passRate": 100.0,
+    "diagnosis": [],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "products",
+          "kind": "api"
+        },
+        {
+          "id": "desktop",
+          "kind": "web"
+        },
+        {
+          "id": "mobile",
+          "kind": "web"
+        },
+        {
+          "id": "firefox",
+          "kind": "web"
+        },
+        {
+          "id": "visual",
+          "kind": "visual"
+        }
+      ]
+    },
+    "modelCalls": [],
+    "unverified": [],
+    "capabilities": [
+      "api",
+      "web",
+      "visual"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d",
+    "executionRate": 100.0,
+    "integrityIssues": []
+  },
+  "scope": "manual-approved first-fold visual captures; one local rerun",
+  "passed": true
+}

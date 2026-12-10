@@ -172,6 +172,7 @@ export function QualityRuntime({ pid, canEdit, canReview }: { pid: string; canEd
           </details>)}</div>
         </div>
         {preview && <img src={preview} alt="真实执行截图证据" className="max-w-full rounded border border-line" />}
+        {detail.artifacts?.filter(a => a.name === "repository-lineage.json").map(a => <div key={a.id} className="rounded border border-line p-3 text-sm break-all"><p>仓库提交：{String(a.content.commit)}</p><a className="text-brand-600" href={`/project/${pid}/quality/repository?run=${a.content.designRunId}`}>查看审核用例及原始规则</a><p>{String(a.content.scopeNote)}</p></div>)}
         {detail.output.verdict && <pre className="max-h-96 overflow-auto rounded border border-line p-3 text-xs">{pretty(detail.output)}</pre>}
       </div>
     </Card>}

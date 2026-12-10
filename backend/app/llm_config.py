@@ -28,6 +28,8 @@ CONFIG_COLLECTION = "user_llm_configs"
 
 # 当前请求的用户 ID（由认证中间件/依赖注入）
 current_user_id: ContextVar[str | None] = ContextVar("llm_current_user_id", default=None)
+# 当前请求所属项目（中间件按 X-Project-Id 注入），供用量记账归类
+current_project_id: ContextVar[str | None] = ContextVar("llm_current_project_id", default=None)
 
 
 def _cipher() -> AESGCM:

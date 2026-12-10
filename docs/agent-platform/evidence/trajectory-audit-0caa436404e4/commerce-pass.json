@@ -1,0 +1,95 @@
+{
+  "version": "execution-trajectory-v1",
+  "runId": "QX-25669c84e002462a989fbc79a493bef7",
+  "verdict": "pass",
+  "qualityVerdict": "pass",
+  "checks": [
+    {
+      "name": "运行完成并具有设计评审",
+      "passed": true
+    },
+    {
+      "name": "节点集合完整且无重复",
+      "passed": true
+    },
+    {
+      "name": "节点均完成且版本属于本运行",
+      "passed": true
+    },
+    {
+      "name": "节点开始和完成顺序符合固定Graph",
+      "passed": true
+    },
+    {
+      "name": "节点无提前完成或交叉执行",
+      "passed": true
+    },
+    {
+      "name": "所有证据内容及二进制哈希有效",
+      "passed": true
+    },
+    {
+      "name": "运行报告与报告节点/制品一致",
+      "passed": true
+    },
+    {
+      "name": "审批绑定执行清单/目标/Graph",
+      "passed": true
+    },
+    {
+      "name": "冻结脚本后审批且审批后才执行",
+      "passed": true
+    },
+    {
+      "name": "全部执行脚本与清单一致",
+      "passed": true
+    },
+    {
+      "name": "实际工具结果完整进入报告",
+      "passed": true
+    },
+    {
+      "name": "专项工具调用集合与计划一致",
+      "passed": true
+    },
+    {
+      "name": "pytest来自真实执行器且镜像匹配审批",
+      "passed": true
+    },
+    {
+      "name": "pytest原始结果与JUnit存在",
+      "passed": true
+    }
+  ],
+  "expectedNodes": [
+    "intake",
+    "requirement",
+    "plan",
+    "design",
+    "review",
+    "script",
+    "execute",
+    "tools",
+    "diagnose",
+    "report",
+    "feedback"
+  ],
+  "scope": "数据库持久轨迹与当前证据文件一致性；不代表目标业务质量通过、未知调用不存在或生产安全认证",
+  "sourceSnapshotSha256": "58cd7ec37d5187bc6a9e2445995c6e1a25b74b53373af67c2b0394bb52cec3aa",
+  "fileChecks": {
+    "QA-d0981cf5a9a045979288a93fda6c1b88": true,
+    "QA-fbb693f92af84e029acbb0278a9fb7c3": true,
+    "QA-8828ce916ef3407fa29bd1669878b0d1": true,
+    "QA-c577553e4b314e0888966017e974a652": true,
+    "QA-a5bd55be570740a297b84738c26bec52": true,
+    "QA-10b38c6a856d4e74ada35252fc4a2078": true,
+    "QA-9cd30cb92e574f79a4f14d8f5b79a663": true,
+    "QA-f65d979fe472465baf1a97043db7063c": true,
+    "QA-643e4633cd5d481e8bb6769161e6e62f": true,
+    "QA-fdbef8ae518f42af8950420677bdc900": true,
+    "QA-f59943897f7c4760b6d15f26280c7b0a": true
+  },
+  "checkedAt": "2026-12-06T07:51:33.352835+00:00",
+  "checkedBy": "U-001",
+  "artifactId": "QA-2893c346741a4bdd9ab0e6fab819e8bb"
+}

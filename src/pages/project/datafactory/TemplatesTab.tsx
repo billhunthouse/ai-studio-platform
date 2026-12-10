@@ -2,7 +2,7 @@ import { useState } from "react";
 import { dataFactoryApi } from "@/api";
 import type { DataField, DataStep, DataTemplate, LedgerEnv } from "@/api/types";
 import { useApp } from "@/store/app";
-import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea } from "@/components/ui";
+import { Btn, Card, Empty, Field, Input, Modal, Select, Table, Tag, Textarea } from "@/components/ui";
 
 const FIELD_TYPES: DataField["type"][] = ["name", "phone", "email", "seq", "uuid", "template", "const"];
 
@@ -144,9 +144,12 @@ export function TemplatesTab({ templates, envs, reload }: { templates: DataTempl
         ])}
       />
       {templates.length === 0 && (
-        <div className="px-4 py-6 text-center text-xs text-ink-400">
-          暂无模板。数据集模板零外部副作用，建议先从这里开始；环境实例模板需要先在台账登记环境。
-        </div>
+        <Empty
+          title="暂无造数模板"
+          description="这里是造数模板库，定义测试数据怎么生成。数据集模板零外部副作用，建议先从这里开始；环境实例模板需要先在「环境台账」登记环境。"
+          actionText="新建造数模板"
+          onAction={() => setOpen(true)}
+        />
       )}
 
       <Modal open={open} title={form.id ? `编辑模板 · ${form.name}` : "新建造数模板"} onClose={() => setOpen(false)}>

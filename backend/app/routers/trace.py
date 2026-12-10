@@ -22,7 +22,7 @@ from ..db import get_db
 from ..models import Requirement, User
 from ..response import ok
 from ..trace_models import (
-    TraceApi, TraceAuditLog, TraceCodeArtifact, TracePage, TraceRelation, TraceTable,
+    TraceApi, TraceAuditLog, TraceCodeArtifact, TracePage, TraceRelation, TraceRelease, TraceTable,
 )
 
 router = APIRouter(prefix="/trace")
@@ -112,6 +112,17 @@ class RelationConfirm(BaseModel):
 
 class RelationReject(BaseModel):
     reason: str = ""
+
+
+class ReleaseCreate(BaseModel):
+    version: str = Field(min_length=1, max_length=20)
+    name: str | None = None
+    description: str = ""
+
+
+class ReleaseDiffQuery(BaseModel):
+    from_version: str = Field(min_length=1, max_length=20)
+    to_version: str = Field(min_length=1, max_length=20)
 
 
 class PageCreate(BaseModel):
@@ -263,10 +274,29 @@ def create_page(body: PageCreate, pid: str = Depends(project_editor_scope),
     return ok({"id": eid})
 
 
+@router.get("/search")
+def trace_search(q: str, maxTokens: int = 3200,
+                 pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    """trace 图的 AI 检索出口（P2）：紧凑文本 + 1 跳上下文，按 token 预算截断。
+
+    供 AI 用例生成、AI 助手、雷达解读复用；maxTokens 上限 8000。"""
+    from .. import trace_search as search_service
+
+    if not q.strip():
+        raise HTTPException(400, "q 不能为空")
+    return ok(search_service.search_graph(db, pid, q.strip(),
+                                          max_tokens=min(maxTokens, 8000)))
+
+
 @router.get("/apis")
 def list_apis(service: str | None = None, keyword: str | None = None,
+              status: str = "active",
               pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    # staging 语义后存在 status='stale' 的失效接口：默认只展示 active，
+    # status=all 时全量返回（前端据此标注失效项）
     q = select(TraceApi).where(TraceApi.project_id == pid)
+    if status != "all":
+        q = q.where(TraceApi.status == status)
     if service:
         q = q.where(TraceApi.service == service)
     if keyword:
@@ -718,6 +748,121 @@ def reject_relation(rid: str, body: RelationReject, pid: str = Depends(project_r
            before={"status": row.status}, reason=body.reason)
     db.commit()
     return ok({"status": "rejected"})
+
+
+# ---------- 版本快照与差异 ----------
+def _release_snapshot(db: Session, pid: str) -> dict[str, Any]:
+    reqs = db.scalars(select(Requirement).where(Requirement.project_id == pid)).all()
+    rels = db.scalars(select(TraceRelation).where(
+        TraceRelation.project_id == pid, TraceRelation.status == "confirmed",
+    )).all()
+    requirements = [{
+        "id": r.id, "title": r.title, "status": r.status,
+        "priority": r.priority, "owner": r.owner_name or "",
+        "plannedRelease": getattr(r, "planned_release", None),
+        "releasedIn": getattr(r, "released_in", None),
+    } for r in reqs]
+    relations = [{
+        "id": str(r.id), "srcType": r.src_type, "srcId": r.src_id,
+        "relType": r.rel_type, "dstType": r.dst_type, "dstId": r.dst_id,
+        "source": r.source, "confidence": r.confidence,
+    } for r in rels]
+    linked = {r.src_id for r in rels if r.src_type == "requirement"}
+    coverage = {
+        "requirementTotal": len(reqs),
+        "linkedRequirementCount": len(linked),
+        "linkedRate": round(len(linked) / len(reqs), 3) if reqs else 0,
+        "confirmedRelationCount": len(rels),
+    }
+    return {"requirements": requirements, "relations": relations, "coverage": coverage}
+
+
+def _release_public(row: TraceRelease) -> dict[str, Any]:
+    snapshot = row.snapshot or {}
+    return {
+        "id": row.id, "version": row.version, "name": row.name,
+        "description": row.description, "changelog": row.changelog or {},
+        "releasedAt": row.released_at.isoformat() if row.released_at else None,
+        "createdAt": row.created_at.isoformat() if row.created_at else None,
+        "createdBy": row.created_by,
+        "summary": snapshot.get("coverage", {}),
+    }
+
+
+@router.get("/releases")
+def list_releases(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    rows = db.scalars(select(TraceRelease).where(
+        TraceRelease.project_id == pid,
+    ).order_by(TraceRelease.created_at.desc())).all()
+    return ok([_release_public(row) for row in rows])
+
+
+@router.post("/releases")
+def create_release(body: ReleaseCreate, pid: str = Depends(project_editor_scope),
+                   user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    exists = db.scalar(select(TraceRelease).where(
+        TraceRelease.project_id == pid, TraceRelease.version == body.version,
+    ))
+    if exists:
+        raise HTTPException(409, "版本已存在")
+    snapshot = _release_snapshot(db, pid)
+    row = TraceRelease(
+        id=f"REL-{uuid.uuid4().hex[:12].upper()}", project_id=pid,
+        version=body.version, name=body.name, description=body.description,
+        snapshot=snapshot, changelog={"added": [], "removed": [], "changed": []},
+        created_by=user.id,
+    )
+    db.add(row)
+    _audit(db, pid, user, "create_release", None, row.id,
+           after={"version": body.version, "summary": snapshot.get("coverage", {})})
+    db.commit()
+    db.refresh(row)
+    return ok(_release_public(row))
+
+
+def _snapshot_diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    def key(item: dict[str, Any], kind: str) -> str:
+        if kind == "requirements":
+            return str(item.get("id", ""))
+        return "|".join(str(item.get(k, "")) for k in ("srcType", "srcId", "relType", "dstType", "dstId"))
+
+    result: dict[str, Any] = {}
+    for kind in ("requirements", "relations"):
+        before = {key(item, kind): item for item in old.get(kind, [])}
+        after = {key(item, kind): item for item in new.get(kind, [])}
+        added = [after[k] for k in sorted(after.keys() - before.keys())]
+        removed = [before[k] for k in sorted(before.keys() - after.keys())]
+        changed = [{"before": before[k], "after": after[k]} for k in sorted(before.keys() & after.keys()) if before[k] != after[k]]
+        result[kind] = {"added": added, "removed": removed, "changed": changed}
+    result["coverage"] = {"from": old.get("coverage", {}), "to": new.get("coverage", {})}
+    return result
+
+
+@router.get("/releases/diff")
+def diff_releases(from_version: str, to_version: str,
+                  pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    rows = db.scalars(select(TraceRelease).where(
+        TraceRelease.project_id == pid,
+        TraceRelease.version.in_([from_version, to_version]),
+    )).all()
+    by_version = {row.version: row for row in rows}
+    if from_version not in by_version or to_version not in by_version:
+        raise HTTPException(404, "对比版本不存在")
+    return ok({"from": _release_public(by_version[from_version]),
+               "to": _release_public(by_version[to_version]),
+               "diff": _snapshot_diff(by_version[from_version].snapshot or {}, by_version[to_version].snapshot or {})})
+
+
+@router.get("/releases/{release_id}")
+def get_release(release_id: str, pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    row = db.scalar(select(TraceRelease).where(
+        TraceRelease.id == release_id, TraceRelease.project_id == pid,
+    ))
+    if not row:
+        raise HTTPException(404, "版本不存在")
+    payload = _release_public(row)
+    payload["snapshot"] = row.snapshot or {}
+    return ok(payload)
 
 
 # ---------- 影响分析 ----------

@@ -1,0 +1,1 @@
+{"id": "case-1", "title": "租户列表获取", "kind": "api", "outcome": "passed", "assertions": 2, "httpStatus": 200, "responseKeys": ["code", "data", "msg"], "durationMs": 368.44}

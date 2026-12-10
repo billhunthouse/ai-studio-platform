@@ -86,6 +86,33 @@ export interface RequirementFile {
   createdAt: string;
 }
 
+export type RequirementApprovalStatus = "未提交" | "待评审" | "通过" | "驳回";
+
+export interface RequirementApprovalEvent {
+  id: string;
+  round: number;
+  action: "提交评审" | "重新提交" | "评审意见" | "通过" | "驳回";
+  fromStatus: RequirementApprovalStatus;
+  toStatus: RequirementApprovalStatus;
+  content: string;
+  actor: string;
+  createdAt: string;
+}
+
+/** 人工需求评审；与 AI 自动质量评估 RequirementReview 独立。 */
+export interface RequirementApproval {
+  id: string | null;
+  requirementId: string;
+  status: RequirementApprovalStatus;
+  round: number;
+  submittedBy: string;
+  submittedAt: string;
+  decidedBy: string;
+  decidedAt: string;
+  decisionComment: string;
+  events: RequirementApprovalEvent[];
+}
+
 /** 需求质量评估结果（对应后端 requirement_reviews 记录） */
 export interface RequirementReview {
   id: string;
@@ -379,7 +406,7 @@ export interface ApiReport {
   duration: string;
   time: string;
   result: string;
-  failures: { case: string; error: string; category?: string }[];
+  failures: { case: string; error: string; category?: string; triage?: string; triageBy?: string; caseId?: string }[];
   suiteId?: string;
   createdAt?: string;
   skipped?: number;
@@ -606,12 +633,27 @@ export interface ToolCall {
   result: string;
 }
 
+/** 结构化确认卡（助手消息可携带）：勾选/下拉/文本域表单，支持转后台等待 */
+export interface ConfirmCard {
+  id: string;
+  kind: string;
+  title: string;
+  description: string;
+  items: { key: string; label: string }[];
+  nextOptions: string[];
+  freeTextPlaceholder?: string;
+  status: "pending" | "submitted" | "skipped";
+  parked?: boolean;
+  agentRunId?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
   citations?: Citation[];
   toolCalls?: ToolCall[];
+  confirm?: ConfirmCard;
   usage?: { prompt: number; completion: number };
 }
 
@@ -672,6 +714,8 @@ export interface Task {
   finishedAt?: string;
   logs: string[];
   result?: string;
+  /** 附加载荷：如「待人工确认」任务的站内跳转链接 */
+  payload?: { link?: string };
 }
 
 export interface VersionSnapshot {
@@ -729,6 +773,26 @@ export interface NotificationChannel {
   event: string;
   target: string;
   status: string;
+  /** channel=平台渠道，hook=项目事件回调；统一走同一套发送与投递记录 */
+  source?: "channel" | "hook";
+  projectId?: string;
+  secret?: string;
+}
+
+export interface NotificationDelivery {
+  id: string;
+  channelId: string;
+  channelName: string;
+  channelType: string;
+  source?: string;
+  event: string;
+  ok: boolean;
+  statusCode: number;
+  durationMs: number;
+  error?: string;
+  at: string;
+  test?: boolean;
+  retryOf?: string;
 }
 
 export interface AuditLog {
@@ -761,6 +825,8 @@ export interface Asset {
   project: string;
   size: string;
   createdAt: string;
+  /** 对话产物来源坐标（内容不重复存储，下载时从会话重新提取） */
+  source?: { conversationId?: string | null; messageId?: string | null; block?: string | null };
 }
 
 export interface ApiKey {
@@ -1005,6 +1071,8 @@ export interface Defect {
   assignee: string;
   reporter: string;
   slaDueAt: string;
+  /** 外部缺陷系统推送结果（批次 4，确认转正时单向推送） */
+  externalPush?: { system: string; ok: boolean; statusCode?: number; error?: string; at: string }[];
   reopenCount: number;
   comments: DefectComment[];
   draftId: string;
@@ -1266,6 +1334,26 @@ export interface Repo {
   createdBy: string;
   createdAt: string;
   lastSyncAt: string;
+  /** 最近一次 sync 后的自动重扫结果（增量链路闭环），未扫过为 null/缺省 */
+  lastScan?: { ok: boolean; summary: string; at: string } | null;
+  /** 扫描画像（scan_profile）：仓库级扫描知识覆盖，未配置为 null/缺省 */
+  scanProfile?: ScanProfile | null;
+}
+
+/** 仓库级扫描画像（P1 去硬编码），全部可选 */
+export interface ScanProfile {
+  /** 库名（表 ID 前缀；改它会使旧表标失效） */
+  database?: string;
+  /** 模块 → 服务名映射 */
+  moduleServices?: Record<string, string>;
+  /** 模块 → 默认 schema 映射 */
+  moduleSchemas?: Record<string, string>;
+  /** 管理端路径前缀（鉴权推断 login:admin） */
+  adminPrefix?: string;
+  /** 资源/模块 → 中文名（叠加内置词典） */
+  resourceCn?: Record<string, string>;
+  /** 页面路径首段 → 模块同义词桥接 */
+  pageAliases?: Record<string, string[]>;
 }
 
 /* ============ 静态调用图（地基四 P1） ============ */
@@ -1776,6 +1864,7 @@ export interface TestRunConfig {
   enabled: boolean;
   runner: string;
   timeoutSeconds: number;
+  repoRunners: Record<string, string>;
   note: string;
 }
 
@@ -1797,6 +1886,7 @@ export interface TestRun {
     files: { file: string; percent: number; statements: number; covered: number }[];
   };
   outputTail: string;
+  failures?: { test: string; kind: string; message: string }[];
   runtime?: {
     observed: number;
     addedEdges?: number;
@@ -1967,4 +2057,212 @@ export interface CapabilityRun extends Omit<RuntimeRun, "output"> {
     modelCalls?: Record<string, unknown>[]; validationIssues?: string[];
     upstream?: { runId: string; artifactSha256: string } | null;
   };
+}
+
+/* ============ 知识库评测集与矛盾检测（批次 6） ============ */
+export interface EvalSet {
+  id: string;
+  name: string;
+  kbId?: string;
+  questionCount: number;
+  lastRun: { hitRate: number | null; at: string; total: number } | null;
+}
+
+export interface EvalQuestion {
+  id: string;
+  question: string;
+  expectDoc: string;
+  points: string[];
+}
+
+export interface EvalRunDetail {
+  questionId: string;
+  question: string;
+  expectDoc: string;
+  hit: boolean | null;
+  topDocs: string[];
+  pointCoverage: number | null;
+  costMs: number;
+}
+
+export interface EvalRun {
+  id: string;
+  createdAt: string;
+  hitRate: number | null;
+  hitDelta: number | null;
+  scoredCount: number;
+  totalCount: number;
+  pointCoverage: number | null;
+  details: EvalRunDetail[];
+}
+
+export interface KbConflict {
+  id: string;
+  kind: string;
+  reason: string;
+  status: "待确认" | "已确认" | "已忽略";
+  similarity: number;
+  handledBy?: string;
+  left: { doc: string; chunkIndex: number; content: string };
+  right: { doc: string; chunkIndex: number; content: string };
+}
+
+/* ============ 性能测试 ============ */
+export type PerfMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+
+export interface PerfExtractor {
+  /** 提取到 VU 上下文中的变量名 */
+  name: string;
+  type: "jsonpath" | "regex" | "header";
+  /** jsonpath 表达式 / 正则 / 响应头名 */
+  expr: string;
+  /** 命中序号，0 表示第一个 */
+  index?: number;
+  defaultValue?: string;
+  required?: boolean;
+}
+
+export interface PerfAssertion {
+  type: "status" | "rt" | "contains" | "notContains" | "jsonEquals";
+  /** status 时为期望状态码；rt 时为毫秒上限；jsonEquals 时为 jsonpath */
+  target?: string;
+  /** 期望值：状态码 / 毫秒 / 文本 / JSON 期望值 */
+  expected: string;
+}
+
+export interface PerfStep {
+  id: string;
+  name: string;
+  method: PerfMethod;
+  url: string;
+  headers: { name: string; value: string }[];
+  params: { name: string; value: string }[];
+  bodyType: "none" | "json" | "form" | "text";
+  body: string;
+  /** 秒，0 表示不等待 */
+  thinkTime: number;
+  extractors: PerfExtractor[];
+  assertions: PerfAssertion[];
+}
+
+export interface PerfThreadModel {
+  vus: number;
+  rampUpSeconds: number;
+  /** 二选一：持续时长（秒）或总循环次数 */
+  durationSeconds: number;
+  loops: number;
+}
+
+export interface PerfScenario {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string;
+  status: "草稿" | "就绪" | "已归档";
+  projectRef: string;
+  thread: PerfThreadModel;
+  variables: { name: string; value: string }[];
+  steps: PerfStep[];
+  datasetId: string;
+  sla: PerfSlaConfig;
+  createdAt: string;
+  updatedAt: string;
+  /** 列表接口附带的派生字段 */
+  stepCount?: number;
+  lastRun?: { id: string; status: string; startedAt: string; verdict?: string } | null;
+}
+
+export interface PerfSlaConfig {
+  p95Ms: number;
+  errorRatePercent: number;
+  minTps: number;
+}
+
+export interface PerfDataset {
+  id: string;
+  projectId: string;
+  name: string;
+  fileName: string;
+  delimiter: string;
+  hasHeader: boolean;
+  columns: string[];
+  rowCount: number;
+  createdAt: string;
+}
+
+export type PerfExecutionStatus = "排队中" | "运行中" | "已完成" | "失败" | "已停止";
+
+export interface PerfExecution {
+  id: string;
+  projectId: string;
+  scenarioId: string;
+  scenarioName: string;
+  status: PerfExecutionStatus;
+  /** 样本数 */
+  samples: number;
+  errorRate: number;
+  p90: number;
+  p95: number;
+  p99: number;
+  tps: number;
+  startedAt: string;
+  finishedAt?: string;
+  error?: string;
+  /** 终态汇总是否已落库 */
+  finalized: boolean;
+  sla?: PerfSlaResult;
+  aiAnalysis?: PerfAiAnalysis;
+}
+
+export interface PerfSlaResult {
+  verdict: "达标" | "有风险" | "不达标" | "证据不足";
+  items: { key: string; label: string; actual: number; threshold: number; pass: boolean }[];
+  note?: string;
+  /** k6 原生 threshold 结论，与后端判定不一致时前端展示差异 */
+  k6ThresholdPassed?: boolean | null;
+}
+
+export interface PerfAiAnalysis {
+  available: boolean;
+  message?: string;
+  summary?: string;
+  suggestions?: string[];
+  conflict?: boolean;
+  model?: string;
+  createdAt?: string;
+}
+
+export interface PerfMetricPoint {
+  t: string;
+  avgRt: number;
+  p95Rt: number;
+  tps: number;
+  errorRate: number;
+  vus: number;
+}
+
+export interface PerfMetricsSnapshot {
+  running: boolean;
+  /** 指标来源：live=跑测中内存聚合；history=Prometheus；none=无历史 */
+  source: "live" | "history" | "none";
+  points: PerfMetricPoint[];
+  transactions: { name: string; count: number; errorRate: number; p95: number; tps: number }[];
+  note?: string;
+}
+
+export interface PerfDashboard {
+  projects: number;
+  scenarios: number;
+  executions: number;
+  running: number;
+  recent: PerfExecution[];
+}
+
+export interface RepositoryRule { id: string; statement: string; question: string; sourceIds: string[]; status: string }
+export interface RepositoryRuleDecision { id: string; statement: string; basis: string }
+export interface RepositorySnapshot { repositoryId: string; repositoryName: string; ref: string; commit: string; scopes: string[]; snapshotSha256: string; workingTreeChangesExcluded: boolean; sources: { id: string; path: string; commit: string; sha256: string; text: string; lineCount: number }[] }
+export interface RepositoryCase { id: string; title: string; method: string; path: string; status: number; ruleIds: string[]; assertions: { path: string; operator: string; expected: unknown }[] }
+export interface RepositoryTestRun extends Omit<RuntimeRun, 'output' | 'approval'> {
+  approval: Record<string, unknown> & { rules?: RepositoryRuleDecision[] };
+  output: { kind?: string; summary?: string; snapshot?: RepositorySnapshot; profile?: { files: number; springApis: unknown[]; entities: unknown[]; vueFiles: string[]; scopeNote: string }; rules?: RepositoryRule[]; design?: { apiCases: RepositoryCase[]; rationale: string }; validationIssues?: string[]; upstream?: { runId: string }; executionVerified?: boolean };
 }

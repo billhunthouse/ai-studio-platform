@@ -36,7 +36,9 @@ from ..case_runner import (
     TOKENS as case_runner_tokens, attach_db_field_limits,
     probe_sample, run_case as run_api_case,
 )
-from ..models import Project, Requirement, RequirementFile, User
+from ..models import (
+    Project, Requirement, RequirementApproval, RequirementApprovalEvent, RequirementFile, User,
+)
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
 from ..schemas import (
@@ -141,6 +143,77 @@ def requirement_text(requirement: Requirement, db: Session) -> str:
     return "\n\n".join(part for part in parts if part).strip()
 
 
+def _requirement_in_project(db: Session, pid: str, requirement_id: str) -> Requirement:
+    requirement = db.scalar(select(Requirement).where(
+        Requirement.id == requirement_id, Requirement.project_id == pid
+    ))
+    if not requirement:
+        raise HTTPException(404, "需求不存在")
+    return requirement
+
+
+def _approval_public(approval: RequirementApproval | None, requirement_id: str) -> dict[str, Any]:
+    if not approval:
+        return {
+            "id": None, "requirementId": requirement_id, "status": "未提交", "round": 0,
+            "submittedBy": "", "submittedAt": "", "decidedBy": "", "decidedAt": "",
+            "decisionComment": "", "events": [],
+        }
+    return {
+        "id": approval.id,
+        "requirementId": approval.requirement_id,
+        "status": approval.status,
+        "round": approval.round,
+        "submittedBy": approval.submitted_by_name,
+        "submittedAt": iso(approval.submitted_at),
+        "decidedBy": approval.decided_by_name,
+        "decidedAt": iso(approval.decided_at),
+        "decisionComment": approval.decision_comment,
+        "events": [
+            {
+                "id": event.id, "round": event.round, "action": event.action,
+                "fromStatus": event.from_status, "toStatus": event.to_status,
+                "content": event.content, "actor": event.actor_name, "createdAt": iso(event.created_at),
+            }
+            for event in approval.events
+        ],
+    }
+
+
+def _approval_event(
+    db: Session, approval: RequirementApproval, user: User, action: str,
+    from_status: str, to_status: str, content: str,
+) -> None:
+    db.add(RequirementApprovalEvent(
+        id=uid("RAE"), approval_id=approval.id, project_id=approval.project_id,
+        requirement_id=approval.requirement_id, round=approval.round, action=action,
+        from_status=from_status, to_status=to_status, content=content.strip(),
+        actor_id=user.id, actor_name=user.name,
+    ))
+
+
+def _approval_audit(
+    db: Session, approval: RequirementApproval, user: User, action: str,
+    before: dict[str, Any], reason: str = "",
+) -> None:
+    from ..trace_models import TraceAuditLog
+    db.add(TraceAuditLog(
+        project_id=approval.project_id, actor_id=user.id, actor_name=user.name,
+        action=action, entity_type="requirement", entity_id=approval.requirement_id,
+        before_data=before, after_data={"status": approval.status, "round": approval.round},
+        reason=reason.strip(),
+    ))
+
+
+class RequirementApprovalInput(BaseModel):
+    comment: str = ""
+
+
+class RequirementApprovalDecision(BaseModel):
+    action: str
+    comment: str = ""
+
+
 # ---------------- requirements ----------------
 @router.get("/requirements")
 def list_requirements(
@@ -168,6 +241,130 @@ def list_requirement_changes(requirementId: str = "", limit: int = 20,
     """
     from .. import requirement_changes
     return ok(requirement_changes.list_changes(pid, requirementId, min(limit, 100)))
+
+
+@router.get("/requirements/{requirement_id}/approval")
+def get_requirement_approval(
+    requirement_id: str,
+    pid: str = Depends(project_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    _requirement_in_project(db, pid, requirement_id)
+    approval = db.scalar(select(RequirementApproval).where(
+        RequirementApproval.requirement_id == requirement_id,
+        RequirementApproval.project_id == pid,
+    ))
+    return ok(_approval_public(approval, requirement_id))
+
+
+@router.post("/requirements/{requirement_id}/approval/submit")
+def submit_requirement_approval(
+    requirement_id: str,
+    body: RequirementApprovalInput,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    _requirement_in_project(db, pid, requirement_id)
+    approval = db.scalar(select(RequirementApproval).where(
+        RequirementApproval.requirement_id == requirement_id,
+        RequirementApproval.project_id == pid,
+    ))
+    if not approval:
+        approval = RequirementApproval(
+            id=uid("RA"), project_id=pid, requirement_id=requirement_id, status="未提交",
+        )
+        db.add(approval)
+        db.flush()
+    if approval.status not in {"未提交", "驳回"}:
+        raise HTTPException(409, f"当前状态「{approval.status}」不能提交评审")
+    before = {"status": approval.status, "round": approval.round}
+    previous = approval.status
+    approval.status = "待评审"
+    approval.round += 1
+    approval.submitted_by = user.id
+    approval.submitted_by_name = user.name
+    approval.submitted_at = datetime.now().astimezone()
+    approval.decided_by = None
+    approval.decided_by_name = ""
+    approval.decided_at = None
+    approval.decision_comment = ""
+    action = "重新提交" if previous == "驳回" else "提交评审"
+    _approval_event(db, approval, user, action, previous, approval.status, body.comment or action)
+    _approval_audit(db, approval, user, "requirement_approval_submit", before, body.comment)
+    db.commit()
+    db.refresh(approval)
+    return ok(_approval_public(approval, requirement_id))
+
+
+@router.post("/requirements/{requirement_id}/approval/decision")
+def decide_requirement_approval(
+    requirement_id: str,
+    body: RequirementApprovalDecision,
+    pid: str = Depends(project_reviewer_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    _requirement_in_project(db, pid, requirement_id)
+    if project_role(pid, user, db) not in {ROLE_ADMIN, ROLE_REVIEWER} and user.role != ROLE_ADMIN:
+        raise HTTPException(403, "仅评审者或管理员可通过/驳回需求")
+    if body.action not in {"通过", "驳回"}:
+        raise HTTPException(400, "评审结论仅支持通过或驳回")
+    if body.action == "驳回" and not body.comment.strip():
+        raise HTTPException(400, "驳回需求时必须填写原因")
+    approval = db.scalar(select(RequirementApproval).where(
+        RequirementApproval.requirement_id == requirement_id,
+        RequirementApproval.project_id == pid,
+    ))
+    if not approval or approval.status != "待评审":
+        current = approval.status if approval else "未提交"
+        raise HTTPException(409, f"当前状态「{current}」不能评审（需先提交评审）")
+    before = {"status": approval.status, "round": approval.round}
+    previous = approval.status
+    approval.status = body.action
+    approval.decided_by = user.id
+    approval.decided_by_name = user.name
+    approval.decided_at = datetime.now().astimezone()
+    approval.decision_comment = body.comment.strip()
+    _approval_event(
+        db, approval, user, body.action, previous, approval.status,
+        body.comment or ("评审通过" if body.action == "通过" else "评审驳回"),
+    )
+    _approval_audit(db, approval, user, "requirement_approval_decision", before, body.comment)
+    db.commit()
+    db.refresh(approval)
+    return ok(_approval_public(approval, requirement_id))
+
+
+@router.post("/requirements/{requirement_id}/approval/comments")
+def comment_requirement_approval(
+    requirement_id: str,
+    body: RequirementApprovalInput,
+    pid: str = Depends(project_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    _requirement_in_project(db, pid, requirement_id)
+    if not body.comment.strip():
+        raise HTTPException(400, "评审意见不能为空")
+    approval = db.scalar(select(RequirementApproval).where(
+        RequirementApproval.requirement_id == requirement_id,
+        RequirementApproval.project_id == pid,
+    ))
+    if not approval:
+        approval = RequirementApproval(
+            id=uid("RA"), project_id=pid, requirement_id=requirement_id, status="未提交",
+        )
+        db.add(approval)
+        db.flush()
+    _approval_event(db, approval, user, "评审意见", approval.status, approval.status, body.comment)
+    _approval_audit(
+        db, approval, user, "requirement_approval_comment",
+        {"status": approval.status, "round": approval.round}, body.comment,
+    )
+    db.commit()
+    db.refresh(approval)
+    return ok(_approval_public(approval, requirement_id))
 
 
 @router.get("/requirements/{requirement_id}")
@@ -203,8 +400,9 @@ def mine_detect(pid: str = Depends(project_scope)) -> dict[str, Any]:
 @router.post("/requirements/mine/preview")
 def mine_preview(pid: str = Depends(project_scope), db: Session = Depends(get_db)) -> dict[str, Any]:
     """需求挖掘预览：从已扫描接口聚类出 系统→业务模块→功能点 草案树（不落库）。"""
-    from .. import req_miner
-    return ok(req_miner.mine(db, pid))
+    from .. import req_miner, repos as repos_service
+    return ok(req_miner.mine(db, pid,
+                             resource_names=repos_service.resource_names_for(pid)))
 
 
 def _app_repo_path(pid: str) -> str | None:
@@ -289,8 +487,9 @@ def mine_apply(
 
     幂等：以 doc_name 标记业务键，重跑只同步功能点清单、补缺关系，不重复建需求。
     """
-    from .. import req_miner, requirement_case_gen
-    result = req_miner.apply(db, pid, body.moduleKeys)
+    from .. import req_miner, requirement_case_gen, repos as repos_service
+    result = req_miner.apply(db, pid, body.moduleKeys,
+                             resource_names=repos_service.resource_names_for(pid))
     result["actor"] = user.name
 
     # 同步生成用例：只对本次涉及的挖掘需求（moduleKeys 指定的模块）
@@ -1314,28 +1513,116 @@ def available_engines(_: User = Depends(get_current_user)) -> dict[str, Any]:
     })
 
 
+def _load_skill_context(pid: str, requirement_id: str) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """读取需求、证据与已有用例；只做证据采集，不调用任何历史生成引擎。"""
+    import psycopg
+
+    from agents import case_agent, prd_agent
+
+    old_case, old_prd = case_agent.PROJECT, prd_agent.PROJECT
+    try:
+        with psycopg.connect(prd_agent.dsn()) as conn:
+            cur = conn.cursor()
+            case_agent.PROJECT = prd_agent.PROJECT = pid
+            reqs = prd_agent.load_requirements(cur, requirement_id)
+            if not reqs:
+                raise HTTPException(404, f"需求不存在: {requirement_id}")
+            analysis = case_agent.SeniorTestEngineerAgent(cur, project_id=pid).analyze(reqs[0])
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, f"用例生成材料读取失败：{exc}") from exc
+    finally:
+        case_agent.PROJECT, prd_agent.PROJECT = old_case, old_prd
+
+    existing = [c for c in store.all("testCases", pid) if not c.get("archived")]
+    return reqs[0], analysis, existing
+
+
 @router.post("/testcases/agent/generate")
 def agent_generate_cases(
     body: AgentCaseGenerateRequest,
     pid: str = Depends(project_editor_scope),
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """测试工程师 AGENT：按方法论生成详细专业用例。
+    """统一由平台内置 test-case-designer 生成测试用例草稿。"""
+    from ..skills.registry import SkillUnavailable
+    from ..testcase_design.service import generate_drafts
 
-    requirementId 为空时对全部无用例的需求批量生成；dryRun 只预览不落库。
-    设计说明见 docs/traceability/测试工程师AGENT-设计说明.md。
-    """
+    def _run(_task: dict[str, Any]) -> dict[str, Any]:
+        if not body.requirementId:
+            raise HTTPException(400, "生成用例需要指定需求")
+        req, analysis, existing = _load_skill_context(pid, body.requirementId)
+        try:
+            result = generate_drafts(
+                req, analysis, existing, pid, body.includeTitles)
+        except SkillUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        if body.dryRun:
+            return {
+                "message": f"预览完成（未落库）：可新增 {result['generated']} 条",
+                "totalCases": result["generated"],
+                "skillVersion": result["skillVersion"],
+                "qualityReport": result["qualityReport"],
+            }
+        return _persist_skill_drafts(pid, result)
+
     result = task_service.record(
         pid,
-        "AI 生成用例 · 测试工程师AGENT",
+        "AI 生成用例 · 测试用例设计器",
         "生成",
         user.name,
-        lambda _task: _agent_generate_impl(body, pid),
+        _run,
         kind="agent_generate_cases",
-        payload=body.model_dump(),
+        payload={"requirementId": body.requirementId, "includeTitles": body.includeTitles,
+                 "dryRun": body.dryRun},
         describe=lambda r: r["message"],
     )
     return ok(result)
+
+
+def _persist_skill_drafts(pid: str, result: dict[str, Any]) -> dict[str, Any]:
+    """Write generated drafts with deterministic TC- ids and platform scope."""
+    import psycopg
+
+    from agents import case_agent, prd_agent
+
+    drafts = result.get("drafts") or []
+    if not drafts:
+        return {
+            "message": result.get("message") or "没有可新增的用例",
+            "output": "",
+            "totalCases": 0,
+            "skillVersion": result.get("skillVersion"),
+            "qualityReport": result.get("qualityReport"),
+        }
+    with psycopg.connect(prd_agent.dsn()) as conn:
+        cur = conn.cursor()
+        seq = case_agent.next_case_number(cur)
+        ids = []
+        for draft in drafts:
+            case_id = f"TC-{seq}"
+            seq += 1
+            record = {**draft, "id": case_id, "updatedAt": None}
+            cur.execute(
+                """INSERT INTO documents (collection, doc_id, seq, data)
+                   VALUES ('testCases', %s,
+                           (SELECT coalesce(max(seq),0)+1 FROM documents WHERE collection='testCases'),
+                           %s::jsonb)""",
+                (case_id, json.dumps(record, ensure_ascii=False, default=str)),
+            )
+            ids.append(case_id)
+        conn.commit()
+    return {
+        "message": result.get("message") or "用例草稿已生成",
+        "output": "",
+        "totalCases": len(ids),
+        "draftIds": ids,
+        "skillVersion": result.get("skillVersion"),
+        "skillSha256": result.get("skillSha256"),
+        "sourceLevel": result.get("sourceLevel"),
+        "qualityReport": result.get("qualityReport"),
+    }
 
 
 @router.post("/testcases/agent/preview")
@@ -1343,96 +1630,23 @@ def agent_preview_cases(
     body: AgentCaseGenerateRequest,
     pid: str = Depends(project_editor_scope),
 ) -> dict[str, Any]:
-    """补充生成前的 dry-run 去重预览：新增 / 标题跳过 / 疑似重复（人工判断）。"""
-    import psycopg
-
-    from agents import case_agent, prd_agent
+    """补充生成前的 dry-run 去重预览：统一调用平台内置 Skill。"""
+    from ..skills.registry import SkillUnavailable
+    from ..testcase_design.service import build_preview
 
     if not body.requirementId:
         raise HTTPException(400, "补充生成需要指定需求")
-    old_case, old_prd = case_agent.PROJECT, prd_agent.PROJECT
+    req, analysis, existing = _load_skill_context(pid, body.requirementId)
     try:
-        with psycopg.connect(prd_agent.dsn()) as conn:
-            cur = conn.cursor()
-            case_agent.PROJECT = prd_agent.PROJECT = pid
-            reqs = prd_agent.load_requirements(cur, body.requirementId)
-            if not reqs:
-                raise HTTPException(404, f"需求不存在: {body.requirementId}")
-            agent = case_agent.SeniorTestEngineerAgent(cur, project_id=pid)
-            candidates = case_agent.generate_for_requirement(agent, reqs[0], dry_run=True)
+        preview = build_preview(req, analysis, existing, pid, body.includeTitles)
+    except SkillUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
     except HTTPException:
         raise
-    except Exception as exc:  # noqa: BLE001 —— 预览失败要给出可操作提示
+    except Exception as exc:  # noqa: BLE001
         raise HTTPException(500, f"用例去重预览失败：{exc}") from exc
-    finally:
-        case_agent.PROJECT, prd_agent.PROJECT = old_case, old_prd
-
-    existing = {
-        str(case.get("title") or "")
-        for case in store.all("testCases", pid) if not case.get("archived")
-    }
-    fresh, exact, suspects = case_agent.classify_duplicates(
-        candidates, existing, body.includeTitles)
-    by_section: dict[str, int] = {}
-    for case in fresh:
-        key = str(case.get("sourceSection") or "未分组")
-        by_section[key] = by_section.get(key, 0) + 1
-    return ok({
-        "requirementId": body.requirementId,
-        "candidateCount": len(candidates),
-        "newCount": len(fresh),
-        "exactSkipped": exact,
-        "suspects": suspects[:20],
-        "suspectCount": len(suspects),
-        "bySection": by_section,
-    })
-
-
-def _agent_generate_impl(body: AgentCaseGenerateRequest, pid: str) -> dict[str, Any]:
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    from ..subprocess_env import broker_free_env
-
-    backend_dir = Path(__file__).resolve().parents[2]
-    cmd = [sys.executable, "-m", "agents.case_agent", "--project", pid]
-    if body.requirementId:
-        cmd += ["--only", body.requirementId]
-    if body.dryRun:
-        cmd += ["--dry-run"]
-    if body.overwrite:
-        cmd += ["--overwrite"]
-    for title in body.includeTitles:
-        cmd += ["--include", title]
-    proc = subprocess.run(cmd, cwd=backend_dir, capture_output=True, text=True, timeout=300,
-                          env=broker_free_env())
-    if proc.returncode != 0:
-        raise HTTPException(500, f"测试工程师 AGENT 运行失败：{proc.stderr[-500:]}")
-    summary: dict[str, Any] = {}
-    for line in proc.stdout.splitlines():
-        if line.startswith("AGENT_RESULT_JSON="):
-            try:
-                summary = json.loads(line.split("=", 1)[1])
-            except json.JSONDecodeError:
-                summary = {}
-            break
-    generated = int(summary.get("generated") or 0)
-    message = (
-        f"补充生成完成：新增 {generated} 条，"
-        f"标题重复跳过 {summary.get('exactSkipped', 0)} 条，"
-        f"疑似重复跳过 {summary.get('suspectSkipped', 0)} 条（状态=待评审）"
-        if generated or summary else
-        "测试工程师 AGENT 已完成用例生成（状态=待评审）"
-    )
-    if body.dryRun:
-        message = f"预览完成（未落库）：可新增 {generated} 条"
-    return {
-        "message": message,
-        "output": proc.stdout[-1500:],
-        "totalCases": generated,
-        "preview": summary,
-    }
+    preview.pop("fresh", None)
+    return ok(preview)
 
 
 @router.post("/testcases/generate")
@@ -1485,6 +1699,23 @@ def _generate_cases_impl(
         if related_titles:
             context += "\n\n关联需求：\n" + "\n".join(
                 f"- {rid}: {title}" for rid, title in related_titles.items())
+
+    # 追溯图谱增强（P2 检索出口）：接口契约/读写表/代码位置/上下游需求，
+    # 断言以此为准，防止模型臆造接口与字段；检索失败降级为无图谱上下文
+    if body.trace:
+        try:
+            from .. import trace_search
+            query = (requirement.title if requirement else "") or body.source[:80]
+            trace_ctx = trace_search.search_graph(
+                db, pid, query, max_tokens=body.traceTokens)
+            if trace_ctx["text"]:
+                context += (
+                    "\n\n追溯图谱（接口契约/读写表/代码位置，断言以此为准，不要臆造）：\n"
+                    + trace_ctx["text"])
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger("testing").warning(
+                "追溯图谱检索失败，按无图谱上下文生成", exc_info=True)
 
     # PRD：内部引擎的核心输入；外部引擎也可作为增强上下文
     prd_doc = None
@@ -2223,8 +2454,9 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         "time": datetime.now().strftime("%H:%M"), "result": result_text,
         "failures": [
             {"case": r["title"] or r["caseId"], "error": r["detail"] or f"判定 {r['verdict']}",
-             "category": r.get("category", "")}
-            for r in results if r["verdict"] in ("不符", "无法执行")
+             "category": r.get("category", ""), "triage": r.get("triage", ""),
+             "caseId": r.get("caseId", ""), "triageBy": r.get("triageBy", "")}
+            for r in results if r["verdict"] in ("不符", "无法执行", "失败")
         ],
         "clusters": clusters,
         "skipped": skipped,
@@ -2284,6 +2516,40 @@ def run_suite(
 @router.get("/api-reports")
 def list_reports(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(store.all("reports", pid))
+
+
+class TriageBody(BaseModel):
+    index: int  # 失败项下标（报告 failures 数组）
+    triage: str
+
+
+@router.patch("/api-reports/{report_id}/triage")
+def retriage_failure(
+    report_id: str,
+    body: TriageBody,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """人工改判业务归因（批次 5 三分法）：覆盖默认映射，技术类别不变（可追溯）。"""
+    from ..failure_cluster import TRIAGE_VALUES
+
+    if body.triage not in TRIAGE_VALUES:
+        raise HTTPException(400, f"业务归因必须是 {'/'.join(TRIAGE_VALUES)} 之一")
+    report = must_doc("reports", report_id, pid)
+    failures = report.get("failures") or []
+    if not (0 <= body.index < len(failures)):
+        raise HTTPException(404, "失败项不存在")
+    failures[body.index]["triage"] = body.triage
+    failures[body.index]["triageBy"] = user.name
+    # details 同步（按 caseId 对齐，保持两处一致）
+    case_id = failures[body.index].get("caseId")
+    if case_id:
+        for item in report.get("details") or []:
+            if item.get("caseId") == case_id and item.get("verdict") in ("不符", "无法执行", "失败"):
+                item["triage"] = body.triage
+                item["triageBy"] = user.name
+    store.put("reports", report_id, report)
+    return ok(report)
 
 
 @router.post("/api-reports/{report_id}/ai-analysis")
@@ -3593,13 +3859,31 @@ def _rerun_generate_cases(pid: str, payload: dict[str, Any], user_name: str, src
 
 
 def _rerun_agent_generate(pid: str, payload: dict[str, Any], user_name: str, src: dict[str, Any]) -> dict[str, Any]:
+    """重跑历史生成任务时同样走统一 Skill，不再调用历史生成器。"""
+    from ..skills.registry import SkillUnavailable
+    from ..testcase_design.service import generate_drafts
+
     body = AgentCaseGenerateRequest(**payload)
+
+    def _run(_t: dict[str, Any]) -> dict[str, Any]:
+        if not body.requirementId:
+            raise HTTPException(400, "生成用例需要指定需求")
+        req, analysis, existing = _load_skill_context(pid, body.requirementId)
+        try:
+            result = generate_drafts(req, analysis, existing, pid, body.includeTitles)
+        except SkillUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        if body.dryRun:
+            return {"message": f"预览完成（未落库）：可新增 {result['generated']} 条",
+                    "totalCases": result["generated"]}
+        return _persist_skill_drafts(pid, result)
+
     _result, task = task_service.record_with_task(
         pid,
-        src.get("name") or "AI 生成用例 · 测试工程师AGENT",
+        src.get("name") or "AI 生成用例 · 测试用例设计器",
         src.get("type") or "生成",
         user_name,
-        lambda _t: _agent_generate_impl(body, pid),
+        _run,
         kind="agent_generate_cases",
         payload=payload,
         describe=lambda r: r["message"],

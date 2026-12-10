@@ -1,5 +1,5 @@
-import { del, get, post } from "./http";
-import type { Repo, RepoRole, Task } from "./types";
+import { del, get, post, put } from "./http";
+import type { Repo, RepoRole, ScanProfile, Task } from "./types";
 
 /** 导入初始化报告（onboard 流水线汇总，落 import_runs 集合） */
 export interface ImportRun {
@@ -11,6 +11,11 @@ export interface ImportRun {
   steps: { name: string; status: string; result: string; at: string }[];
   status: string;
   at: string;
+  /** 结构化扫描结果（P0 协议）：插件级实体/警告/统计 */
+  scanResults?: {
+    plugin: string; summary: string; entityCount: number;
+    warnings: { file: string; message: string }[];
+  }[];
 }
 
 export const reposApi = {
@@ -23,6 +28,9 @@ export const reposApi = {
   onboard: (id: string, generateCases = true) =>
     post<Task>(`/repos/${encodeURIComponent(id)}/onboard`, { generateCases }),
   importRuns: () => get<ImportRun[]>("/repos/import-runs"),
+  /** 更新扫描画像（scan_profile），下次扫描/同步重扫生效 */
+  updateProfile: (id: string, profile: ScanProfile) =>
+    put<Repo>(`/repos/${encodeURIComponent(id)}/profile`, profile),
   remove: (id: string, removeFiles = false) =>
     del<null>(`/repos/${encodeURIComponent(id)}?removeFiles=${removeFiles ? "true" : "false"}`),
 };

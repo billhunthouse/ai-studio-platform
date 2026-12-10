@@ -1,0 +1,11 @@
+{
+  "contractVersion": "quality-ci-v1",
+  "action": "inspect",
+  "exitCode": 0,
+  "runId": "QX-b10ecadb13db49979d8d34df7aeb7f6d",
+  "reason": "真实执行质量通过",
+  "status": "completed",
+  "verdict": "pass",
+  "manifestSha256": "74f9ae0e76306d7011bef111ed04ab60e5ba788d9fa97284da7b4ac509409f92",
+  "snapshotSha256": "a98ac48370dc31aff708b51525d926658e5d852db8b070b09a98a6300495ceab"
+}

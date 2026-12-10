@@ -8,6 +8,7 @@ import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
 import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
 import { cx } from "@/lib/cx";
+import { PerfImportModal } from "./api/PerfImportModal";
 
 const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "DELETE", "PATCH"];
 const SAMPLE_YAML = `openapi: 3.0.3
@@ -33,12 +34,14 @@ export function ApiManage() {
     () => traceApi.obligations().catch(() => null), [], null);
   const [genResult, setGenResult] = useState<ApiCaseGenResult | null>(null);
   const [genBusy, setGenBusy] = useState("");
+  const [perfOpen, setPerfOpen] = useState(false);
   const { projectId, toast } = useApp();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const imported = params.get("imported") === "1";
+  const importedParam = params.get("count");
   const [module, setModule] = useState("全部");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [open, setOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [yaml, setYaml] = useState("");
@@ -138,7 +141,7 @@ export function ApiManage() {
 
   return (
     <div className="space-y-3">
-      {imported && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-md px-4 py-2">{importedCount ? `已从「接口设计生成」导入 ${importedCount} 个接口定义` : "接口已存在，未新增"}</div>}
+      {imported && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-md px-4 py-2">{(() => { const n = importedParam ? Number(importedParam) : importedCount; return n ? `已从「接口设计生成」导入 ${n} 个接口定义` : "接口已存在，未新增"; })()}</div>}
       <div className="grid grid-cols-4 gap-4">
         <Card title="接口目录">
           {modules.map((d) => (
@@ -151,6 +154,7 @@ export function ApiManage() {
           <Toolbar placeholder="搜索路径/名称" onSearch={setQuery} filters={<span />}>
             <Btn v="secondary" size="sm" loading={syncing} onClick={() => void syncTrace()}
               title="把代码扫描出的接口加载进来（幂等，按服务分组，仅当前项目）">同步扫描接口</Btn>
+            <Btn v="secondary" size="sm" onClick={() => setPerfOpen(true)}>导入到性能测试</Btn>
             <Btn v="secondary" size="sm" onClick={() => setImportOpen(true)}>导入 OpenAPI</Btn>
             <Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>
           </Toolbar>
@@ -180,7 +184,14 @@ export function ApiManage() {
             })}
             loading={loading}
             empty="还没有接口定义"
-            emptyAction={<Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>}
+            emptyGuide={{
+              title: "还没有接口定义",
+              description: "这里是接口目录，接口用例与调试都基于接口定义。第一步：导入 OpenAPI 文档，或到「需求管理 → 需求详情 → 接口设计」一键导入。",
+              actionText: "导入 OpenAPI",
+              onAction: () => setImportOpen(true),
+              linkText: "去需求管理导入",
+              onLink: () => navigate(`/project/${projectId}/requirements`),
+            }}
             actions={(i) => (
               <>
                 {obligationByApi.get(`${list[i].method} ${list[i].path}`)?.gap ? (
@@ -263,6 +274,7 @@ export function ApiManage() {
           </div>
         )}
       </Modal>
+      <PerfImportModal open={perfOpen} apis={data} onClose={() => setPerfOpen(false)} />
     </div>
   );
 }

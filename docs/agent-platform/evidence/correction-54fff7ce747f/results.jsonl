@@ -1,0 +1,2 @@
+{"id": "tenant_privacy", "title": "匿名租户列表不泄露目录", "kind": "api", "outcome": "passed", "assertions": 2, "httpStatus": 200, "responseKeys": ["code", "data", "msg"], "durationMs": 76.32}
+{"id": "orders_denied", "title": "未登录管理订单拒绝", "kind": "api", "outcome": "passed", "assertions": 2, "httpStatus": 200, "responseKeys": ["code", "data", "msg"], "durationMs": 13.93}

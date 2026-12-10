@@ -1,7 +1,18 @@
-import { projectHttp } from "./http";
+import { get, projectHttp } from "./http";
 import type {
   QualityCatalog, QualityEvidence, QualityEvidenceKind, QualityReview, QualityRun, QualitySource, QualityWorkspace,
 } from "./types";
+
+export interface QualityGate {
+  projectId: string;
+  passRate: number | null;
+  passed: number;
+  total: number;
+  lastExecutedAt: string | null;
+  openDefects: number;
+  openP0P1: number;
+  disclaimer: string;
+}
 
 export function qualityApi(projectId: string) {
   const http = projectHttp(projectId);
@@ -23,3 +34,5 @@ export function qualityApi(projectId: string) {
       http.post<QualityRun>("/quality/runs/" + encodeURIComponent(id) + "/review", { decision, note }),
   };
 }
+
+qualityApi.gate = () => get<QualityGate>("/quality-gate");

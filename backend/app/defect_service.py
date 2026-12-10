@@ -140,6 +140,11 @@ def confirm_draft(
     draft["defectId"] = defect["id"]
     draft["resolvedAt"] = now_label()
     store.put(DRAFTS, draft_id, draft)
+    # 批次 4：缺陷新增事件回调 + 外部缺陷系统单向推送（失败不阻断）
+    from . import webhooks
+
+    webhooks.dispatch(pid, "缺陷新增", {"defectId": defect["id"], "title": defect.get("title"), "severity": defect.get("severity")})
+    webhooks.push_defect(pid, defect)
     return defect
 
 

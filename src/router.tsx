@@ -31,6 +31,7 @@ const ProfileKeys = page(() => import("@/pages/global/ProfileKeys"), "ProfileKey
 const ProfileLLM = page(() => import("@/pages/global/ProfileLLM"), "ProfileLLM");
 const Quality = page(() => import("@/pages/project/Quality"), "Quality");
 const Overview = page(() => import("@/pages/project/Overview"), "Overview");
+const RequirementWorkbench = page(() => import("@/pages/project/RequirementWorkbench"), "RequirementWorkbench");
 const RequirementList = page(() => import("@/pages/project/RequirementList"), "RequirementList");
 const RequirementDetail = page(() => import("@/pages/project/RequirementDetail"), "RequirementDetail");
 const RequirementCoverage = page(() => import("@/pages/project/RequirementCoverage"), "RequirementCoverage");
@@ -38,6 +39,7 @@ const RequirementRegressionPlan = page(() => import("@/pages/project/Requirement
 const TraceCenter = page(() => import("@/pages/project/TraceCenter"), "TraceCenter");
 const TraceEntity = page(() => import("@/pages/project/TraceEntity"), "TraceEntity");
 const TraceImpact = page(() => import("@/pages/project/TraceImpact"), "TraceImpact");
+const TraceReleases = page(() => import("@/pages/project/TraceReleases"), "TraceReleases");
 const TraceCallgraph = page(() => import("@/pages/project/TraceCallgraph"), "TraceCallgraph");
 const TraceSecurity = page(() => import("@/pages/project/TraceSecurity"), "TraceSecurity");
 const TraceFiles = page(() => import("@/pages/project/TraceFiles"), "TraceFiles");
@@ -59,6 +61,7 @@ const ApiReports = page(() => import("@/pages/project/ApiReports"), "ApiReports"
 const ElementLibrary = page(() => import("@/pages/project/ElementLibrary"), "ElementLibrary");
 const ApiCases = page(() => import("@/pages/project/ApiCases"), "ApiCases");
 const UnitTests = page(() => import("@/pages/project/UnitTests"), "UnitTests");
+const UnitRuns = page(() => import("@/pages/project/UnitRuns"), "UnitRuns");
 const MiniProgram = page(() => import("@/pages/project/MiniProgram"), "MiniProgram");
 const WebCases = page(() => import("@/pages/project/WebCases"), "WebCases");
 const UiCoverage = page(() => import("@/pages/project/UiCoverage"), "UiCoverage");
@@ -72,6 +75,11 @@ const UiFlow = page(() => import("@/pages/project/UiFlow"), "UiFlow");
 const AppRuns = page(() => import("@/pages/project/AppRuns"), "AppRuns");
 const AppCases = page(() => import("@/pages/project/AppCases"), "AppCases");
 const AppGovernance = page(() => import("@/pages/project/AppGovernance"), "AppGovernance");
+const PerfOverview = page(() => import("@/pages/project/performance/PerfOverview"), "PerfOverview");
+const PerfScenarios = page(() => import("@/pages/project/performance/ScenarioList"), "ScenarioList");
+const PerfScenarioEditor = page(() => import("@/pages/project/performance/ScenarioEditor"), "ScenarioEditor");
+const PerfExecutions = page(() => import("@/pages/project/performance/ExecutionList"), "ExecutionList");
+const PerfExecutionReport = page(() => import("@/pages/project/performance/ExecutionReport"), "ExecutionReport");
 const Chat = page(() => import("@/pages/project/Chat"), "Chat");
 const Workflow = page(() => import("@/pages/project/Workflow"), "Workflow");
 const FlowTemplates = page(() => import("@/pages/project/FlowTemplates"), "FlowTemplates");
@@ -81,16 +89,20 @@ const KnowledgeList = page(() => import("@/pages/project/KnowledgeList"), "Knowl
 const Documents = page(() => import("@/pages/project/Documents"), "Documents");
 const Recall = page(() => import("@/pages/project/Recall"), "Recall");
 const LearningCenter = page(() => import("@/pages/project/LearningCenter"), "LearningCenter");
+const Contradictions = page(() => import("@/pages/project/Contradictions"), "Contradictions");
 const TaskList = page(() => import("@/pages/project/TaskList"), "TaskList");
 const Defects = page(() => import("@/pages/project/Defects"), "Defects");
 const DataFactory = page(() => import("@/pages/project/DataFactory"), "DataFactory");
 const AgentEval = page(() => import("@/pages/project/AgentEval"), "AgentEval");
+const QualityGate = page(() => import("@/pages/project/QualityGate"), "QualityGate");
+const Approvals = page(() => import("@/pages/project/Approvals"), "Approvals");
 const VersionCompare = page(() => import("@/pages/project/VersionCompare"), "VersionCompare");
 const Providers = page(() => import("@/pages/admin/Providers"), "Providers");
 const ModelRouting = page(() => import("@/pages/admin/ModelRouting"), "ModelRouting");
 const ConnectionTest = page(() => import("@/pages/admin/ConnectionTest"), "ConnectionTest");
 const Users = page(() => import("@/pages/admin/Users"), "Users");
 const Health = page(() => import("@/pages/admin/Health"), "Health");
+const Usage = page(() => import("@/pages/admin/Usage"), "Usage");
 const Notifications = page(() => import("@/pages/admin/Notifications"), "Notifications");
 const AuditLogPage = page(() => import("@/pages/admin/AuditLog"), "AuditLogPage");
 
@@ -134,6 +146,7 @@ export function AppRouter() {
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="overview" element={<Overview />} />
           <Route path="quality/:qualityTab?" element={<Quality />} />
+          <Route path="requirements-workbench" element={<RequirementWorkbench />} />
           <Route path="requirements" element={<RequirementList />} />
           <Route path="requirements/:rid" element={<RequirementDetail />} />
           <Route path="requirements-coverage" element={<RequirementCoverage />} />
@@ -144,6 +157,7 @@ export function AppRouter() {
           <Route path="trace/graph" element={<GraphCanvasPage />} />
           <Route path="trace/entity" element={<TraceEntity />} />
           <Route path="trace/impact" element={<TraceImpact />} />
+          <Route path="trace/releases" element={<TraceReleases />} />
           <Route path="trace/callgraph" element={<TraceCallgraph />} />
           <Route path="trace/security" element={<TraceSecurity />} />
           <Route path="trace/files" element={<TraceFiles />} />
@@ -160,6 +174,7 @@ export function AppRouter() {
           <Route path="api/reports" element={<ApiReports />} />
           <Route path="webui" element={<ElementLibrary />} />
           <Route path="unit" element={<UnitTests />} />
+          <Route path="unit/runs" element={<UnitRuns />} />
           <Route path="mp" element={<MiniProgram />} />
           <Route path="webui/cases" element={<WebCases />} />
           <Route path="webui/scripts" element={<UiScripts />} />
@@ -173,6 +188,11 @@ export function AppRouter() {
           <Route path="app/cases" element={<AppCases />} />
           <Route path="app/runs" element={<AppRuns />} />
           <Route path="app/governance" element={<AppGovernance />} />
+          <Route path="perf" element={<PerfOverview />} />
+          <Route path="perf/scenarios" element={<PerfScenarios />} />
+          <Route path="perf/scenarios/:sid" element={<PerfScenarioEditor />} />
+          <Route path="perf/runs" element={<PerfExecutions />} />
+          <Route path="perf/runs/:runId" element={<PerfExecutionReport />} />
           <Route path="ai/chat" element={<Chat />} />
           <Route path="ai/workflow" element={<Workflow />} />
           <Route path="flow/templates" element={<FlowTemplates />} />
@@ -181,6 +201,7 @@ export function AppRouter() {
           <Route path="knowledge" element={<KnowledgeList />} />
           <Route path="knowledge/documents" element={<Documents />} />
           <Route path="knowledge/recall" element={<Recall />} />
+          <Route path="knowledge/contradictions" element={<Contradictions />} />
           <Route path="knowledge/learning" element={<LearningCenter />} />
           <Route path="tasks" element={<TaskList />} />
           <Route path="tasks/defects" element={<Defects />} />
@@ -192,6 +213,8 @@ export function AppRouter() {
           <Route path="data-factory/tasks" element={<DataFactory />} />
           <Route path="data-factory/datasets" element={<DataFactory />} />
           <Route path="tasks/agent-eval" element={<AgentEval />} />
+          <Route path="tasks/gate" element={<QualityGate />} />
+          <Route path="tasks/approvals" element={<Approvals />} />
           <Route path="tasks/compare" element={<VersionCompare />} />
         </Route>
 
@@ -202,6 +225,7 @@ export function AppRouter() {
           <Route path="models/test" element={<ConnectionTest />} />
           <Route path="system/users" element={<Users />} />
           <Route path="system/health" element={<Health />} />
+          <Route path="system/usage" element={<Usage />} />
           <Route path="system/notifications" element={<Notifications />} />
           <Route path="audit/logs" element={<AuditLogPage />} />
         </Route>

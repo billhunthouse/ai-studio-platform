@@ -1,0 +1,29 @@
+{
+  "checks": [
+    {
+      "name": "pass",
+      "runId": "QX-b10ecadb13db49979d8d34df7aeb7f6d",
+      "expectedExit": 0,
+      "actualExit": 0
+    },
+    {
+      "name": "block",
+      "runId": "QX-4a888c7e372e425dbb9143cd52e3853d",
+      "expectedExit": 1,
+      "actualExit": 1
+    },
+    {
+      "name": "pending",
+      "runId": "QX-46945ae3ce324e1b8bd699a5be400794",
+      "expectedExit": 3,
+      "actualExit": 3
+    },
+    {
+      "name": "missing-token",
+      "expectedExit": 2,
+      "actualExit": 2
+    }
+  ],
+  "scope": "Real local CLI subprocess and platform API, not a remote hosted CI deployment",
+  "status": "passed"
+}

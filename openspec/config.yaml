@@ -1,0 +1,36 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+context: |
+  本项目为 React 19 + TS strict + Tailwind 前端 + FastAPI 后端，所有 change 的产物（proposal/design/specs/tasks）与代码均使用中文。
+  前端设计基准：只复用 src/components/ui 的既有基础组件（Card/Btn/Tag/Table/Toolbar/Input/Select/Stat/Bars 等），禁止引入 Ant Design、MUI、shadcn 等第三方 UI 库；状态色复用 Tag 语义色，不硬编码新颜色；不使用 emoji 作为图标。
+  页面骨架统一为「面包屑 + 标题 + 子 Tab + 内容区」，新子页面注册到对应菜单的 tabs。
+  代码纪律：页面组件单文件不超过 300 行；所有数据结构在 src/api/types.ts 定义 TypeScript 类型；页面内禁止直接 fetch，统一走 src/api/ 封装；apply 完成前必须通过 pnpm exec tsc --noEmit。
+  请求与异步：AI 对话与任务进度使用 SSE；任何异步生成/执行任务必须推送到全局任务悬浮窗，并在「任务与报告」可见。
+  演进纪律（防止新旧并存）：替换或重构既有模块时，迁移与旧代码删除必须在同一个 change 内完成；禁止 vendor 第三方项目源码进主仓，外部能力一律通过依赖或独立服务接入。
+  spec 撰写：描述用户可感知的行为，Scenario 使用界面真实中文文案；占位/未接通功能如实描述，不虚构。
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

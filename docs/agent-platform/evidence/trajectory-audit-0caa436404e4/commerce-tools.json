@@ -1,0 +1,108 @@
+{
+  "version": "execution-trajectory-v1",
+  "runId": "QX-e717157edb8b45df9d4c26d1eb0b0582",
+  "verdict": "pass",
+  "qualityVerdict": "pass",
+  "checks": [
+    {
+      "name": "运行完成并具有设计评审",
+      "passed": true
+    },
+    {
+      "name": "节点集合完整且无重复",
+      "passed": true
+    },
+    {
+      "name": "节点均完成且版本属于本运行",
+      "passed": true
+    },
+    {
+      "name": "节点开始和完成顺序符合固定Graph",
+      "passed": true
+    },
+    {
+      "name": "节点无提前完成或交叉执行",
+      "passed": true
+    },
+    {
+      "name": "所有证据内容及二进制哈希有效",
+      "passed": true
+    },
+    {
+      "name": "运行报告与报告节点/制品一致",
+      "passed": true
+    },
+    {
+      "name": "审批绑定执行清单/目标/Graph",
+      "passed": true
+    },
+    {
+      "name": "冻结脚本后审批且审批后才执行",
+      "passed": true
+    },
+    {
+      "name": "全部执行脚本与清单一致",
+      "passed": true
+    },
+    {
+      "name": "实际工具结果完整进入报告",
+      "passed": true
+    },
+    {
+      "name": "专项工具调用集合与计划一致",
+      "passed": true
+    },
+    {
+      "name": "pytest来自真实执行器且镜像匹配审批",
+      "passed": true
+    },
+    {
+      "name": "pytest原始结果与JUnit存在",
+      "passed": true
+    },
+    {
+      "name": "k6实际镜像匹配且原始指标存在",
+      "passed": true
+    },
+    {
+      "name": "安全工具保留真实扫描报告",
+      "passed": true
+    }
+  ],
+  "expectedNodes": [
+    "intake",
+    "requirement",
+    "plan",
+    "design",
+    "review",
+    "script",
+    "execute",
+    "tools",
+    "diagnose",
+    "report",
+    "feedback"
+  ],
+  "scope": "数据库持久轨迹与当前证据文件一致性；不代表目标业务质量通过、未知调用不存在或生产安全认证",
+  "sourceSnapshotSha256": "27e9e0723f723aa38a80d3659a296d293073c5355a737fdb6a3517628ecf22a7",
+  "fileChecks": {
+    "QA-cf008051d5644532a3805f189e1e383a": true,
+    "QA-d76ed2ce49db412c8d29bd22a1539d65": true,
+    "QA-8976a0d3a01d4699b2b2e12615d8451e": true,
+    "QA-9fb388a02be04d9fb65e663ff092fcaf": true,
+    "QA-4a4a83728b3a4e0b9fc578fd397040e1": true,
+    "QA-79e26c8ceac941ce8a20c31ea4ae9da9": true,
+    "QA-c3be90ef3b4d4a2ea629b28989ebb6fa": true,
+    "QA-2ceb1989e66748b5bdeb27cf82a3af0d": true,
+    "QA-ad9413dc9fbd424d916657d34ebd0653": true,
+    "QA-4f3d8a8f95154c1cbe753a7fe10a2ae8": true,
+    "QA-8c74e564ba144776a484c138cb7a3a9f": true,
+    "QA-99b1704901444e03980be4dc50714420": true,
+    "QA-5526689a10a847399409d77d2b4b07ad": true,
+    "QA-29943383648d4cd58ae365747790645f": true,
+    "QA-7bfbc6c3e31141ad924f830eec503e4b": true,
+    "QA-8bf22a9f2a8e48d8a3955bf0b133268c": true
+  },
+  "checkedAt": "2026-12-06T07:51:33.407330+00:00",
+  "checkedBy": "U-001",
+  "artifactId": "QA-b7379ad5f3574dbf9e49a6128cf06e27"
+}

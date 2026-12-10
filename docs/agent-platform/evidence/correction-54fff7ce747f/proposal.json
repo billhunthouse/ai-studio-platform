@@ -1,0 +1,367 @@
+{
+  "id": "RP-98e698d12b494c25be8a0f22e27e89af",
+  "projectId": "ecommerce",
+  "sourceRunId": "QX-9a5e3dc184ca453b813fbf87d40ea001",
+  "status": "approved",
+  "createdBy": "U-001",
+  "payload": {
+    "kind": "test-contract-correction",
+    "basis": "时约云AuthController.tenantList返回R.ok成功码200；先前真实正常Run相同接口已通过，原错误实验记录保留。",
+    "source": {
+      "runId": "QX-9a5e3dc184ca453b813fbf87d40ea001",
+      "design": {
+        "apiCases": [
+          {
+            "id": "tenant_privacy",
+            "body": null,
+            "path": "/auth/tenant/list",
+            "title": "匿名租户列表不泄露目录",
+            "method": "GET",
+            "status": 200,
+            "headers": {},
+            "captures": {},
+            "assertions": [
+              {
+                "path": "code",
+                "expected": -999,
+                "operator": "equals"
+              },
+              {
+                "path": "data.voList",
+                "expected": [],
+                "operator": "equals"
+              }
+            ]
+          },
+          {
+            "id": "orders_denied",
+            "body": null,
+            "path": "/yy/order/list",
+            "title": "未登录管理订单拒绝",
+            "method": "GET",
+            "status": 200,
+            "headers": {},
+            "captures": {},
+            "assertions": [
+              {
+                "path": "code",
+                "expected": 401,
+                "operator": "equals"
+              },
+              {
+                "path": "data",
+                "expected": null,
+                "operator": "equals"
+              }
+            ]
+          }
+        ],
+        "webCases": [],
+        "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+      },
+      "approval": {
+        "mode": "admin-self-override",
+        "note": "本任务本地只读验收：已核对yingyue 8088目标、两条GET和冻结清单；反例明确故意错误，管理员自审留痕",
+        "decision": "approved",
+        "reviewedAt": "2026-12-06T09:06:42.355249+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "f65fdbd39030979eb7c4830d316bd6f7b5a67d30c728e8b9fb67e945ef14673a",
+        "manifestSha256": "c1b6455b0325ac5456d30e4dba921f0002377c510f3cf48248e10121f4a524c4"
+      },
+      "taskHash": "ed8e6f8d37c2b33f4074eb7d4447c5c6f111caa3b8dede754ce7eb2b73f2173a",
+      "execution": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "tenant_privacy",
+            "kind": "api",
+            "error": "code: expected -999, got 200",
+            "title": "匿名租户列表不泄露目录",
+            "outcome": "failed",
+            "assertions": 0,
+            "durationMs": 202.3,
+            "httpStatus": 200
+          },
+          {
+            "id": "orders_denied",
+            "kind": "api",
+            "title": "未登录管理订单拒绝",
+            "outcome": "passed",
+            "assertions": 2,
+            "durationMs": 17.88,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg"
+            ]
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "exitCode": 1,
+        "durationSeconds": 1.47
+      },
+      "environment": {
+        "id": "QE-34d83be35dcc48228cb54a8f69e98cf9",
+        "name": "yingyue-cloud 独立本地验收",
+        "apiUrl": "http://127.0.0.1:8088",
+        "webUrl": "http://127.0.0.1:8088",
+        "approvedBy": "U-001"
+      },
+      "graphVersion": "4ac1674092ab36b14d263af45419437e1c96e3b34d45c5ac0c2897ab71aee9e2",
+      "artifactHashes": {
+        "junit.xml": "aee2e81bdb0019e647f28fe703a7364640eed8d2ab5952010450310437b352c6",
+        ".exit-code": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "runner.log": "f70cb50ce7d6906947b0d9e52788ae514c5af5a7c609a94bf0b7a966489418c8",
+        "results.jsonl": "4d2c648fcbb12da2858ec72933c4aa9f9a871a15a00cf74fa34c53dc566e161e",
+        "execution.json": "8c56b1e402e69b51d766b534bf6d58f852e771a7e0841890cdee7d86c731e4f5",
+        "test_generated.py": "b47d0b164d9bc5b9c8de144b78d8c507fbece40052888f79a38827cf0e53d629",
+        "quality-report.json": "1dfe1e8a515912a82bfc36e8f83039d2190044f96267e3318770052bb8bfc331",
+        "execution-manifest.json": "c1b6455b0325ac5456d30e4dba921f0002377c510f3cf48248e10121f4a524c4"
+      }
+    },
+    "changes": [
+      {
+        "after": {
+          "id": "tenant_privacy",
+          "body": null,
+          "path": "/auth/tenant/list",
+          "title": "匿名租户列表不泄露目录",
+          "method": "GET",
+          "status": 200,
+          "headers": {},
+          "captures": {},
+          "assertions": [
+            {
+              "path": "code",
+              "expected": 200,
+              "operator": "equals"
+            },
+            {
+              "path": "data.voList",
+              "expected": [],
+              "operator": "equals"
+            }
+          ]
+        },
+        "before": {
+          "id": "tenant_privacy",
+          "body": null,
+          "path": "/auth/tenant/list",
+          "title": "匿名租户列表不泄露目录",
+          "method": "GET",
+          "status": 200,
+          "headers": {},
+          "captures": {},
+          "assertions": [
+            {
+              "path": "code",
+              "expected": -999,
+              "operator": "equals"
+            },
+            {
+              "path": "data.voList",
+              "expected": [],
+              "operator": "equals"
+            }
+          ]
+        },
+        "caseId": "tenant_privacy"
+      }
+    ],
+    "request": {
+      "mode": "rules",
+      "apiCases": [
+        {
+          "id": "tenant_privacy",
+          "body": null,
+          "path": "/auth/tenant/list",
+          "title": "匿名租户列表不泄露目录",
+          "method": "GET",
+          "status": 200,
+          "headers": {},
+          "captures": {},
+          "assertions": [
+            {
+              "path": "code",
+              "expected": 200,
+              "operator": "equals"
+            },
+            {
+              "path": "data.voList",
+              "expected": [],
+              "operator": "equals"
+            }
+          ]
+        },
+        {
+          "id": "orders_denied",
+          "body": null,
+          "path": "/yy/order/list",
+          "title": "未登录管理订单拒绝",
+          "method": "GET",
+          "status": 200,
+          "headers": {},
+          "captures": {},
+          "assertions": [
+            {
+              "path": "code",
+              "expected": 401,
+              "operator": "equals"
+            },
+            {
+              "path": "data",
+              "expected": null,
+              "operator": "equals"
+            }
+          ]
+        }
+      ],
+      "maxP95Ms": 1000,
+      "webCases": [],
+      "sourceRefs": [
+        {
+          "kind": "local-target-build",
+          "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+          "jarSha256": "8dc94187a722e73255c8c2d8ea57aef1601fa56fec8c3b53783eaef18a126a75",
+          "repository": "/Users/imac/Downloads/yingyue-cloud",
+          "workingTreeStatusSha256": "15c9a7d5949776174f21d542b6d1fb7bc6347fce6486925075a27acc0b017310"
+        }
+      ],
+      "allowWrites": false,
+      "requirement": "时约云公开租户能力查询不得泄露租户目录；未登录读取管理订单必须被拒绝。仅执行本机只读API。",
+      "capabilities": [
+        "api"
+      ],
+      "maxErrorRate": 0.0,
+      "repositoryId": null,
+      "baselineRunId": null,
+      "environmentId": "QE-34d83be35dcc48228cb54a8f69e98cf9",
+      "performanceRequests": 20
+    },
+    "rationale": "原验收故意将成功码写成-999验证平台阻断；本次恢复已确认的原始业务契约，并明确只是用例修订。",
+    "basisVerification": "human-review-required",
+    "applicationCodeModified": false
+  },
+  "proposalSha256": "190352c58c480b3a60b00c3a3e1fa6879612e04edb9d22d2b2852aa2173fa6c0",
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "已对照原业务契约及真实正常运行，仅恢复故意错误预期，不修改应用或删除检查；管理员自审留痕。",
+    "decision": "approved",
+    "reviewedAt": "2026-12-06T09:22:21.350912+00:00",
+    "reviewerId": "U-001",
+    "proposalSha256": "190352c58c480b3a60b00c3a3e1fa6879612e04edb9d22d2b2852aa2173fa6c0"
+  },
+  "rerun": {
+    "id": "QX-abdf9d9949004d7584a086ade5ed1032",
+    "taskId": "QT-3bb0b00ab5674ecab5daa3741b25d01f",
+    "projectId": "ecommerce",
+    "status": "completed",
+    "stage": "feedback",
+    "graphVersion": "f2e18f34a0f87dd506b228b65294b780f046faec256098b82b8e319f41f62385",
+    "environment": {
+      "id": "QE-34d83be35dcc48228cb54a8f69e98cf9",
+      "name": "yingyue-cloud 独立本地验收",
+      "apiUrl": "http://127.0.0.1:8088",
+      "webUrl": "http://127.0.0.1:8088",
+      "approvedBy": "U-001"
+    },
+    "approval": {
+      "mode": "admin-self-override",
+      "note": "核对时约云8088只读目标、两条GET、修订预期与冻结镜像；批准本次新脚本执行。",
+      "decision": "approved",
+      "reviewedAt": "2026-12-06T09:23:47.707475+00:00",
+      "reviewerId": "U-001",
+      "scriptSha256": "a45c684788676bedf72b9e675ba0c2ba44e57131ce8c7297f39178083eaf3f3e",
+      "manifestSha256": "ebe64f71c2c1bad34cff19bbaf1380f99bd04a5d724efae3fb88d9d74bd646f8"
+    },
+    "output": {
+      "counts": {
+        "passed": 2
+      },
+      "source": "platform-executor",
+      "planned": 2,
+      "results": [
+        {
+          "id": "tenant_privacy",
+          "kind": "api",
+          "title": "匿名租户列表不泄露目录",
+          "outcome": "passed",
+          "assertions": 2,
+          "durationMs": 76.32,
+          "httpStatus": 200,
+          "responseKeys": [
+            "code",
+            "data",
+            "msg"
+          ]
+        },
+        {
+          "id": "orders_denied",
+          "kind": "api",
+          "title": "未登录管理订单拒绝",
+          "outcome": "passed",
+          "assertions": 2,
+          "durationMs": 13.93,
+          "httpStatus": 200,
+          "responseKeys": [
+            "code",
+            "data",
+            "msg"
+          ]
+        }
+      ],
+      "verdict": "pass",
+      "executed": 2,
+      "passRate": 100.0,
+      "diagnosis": [],
+      "evaluation": {
+        "version": "evidence-contract-v1",
+        "expected": [
+          {
+            "id": "tenant_privacy",
+            "kind": "api"
+          },
+          {
+            "id": "orders_denied",
+            "kind": "api"
+          }
+        ]
+      },
+      "modelCalls": [],
+      "unverified": [],
+      "capabilities": [
+        "api"
+      ],
+      "designReview": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "scriptSha256": "a45c684788676bedf72b9e675ba0c2ba44e57131ce8c7297f39178083eaf3f3e",
+      "executionRate": 100.0,
+      "manifestSha256": "ebe64f71c2c1bad34cff19bbaf1380f99bd04a5d724efae3fb88d9d74bd646f8",
+      "integrityIssues": []
+    },
+    "error": "",
+    "createdAt": "2026-12-06T09:22:21.416762+00:00",
+    "finishedAt": "2026-12-06T09:23:50.370088+00:00"
+  },
+  "revalidationVerdict": "pass",
+  "applicationRepairVerified": false
+}
