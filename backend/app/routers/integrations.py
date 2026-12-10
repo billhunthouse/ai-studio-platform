@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from ..auth import ROLE_ADMIN, User, get_current_user, project_scope, require_roles
 from ..response import ok
 from ..store import store
+from .. import webhooks
 from ..webhooks import DEFECT_SYSTEMS, DELIVERIES, EVENTS, WEBHOOKS, retry
 
 router = APIRouter()
@@ -62,7 +63,7 @@ def delete_hook(hook_id: str, pid: str = Depends(project_scope),
 
 @router.get("/integrations/webhook-deliveries")
 def deliveries(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(list(reversed(store.all(DELIVERIES, pid))))
+    return ok(webhooks.list_deliveries(pid))
 
 
 @router.post("/integrations/webhook-deliveries/{delivery_id}/retry")

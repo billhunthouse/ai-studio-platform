@@ -323,6 +323,10 @@ class ChannelCreate(BaseModel):
     target: str = ""
 
 
+class NotificationSettings(BaseModel):
+    enabled: bool = True
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=1)
     password: str = Field(min_length=1)

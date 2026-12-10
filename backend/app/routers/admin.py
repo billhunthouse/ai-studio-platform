@@ -9,12 +9,20 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import webhooks
 from ..auth import ROLE_ADMIN, hash_token, require_roles
 from ..config import settings
 from ..db import get_db
 from ..models import Invite, ProjectMember, User
 from ..response import ok
-from ..schemas import ChannelCreate, ProviderCreate, ProviderUpdate, RoutingSave, UserCreate
+from ..schemas import (
+    ChannelCreate,
+    NotificationSettings,
+    ProviderCreate,
+    ProviderUpdate,
+    RoutingSave,
+    UserCreate,
+)
 from ..store import store
 
 router = APIRouter(dependencies=[Depends(require_roles(ROLE_ADMIN))])
@@ -147,27 +155,82 @@ def check_health() -> dict[str, Any]:
     return ok(items)
 
 
-# ---------------- notification channels ----------------
+# ---------------- 统一通知渠道（平台渠道 + 项目事件回调） ----------------
 @router.get("/admin/channels")
 def list_channels() -> dict[str, Any]:
-    return ok(store.all("channels"))
+    """返回统一渠道视图：平台级 channels 与项目级 webhooks 合并，供管理端统一展示。"""
+    return ok(webhooks.unified_channels())
 
 
 @router.post("/admin/channels")
 def create_channel(body: ChannelCreate) -> dict[str, Any]:
     if not body.target:
         raise HTTPException(400, "接收地址不能为空")
-    channel = {"id": f"NC-{secrets.token_hex(5)}", **body.model_dump(), "status": "启用"}
-    store.put("channels", channel["id"], channel)
-    return ok(store.all("channels"))
+    if body.type not in webhooks.CHANNEL_TYPES:
+        raise HTTPException(400, f"不支持的渠道类型：{body.type}（可选：{'、'.join(webhooks.CHANNEL_TYPES)}）")
+    if body.event not in webhooks.EVENTS:
+        raise HTTPException(400, f"不支持的触发事件：{body.event}（可选：{'、'.join(webhooks.EVENTS)}）")
+    channel = {
+        "id": f"NC-{secrets.token_hex(5)}",
+        **body.model_dump(),
+        "projectId": "*",
+        "status": "启用",
+    }
+    store.put(webhooks.CHANNELS, channel["id"], channel)
+    return ok(webhooks.unified_channels())
 
 
 @router.post("/admin/channels/{channel_id}/toggle")
 def toggle_channel(channel_id: str) -> dict[str, Any]:
-    channel = must("channels", channel_id)
+    channel = webhooks.find_channel(channel_id)
+    if not channel:
+        raise HTTPException(404, "通知渠道不存在")
     channel["status"] = "停用" if channel.get("status") == "启用" else "启用"
-    store.put("channels", channel_id, channel)
-    return ok(store.all("channels"))
+    store.put(webhooks.CHANNELS if channel.get("source") == "channel" else webhooks.WEBHOOKS,
+              channel_id, channel)
+    return ok(webhooks.unified_channels())
+
+
+@router.post("/admin/channels/{channel_id}/test")
+def test_channel(channel_id: str) -> dict[str, Any]:
+    """真实发送一条测试消息，返回投递记录；地址/凭据不可用会如实记为失败。"""
+    record = webhooks.test_channel(channel_id)
+    if not record:
+        raise HTTPException(404, "通知渠道不存在")
+    return ok(record)
+
+
+@router.delete("/admin/channels/{channel_id}")
+def delete_channel(channel_id: str) -> dict[str, Any]:
+    channel = webhooks.find_channel(channel_id)
+    if not channel:
+        raise HTTPException(404, "通知渠道不存在")
+    store.delete(webhooks.CHANNELS if channel.get("source") == "channel" else webhooks.WEBHOOKS, channel_id)
+    return ok(True)
+
+
+# ---------------- 全局通知开关与统一投递记录 ----------------
+@router.get("/admin/notification-settings")
+def get_notification_settings() -> dict[str, Any]:
+    return ok({"enabled": webhooks.global_enabled()})
+
+
+@router.put("/admin/notification-settings")
+def save_notification_settings(body: NotificationSettings) -> dict[str, Any]:
+    return ok({"enabled": webhooks.set_global_enabled(body.enabled)})
+
+
+@router.get("/admin/notification-deliveries")
+def notification_deliveries() -> dict[str, Any]:
+    return ok(webhooks.list_deliveries())
+
+
+@router.post("/admin/notification-deliveries/{delivery_id}/retry")
+def notification_retry(delivery_id: str) -> dict[str, Any]:
+    record = webhooks.retry(delivery_id)
+    if not record:
+        raise HTTPException(404, "投递记录或渠道不存在")
+    return ok(record)
 
 
 # ---------------- audit ----------------

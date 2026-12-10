@@ -30,6 +30,15 @@ def _setup(monkeypatch):
     monkeypatch.setattr("app.webhooks.httpx.Client", _FakeClient)
 
 
+def _call_for(url: str):
+    """统一通知后平台渠道也会投递，按 URL 精确定位目标回调的请求。"""
+    return next(c for c in _FakeClient.calls if c["url"] == url)
+
+
+def _delivery_for(deliveries, name: str):
+    return next(d for d in deliveries if d.get("channelName") == name or d.get("webhookName") == name)
+
+
 def _create_hook(app_client, admin_headers, events=("任务失败",)):
     resp = app_client.post("/api/v1/integrations/webhooks", headers=admin_headers,
                            json={"name": "CI 群", "url": "https://hooks.example.com/in", "events": list(events)})
@@ -44,8 +53,7 @@ def test_task_failure_triggers_signed_webhook(app_client, admin_headers, monkeyp
     tasks = app_client.get("/api/v1/tasks", headers=admin_headers).json()["data"]
     app_client.post(f"/api/v1/tasks/{tasks[0]['id']}/finish", headers=admin_headers, json={"ok": False, "result": "挂了"})
     assert _FakeClient.calls, "任务失败应触发回调"
-    call = _FakeClient.calls[0]
-    assert call["url"] == "https://hooks.example.com/in"
+    call = _call_for("https://hooks.example.com/in")
     payload = call["content"]
     # HMAC-SHA256 签名头校验
     expected = "sha256=" + hmac.new(hook["secret"].encode(), payload, hashlib.sha256).hexdigest()
@@ -53,7 +61,8 @@ def test_task_failure_triggers_signed_webhook(app_client, admin_headers, monkeyp
     assert json.loads(payload)["event"] == "任务失败"
     # 投递记录可查
     deliveries = app_client.get("/api/v1/integrations/webhook-deliveries", headers=admin_headers).json()["data"]
-    assert deliveries and deliveries[0]["ok"] is True and deliveries[0]["statusCode"] == 200
+    hook_delivery = _delivery_for(deliveries, "CI 群")
+    assert hook_delivery["ok"] is True and hook_delivery["statusCode"] == 200
 
 
 def test_delivery_retry(app_client, admin_headers, monkeypatch) -> None:
@@ -63,8 +72,9 @@ def test_delivery_retry(app_client, admin_headers, monkeypatch) -> None:
     tasks = app_client.get("/api/v1/tasks", headers=admin_headers).json()["data"]
     app_client.post(f"/api/v1/tasks/{tasks[0]['id']}/finish", headers=admin_headers, json={"ok": True})
     deliveries = app_client.get("/api/v1/integrations/webhook-deliveries", headers=admin_headers).json()["data"]
+    target = _delivery_for(deliveries, "CI 群")
     before = len(_FakeClient.calls)
-    resp = app_client.post(f"/api/v1/integrations/webhook-deliveries/{deliveries[0]['id']}/retry", headers=admin_headers)
+    resp = app_client.post(f"/api/v1/integrations/webhook-deliveries/{target['id']}/retry", headers=admin_headers)
     assert resp.status_code == 200, resp.text
     assert len(_FakeClient.calls) == before + 1
 
@@ -97,7 +107,7 @@ def test_webhook_headers_are_ascii(app_client, admin_headers, monkeypatch) -> No
     app_client.post("/api/v1/tasks", headers=admin_headers, json={"name": "头编码验收", "type": "生成"})
     tasks = app_client.get("/api/v1/tasks", headers=admin_headers).json()["data"]
     app_client.post(f"/api/v1/tasks/{tasks[0]['id']}/finish", headers=admin_headers, json={"ok": False})
-    call = _FakeClient.calls[0]
+    call = _call_for("https://hooks.example.com/in")
     for value in call["headers"].values():
         value.encode("ascii")  # 非 ASCII 会抛 UnicodeEncodeError
     assert call["headers"]["X-Hub-Event"] == "task.failed"
