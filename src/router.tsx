@@ -90,6 +90,7 @@ const Recall = page(() => import("@/pages/project/Recall"), "Recall");
 const Contradictions = page(() => import("@/pages/project/Contradictions"), "Contradictions");
 const TaskList = page(() => import("@/pages/project/TaskList"), "TaskList");
 const Defects = page(() => import("@/pages/project/Defects"), "Defects");
+const ZentaoDefects = page(() => import("@/pages/project/ZentaoDefects"), "ZentaoDefectBoard");
 const DataFactory = page(() => import("@/pages/project/DataFactory"), "DataFactory");
 const AgentEval = page(() => import("@/pages/project/AgentEval"), "AgentEval");
 const QualityGate = page(() => import("@/pages/project/QualityGate"), "QualityGate");
@@ -201,6 +202,7 @@ export function AppRouter() {
           <Route path="knowledge/contradictions" element={<Contradictions />} />
           <Route path="tasks" element={<TaskList />} />
           <Route path="tasks/defects" element={<Defects />} />
+          <Route path="tasks/zentao-defects" element={<ZentaoDefects />} />
           <Route path="repos" element={<Repos />} />
           <Route path="repos/import" element={<ImportPipeline />} />
           <Route path="data-factory" element={<DataFactory />} />

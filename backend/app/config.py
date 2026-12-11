@@ -35,11 +35,16 @@ class Settings(BaseSettings):
     allow_private_targets: bool = True
     appium_server_url: str = ""
     # WeKnora 外部知识源（AI 智能浏览器 / 外部 RAG）
-    # 部署地址与账号通过 .env 注入，不写死内网 IP
-    weknora_base_url: str = ""
-    weknora_email: str = ""
+    weknora_base_url: str = "http://weknora.test.internal"
+    weknora_email: str = "weknora-test@example.com"
     weknora_password: str = ""
     weknora_api_key: str = ""
+    # 禅道缺陷系统集成（row46/47/48：只展示概览，点击跳转禅道）
+    # 地址与账号走 .env 的 ZENTAO_* 注入，代码里不写死
+    zentao_base_url: str = ""
+    zentao_account: str = ""
+    zentao_password: str = ""
+    zentao_product: str = ""
 
     @property
     def oauth_providers(self) -> dict[str, dict[str, Any]]:
