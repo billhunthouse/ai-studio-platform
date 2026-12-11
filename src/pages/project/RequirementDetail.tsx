@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { defectsApi, prdApi, requirementsApi, testcasesApi } from "@/api";
+import { prdApi, requirementsApi, testcasesApi } from "@/api";
 import type { PrdResponse } from "@/api/prd";
-import type { Defect, Requirement, RequirementApproval, RequirementReview, TestCase } from "@/api/types";
+import type { Requirement, RequirementApproval, RequirementReview, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { downloadBlob } from "@/lib/download";
@@ -16,7 +16,6 @@ import { RelatedCasesCard } from "./requirement/RelatedCasesCard";
 import { RelatedDefectsCard } from "./requirement/RelatedDefectsCard";
 import { PrototypeSection } from "./requirement/PrototypeSection";
 import { ApiDesignSection } from "./requirement/ApiDesignSection";
-import { CaseSectionLinks } from "./requirement/CaseSectionLinks";
 import { cx } from "@/lib/cx";
 
 type DetailTab = "overview" | "review" | "testing" | "design" | "activity";
@@ -28,13 +27,6 @@ const TABS: Array<{ key: DetailTab; label: string }> = [
   { key: "design", label: "设计与文档" },
   { key: "activity", label: "活动" },
 ];
-
-function requirementSummary(req: Requirement) {
-  const raw = req.docName?.startsWith("代码挖掘")
-    ? `${req.description.split("。")[0]}。`
-    : req.description.split("\n原始来源")[0];
-  return raw || "暂无需求摘要";
-}
 
 /** 需求详情：先展示真实结论，再按工作上下文展开现有业务能力。 */
 export function RequirementDetail() {
@@ -50,29 +42,15 @@ export function RequirementDetail() {
     () => req ? requirementsApi.children(req.id) : Promise.resolve([]), [req?.id], [] as Requirement[]);
   const { data: prd, reload: reloadPrd } = useAsync<PrdResponse | null>(
     () => prdApi.get(rid).then((r) => r ?? null).catch(() => null), [rid], null);
+  // 主需求查看自身及后代用例，子需求只查看当前需求，保持详情页与列表页口径一致。
+  const requirementScope: "current" | "descendants" = req?.kind === "sub" ? "current" : "descendants";
   const { data: relatedCases, reload: reloadCases } = useAsync<TestCase[]>(
-    () => testcasesApi.list(rid).catch(() => []), [rid], []);
+    () => testcasesApi.list(rid, undefined, requirementScope).catch(() => []), [rid, requirementScope], []);
   const { data: approval, reload: reloadApproval } = useAsync<RequirementApproval | null>(
     () => requirementsApi.approval(rid).catch(() => null), [rid], null);
   const { data: review, reload: reloadReview } = useAsync<RequirementReview | null>(
     () => requirementsApi.reviewDetail(rid).catch(() => null), [rid], null);
-  const { data: defects } = useAsync<Defect[]>(
-    () => defectsApi.list({ requirementId: rid }).catch(() => []), [rid], []);
-
-  const traceCoverage = useMemo(() => {
-    const rows = prd?.doc.sections.traceability?.rows ?? [];
-    const coveredLayers = prd?.doc.sections.coverage?.coveredLayers ?? [];
-    const aliases = [["页面", "page"], ["接口", "api"], ["代码", "code"], ["数据表", "table"]];
-    return aliases.filter((names) => {
-      const row = rows.find((item) => names.some((name) => item.layer.includes(name)));
-      return row ? row.count > 0 && !/缺|无/.test(row.status) : names.some((name) => coveredLayers.some((item) => item.includes(name)));
-    }).length;
-  }, [prd]);
-  const passedCases = relatedCases.filter((item) => ["通过", "已执行"].includes(item.lastRun?.verdict ?? "")).length;
-  const openDefects = defects.filter((item) => !["已关闭", "已拒绝"].includes(item.status)).length;
-  const blockers = review?.result?.stats.blocker ?? review?.stats?.blocker ?? 0;
-  const issueCount = review?.result?.stats.total ?? review?.stats?.total ?? 0;
-
+  const openDefects = 0;
   if (!req) {
     return <div className="h-96 animate-pulse rounded-card border border-line bg-white" />;
   }
@@ -108,7 +86,6 @@ export function RequirementDetail() {
           <div className="min-w-0">
             <div className="font-mono text-[11px] font-semibold tracking-wide text-brand-600">{req.id} · {req.kind === "sub" ? "子需求" : "功能需求"}</div>
             <h1 className="mt-2 text-[22px] font-semibold leading-8 tracking-[-0.025em] text-ink-900">{req.title}</h1>
-            <p className="mt-2 max-w-4xl text-[13px] leading-6 text-ink-500 line-clamp-3">{requirementSummary(req)}</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Btn v="secondary" size="sm" onClick={() => setTab("overview")}>查看与编辑</Btn>
@@ -123,30 +100,6 @@ export function RequirementDetail() {
           <span className="rounded-lg bg-ink-50 px-2.5 py-1.5 text-[11px] text-ink-500">负责人 <b className="ml-1 text-ink-800">{req.owner || "-"}</b></span>
           <span className="rounded-lg bg-ink-50 px-2.5 py-1.5 text-[11px] text-ink-500">版本 <b className="ml-1 font-mono text-ink-800">{req.version || "-"}</b></span>
           <span className="rounded-lg bg-ink-50 px-2.5 py-1.5 text-[11px] text-ink-500">更新 <b className="ml-1 text-ink-800">{req.updatedAt || "-"}</b></span>
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-[15px] font-semibold text-ink-900">关键摘要</h2>
-          <span className="text-[11px] text-ink-400">真实数据 · 点击进入对应工作区</span>
-        </div>
-        <div className="grid gap-3 md:grid-cols-3">
-          <button onClick={() => setTab("review")} className="rounded-card border border-line bg-white p-5 text-left shadow-card transition hover:border-brand-300">
-            <div className="text-[11px] font-medium text-ink-500">治理摘要</div>
-            <div className="mt-4 text-[20px] font-semibold text-ink-900">{approval?.status ?? "未提交"}{approval?.round ? ` · 第 ${approval.round} 轮` : ""}</div>
-            <div className="mt-1 text-[11px] text-ink-400">{approval?.status === "待评审" ? "等待评审者给出结论" : approval?.status === "驳回" ? "需整改后重新提交" : approval?.status === "通过" ? `由 ${approval.decidedBy || "评审人"} 通过` : "尚未进入人工评审"}</div>
-          </button>
-          <button onClick={() => setTab("review")} className="rounded-card border border-line bg-white p-5 text-left shadow-card transition hover:border-brand-300">
-            <div className="text-[11px] font-medium text-ink-500">质量摘要</div>
-            <div className="mt-4 text-[20px] font-semibold text-ink-900">{review ? `${review.score} 分` : "尚未评估"}</div>
-            <div className={cx("mt-1 text-[11px]", blockers ? "text-rose-600" : "text-ink-400")}>{review ? `${blockers} 个阻断问题 · 共 ${issueCount} 项问题` : "运行质量评估后生成真实结论"}</div>
-          </button>
-          <button onClick={() => setTab("testing")} className="rounded-card border border-line bg-white p-5 text-left shadow-card transition hover:border-brand-300">
-            <div className="text-[11px] font-medium text-ink-500">交付摘要</div>
-            <div className="mt-4 text-[20px] font-semibold text-ink-900">覆盖 {traceCoverage} / 4 层</div>
-            <div className="mt-1 text-[11px] text-ink-400">用例通过 {passedCases} / {relatedCases.length} · 未关闭缺陷 {openDefects} 个</div>
-          </button>
         </div>
       </section>
 
@@ -185,8 +138,7 @@ export function RequirementDetail() {
           {tab === "testing" && (
             <div className="grid gap-4 xl:grid-cols-2">
               <CoverageSummaryCard prd={prd} cases={relatedCases} requirementId={req.id} />
-              <CaseSectionLinks prd={prd} cases={relatedCases} requirementId={req.id} />
-              <RelatedCasesCard requirementId={req.id} cases={relatedCases} onGenerated={reloadCases} />
+              <RelatedCasesCard requirementId={req.id} cases={relatedCases} requirementScope={requirementScope} onGenerated={reloadCases} />
               <RelatedDefectsCard requirementId={req.id} />
             </div>
           )}

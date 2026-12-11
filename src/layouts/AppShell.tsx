@@ -31,30 +31,6 @@ const MENU_ICONS: Record<string, IconName> = {
   audit: "shield",
 };
 
-const PAGE_HINTS: Record<string, string> = {
-  dashboard: "统一查看项目健康度、待办与生成任务",
-  skills: "管理可复用的技能与 MCP 工具",
-  security: "全平台 Skill / MCP 安全扫描报告与阻断记录",
-  mcp: "登记并测试外部 MCP 服务",
-  team: "管理成员、角色与项目分配",
-  profile: "管理个人资料、安全与访问密钥",
-  overview: "项目健康度、用例与执行趋势",
-  requirements: "统一查看需求、测试覆盖与技术追踪，支持上传、拆分与生成用例",
-  testcases: "编写、评审与导入导出测试用例",
-  api: "管理接口定义、调试与执行报告",
-  app: "管理设备、UI Flow、自动化用例与执行记录",
-  perf: "配置化压测：场景编排、实时指标与 SLA 判定",
-  ai: "用知识库上下文驱动对话与工作流",
-  knowledge: "管理知识库文档、切片与召回测试",
-  repos: "接入代码仓库（只读克隆）、同步提交并绑定项目本地路径",
-  data: "环境台账、造数模板与数据产出（参数化数据集 / 环境实例回收）",
-  tasks: "查看后台任务、缺陷工单（草稿两阶段）、Agent 评测与版本对比",
-  quality: "引用项目证据，运行质量 Skills 并审批结果",
-  models: "配置模型供应商、路由与连通性",
-  system: "管理平台用户、环境与通知",
-  audit: "查看平台操作审计与变更记录",
-};
-
 const SIDEBAR_GROUPS: Record<Layer, { label: string; keys: string[] }[]> = {
   global: [
     { label: "概览", keys: ["dashboard"] },
@@ -233,9 +209,6 @@ export function AppShell({ layer }: { layer: Layer }) {
             <div className="mt-1 flex items-end justify-between gap-6">
               <div>
                 <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-ink-900">{menu.label}</h1>
-                {PAGE_HINTS[menu.key] && (
-                  <div className="mt-1 text-[12px] text-ink-500">{PAGE_HINTS[menu.key]}</div>
-                )}
               </div>
             </div>
             {visibleTabs.length > 1 ? (

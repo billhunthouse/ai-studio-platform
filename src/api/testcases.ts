@@ -29,10 +29,11 @@ export interface AgentCasePreview {
 
 export const testcasesApi = {
   /** requirementId + section 同时在后端生效，确保列表只含本需求本章节用例 */
-  list: (requirementId?: string, section?: string) => {
+  list: (requirementId?: string, section?: string, requirementScope: "current" | "descendants" = "current") => {
     const qs = new URLSearchParams();
     if (requirementId) qs.set("requirementId", requirementId);
     if (section) qs.set("section", section);
+    if (requirementId) qs.set("requirementScope", requirementScope);
     const query = qs.toString();
     return get<TestCase[]>(`/testcases${query ? `?${query}` : ""}`);
   },
@@ -54,7 +55,9 @@ export const testcasesApi = {
     rag: boolean;
     model?: string;
     relatedRequirementIds?: string[];
-  }) => post<TestCase[]>("/testcases/generate", input),
+    requirementVersionId?: string;
+    requirementScope?: "current" | "descendants";
+  }) => post<TestCase[] | { drafts?: TestCase[] }>("/testcases/generate", input),
   /** 资深测试工程师 AGENT：方法论驱动的专业用例生成（requirementId 空为全量补缺） */
   agentGenerate: (input: { requirementId?: string; dryRun?: boolean; overwrite?: boolean; includeTitles?: string[] }) =>
     post<{ message: string; output: string; totalCases: number }>("/testcases/agent/generate", input),

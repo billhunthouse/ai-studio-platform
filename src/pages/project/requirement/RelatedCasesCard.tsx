@@ -9,11 +9,13 @@ import { Btn, Card, Icon, Modal, Tag } from "@/components/ui";
 /** 关联测试用例：列表 + 生成/补充生成入口（先 dry-run 预览去重，再人工确认） */
 export function RelatedCasesCard({
   requirementId,
+  requirementScope = "current",
   cases,
   onGenerated,
 }: {
-  requirementId: string;
-  cases: TestCase[];
+    requirementId: string;
+    requirementScope?: "current" | "descendants";
+    cases: TestCase[];
   onGenerated: () => void;
 }) {
   const { projectId, toast } = useApp();
@@ -65,7 +67,7 @@ export function RelatedCasesCard({
       {hasExisting ? (
         <div className="max-h-32 space-y-0.5 overflow-auto">
           {cases.map((c) => (
-            <button key={c.id} onClick={() => navigate(`/project/${projectId}/testcases?case=${encodeURIComponent(c.id)}`)}
+            <button key={c.id} onClick={() => navigate(`/project/${projectId}/testcases?requirement=${encodeURIComponent(requirementId)}&requirementScope=${requirementScope}&case=${encodeURIComponent(c.id)}`)}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11px] hover:bg-ink-50">
               <span className="font-mono text-[10px] text-ink-400">{c.id}</span>
               <span className="min-w-0 flex-1 truncate text-ink-600">{c.title}</span>

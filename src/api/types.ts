@@ -5,6 +5,58 @@ export type CasePriority = "P0" | "P1" | "P2";
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 export type RoleName = "管理员" | "开发者" | "评审者" | "只读";
 
+/* ============ 代码逆向需求恢复 ============ */
+export type RequirementSourceKind =
+  | "CODE_OBSERVED" | "RUNTIME_OBSERVED" | "DOC_OBSERVED" | "HUMAN_ASSERTED"
+  | "RULE_DERIVED" | "MODEL_INFERRED" | "TEMPLATE_DEFAULT" | "UNKNOWN";
+export type RequirementSemanticStatus = "observed" | "inferred" | "unknown" | "conflict";
+export type RequirementReviewStatus = "pending" | "approved" | "rejected" | "needs_changes";
+export type RequirementLifecycleStatus = "active" | "unchanged" | "added" | "modified" | "removed" | "stale";
+
+export interface RequirementSnapshotSummary {
+  id: string; repository: string; commit: string; scanRunId: string | null;
+  protocolVersion: string; status: string; manifest: Record<string, number>;
+  capabilities: Record<string, unknown>; createdAt: string;
+}
+
+export interface CandidateRequirement {
+  id: string; snapshotId: string; stableKey: string; title: string; kind: string;
+  semanticStatus: RequirementSemanticStatus; reviewStatus: RequirementReviewStatus;
+  lifecycleStatus: RequirementLifecycleStatus; summary: string;
+  attributes: Record<string, unknown>;
+}
+
+export interface CandidateClaim {
+  id: string; candidateId: string; fieldPath: string; value: unknown;
+  sourceKind: RequirementSourceKind; semanticStatus: RequirementSemanticStatus;
+  reviewStatus: RequirementReviewStatus; lifecycleStatus: RequirementLifecycleStatus;
+  confidence: number; inferenceMethod: string; evidenceRefs: string[];
+}
+
+export interface RequirementEvidence {
+  id: string; snapshotId: string; evidenceType: string; sourceKind: RequirementSourceKind;
+  observation: string; repository: string; commit: string; filePath: string; symbol: string;
+  startLine: number; endLine: number; payload: Record<string, unknown>;
+}
+
+export interface RequirementSnapshotDocument {
+  protocolVersion: string;
+  snapshot: Pick<RequirementSnapshotSummary, "id" | "repository" | "commit" | "scanRunId" | "createdAt">;
+  candidates: CandidateRequirement[]; claims: CandidateClaim[]; evidence: RequirementEvidence[];
+  capabilities: Record<string, unknown>;
+}
+
+export interface RequirementVersion {
+  id: string; candidateId: string; requirementId: string | null; version: number;
+  document: Record<string, unknown>; approvedClaims: Array<Record<string, unknown>>; createdAt: string;
+}
+
+export interface RequirementDrift {
+  id: string; fromSnapshotId: string; toSnapshotId: string; stableKey: string; fieldPath: string;
+  driftStatus: "added" | "modified" | "removed" | "conflict" | "insufficient_evidence";
+  beforeValue: unknown; afterValue: unknown; resolutionStatus: string; resolution: Record<string, unknown> | null;
+}
+
 export interface PageResult<T> {
   total: number;
   items: T[];
@@ -254,6 +306,27 @@ export interface TestCase {
   requirementId?: string;
   relatedRequirementIds?: string[];
   relatedRequirementTitles?: string[];
+  sourceRequirementId?: string;
+  sourceRequirementVersionId?: string;
+  sourceRequirementVersion?: number;
+  sourceClaimRefs?: string[];
+  sourceEvidenceRefs?: string[];
+  sourceTestPointId?: string;
+  sourceTestPoint?: { behavior?: unknown; trigger?: unknown; expected?: unknown };
+  sourceTrust?: "approved_version" | "unversioned" | string;
+  generationId?: string;
+  automationFeasibility?: "feasible" | "infeasible" | "needs_assessment" | string;
+  automationImplementation?: "not_started" | "skeleton" | "implemented_unverified" | "executable" | string;
+  automationVerification?: "never_run" | "passed" | "failed" | "blocked" | "stale" | string;
+  automationScriptId?: string;
+  automationBlockers?: string[];
+  automationCompileSummary?: {
+    total: number; executable: number; designChecks: number; unknown: number;
+    ready: boolean; uiRunnable: boolean; pageObject: string;
+    binding?: Record<string, unknown>; compiledAt: string;
+  };
+  testDataPlan?: Array<Record<string, unknown>>;
+  missingInputs?: string[];
   /** 测试工程师 AGENT 扩展字段 */
   designMethod?: string;
   relatedApi?: string;

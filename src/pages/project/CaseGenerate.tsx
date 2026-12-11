@@ -74,7 +74,7 @@ export function CaseGenerate() {
         navigate(`/project/${projectId}/testcases?requirement=${encodeURIComponent(relatedIds[0])}`);
         return;
       }
-      const items = await testcasesApi.generate({
+      const generated = await testcasesApi.generate({
         source: src,
         requirementId: relatedIds[0],
         engine,
@@ -83,6 +83,7 @@ export function CaseGenerate() {
         model: engine === "external" ? model : undefined,
         relatedRequirementIds: relatedIds,
       });
+      const items = Array.isArray(generated) ? generated : (generated.drafts ?? []);
       if (!items.length) {
         setBusy(false);
         toast("未生成用例，请检查配置");

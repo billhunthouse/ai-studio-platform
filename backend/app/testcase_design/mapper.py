@@ -33,6 +33,7 @@ def map_case(
     requirement_id: str,
     project_id: str,
     quality_score: int,
+    source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     ctype = str(skill_case.get("type") or "normal")
     api_ref = ""
@@ -41,6 +42,14 @@ def map_case(
         if "/" in text and ("GET " in text or "POST " in text or "PUT " in text or "DELETE " in text):
             api_ref = text
             break
+    context = source_context or {}
+    related_ids = list(dict.fromkeys([
+        requirement_id,
+        *[str(item) for item in (context.get("relatedRequirementIds") or []) if item],
+    ]))
+    automation_level = str(skill_case.get("automation") or "C")
+    automation_reason = str(skill_case.get("needs") or "")
+    case_type = "api" if api_ref else "functional"
     return {
         "title": skill_case.get("scenario") or skill_case.get("title") or "",
         "module": skill_case.get("module") or "",
@@ -56,19 +65,30 @@ def map_case(
         "updatedAt": None,
         "projectId": project_id,
         "requirementId": requirement_id,
-        "relatedRequirementIds": [],
+        "parentRequirementId": context.get("parentRequirementId"),
+        "requirementVersionId": context.get("requirementVersionId"),
+        "requirementVersion": context.get("requirementVersion"),
+        "requirementKind": context.get("requirementKind") or "main",
+        "requirementTitle": context.get("requirementTitle") or "",
+        "parentRequirementTitle": context.get("parentRequirementTitle") or "",
+        "relatedRequirementIds": related_ids,
+        "sourceClaimPaths": list(context.get("sourceClaimPaths") or []),
+        "evidenceRefs": list(context.get("evidenceRefs") or []),
+        "testPoint": skill_case.get("scenario") or skill_case.get("title") or "",
         "designMethod": "test-case-designer Skill",
         "relatedApi": api_ref,
         "testData": str(skill_case.get("data") or ""),
         "verify": "；".join(str(x) for x in (skill_case.get("trace") or [])),
-        "caseType": "api" if skill_case.get("automation") in {"A", "B"} else "functional",
+        "caseType": case_type,
         "sourceSection": SECTION_MAP.get(ctype, "acceptance"),
-        "reviewNote": skill_case.get("needs") or "",
+        "reviewNote": automation_reason,
         "skillVersion": getattr(skill, "version", ""),
         "skillSha256": getattr(skill, "content_sha256", ""),
         "sourceLevel": output.get("sourceLevel") or "L1",
         "qualityScore": quality_score,
-        "automationLevel": skill_case.get("automation") or "C",
-        "needsInfo": skill_case.get("needs") or "",
+        "automationLevel": automation_level,
+        "automationStatus": "not_started",
+        "automationReason": automation_reason,
+        "needsInfo": automation_reason,
         "degraded": bool(output.get("degraded")),
     }

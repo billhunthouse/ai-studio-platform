@@ -289,9 +289,10 @@ export function CaseList() {
   const { pid = "ecommerce" } = useParams<{ pid: string }>();
   const reqFilter = params.get("requirement") ?? "";
   const sectionFilter = params.get("section") ?? "";
+  const requirementScope = params.get("requirementScope") === "descendants" ? "descendants" as const : "current" as const;
   const { data, setData, reload, loading } = useAsync(
-    () => testcasesApi.list(reqFilter || undefined, sectionFilter || undefined),
-    [reqFilter, sectionFilter], [] as TestCase[]);
+    () => testcasesApi.list(reqFilter || undefined, sectionFilter || undefined, requirementScope),
+    [reqFilter, sectionFilter, requirementScope], [] as TestCase[]);
   const { user } = useAuth();
   // 自动化索引：判断每条用例是否已转成可执行脚本（有 PO 映射、步骤可展开）
   const { data: autoIndex, reload: reloadAuto } = useAsync<{ cases: UiCaseIndexItem[] } | null>(
@@ -434,11 +435,9 @@ export function CaseList() {
               <span title={ct === "api" ? "API 测试用例：点击运行可真实执行" : "功能测试用例：已转为自动化脚本的可直接驱动浏览器执行"}>
                 <Tag t={CASE_TYPE_CN[ct]} c={ct === "api" ? "blue" : "gray"} dot={false} />
               </span>,
-              ct === "api"
-                ? <span title="API 用例天然可自动化执行"><Tag t="是" c="blue" dot={false} /></span>
-                : autoMap.get(c.id)?.ready
-                  ? <span title={`已转化为自动化脚本（Page Object：${autoMap.get(c.id)?.pageObject || "—"}）`}><Tag t="是" c="green" dot={false} /></span>
-                  : <span title="尚未转化为自动化脚本：用例步骤无法映射到可执行 UI 操作"><Tag t="否" c="gray" dot={false} /></span>,
+              c.automationImplementation === "executable"
+                ? <span title={`已验证可执行：${c.automationVerification || "未记录验证状态"}`}><Tag t="是" c="green" dot={false} /></span>
+                : <span title={c.automationImplementation ? `自动化实现状态：${c.automationImplementation}` : "尚未完成可执行自动化实现"}><Tag t="否" c="gray" dot={false} /></span>,
               ct === "api"
                 ? <span className="text-[10px] text-ink-300">—</span>
                 : <span className="inline-flex max-w-[86px] items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -482,7 +481,7 @@ export function CaseList() {
           actions={(i) => {
             const ct = caseTypeOf(list[i]);
             const auto = autoMap.get(list[i].id);
-            const uiRunnable = ct === "api" || !!auto?.ready;
+            const uiRunnable = ct === "api" || list[i].automationImplementation === "executable";
             return (
               <>
                 <span title={!uiRunnable ? "尚未转化为自动化脚本，运行按钮不可用" : ct === "api" ? "真实调用后端接口执行" : "驱动真实浏览器执行 UI 步骤"}>

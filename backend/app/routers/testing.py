@@ -49,6 +49,7 @@ from ..schemas import (
 from .. import ui_media
 from ..store import store
 from ..trace_models import TraceApi
+from ..trusted_case_generation import generate_from_version, persist_drafts
 
 router = APIRouter()
 
@@ -1318,7 +1319,9 @@ def list_testcases(
     requirementId: str | None = None,
     section: str | None = None,
     includeArchived: bool = False,
+    requirementScope: str = "current",
     pid: str = Depends(project_scope),
+    db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """用例列表。默认只返回在册用例。
 
@@ -1333,10 +1336,22 @@ def list_testcases(
     if not includeArchived:
         items = [item for item in items if not item.get("archived")]
     if requirementId:
+        from ..trusted_case_generation import requirement_scope_ids
+        # 主需求默认包含后代；子需求仍可通过 current 保持精确范围。
+        root = db.scalar(select(Requirement).where(
+            Requirement.id == requirementId, Requirement.project_id == pid
+        ))
+        if not root:
+            raise HTTPException(404, "需求不存在")
+        try:
+            effective_scope = "descendants" if requirementScope == "current" and root.kind == "main" else requirementScope
+            scope_ids = requirement_scope_ids(db, pid, requirementId, effective_scope)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         items = [
             item for item in items
-            if item.get("requirementId") == requirementId
-            or requirementId in (item.get("relatedRequirementIds") or [])
+            if item.get("requirementId") in scope_ids
+            or bool(set(item.get("relatedRequirementIds") or []) & scope_ids)
         ]
     if section:
         if section not in case_sections.SECTION_CN:
@@ -1657,15 +1672,30 @@ def generate_cases(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     engine_name = "内部逻辑" if body.engine == "internal" else f"外部AI·{body.model or '默认'}"
+    generation_id = uid("GEN")
+
+    def _run_generation(_task: dict[str, Any]) -> Any:
+        if body.requirementVersionId:
+            try:
+                result = generate_from_version(
+                    db, pid, body.requirementVersionId, user.name, generation_id,
+                    requirement_id=body.requirementId,
+                )
+            except LookupError as exc:
+                raise HTTPException(404, str(exc)) from exc
+            result["drafts"] = persist_drafts(pid, result["drafts"])
+            return result
+        return _generate_cases_impl(body, pid, user.name, db)
+
     drafts = task_service.record(
         pid,
         f"AI 生成用例 · {engine_name}",
         "生成",
         user.name,
-        lambda _task: _generate_cases_impl(body, pid, user.name, db),
+        _run_generation,
         kind="generate_cases",
         payload=body.model_dump(),
-        describe=lambda items: f"生成 {len(items)} 条用例草稿",
+        describe=lambda result: f"生成 {len(result.get('drafts', [])) if isinstance(result, dict) else len(result)} 条用例草稿",
     )
     return ok(drafts)
 
@@ -2883,9 +2913,10 @@ def _all_functional_cases(pid: str, include_archived: bool = False) -> list[dict
 
 
 @router.post("/ui/compile")
-def compile_ui_cases(body: UiCompileRequest, pid: str = Depends(project_scope)) -> dict[str, Any]:
-    """把功能测试用例编译成关键字 IR 与可复用 Playwright 脚本，落库到 uiScripts。"""
-    from ..ui_step_compiler import compile_batch, to_playwright_script
+def compile_ui_cases(body: UiCompileRequest, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """把功能用例转成 Playwright 资产并同步自动化三轴；本接口不执行脚本。"""
+    from ..ui_batch_runner import compile_and_store
+
     cases = _all_functional_cases(pid)
     if body.caseIds:
         wanted = set(body.caseIds)
@@ -2893,31 +2924,10 @@ def compile_ui_cases(body: UiCompileRequest, pid: str = Depends(project_scope)) 
     if not cases:
         raise HTTPException(404, "没有可编译的功能测试用例")
 
-    result = compile_batch(cases)
-    existing = {s.get("caseId") for s in store.all("uiScripts", pid) if s.get("caseId")}
-    created = 0
-    for ir_case in result["compiled"]:
-        if ir_case["caseId"] in existing and not body.overwrite:
-            continue
-        script = to_playwright_script(ir_case)
-        doc = {
-            "id": f"US-{ir_case['caseId']}", "projectId": pid,
-            "caseId": ir_case["caseId"], "caseTitle": ir_case["caseTitle"],
-            "name": ir_case["caseTitle"][:80], "framework": "Playwright · 关键字驱动",
-            "content": script, "ir": ir_case,
-            "status": "启用" if ir_case["summary"]["ready"]
-                      else ("部分可执行" if ir_case["summary"]["uiRunnable"] else "待补全"),
-            "updatedAt": now_label(),
-        }
-        store.put("uiScripts", doc["id"], doc)
-        created += 1
+    result = compile_and_store(pid, cases, overwrite=body.overwrite)
     return ok({
-        "stats": result["stats"], "created": created,
-        "skipped": len(result["compiled"]) - created,
-        "details": [
-            {"caseId": c["caseId"], "title": c["caseTitle"], **c["summary"]}
-            for c in result["compiled"]
-        ],
+        "stats": result["stats"], "created": result["created"],
+        "skipped": result["skipped"], "details": result["details"],
     })
 
 

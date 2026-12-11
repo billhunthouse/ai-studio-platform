@@ -86,6 +86,7 @@ def generate_drafts(
     existing_cases: list[dict[str, Any]] | None,
     project_id: str,
     include_titles: list[str] | None = None,
+    source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     skill, payload, designer = _context(requirement, analysis, existing_cases, project_id)
     output, report = designer.generate(payload)

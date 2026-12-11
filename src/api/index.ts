@@ -9,6 +9,7 @@ export { codeviewsApi } from "./codeviews";
 export { projectsApi } from "./projects";
 export { dashboardApi } from "./dashboard";
 export { requirementsApi } from "./requirements";
+export { requirementRecoveryApi } from "./requirementRecovery";
 export { testcasesApi } from "./testcases";
 export { apiTestApi } from "./api-test";
 export { webuiApi } from "./webui";

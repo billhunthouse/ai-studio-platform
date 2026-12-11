@@ -19,9 +19,14 @@ from ..auth import (
     get_current_user, project_editor_scope, project_reviewer_scope, project_scope, project_role,
 )
 from ..db import get_db
-from ..models import Requirement, User
+from ..models import Project, Requirement, User
 from ..response import ok
+from ..release_regression import (
+    freeze_repositories, freeze_test_assets, next_release_sequence, repository_choices,
+    set_case_applicability, test_asset_diff,
+)
 from ..trace_models import (
+    ReleaseRepositoryRef, TestCaseApplicability, TestCaseRevision,
     TraceApi, TraceAuditLog, TraceCodeArtifact, TracePage, TraceRelation, TraceRelease, TraceTable,
 )
 
@@ -114,10 +119,26 @@ class RelationReject(BaseModel):
     reason: str = ""
 
 
+class ReleaseRepositoryInput(BaseModel):
+    repositoryId: str = Field(min_length=1)
+    sourceRef: str = Field(min_length=1, max_length=300)
+    sourceKind: Literal["branch", "tag", "commit"] = "branch"
+
+
 class ReleaseCreate(BaseModel):
     version: str = Field(min_length=1, max_length=20)
     name: str | None = None
     description: str = ""
+    repositories: list[ReleaseRepositoryInput] = Field(default_factory=list)
+    knowledgeFingerprint: str = Field(default="", max_length=64)
+    supersedesReleaseId: str | None = None
+
+
+class CaseApplicabilityInput(BaseModel):
+    caseIds: list[str] = Field(min_length=1)
+    validFromReleaseId: str
+    validUntilReleaseId: str | None = None
+    reason: str = ""
 
 
 class ReleaseDiffQuery(BaseModel):
@@ -779,13 +800,18 @@ def _release_snapshot(db: Session, pid: str) -> dict[str, Any]:
 
 def _release_public(row: TraceRelease) -> dict[str, Any]:
     snapshot = row.snapshot or {}
+    summary = dict(snapshot.get("coverage", {}))
+    summary.update(snapshot.get("testAssetSummary", {}))
     return {
-        "id": row.id, "version": row.version, "name": row.name,
-        "description": row.description, "changelog": row.changelog or {},
+        "id": row.id, "sequence": row.release_sequence, "version": row.version, "name": row.name,
+        "description": row.description, "status": row.status,
+        "manifest": row.manifest or {}, "knowledgeFingerprint": row.knowledge_fingerprint,
+        "changelog": row.changelog or {},
         "releasedAt": row.released_at.isoformat() if row.released_at else None,
+        "retiredAt": row.retired_at.isoformat() if row.retired_at else None,
         "createdAt": row.created_at.isoformat() if row.created_at else None,
-        "createdBy": row.created_by,
-        "summary": snapshot.get("coverage", {}),
+        "createdBy": row.created_by, "supersedesReleaseId": row.supersedes_release_id,
+        "summary": summary,
     }
 
 
@@ -797,6 +823,11 @@ def list_releases(pid: str = Depends(project_scope), db: Session = Depends(get_d
     return ok([_release_public(row) for row in rows])
 
 
+@router.get("/releases/repositories")
+def release_repositories(pid: str = Depends(project_scope)):
+    return ok(repository_choices(pid))
+
+
 @router.post("/releases")
 def create_release(body: ReleaseCreate, pid: str = Depends(project_editor_scope),
                    user: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -805,19 +836,128 @@ def create_release(body: ReleaseCreate, pid: str = Depends(project_editor_scope)
     ))
     if exists:
         raise HTTPException(409, "版本已存在")
-    snapshot = _release_snapshot(db, pid)
+    if body.supersedesReleaseId:
+        superseded = db.scalar(select(TraceRelease).where(
+            TraceRelease.id == body.supersedesReleaseId, TraceRelease.project_id == pid,
+        ))
+        if not superseded:
+            raise HTTPException(404, "被替代的发布版本不存在")
+    # 锁定项目行后分配单调序号，避免同一项目并发创建草稿时拿到相同 sequence。
+    db.scalar(select(Project).where(Project.id == pid).with_for_update())
     row = TraceRelease(
         id=f"REL-{uuid.uuid4().hex[:12].upper()}", project_id=pid,
+        release_sequence=next_release_sequence(db, pid),
         version=body.version, name=body.name, description=body.description,
-        snapshot=snapshot, changelog={"added": [], "removed": [], "changed": []},
-        created_by=user.id,
+        status="draft", snapshot={}, manifest={}, knowledge_fingerprint=body.knowledgeFingerprint,
+        changelog={"added": [], "removed": [], "changed": []},
+        supersedes_release_id=body.supersedesReleaseId, created_by=user.id,
     )
     db.add(row)
-    _audit(db, pid, user, "create_release", None, row.id,
-           after={"version": body.version, "summary": snapshot.get("coverage", {})})
+    db.flush()
+    repositories = freeze_repositories(
+        db, pid, row.id, [item.model_dump() for item in body.repositories]
+    )
+    row.manifest = {"repositories": repositories}
+    snapshot = _release_snapshot(db, pid)
+    snapshot.update(freeze_test_assets(db, pid, row, user.id))
+    snapshot["repositories"] = repositories
+    snapshot["knowledgeFingerprint"] = body.knowledgeFingerprint
+    row.snapshot = snapshot
+    _audit(db, pid, user, "create_release_draft", None, row.id,
+           after={"version": body.version, "sequence": row.release_sequence,
+                  "repositories": repositories, "summary": snapshot.get("coverage", {}),
+                  "testAssets": snapshot.get("testAssetSummary", {})})
     db.commit()
     db.refresh(row)
     return ok(_release_public(row))
+
+
+@router.post("/releases/{release_id}/publish")
+def publish_release(release_id: str, pid: str = Depends(project_reviewer_scope),
+                    user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(TraceRelease).where(
+        TraceRelease.id == release_id, TraceRelease.project_id == pid,
+    ))
+    if not row:
+        raise HTTPException(404, "版本不存在")
+    if row.status != "draft":
+        raise HTTPException(409, "仅草稿版本可以发布")
+    refs = db.scalars(select(ReleaseRepositoryRef).where(
+        ReleaseRepositoryRef.release_id == release_id, ReleaseRepositoryRef.project_id == pid,
+    )).all()
+    if not refs or any(len(ref.commit_sha or "") != 40 for ref in refs):
+        raise HTTPException(409, "发布快照必须冻结全部仓库的完整 commit SHA")
+    row.status = "published"
+    row.released_at = datetime.now(UTC)
+    _audit(db, pid, user, "publish_release", None, row.id,
+           before={"status": "draft"}, after={"status": "published"})
+    db.commit()
+    db.refresh(row)
+    return ok(_release_public(row))
+
+
+@router.post("/releases/{release_id}/retire")
+def retire_release(release_id: str, pid: str = Depends(project_reviewer_scope),
+                   user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(TraceRelease).where(
+        TraceRelease.id == release_id, TraceRelease.project_id == pid,
+    ))
+    if not row:
+        raise HTTPException(404, "版本不存在")
+    if row.status != "published":
+        raise HTTPException(409, "仅已发布版本可以废止")
+    row.status = "retired"
+    row.retired_at = datetime.now(UTC)
+    _audit(db, pid, user, "retire_release", None, row.id,
+           before={"status": "published"}, after={"status": "retired"})
+    db.commit()
+    db.refresh(row)
+    return ok(_release_public(row))
+
+
+@router.post("/test-cases/applicability")
+def confirm_case_applicability(body: CaseApplicabilityInput,
+                               pid: str = Depends(project_reviewer_scope),
+                               user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from ..store import Store
+    document_store = Store(db)
+    created = []
+    for case_id in dict.fromkeys(body.caseIds):
+        if not document_store.get("testCases", case_id, pid):
+            raise HTTPException(404, f"测试用例不存在: {case_id}")
+        row = set_case_applicability(
+            db, pid, case_id, body.validFromReleaseId, body.validUntilReleaseId,
+            body.reason, user.id,
+        )
+        created.append({
+            "id": row.id, "caseId": case_id, "validFromReleaseId": row.valid_from_release_id,
+            "validUntilReleaseId": row.valid_until_release_id, "reason": row.reason,
+        })
+    _audit(db, pid, user, "confirm_test_case_applicability", None, None,
+           after={"items": created})
+    db.commit()
+    return ok(created)
+
+
+@router.get("/test-cases/{case_id}/applicability")
+def get_case_applicability(case_id: str, pid: str = Depends(project_scope),
+                           db: Session = Depends(get_db)):
+    rows = db.scalars(select(TestCaseApplicability).where(
+        TestCaseApplicability.project_id == pid,
+        TestCaseApplicability.case_id == case_id,
+        TestCaseApplicability.active.is_(True),
+    )).all()
+    revision = db.scalar(select(TestCaseRevision).where(
+        TestCaseRevision.project_id == pid, TestCaseRevision.case_id == case_id,
+    ).order_by(TestCaseRevision.revision.desc()))
+    return ok({
+        "caseId": case_id, "scopeStatus": "scoped" if rows else "unscoped",
+        "currentRevision": revision.revision if revision else None,
+        "items": [{
+            "id": row.id, "validFromReleaseId": row.valid_from_release_id,
+            "validUntilReleaseId": row.valid_until_release_id, "reason": row.reason,
+        } for row in rows],
+    })
 
 
 def _snapshot_diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
@@ -848,9 +988,15 @@ def diff_releases(from_version: str, to_version: str,
     by_version = {row.version: row for row in rows}
     if from_version not in by_version or to_version not in by_version:
         raise HTTPException(404, "对比版本不存在")
+    snapshot_diff = _snapshot_diff(
+        by_version[from_version].snapshot or {}, by_version[to_version].snapshot or {}
+    )
+    snapshot_diff["testAssets"] = test_asset_diff(
+        db, pid, by_version[from_version].id, by_version[to_version].id,
+    )
     return ok({"from": _release_public(by_version[from_version]),
                "to": _release_public(by_version[to_version]),
-               "diff": _snapshot_diff(by_version[from_version].snapshot or {}, by_version[to_version].snapshot or {})})
+               "diff": snapshot_diff})
 
 
 @router.get("/releases/{release_id}")

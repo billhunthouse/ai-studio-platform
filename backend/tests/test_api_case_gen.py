@@ -151,6 +151,48 @@ def test_nl_compile_fallback_and_sanitize(app_client, admin_headers) -> None:
     assert "page.locator" in data["script"] or "page.goto" in data["script"]
 
 
+def test_ui_compile_persists_script_and_syncs_automation_state(app_client, admin_headers) -> None:
+    """批量转化只生成资产并回写三轴，不启动浏览器，也不伪造运行通过。"""
+    from app.store import store
+
+    ready_id = "TC-UI-COMPILE-READY"
+    blocked_id = "TC-UI-COMPILE-BLOCKED"
+    store.put("testCases", ready_id, {
+        "id": ready_id, "projectId": "ecommerce", "title": "搜索商品", "module": "搜索",
+        "caseType": "functional", "steps": ["进入首页", "输入搜索关键词", "点击搜索"],
+        "expected": "展示搜索结果", "automationImplementation": "not_started",
+        "automationVerification": "never_run",
+    })
+    store.put("testCases", blocked_id, {
+        "id": blocked_id, "projectId": "ecommerce", "title": "未定义后台操作", "module": "未知模块",
+        "caseType": "functional", "steps": ["按验收标准构造场景"], "expected": "",
+        "automationImplementation": "not_started", "automationVerification": "never_run",
+    })
+    try:
+        response = app_client.post(
+            "/api/v1/ui/compile", headers=admin_headers,
+            json={"caseIds": [ready_id, blocked_id], "overwrite": True},
+        )
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        assert data["stats"] == {"total": 2, "ready": 1, "partial": 0, "blocked": 1}
+
+        ready = store.get("testCases", ready_id, "ecommerce")
+        blocked = store.get("testCases", blocked_id, "ecommerce")
+        script = store.get("uiScripts", f"US-{ready_id}", "ecommerce")
+        assert script and "sync_playwright" in script["content"]
+        assert ready["automationImplementation"] == "executable"
+        assert ready["automationVerification"] == "never_run"
+        assert ready.get("lastRun") is None
+        assert blocked["automationImplementation"] == "skeleton"
+        assert blocked["automationVerification"] == "blocked"
+        assert blocked["automationBlockers"]
+    finally:
+        for case_id in (ready_id, blocked_id):
+            store.delete("testCases", case_id)
+            store.delete("uiScripts", f"US-{case_id}")
+
+
 def test_artifact_scan_and_blocking(app_client, admin_headers) -> None:
     """平台产物安全扫描：高危阻断、正常通过、落库卡点 400。"""
     from app import artifact_scan

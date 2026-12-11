@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 def prepare_database():
     import app.models  # noqa: F401 - registers tables on Base.metadata
     import app.trace_models  # noqa: F401 - 追溯表（变更影响/追溯测试需要）
+    import app.requirement_recovery_models  # noqa: F401 - 候选需求证据层
     import app.runtime.models  # Register all FK dependents even in a single-file test invocation.
     import app.knowledge_jobs
     from app.db import Base, engine
