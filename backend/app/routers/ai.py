@@ -175,6 +175,47 @@ def recall(body: RecallRequest, pid: str = Depends(project_scope)) -> dict[str, 
     return ok(search(pid, body.query, body.topK, getattr(body, "kbId", None)))
 
 
+# ---------------- WeKnora 知识源（AI 智能浏览器 / 外部 RAG） ----------------
+class WeKnoraSync(BaseModel):
+    kbId: str = ""
+    projectId: str = ""
+
+
+@router.get("/weknora/status")
+def weknora_status(_: User = Depends(get_current_user)) -> dict[str, Any]:
+    from .. import weknora
+
+    return ok(weknora.status())
+
+
+@router.get("/weknora/knowledge-bases")
+def weknora_kbs(_: User = Depends(get_current_user)) -> dict[str, Any]:
+    from .. import weknora
+
+    st = weknora.status()
+    return ok(st["knowledgeBases"])
+
+
+@router.post("/weknora/search")
+def weknora_search(
+    body: RecallRequest,
+    _: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    from .. import weknora
+
+    return ok(weknora.search(body.query, body.topK, getattr(body, "kbId", None) or ""))
+
+
+@router.post("/weknora/sync")
+def weknora_sync(
+    body: WeKnoraSync,
+    _: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    from .. import weknora
+
+    return ok(weknora.sync_into_platform(body.kbId, body.projectId))
+
+
 # ---------------- 知识库评测集（批次 6） ----------------
 class EvalSetCreate(BaseModel):
     name: str

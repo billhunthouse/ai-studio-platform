@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     agent_service_timeout_seconds: int = 60
     allow_private_targets: bool = True
     appium_server_url: str = ""
+    # WeKnora 外部知识源（AI 智能浏览器 / 外部 RAG）
+    # 部署地址与账号通过 .env 注入，不写死内网 IP
+    weknora_base_url: str = ""
+    weknora_email: str = ""
+    weknora_password: str = ""
+    weknora_api_key: str = ""
 
     @property
     def oauth_providers(self) -> dict[str, dict[str, Any]]:

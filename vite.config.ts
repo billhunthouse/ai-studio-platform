@@ -45,7 +45,17 @@ react(),
       watch: {
         ignored: [
           '**/.figma/**',
-],
+          // 后端 Python 运行时会写 .pyc / 临时文件（pytest、py_compile、脚本重定向），
+          // 在 Windows 上命中 EBUSY 会直接让 vite 的 FSWatcher 抛错并退出进程。
+          // 前端构建不需要监听后端与上传目录，一并忽略。
+          '**/backend/**',
+          '**/uploads/**',
+          '**/.venv/**',
+          '**/__pycache__/**',
+          '**/*.pyc',
+          '**/.pytest_*/**',
+          '**/node_modules/.vite/**',
+        ],
       },
     },
     preview: {

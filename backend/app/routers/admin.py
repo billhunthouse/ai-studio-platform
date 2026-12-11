@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import random
 import secrets
+import time
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -52,8 +55,44 @@ def user_public(user: User, db: Session) -> dict[str, Any]:
 
 
 # ---------------- model providers ----------------
+# 平台必须支持的模型供应商；旧库首次升级时幂等补齐，不覆盖用户已修改的记录。
+BUILTIN_PROVIDERS = [
+    {"id": "MP-5", "name": "通义千问", "models": "qwen-plus, qwen-turbo, qwen3-235b",
+     "apiKey": "", "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+     "status": "未配置密钥", "latencyMs": 0},
+    {"id": "MP-6", "name": "硅基流动", "models": "Qwen/Qwen3-8B, BAAI/bge-m3",
+     "apiKey": "", "baseUrl": "https://api.siliconflow.cn/v1",
+     "status": "未配置密钥", "latencyMs": 0},
+]
+
+
+def _ensure_builtin_providers() -> None:
+    existing = {p.get("id") for p in store.all("providers")}
+    for item in BUILTIN_PROVIDERS:
+        if item["id"] not in existing:
+            store.put("providers", item["id"], dict(item))
+
+
+def _normalize_untested() -> None:
+    """把从未真实探测过的供应商改回「未检测」。
+
+    种子数据里 MP-1/MP-2/MP-3 写着「正常 320ms」、MP-4 写着「异常」，
+    这些都是演示数字。判定依据：没有 lastTestAt 就说明没走过 _probe_provider，
+    此时保留假状态会误导「支持连接测试」这项验收，故统一归零。
+    """
+    for item in store.all("providers"):
+        if item.get("lastTestAt"):
+            continue
+        if item.get("status") in {"正常", "异常"} or item.get("latencyMs"):
+            item["status"] = "未配置密钥" if "****" in str(item.get("apiKey") or "") or not item.get("apiKey") else "未检测"
+            item["latencyMs"] = 0
+            store.put("providers", str(item["id"]), item)
+
+
 @router.get("/admin/providers")
 def list_providers() -> dict[str, Any]:
+    _ensure_builtin_providers()
+    _normalize_untested()
     return ok(store.all("providers"))
 
 
@@ -72,15 +111,55 @@ def update_provider(provider_id: str, body: ProviderUpdate) -> dict[str, Any]:
     return ok(store.all("providers"))
 
 
+def _probe_provider(provider: dict[str, Any]) -> tuple[str, int, str]:
+    """真实探测模型供应商可用性。
+
+    优先 GET {baseUrl}/models（OpenAI 兼容端点普遍支持），带 Bearer token。
+    未配置 baseUrl / apiKey 时返回明确原因，不伪造"正常"。
+    """
+    base_url = str(provider.get("baseUrl") or "").strip().rstrip("/")
+    api_key = str(provider.get("apiKey") or "").strip()
+    # 种子数据里 key 是掩码 sk-****a3f2，属未配置
+    masked = "****" in api_key or not api_key
+
+    if not base_url:
+        return "异常", 0, "未配置 Base URL"
+    if masked:
+        return "未配置密钥", 0, "尚未填写真实 API Key"
+
+    url = f"{base_url}/models"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    started = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = resp.read(2048).decode("utf-8", "replace")
+        latency = int((time.monotonic() - started) * 1000)
+        if resp.status == 200:
+            return "正常", latency, f"HTTP 200 · {len(body)} bytes"
+        return "异常", latency, f"HTTP {resp.status}"
+    except urllib.error.HTTPError as exc:
+        latency = int((time.monotonic() - started) * 1000)
+        return "异常", latency, f"HTTP {exc.code}: {exc.read(160).decode('utf-8', 'replace')}"
+    except Exception as exc:  # noqa: BLE001 - 探测失败要回显具体原因
+        latency = int((time.monotonic() - started) * 1000)
+        return "异常", latency, f"{type(exc).__name__}: {str(exc)[:120]}"
+
+
 @router.post("/admin/providers/{provider_id}/test")
 def test_provider(provider_id: str) -> dict[str, Any]:
     provider = must("providers", provider_id)
-    if provider.get("name") == "Azure OpenAI":
-        provider["status"] = "异常"
-        provider["latencyMs"] = 0
-    else:
-        provider["status"] = "正常"
-        provider["latencyMs"] = 210 + random.randint(0, 240)
+    status_text, latency, detail = _probe_provider(provider)
+    provider["status"] = status_text
+    provider["latencyMs"] = latency
+    provider["lastTestDetail"] = detail
+    provider["lastTestAt"] = datetime.now(UTC).isoformat()
     store.put("providers", provider_id, provider)
     return ok(store.all("providers"))
 

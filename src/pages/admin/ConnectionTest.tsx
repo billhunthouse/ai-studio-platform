@@ -60,7 +60,7 @@ export function ConnectionTest() {
               <span className="text-ink-500">{new Date().toLocaleTimeString("zh-CN", { hour12: false })}</span>
               <Tag t={p.status} />
               <span>{p.name}</span>
-              <span className="text-ink-500">{p.status === "正常" ? `GET /v1/models → 200 (${p.latencyMs}ms)` : "GET /v1/models → 401 Unauthorized"}</span>
+              <span className="text-ink-500">{(p as ModelProvider & { lastTestDetail?: string }).lastTestDetail ?? "尚未测试"}</span>
             </div>
           ))}
         </div>

@@ -20,6 +20,8 @@ const McpMarket = page(() => import("@/pages/global/McpMarket"), "McpMarket");
 const Agents = page(() => import("@/pages/global/Agents"), "Agents");
 const BuiltinSkills = page(() => import("@/pages/global/BuiltinSkills"), "BuiltinSkills");
 const SecurityCenter = page(() => import("@/pages/global/SecurityCenter"), "SecurityCenter");
+const WeKnora = page(() => import("@/pages/global/WeKnora"), "WeKnora");
+const FileShare = page(() => import("@/pages/global/FileShare"), "FileSharePage");
 const McpServers = page(() => import("@/pages/global/McpServers"), "McpServers");
 const TeamMembers = page(() => import("@/pages/global/TeamMembers"), "TeamMembers");
 const TeamRoles = page(() => import("@/pages/global/TeamRoles"), "TeamRoles");
@@ -127,6 +129,8 @@ export function AppRouter() {
           <Route path="skills/agents" element={<Agents />} />
           <Route path="skills/builtin" element={<BuiltinSkills />} />
           <Route path="security/scans" element={<SecurityCenter />} />
+          <Route path="weknora" element={<WeKnora />} />
+          <Route path="fileshare" element={<FileShare />} />
           <Route path="mcp" element={<Admin><McpServers /></Admin>} />
           <Route path="team/members" element={<Admin><TeamMembers /></Admin>} />
           <Route path="team/roles" element={<Admin><TeamRoles /></Admin>} />

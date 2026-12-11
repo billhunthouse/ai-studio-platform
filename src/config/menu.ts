@@ -8,7 +8,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
   global: [
     { key: "dashboard", label: "工作台", tabs: [{ label: "概览", path: "dashboard" }] },
     { key: "skills", label: "技能市场", tabs: [{ label: "技能市场", path: "skills/market" }, { label: "MCP 市场", path: "skills/mcp-market" }, { label: "技能列表", path: "skills/list" }, { label: "MCP 工具", path: "skills/mcp" }, { label: "Agent 管理", path: "skills/agents" }, { label: "内置 Skills", path: "skills/builtin" }] },
-    { key: "security", label: "安全扫描", tabs: [{ label: "扫描报告", path: "security/scans" }] },
+    { key: "security", label: "安全扫描", tabs: [{ label: "扫描报告", path: "security/scans" }, { label: "WeKnora 知识源", path: "weknora" }, { label: "内网文件传输", path: "fileshare" }] },
     { key: "mcp", label: "MCP 服务", tabs: [{ label: "服务列表", path: "mcp" }] },
     { key: "team", label: "团队管理", tabs: [{ label: "成员列表", path: "team/members" }, { label: "角色权限", path: "team/roles" }, { label: "项目分配", path: "team/assignments" }] },
     { key: "profile", label: "个人中心", tabs: [{ label: "个人信息", path: "profile/info" }, { label: "模型配置", path: "profile/llm" }, { label: "安全设置", path: "profile/security" }, { label: "我的资产", path: "profile/assets" }, { label: "API Key", path: "profile/keys" }] },
