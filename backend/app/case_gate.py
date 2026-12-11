@@ -28,7 +28,7 @@ def _assertions_ok(case: dict[str, Any]) -> tuple[bool, str]:
             return False, "API 用例缺少断言"
         if types <= WEAK_ONLY:
             return False, "弱断言（仅状态码），规范禁止"
-        if not (types & {"被拒绝", "JSONPath", "响应字段存在", "响应头包含"}):
+        if not (types & {"被拒绝", "JSONPath", "响应字段存在", "响应头包含", "响应包含"}):
             return False, "断言缺少业务判定（状态码之外至少一条）"
         return True, ""
     if kind in ("unit", "pytest"):

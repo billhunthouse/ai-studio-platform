@@ -5,8 +5,9 @@ export const dataFactoryApi = {
   /* 环境台账 */
   environments: () => get<LedgerEnv[]>("/environments"),
   saveEnvironment: (input: {
-    name: string; baseUrl: string; purpose?: string; owner?: string; baselineVersion?: string;
+    envId?: string; name: string; baseUrl: string; purpose?: string; owner?: string; baselineVersion?: string;
     adminUser?: string; adminPass?: string; cPhone?: string; cSms?: string;
+    dbUrl?: string; redisUrl?: string; mqType?: string; mqUrl?: string; mqUser?: string; mqPass?: string;
   }) => post<LedgerEnv>("/environments", input),
   removeEnvironment: (id: string) => del<null>(`/environments/${encodeURIComponent(id)}`),
 

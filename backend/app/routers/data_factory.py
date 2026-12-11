@@ -44,6 +44,7 @@ class AiDraftBody(BaseModel):
 
 
 class EnvBody(BaseModel):
+    envId: str | None = None
     name: str
     baseUrl: str
     purpose: str = ""
@@ -54,6 +55,11 @@ class EnvBody(BaseModel):
     cPhone: str | None = None
     cSms: str | None = None
     dbUrl: str | None = None
+    redisUrl: str | None = None
+    mqType: str | None = None
+    mqUrl: str | None = None
+    mqUser: str | None = None
+    mqPass: str | None = None
 
 
 # ---------------- 环境台账 ----------------
@@ -71,17 +77,26 @@ def save_environment(
     if not body.baseUrl.startswith(("http://", "https://")):
         raise HTTPException(400, "环境地址必须以 http:// 或 https:// 开头")
     credentials = None
-    if any(v is not None for v in (body.adminUser, body.adminPass, body.cPhone, body.cSms, body.dbUrl)):
+    if any(v is not None for v in (
+        body.adminUser, body.adminPass, body.cPhone, body.cSms, body.dbUrl,
+        body.redisUrl, body.mqType, body.mqUrl, body.mqUser, body.mqPass,
+    )):
         credentials = {
             "adminUser": body.adminUser or "",
             "adminPass": body.adminPass or "",
             "cPhone": body.cPhone or "",
             "cSms": body.cSms or "",
             "dbUrl": body.dbUrl or "",
+            "redisUrl": body.redisUrl or "",
+            "mqType": body.mqType or "",
+            "mqUrl": body.mqUrl or "",
+            "mqUser": body.mqUser or "",
+            "mqPass": body.mqPass or "",
         }
     return ok(environments.save_env_doc(
-        pid, name=body.name, base_url=body.baseUrl, purpose=body.purpose,
-        owner=body.owner, baseline_version=body.baselineVersion, credentials=credentials,
+        pid, name=body.name, base_url=body.baseUrl, env_id=body.envId,
+        purpose=body.purpose, owner=body.owner, baseline_version=body.baselineVersion,
+        credentials=credentials,
     ))
 
 

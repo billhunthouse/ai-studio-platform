@@ -179,6 +179,26 @@ export interface Prototype {
   pages: PrototypePage[];
 }
 
+export type ApiSourceType = "SPEC" | "CODE_SCAN" | "DOC_PARSE" | "HUMAN" | "AI_INFER" | "OTEL_RUNTIME";
+
+export interface ApiSourceRef {
+  type: ApiSourceType;
+  refId: string;
+  label: string;
+  version?: string;
+  at?: string;
+  status?: "active" | "stale";
+}
+
+export interface ApiContractSchema {
+  params?: Array<{ in: string; name: string; type?: string; required?: boolean; description?: string; example?: string }>;
+  bodyFields?: Array<{ name: string; type?: string; required?: boolean; description?: string; example?: string }>;
+  bodyType?: string;
+  wrapper?: string;
+  shape?: string;
+  fields?: Array<{ name: string; type?: string; required?: boolean; description?: string }>;
+}
+
 export interface ApiEndpoint {
   id: string;
   method: HttpMethod;
@@ -190,6 +210,84 @@ export interface ApiEndpoint {
   creator: string;
   /** 关联的扫描资产 id（trace_apis），同步扫描接口时写入 */
   traceId?: string;
+  service?: string;
+  services?: string[];
+  requestSchema?: ApiContractSchema;
+  responseSchema?: ApiContractSchema;
+  authRequirement?: string;
+  sources?: ApiSourceRef[];
+  primarySource?: ApiSourceType;
+  contractSource?: ApiSourceType;
+  contractUpdatedAt?: string;
+  firstSeenAt?: string;
+  lastSeenAt?: string;
+  stale?: boolean;
+  lockedFields?: string[];
+  specIds?: string[];
+  /** 手工新建命中已有接口时返回合并结果 */
+  merged?: boolean;
+}
+
+export type ApiSpecStatus = "待处理" | "处理中" | "处理完成" | "处理失败";
+
+export interface ApiSpecEndpoint {
+  method: string;
+  path: string;
+  summary: string;
+  description?: string;
+  operationId?: string;
+  tags?: string[];
+  requestSchema?: ApiContractSchema;
+  responseSchema?: ApiContractSchema;
+  authRequirement?: string;
+}
+
+export interface ApiSpec {
+  id: string;
+  projectId?: string;
+  name: string;
+  description: string;
+  type: string;
+  fileName: string;
+  size: number;
+  status: ApiSpecStatus;
+  error: string;
+  endpointCount: number;
+  endpoints: ApiSpecEndpoint[];
+  version: number;
+  createdAt: string;
+  parsedAt: string;
+  taskId?: string;
+  createdCount?: number;
+  mergedCount?: number;
+}
+
+export interface ApiSyncPreviewItem {
+  key: string;
+  status: "created" | "updated" | "stale" | "conflict" | "unchanged";
+  changes: Array<{ field: string; from: unknown; to: unknown; source?: string }>;
+  existingId: string | null;
+  summary: string;
+  service: string;
+  method: string;
+  path: string;
+}
+
+export interface ApiSyncPreview {
+  counts: Record<string, number>;
+  total: number;
+  items: ApiSyncPreviewItem[];
+}
+
+export interface ApiSyncApplyResult {
+  created: number;
+  updated: number;
+  stale: number;
+  conflict: number;
+  unchanged: number;
+  skipped: number;
+  total: number;
+  items: Array<{ key: string; status: string; id?: string }>;
 }
 
 export interface CheckItem {
@@ -209,6 +307,59 @@ export interface GenerationResult {
 }
 
 /* ============ 测试用例 ============ */
+export type CaseOrigin =
+  | "endpoint_contract" | "requirement_code" | "mined_requirement"
+  | "functional_case" | "api_spec" | "manual" | "debug";
+
+export type CaseBasis = "requirement" | "code_contract" | "api_spec" | "functional_case" | "mined_requirement";
+
+export type CaseSyncState = "synced" | "outdated" | "conflict" | "orphaned";
+
+export type MiddlewareCheckType = "redis" | "mq";
+
+export interface MiddlewareCheck {
+  id: string;
+  type: MiddlewareCheckType;
+  /** Redis Key 表达式 / MQ Topic 或 Queue */
+  target: string;
+  /** Redis: GET / HGET / TTL / EXISTS；MQ: 消费一条 / 断言存在 */
+  command: string;
+  /** Redis HGET 的 field */
+  field?: string;
+  /** 期望值，如 "login:fail:13800000001=1"、"order.created 事件存在" */
+  expectation: string;
+  enabled: boolean;
+  /** 必检：环境未接入时把执行结论降级为无法执行 */
+  required?: boolean;
+  note?: string;
+}
+
+export interface MiddlewareResult {
+  type: MiddlewareCheckType;
+  target: string;
+  command: string;
+  expected: string;
+  actual: string;
+  status: "通过" | "失败" | "未执行" | "错误";
+  note?: string;
+  required?: boolean;
+}
+
+export interface CaseSourceRef {
+  type: "endpoint" | "requirement" | "api_spec" | "functional_case" | "mined_feature" | "manual";
+  refId: string;
+  label: string;
+  version?: string;
+  at?: string;
+}
+
+export interface CaseSyncInfo {
+  state: CaseSyncState;
+  changedLayers?: CaseBasis[];
+  sourceVersion?: string;
+  syncedAt?: string;
+}
+
 export interface TestCase {
   id: string;
   projectId?: string;
@@ -232,6 +383,8 @@ export interface TestCase {
   relatedApi?: string;
   testData?: string;
   dbCheck?: string;
+  /** DB 校验模式（landing / no_side_effect / consistency 等，由契约生成时写入） */
+  verifyDb?: { mode?: string; fields?: string[]; respPath?: string; [key: string]: unknown };
   /** 判定依据（规范：每条断言必须能指回来源） */
   verify?: string;
   /** 测试类型：api=API 测试用例（可自动运行）；functional=功能测试用例（人工执行） */
@@ -245,6 +398,23 @@ export interface TestCase {
   methodId?: string;
   /** 独立可运行的 pytest 脚本（API/单元用例生成时产出，执行不依赖平台） */
   script?: string;
+  /** 生成来源与证据（阶段一） */
+  origin?: CaseOrigin;
+  basis?: CaseBasis[];
+  sourceRefs?: CaseSourceRef[];
+  evidence?: "triangulated" | "dual" | "single";
+  fingerprint?: string;
+  sync?: CaseSyncInfo;
+  manualEdited?: boolean;
+  lockedFields?: string[];
+  revisionOf?: string;
+  assertions?: Assertion[];
+  extractions?: Array<{ name: string; expression: string }>;
+  /** Redis / MQ 中间件校验点（DB 用 dbCheck/verifyDb） */
+  middlewareChecks?: MiddlewareCheck[];
+  requestBody?: Record<string, unknown> | null;
+  requestHeaders?: Record<string, string> | null;
+  requestQuery?: string;
   /** 最近一次运行/执行结果 */
   lastRun?: { at: string; mode: string; verdict: string; detail?: string; http?: number; note?: string; executor?: string;
     /** 逐项校验点结果（断言分层） */
@@ -258,6 +428,8 @@ export interface TestCase {
     response?: { http: number; code?: number | null; msg?: string; body?: string } | null;
     /** DB 校验：SQL 与实际返回行列 */
     dbResult?: DbCheckResult | null;
+    /** Redis / MQ 真实校验结果 */
+    middlewareResults?: MiddlewareResult[];
     /** 运行结论评审：协议层 + 落库校验综合结论（防假通过） */
     review?: RunReview;
     /** Web 执行证据（mode=ui） */
@@ -305,6 +477,8 @@ export interface CaseRunReport {
   expectation?: Record<string, unknown>;
   /** 逐项校验点结果（断言分层） */
   assertionResults?: AssertionResult[];
+  /** Redis / MQ 真实校验结果 */
+  middlewareResults?: MiddlewareResult[];
   /** 执行过程日志（脱敏） */
   execLog?: string[];
   traceId?: string;
@@ -347,17 +521,147 @@ export interface ApiSuite {
   cron: string;
   lastResult: string;
   status: string;
+  description?: string;
+  tags?: string[];
+  caseIds?: string[];
+  createdAt?: string;
+  updatedAt?: string;
+  lastRunAt?: string;
+}
+
+export interface ScenarioVariable {
+  name: string;
+  value: string;
+  expression?: string;
+}
+
+export interface ScenarioStep {
+  id: string;
+  order: number;
+  name: string;
+  endpoint: string;
+  requestQuery?: string;
+  requestHeaders?: Record<string, string>;
+  requestBody?: Record<string, unknown> | null;
+  extractions?: Array<{ name: string; expression: string }>;
+  assertions?: Assertion[];
+  continueOnFailure?: boolean;
+  sourceStep?: string;
+  unmapped?: boolean;
+  /** 清理步骤：前序失败时仍执行 */
+  teardown?: boolean;
+}
+
+export interface ScenarioSourceRef {
+  type: "functional_case" | "api_case" | "manual" | "smart";
+  refId: string;
+  label: string;
+  version?: string;
+}
+
+export interface ApiScenario {
+  id: string;
+  projectId?: string;
+  name: string;
+  description: string;
+  status: string;
+  sourceType: "functional_case" | "api_case" | "manual" | "mixed" | "smart";
+  sourceRefs: ScenarioSourceRef[];
+  variables: ScenarioVariable[];
+  steps: ScenarioStep[];
+  fingerprint?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  lastRun?: { at: string; status: string; reportId: string };
+}
+
+export interface ScenarioResourceCandidate {
+  path: string;
+  label: string;
+  count: number;
+  methods: Record<string, string>;
+}
+
+export interface SmartScenarioDraft {
+  resource: ScenarioResourceCandidate | null;
+  candidates: ScenarioResourceCandidate[];
+  label: string;
+  goal?: string;
+  steps: ScenarioStep[];
+  variables: ScenarioVariable[];
+  warnings: string[];
+  summary: string;
+}
+
+export interface ScenarioRepairAction {
+  kind: string;
+  description: string;
+  stepId?: string;
+}
+
+export interface ScenarioRepairResult {
+  steps: ScenarioStep[];
+  variables: ScenarioVariable[];
+  actions: ScenarioRepairAction[];
+}
+
+export interface ScenarioLinkResult {
+  steps: ScenarioStep[];
+  variables: ScenarioVariable[];
+  changes: string[];
+}
+
+export interface ScenarioGenerationResult {
+  scenario: ApiScenario | null;
+  id: string;
+  name: string;
+  steps: ScenarioStep[];
+  sourceRefs: ScenarioSourceRef[];
+  warnings: string[];
+  fingerprint: string;
+  existingId: string;
 }
 
 export interface ApiReportDetail {
   caseId: string;
   title: string;
+  /** 场景步骤字段 */
+  stepId?: string;
+  name?: string;
+  endpoint?: string;
   verdict: string;
   detail: string;
   http: number | null;
   code?: number | null;
   /** 失败聚类（地基一 W3 规则引擎）：鉴权/路由/请求参数/服务端/网络/断言 */
   category?: string;
+  request?: { method: string; path: string; query?: string; body?: unknown; headers?: Record<string, string> } | null;
+  response?: { http: number; code?: number | null; msg?: string; body?: string } | null;
+  assertions?: AssertionResult[];
+  execLog?: string[];
+  elapsedMs?: number;
+  attempts?: number;
+  review?: RunReview;
+  middlewareResults?: MiddlewareResult[];
+  dbResult?: DbCheckResult | null;
+  /** 场景步骤的变量提取结果 */
+  extractions?: StepExtractionResult[];
+}
+
+export interface StepExtractionResult {
+  name: string;
+  expression: string;
+  value: unknown;
+  ok: boolean;
+}
+
+/** 场景单步调试结果：不写执行记录 */
+export interface ScenarioDebugResult {
+  steps: ApiReportDetail[];
+  variables: Record<string, unknown>;
+  targetIndex: number;
+  startIndex: number;
+  through: boolean;
 }
 
 /** AI 失败归因（地基一 W4 可选增强）：规则聚类之上的模型解释层 */
@@ -381,6 +685,7 @@ export interface ApiReport {
   result: string;
   failures: { case: string; error: string; category?: string; triage?: string; triageBy?: string; caseId?: string }[];
   suiteId?: string;
+  scenarioId?: string;
   createdAt?: string;
   skipped?: number;
   /** 失败聚类计数（随报告落库的确定性规则判定） */
@@ -389,6 +694,60 @@ export interface ApiReport {
   details?: ApiReportDetail[];
   /** AI 归因结果（缓存于报告上） */
   aiAnalysis?: AiAnalysis;
+  /** 执行记录扩展（阶段一） */
+  executionType?: "单用例" | "场景" | "套件";
+  trigger?: string;
+  status?: "待执行" | "执行中" | "通过" | "失败" | "错误" | "已停止";
+  targetName?: string;
+  startedAt?: string;
+  durationMs?: number;
+}
+
+export type ApiExecution = ApiReport;
+
+export interface ApiExecutionBatchDelete {
+  deleted: number;
+}
+
+export interface CaseSyncPreviewItem {
+  caseId: string;
+  title: string;
+  status: CaseSyncState;
+  approved: boolean;
+  manual: boolean;
+  currentVersion: string;
+  knownVersion: string;
+  added: Assertion[];
+  removed: Assertion[];
+}
+
+export interface CaseSyncPreview {
+  counts: Record<string, number>;
+  total: number;
+  items: CaseSyncPreviewItem[];
+}
+
+export interface CaseSyncApplyResult {
+  synced: number;
+  outdated: number;
+  conflict: number;
+  orphaned: number;
+  skipped: number;
+  revisions: number;
+  checked: number;
+}
+
+export interface SpecGenerationResult {
+  created: TestCase[];
+  planned: Array<{ title: string; relatedApi: string; evidence: "triangulated" | "dual" | "single"; module: string }>;
+  createdCount: number;
+  plannedCount: number;
+  skipped: Array<{ title: string; existingId: string; fingerprint: string }>;
+  skippedCount: number;
+  suspects: Array<{ title: string; existingId: string; existingTitle: string }>;
+  suspectCount: number;
+  evidenceCounts: Record<string, number>;
+  message: string;
 }
 
 export interface ApiResponse {
@@ -1115,6 +1474,9 @@ export interface LedgerEnv {
   owner: string;
   baselineVersion: string;
   hasCredentials: boolean;
+  hasRedis?: boolean;
+  hasMq?: boolean;
+  mqType?: string;
 }
 
 /* ============ 变更影响（地基四 P0） ============ */
@@ -2157,4 +2519,17 @@ export interface AiExecuteResult {
   rows: Record<string, unknown>[];
   columns: string[];
   count: number;
+}
+
+/* ============ WebUI 登录态 ============ */
+export interface WebuiAuthState {
+  id: string;
+  projectId: string;
+  name: string;
+  sites: string[];
+  cookieCount: number;
+  status: "有效" | "已过期";
+  createdBy: string;
+  createdAt: string;
+  expiredAt: string;
 }

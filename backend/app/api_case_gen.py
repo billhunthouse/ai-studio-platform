@@ -75,17 +75,28 @@ def _consistency_db(api: Any, tables: list[str] | None) -> tuple[str, dict[str, 
         key = next((n for n in path_names if _snake(n) == "id"), path_names[0])
         ref = f"{{{{path.{key}}}}}"
         resp_path = "data"
-    else:
-        resp_path = _resp_path(resp)
-        # 列表项主键：优先契约里的 id；契约未列 id（Map 形态）时仍按 id 取，
-        # 真实响应一般带 id，取不到会渲染 NULL → 0 行 → 不符（正确暴露问题）
-        key = next((n for n in fields if _snake(n) == "id"), "id")
-        ref = f"{{{{response.{resp_path}.{key}}}}}"
+        col = _snake(key)
+        sql = f"SELECT * FROM {tables[0]} WHERE {col} = {ref} LIMIT 5"
+        return sql, {"mode": "consistency", "respPath": resp_path,
+                     "fields": [f for f in fields[:8]]}
 
-    col = _snake(key)
-    sql = f"SELECT * FROM {tables[0]} WHERE {col} = {ref} LIMIT 5"
-    return sql, {"mode": "consistency", "respPath": resp_path,
-                 "fields": [f for f in fields[:8]]}
+    # 列表接口：按「表结构 + 请求入参」构造同一页 SQL（软删除/排序/筛选/分页），
+    # 不依赖接口返回值回填。运行时由 db_check 根据实际表列与 query 参数展开占位符。
+    resp_path = _resp_path(resp)
+    key = next((n for n in fields if _snake(n) == "id"), "id")
+    query_names = {str(p.get("name")) for p in params
+                   if isinstance(p, dict) and p.get("in") == "query"}
+    paginated = "page" in query_names and "size" in query_names
+    if paginated:
+        sql = (f"SELECT * FROM {tables[0]} WHERE 1=1 {{{{soft_delete}}}} {{{{query_filters}}}} "
+               f"ORDER BY {{{{order_by}}}} LIMIT {{{{query.size}}}} "
+               f"OFFSET (({{{{query.page}}}} - 1) * {{{{query.size}}}})")
+    else:
+        # 接口不接受分页参数（返回全部记录）：DB 也必须查全量，否则数量一致性会假失败
+        sql = (f"SELECT * FROM {tables[0]} WHERE 1=1 {{{{soft_delete}}}} {{{{query_filters}}}} "
+               f"ORDER BY {{{{order_by}}}}")
+    return sql, {"mode": "list_page", "respPath": resp_path,
+                 "key": key, "fields": fields[:8]}
 
 
 def _write_db(write: bool, tables: list[str] | None, body_fields: list[dict],

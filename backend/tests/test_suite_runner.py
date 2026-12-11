@@ -81,6 +81,48 @@ def test_suite_run_executes_for_real(app_client, admin_headers) -> None:
     _wait_task(app_client, admin_headers, retry_task["id"])
 
 
+def test_suite_run_includes_scenario(app_client, admin_headers) -> None:
+    """套件 caseIds 可包含场景用例：执行后汇总为一条场景明细并回写 lastRun。"""
+    scenario = app_client.post("/api/v1/api-scenarios", headers=admin_headers, json={
+        "name": "套件场景验收",
+        "steps": [{"id": "st-1", "order": 1, "name": "缺变量步骤",
+                   "endpoint": "PUT /api/demo/${missingId}", "assertions": []}],
+    }).json()["data"]
+    scenario_id = scenario["id"]
+    suite_id = None
+    try:
+        suite = app_client.post("/api/v1/api-suites", headers=admin_headers, json={
+            "name": "套件场景验收套件", "cron": "0 2 * * *", "count": 0, "caseIds": [scenario_id],
+        }).json()["data"]
+        suite_id = suite["id"]
+        task = app_client.post(f"/api/v1/api-suites/{suite_id}/run", headers=admin_headers).json()["data"]
+        _wait_task(app_client, admin_headers, task["id"])
+
+        reports = app_client.get("/api/v1/api-reports", headers=admin_headers).json()["data"]
+        report = next(r for r in reports if r.get("suiteId") == suite_id)
+        assert report["total"] == 1
+        detail = next(d for d in report["details"] if d.get("scenarioId") == scenario_id)
+        assert detail["title"].startswith("场景 · ")
+        assert detail["verdict"] == "无法执行"
+
+        by_suite = app_client.get(f"/api/v1/api-reports?suiteId={suite_id}", headers=admin_headers).json()["data"]
+        assert any(item["id"] == report["id"] for item in by_suite)
+        by_scenario = app_client.get(
+            f"/api/v1/api-reports?scenarioId={scenario_id}", headers=admin_headers).json()["data"]
+        assert any(item["id"] == report["id"] for item in by_scenario)
+
+        saved = app_client.get(f"/api/v1/api-scenarios/{scenario_id}", headers=admin_headers).json()["data"]
+        assert saved["lastRun"]["status"] == "失败"
+    finally:
+        if suite_id:
+            app_client.delete(f"/api/v1/api-suites/{suite_id}", headers=admin_headers)
+        app_client.delete(f"/api/v1/api-scenarios/{scenario_id}", headers=admin_headers)
+        for report in app_client.get("/api/v1/api-reports", headers=admin_headers).json().get("data", []):
+            if report.get("suiteId") == suite_id:
+                app_client.post("/api/v1/api-reports/batch-delete", headers=admin_headers,
+                                json={"ids": [report["id"]]})
+
+
 def test_environment_credentials_encrypted(app_client, admin_headers) -> None:
     """环境凭证加密落库、读取解密还原；未配置项目回落演示默认值。"""
     from app import environments

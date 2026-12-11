@@ -1,4 +1,4 @@
-import { del, get, post, put } from "./http";
+import { del, get, patch, post, put } from "./http";
 import type { RecorderStep, UiElement, UiPage, UiRun, UiScript } from "./types";
 
 /** 单条执行可选的用例（编译摘要，不含脚本全文） */
@@ -271,3 +271,15 @@ export interface FeCoverageRun {
   summary: { pages: number; files: number; coveredFiles: number; avgPct: number };
   error?: string;
 }
+
+/** 登录态：只返回摘要，正文不上前端 */
+export const webuiAuthApi = {
+  list: () => get<import("./types").WebuiAuthState[]>("/webui/auth-states"),
+  upload: (input: { name: string; content: string }) =>
+    post<import("./types").WebuiAuthState>("/webui/auth-states", input),
+  rename: (id: string, name: string) =>
+    patch<import("./types").WebuiAuthState>(`/webui/auth-states/${encodeURIComponent(id)}`, { name }),
+  setStatus: (id: string, status: "有效" | "已过期") =>
+    patch<import("./types").WebuiAuthState>(`/webui/auth-states/${encodeURIComponent(id)}`, { status }),
+  remove: (id: string) => del<null>(`/webui/auth-states/${encodeURIComponent(id)}`),
+};

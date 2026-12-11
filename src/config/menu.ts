@@ -30,8 +30,8 @@ export const MENUS: Record<Layer, MenuItem[]> = {
       { label: "实体详情", path: "trace/entity", hidden: true },
     ] },
     { key: "testcases", label: "测试用例", tabs: [{ label: "用例列表", path: "testcases" }, { label: "生成用例", path: "testcases/generate" }, { label: "用例评审", path: "testcases/review" }] },
-    { key: "api", label: "API 测试", tabs: [{ label: "接口管理", path: "api" }, { label: "接口用例", path: "api/cases" }, { label: "调试面板", path: "api/debug" }, { label: "套件与定时任务", path: "api/suites" }, { label: "执行报告", path: "api/reports" }] },
-    { key: "webui", label: "WebUI 自动化", tabs: [{ label: "Web 用例", path: "webui/cases" }, { label: "用例脚本", path: "webui/scripts" }, { label: "执行记录", path: "webui/runs" }, { label: "批次详情", path: "webui/runs/:runId", hidden: true }, { label: "绑定体检", path: "webui/bindings" }, { label: "录制回放", path: "webui/recorder" }, { label: "元素库", path: "webui" }, { label: "前端覆盖率", path: "webui/coverage" }] },
+    { key: "api", label: "API 测试", tabs: [{ label: "接口规范", path: "api/specs" }, { label: "接口管理", path: "api" }, { label: "接口用例", path: "api/cases" }, { label: "场景用例", path: "api/scenarios" }, { label: "调试面板", path: "api/debug" }, { label: "套件与定时任务", path: "api/suites" }, { label: "执行记录", path: "api/reports" }] },
+    { key: "webui", label: "WebUI 自动化", tabs: [{ label: "Web 用例", path: "webui/cases" }, { label: "用例脚本", path: "webui/scripts" }, { label: "执行记录", path: "webui/runs" }, { label: "批次详情", path: "webui/runs/:runId", hidden: true }, { label: "绑定体检", path: "webui/bindings" }, { label: "录制回放", path: "webui/recorder" }, { label: "元素库", path: "webui" }, { label: "前端覆盖率", path: "webui/coverage" }, { label: "登录态", path: "webui/auth-states" }] },
     { key: "unit", label: "单元测试", tabs: [
       { label: "单元测试", path: "unit" },
       { label: "运行记录", path: "unit/runs" },

@@ -8,7 +8,7 @@
 #   ./scripts/start.sh --dev             # 开发模式：后端带 --reload，改代码自动生效
 #   ./scripts/start.sh --dev --restart   # 以开发模式重启（让 --reload 立即生效）
 #   ./scripts/start.sh --status          # 只查看各服务状态
-#   ./scripts/start.sh --stop            # 停止前后端（数据库容器保留）
+#   ./scripts/start.sh --stop [backend|frontend|all]  # 停止服务（默认 all，数据库容器保留）
 #   ./scripts/start.sh --appium          # 额外拉起 Appium Server（:4723，需本机有 Android SDK）
 #   ./scripts/start.sh --help            # 显示帮助
 #
@@ -23,8 +23,11 @@ PID_DIR="$ROOT/logs"
 DB_CONTAINER="ai-test-platform-postgres"
 DB_PORT=55432
 BACKEND_PORT=8000
+BACKEND_UPSTREAM_PORT=8001
 FRONTEND_PORT=8443
 APPIUM_PORT=4723
+BACKEND_SERVICE_LABEL="com.ai-test-platform.backend"
+BACKEND_SERVICE_PLIST="$HOME/Library/LaunchAgents/$BACKEND_SERVICE_LABEL.plist"
 
 mkdir -p "$LOG_DIR"
 
@@ -100,6 +103,40 @@ with open(pid_file, "w") as fh:
 PY
 }
 
+# 以真正守护进程启动长驻服务：双 fork + setsid，彻底脱离调用方会话。
+# 说明：WorkBuddy 工具调用结束时只回收直接子进程；单 fork/start_new_session
+# 启动的 uvicorn 仍会被回收，导致前端代理 502。双 fork 后进程被 launchd 收养，
+# 可跨工具调用持续存活。前端仍用 launch_detached（npm 派生的 node 本身能存活）。
+launch_daemon() {
+  local log_file="$1" pid_file="$2" work_dir="$3"; shift 3
+  python3 - "$log_file" "$pid_file" "$work_dir" "$@" <<'PY'
+import os
+import sys
+
+log_file, pid_file, work_dir = sys.argv[1:4]
+cmd = sys.argv[4:]
+
+pid = os.fork()
+if pid > 0:
+    sys.exit(0)
+
+os.setsid()
+
+pid = os.fork()
+if pid > 0:
+    os._exit(0)
+
+os.chdir(work_dir)
+os.close(0)
+fd = os.open(log_file, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+os.dup2(fd, 1)
+os.dup2(fd, 2)
+with open(pid_file, "w") as fh:
+    fh.write(str(os.getpid()))
+os.execvp(cmd[0], cmd)
+PY
+}
+
 # 静默等待端口释放；成功返回 0，超时返回 1
 wait_port_free() {
   local port="$1" i
@@ -114,7 +151,7 @@ wait_http() {
   # wait_http <url> <期望状态码列表，逗号分隔> <服务名>
   local url="$1" codes="$2" name="$3" code="" i
   for i in $(seq 1 60); do
-    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$url" 2>/dev/null || true)"
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$url" 2>/dev/null || true)"
     case ",$codes," in
       *",$code,"*) ok "$name 就绪 (HTTP $code)"; return 0 ;;
     esac
@@ -129,9 +166,20 @@ db_ready() {
 
 # ---------- 停止单个服务（PID 文件 + 按端口兜底，兼容手动启动和 npm 拉起的子进程） ----------
 stop_service() {
-  local name="$1" port pid_file pid="" all_pids="" p
+  local name="$1" port pid_file pid="" all_pids="" p ports port_item
   if [[ "$name" == "backend" ]]; then port="$BACKEND_PORT"; else port="$FRONTEND_PORT"; fi
   pid_file="$PID_DIR/$name.pid"
+
+  # 后端由 Node 代理(8000) + 守护脚本 + uvicorn(8001) 三层组成，先停常驻父进程，
+  # 否则 kill uvicorn 后守护脚本会立即把它拉起。
+  if [[ "$name" == "backend" ]]; then
+    for p in $(pgrep -f 'backend_daemon.sh|backend_proxy.js' 2>/dev/null || true); do
+      kill "$p" 2>/dev/null || true
+    done
+    for p in $(lsof -nP -iTCP:$BACKEND_UPSTREAM_PORT -sTCP:LISTEN -t 2>/dev/null || true); do
+      kill "$p" 2>/dev/null || true
+    done
+  fi
 
   if [[ -f "$pid_file" ]]; then
     pid="$(cat "$pid_file")"
@@ -140,12 +188,16 @@ stop_service() {
       all_pids="$pid"
     fi
   fi
-  # npm run dev 会派生 vite 子进程，按端口把监听进程一并收集
-  while IFS= read -r p; do
-    [[ -n "$p" ]] || continue
-    case " $all_pids " in *" $p "*) continue ;; esac
-    all_pids="${all_pids:+$all_pids }$p"
-  done < <(lsof -nP -iTCP:$port -sTCP:LISTEN -t 2>/dev/null || true)
+  # 按端口把监听进程一并收集；后端同时覆盖 8000 和 8001
+  ports="$port"
+  [[ "$name" == "backend" ]] && ports="$port $BACKEND_UPSTREAM_PORT"
+  for port_item in $ports; do
+    while IFS= read -r p; do
+      [[ -n "$p" ]] || continue
+      case " $all_pids " in *" $p "*) continue ;; esac
+      all_pids="${all_pids:+$all_pids }$p"
+    done < <(lsof -nP -iTCP:$port_item -sTCP:LISTEN -t 2>/dev/null || true)
+  done
 
   if [[ -z "$all_pids" ]]; then
     skip "$name 未在运行"
@@ -153,17 +205,15 @@ stop_service() {
   fi
 
   for p in $all_pids; do kill "$p" 2>/dev/null || true; done
-  if wait_port_free "$port"; then
+  if wait_port_free "$port" && { [[ "$name" != "backend" ]] || wait_port_free "$BACKEND_UPSTREAM_PORT"; }; then
     ok "已停止 $name (PID $all_pids)"
     return 0
   fi
 
   # TERM 无效时强杀端口上的残留进程
   fail "$name 未响应 TERM，尝试强制结束..."
-  for p in $(lsof -nP -iTCP:$port -sTCP:LISTEN -t 2>/dev/null || true); do
-    kill -9 "$p" 2>/dev/null || true
-  done
-  if wait_port_free "$port"; then
+  for p in $all_pids; do kill -9 "$p" 2>/dev/null || true; done
+  if wait_port_free "$port" && { [[ "$name" != "backend" ]] || wait_port_free "$BACKEND_UPSTREAM_PORT"; }; then
     ok "已强制停止 $name"
   else
     fail "$name 端口 $port 仍被占用，请手动处理: lsof -nP -iTCP:$port -sTCP:LISTEN"
@@ -200,27 +250,103 @@ ensure_postgres() {
   if db_ready; then ok "PostgreSQL 就绪，端口 $DB_PORT"; else fail "PostgreSQL 未就绪，见 $LOG_DIR/postgres.log"; return 1; fi
 }
 
-ensure_backend() {
-  if port_in_use "$BACKEND_PORT"; then
-    skip "后端已监听端口 $BACKEND_PORT (PID $(lsof -nP -iTCP:$BACKEND_PORT -sTCP:LISTEN -t 2>/dev/null | head -1))"
-    return 0
+backend_http_ok() {
+  local code
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://127.0.0.1:$BACKEND_PORT/docs" 2>/dev/null || true)"
+  [[ "$code" == "200" ]]
+}
+
+# LaunchAgent 后端服务：存在则优先使用，KeepAlive 负责退出后自动拉起。
+backend_service_loaded() {
+  command -v launchctl >/dev/null 2>&1 || return 1
+  launchctl print "gui/$(id -u)/$BACKEND_SERVICE_LABEL" >/dev/null 2>&1
+}
+
+backend_service_start() {
+  if backend_service_loaded; then
+    launchctl kickstart -k "gui/$(id -u)/$BACKEND_SERVICE_LABEL" >/dev/null 2>&1 || {
+      launchctl bootstrap "gui/$(id -u)" "$BACKEND_SERVICE_PLIST" >/dev/null 2>&1 || return 1
+    }
+  elif [[ -f "$BACKEND_SERVICE_PLIST" ]]; then
+    launchctl bootstrap "gui/$(id -u)" "$BACKEND_SERVICE_PLIST" >/dev/null 2>&1 || return 1
+  else
+    return 1
   fi
+}
+
+backend_service_stop() {
+  backend_service_loaded || return 0
+  launchctl bootout "gui/$(id -u)/$BACKEND_SERVICE_LABEL" >/dev/null 2>&1 || true
+  # bootout 是异步的；等 launchd 真正卸载后再返回，避免紧接着的 bootstrap 撞车
+  local i
+  for i in $(seq 1 20); do
+    backend_service_loaded || return 0
+    sleep 0.5
+  done
+  return 0
+}
+
+# 清理“进程还在但端口未监听”的残留 uvicorn。开发模式 --reload 崩溃后可能留下
+# 这类进程，下一次启动时新进程会先报 Address already in use 再退出，前端随即 502。
+kill_stale_backend_processes() {
+  local pattern="uvicorn app.main:app --port $BACKEND_UPSTREAM_PORT|scripts/backend_daemon.sh|scripts/backend_proxy.cjs" pids=""
+  pids="$(pgrep -f "$pattern" 2>/dev/null || true)"
+  [[ -z "$pids" ]] && return 0
+  info "清理残留后端进程 (PID $pids)..."
+  for p in $pids; do kill "$p" 2>/dev/null || true; done
+  wait_port_free "$BACKEND_PORT" && wait_port_free "$BACKEND_UPSTREAM_PORT" || {
+    for p in $(pgrep -f "$pattern" 2>/dev/null || true); do kill -9 "$p" 2>/dev/null || true; done
+    wait_port_free "$BACKEND_PORT" && wait_port_free "$BACKEND_UPSTREAM_PORT" || { fail "残留后端进程无法清理"; return 1; }
+  }
+  return 0
+}
+
+ensure_backend() {
+  # 后端统一用双 fork 守护进程启动：LaunchAgent 在当前沙箱无法 bootstrap，
+  # detached screen 也会被会话回收；只有守护进程能跨工具调用稳定存活。
+  if port_in_use "$BACKEND_PORT"; then
+    if backend_http_ok; then
+      skip "后端已监听端口 $BACKEND_PORT (PID $(lsof -nP -iTCP:$BACKEND_PORT -sTCP:LISTEN -t 2>/dev/null | head -1))"
+      return 0
+    fi
+    fail "端口 $BACKEND_PORT 被占用但健康检查失败，清理残留后端..."
+    stop_service backend || return 1
+  fi
+  kill_stale_backend_processes || return 1
   if [[ ! -x "$BACKEND/.venv/bin/uvicorn" ]]; then
     fail "后端虚拟环境缺失，请先执行: cd backend && uv venv .venv --python 3.12 && uv pip install -r requirements.txt"
     return 1
   fi
-  local reload_arg=""
+  local -a reload_args=()
   if [[ "$DEV_MODE" == "true" ]]; then
-    reload_arg="--reload"
-    info "开发模式：后端启用 --reload（日志重定向到 $LOG_DIR/backend.log）"
+    # 只监听 app/ 下的代码：tests/、__pycache__、临时探针文件不应触发重载，
+    # 否则测试或构建期间会反复重载，出现 8000 端口 Address already in use，
+    # 前端代理随即 502。--reload-delay 用于合并同一秒内的多次保存。
+    reload_args=(--reload --reload-dir app --reload-delay 1 \
+      --reload-exclude 'tests/*' --reload-exclude '__pycache__/*' --reload-exclude '*.pyc')
+    info "开发模式：后端启用 --reload（仅 app/，日志写入 $LOG_DIR/backend.log）"
   fi
-  info "启动后端（日志写入 $LOG_DIR/backend.log）..."
+
+  info "启动后端（uvicorn :${BACKEND_UPSTREAM_PORT} + 常驻代理 :${BACKEND_PORT}）..."
   _collect_broker_env_args
   clean_runtime_path
-  # 默认不加 --reload：避免文件变更触发反复热重载、日志暴涨导致进程退出；需要时用 --dev
-  launch_detached "$LOG_DIR/backend.log" "$PID_DIR/backend.pid" "$BACKEND" \
-    env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" \
-    .venv/bin/uvicorn app.main:app --port "$BACKEND_PORT" $reload_arg --log-level warning
+  # uvicorn 放在 8001，由 backend_daemon.sh 持有并在被 SIGKILL 后自动重启；
+  # 8000 由 Node 代理持有，upstream 重启期间代理等待而不是返回 502。
+  # macOS 自带 bash 3.2 在 set -u 下展开空数组会报 unbound variable，分支传参
+  if [[ ${#reload_args[@]} -gt 0 ]]; then
+    launch_daemon "$LOG_DIR/backend.log" "$PID_DIR/backend.pid" "$BACKEND" \
+      "$ROOT/scripts/backend_daemon.sh" \
+      env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" \
+      .venv/bin/uvicorn app.main:app --port "$BACKEND_UPSTREAM_PORT" "${reload_args[@]}" --log-level warning
+  else
+    launch_daemon "$LOG_DIR/backend.log" "$PID_DIR/backend.pid" "$BACKEND" \
+      "$ROOT/scripts/backend_daemon.sh" \
+      env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" \
+      .venv/bin/uvicorn app.main:app --port "$BACKEND_UPSTREAM_PORT" --log-level warning
+  fi
+  # Node 代理常驻，写独立 PID 便于排查；真正停止由 stop_service 统一处理。
+  launch_daemon "$LOG_DIR/backend-proxy.log" "$PID_DIR/backend-proxy.pid" "$ROOT" \
+    env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" node "$ROOT/scripts/backend_proxy.cjs"
   wait_http "http://127.0.0.1:$BACKEND_PORT/docs" "200" "后端" || return 1
 }
 
@@ -273,7 +399,7 @@ ensure_appium() {
   port_in_use "$APPIUM_PORT" && { skip "Appium 已在 $APPIUM_PORT 运行"; return 0; }
   local sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
   if [[ ! -d "$sdk/platform-tools" ]] || ! command -v appium >/dev/null 2>&1; then
-    skip "Appium 未启动：需安装 appium 且本机存在 Android SDK（$sdk）"
+    skip "Appium 未启动：需安装 appium 且本机存在 Android SDK（${sdk}）"
     return 0
   fi
   _collect_broker_env_args
@@ -295,10 +421,16 @@ ACTION=start
 DEV_MODE=false
 WITH_APPIUM=false
 RESTART_TARGET=all
+STOP_TARGET=all
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --status) ACTION=status; shift ;;
-    --stop)   ACTION=stop; shift ;;
+    --stop)
+      ACTION=stop; shift
+      if [[ "${1:-}" == "backend" || "${1:-}" == "frontend" || "${1:-}" == "all" ]]; then
+        STOP_TARGET="$1"; shift
+      fi
+      ;;
     --restart)
       ACTION=restart; shift
       if [[ "${1:-}" == "backend" || "${1:-}" == "frontend" || "${1:-}" == "all" ]]; then
@@ -318,7 +450,13 @@ case "$ACTION" in
     sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
     exit 0 ;;
   status) show_status; exit 0 ;;
-  stop) stop_all; exit 0 ;;
+  stop)
+    if [[ "$STOP_TARGET" == "all" ]]; then
+      stop_all
+    else
+      stop_service "$STOP_TARGET"
+    fi
+    exit 0 ;;
   restart)
     printf "\n========== 重启 AI 测试开发平台 (%s) ==========\n" "$RESTART_TARGET"
     if [[ "$RESTART_TARGET" == "backend" || "$RESTART_TARGET" == "all" ]]; then

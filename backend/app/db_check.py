@@ -8,13 +8,15 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
 _FORBIDDEN = re.compile(
     r"\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|call|do|vacuum)\b",
     re.I,
 )
-_MAX_ROWS = 50
+# 非分页列表接口需要全量行做数量/逐行比对；列表分页 SQL 自带 LIMIT，不受此上限影响
+_MAX_ROWS = 5000
 _TIMEOUT_MS = 5000
 
 
@@ -63,8 +65,8 @@ def run_check(db_url: str, sql: str) -> dict[str, Any]:
         return {"ok": False, "sql": sql, "rows": [], "rowCount": 0, "error": str(exc)[:300]}
 
 
-# 支持点路径：{{body.name}} / {{response.id}} / {{response.data.items.0.id}} / {{path.id}}
-_PLACEHOLDER = re.compile(r"\{\{\s*(body|response|path)\.([\w.]+)\s*\}\}")
+# 支持点路径：{{body.name}} / {{response.id}} / {{response.data.items.0.id}} / {{path.id}} / {{query.page}}
+_PLACEHOLDER = re.compile(r"\{\{\s*(body|response|path|query)\.([\w.]+)\s*\}\}")
 
 
 def _dig(obj: Any, path: str) -> Any:
@@ -84,8 +86,9 @@ def _dig(obj: Any, path: str) -> Any:
 
 
 def _render_sql(sql: str, request_body: Any, response_data: Any,
-                path_params: dict[str, Any] | None = None) -> str:
-    """把 {{body.字段}} / {{response.点路径}} / {{path.参数}} 替换为本次实参（字符串安全转义）。"""
+                path_params: dict[str, Any] | None = None,
+                query_params: dict[str, Any] | None = None) -> str:
+    """把 {{body.字段}} / {{response.点路径}} / {{path.参数}} / {{query.参数}} 替换为本次实参。"""
     def repl(m: re.Match) -> str:
         scope, key = m.group(1), m.group(2)
         value = None
@@ -93,6 +96,8 @@ def _render_sql(sql: str, request_body: Any, response_data: Any,
             value = _dig(request_body, key)
         elif scope == "path":
             value = _dig(path_params or {}, key)
+        elif scope == "query":
+            value = _dig(query_params or {}, key)
         elif scope == "response":
             value = _dig(response_data, key)
             if value is None and key in ("id", "data") and response_data is not None \
@@ -106,6 +111,12 @@ def _render_sql(sql: str, request_body: Any, response_data: Any,
                         break
         if value is None:
             return "NULL"
+        # 分页参数必须作为数字进入 LIMIT/OFFSET，不能加引号
+        if scope == "query" and key in ("page", "size"):
+            try:
+                return str(max(0, int(float(str(value)))))
+            except (TypeError, ValueError):
+                return "1" if key == "page" else "10"
         if isinstance(value, bool):
             return "true" if value else "false"
         if isinstance(value, (int, float)):
@@ -144,6 +155,9 @@ def _same_value(expected: Any, actual: Any) -> bool:
     a, b = str(expected).strip(), str(actual).strip()
     if a == b:
         return True
+    # 长整型 ID 不能转 float（超过 2^53 会丢精度），按字符串比较
+    if re.match(r"^\d{16,}$", a) and re.match(r"^\d{16,}$", b):
+        return False
     # 数值归一：599.0 / 599.00 / 599 视为相等
     numeric = r"^-?\d+(\.\d+)?$"
     if re.match(numeric, a) and re.match(numeric, b):
@@ -220,37 +234,234 @@ def _consistency_assertions(verify: dict[str, Any], response_data: Any,
     return out
 
 
+def _list_records(response_data: Any, verify: dict[str, Any]) -> list[dict[str, Any]]:
+    """从接口响应里取出本次返回的记录数组（records / items / list / rows）。"""
+    data = response_data.get("data") if isinstance(response_data, dict) else response_data
+    for base in (data, response_data):
+        if isinstance(base, dict):
+            for key in ("records", "items", "list", "rows"):
+                value = base.get(key)
+                if isinstance(value, list):
+                    return [item for item in value if isinstance(item, dict)]
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    resp_path = str(verify.get("respPath") or "").replace(".0", "")
+    value = _dig(response_data, resp_path) if resp_path else None
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    return []
+
+
+def _response_id(response_data: Any) -> str:
+    """从创建接口响应中提取本次写入的主键：顶层 id / data.id / data 直接是 id。"""
+    if isinstance(response_data, (str, int)) and re.fullmatch(r"\d{1,30}", str(response_data)):
+        return str(response_data)
+    if not isinstance(response_data, dict):
+        return ""
+    data_value = response_data.get("data")
+    if isinstance(data_value, (str, int)) and re.fullmatch(r"\d{1,30}", str(data_value)):
+        return str(data_value)
+    candidates = [response_data]
+    if isinstance(data_value, dict):
+        candidates.append(data_value)
+    for obj in candidates:
+        for key in ("id", "warehouseId", "orderId", "spuId", "userId", "roleId", "permissionId"):
+            if key in obj and re.fullmatch(r"\d{1,30}", str(obj[key])):
+                return str(obj[key])
+    return ""
+
+
+def _response_ids(response_data: Any, verify: dict[str, Any]) -> list[str]:
+    key = str(verify.get("key") or "id")
+    ids: list[str] = []
+    for record in _list_records(response_data, verify):
+        value = record.get(key)
+        if value is not None:
+            ids.append(str(value))
+    return ids
+
+
+def _list_rows_assertions(verify: dict[str, Any], response_data: Any,
+                          columns: list[str], rows: list[list[Any]]) -> list[dict[str, Any]]:
+    """列表接口：用本次返回的记录 ID 精确回查，逐行比对响应与 DB 内容。"""
+    records = _list_records(response_data, verify)
+    key = str(verify.get("key") or "id")
+    out: list[dict[str, Any]] = [{
+        "type": "数量一致性",
+        "expression": "接口返回记录数 vs DB 查询行数",
+        "expected": len(records),
+        "actual": len(rows),
+        "pass": len(records) == len(rows) and len(records) > 0,
+    }]
+    if not records or not rows:
+        return out
+    norm = {_norm(col): i for i, col in enumerate(columns)}
+    key_idx = norm.get(_norm(key))
+    if key_idx is None:
+        return out
+    by_id = {str(row[key_idx]): row for row in rows}
+    fields = [f for f in (verify.get("fields") or []) if f]
+    for record in records[:20]:
+        record_id = record.get(key)
+        if record_id is None:
+            continue
+        db_row = by_id.get(str(record_id))
+        if db_row is None:
+            out.append({
+                "type": "列表行一致性", "expression": f"{key}={record_id}",
+                "expected": "DB 中存在该行", "actual": "未找到", "pass": False,
+            })
+            continue
+        mismatches = []
+        for field in fields:
+            idx = norm.get(_norm(field))
+            if idx is None or field not in record or record.get(field) is None:
+                continue
+            # 数组/对象字段（如 pics、sku 列表）序列化口径不一致，跳过内容比对，避免假不符
+            if isinstance(record.get(field), (list, dict)):
+                continue
+            if not _same_value(record.get(field), db_row[idx]):
+                mismatches.append(f"{field} 期望 {record.get(field)} 实际 {db_row[idx]}")
+        out.append({
+            "type": "列表行一致性", "expression": f"{key}={record_id}",
+            "expected": "字段一致",
+            "actual": "一致" if not mismatches else "；".join(mismatches[:3]),
+            "pass": not mismatches,
+        })
+    return out
+
+
+def _count_assertions(verify: dict[str, Any], response_data: Any, result: dict[str, Any]) -> list[dict[str, Any]]:
+    """列表接口数量一致性：接口返回 total/记录数 vs DB COUNT(*)。"""
+    if not result.get("ok"):
+        return [{"type": "数量一致性", "expression": result.get("sql") or "COUNT(*)",
+                 "expected": "查询成功", "actual": result.get("error") or "", "pass": False}]
+    actual_count: int | None = None
+    rows = result.get("rows") or []
+    if rows and rows[0]:
+        try:
+            actual_count = int(float(rows[0][0]))
+        except (TypeError, ValueError):
+            actual_count = None
+
+    expected_count: int | None = None
+    data = response_data.get("data") if isinstance(response_data, dict) else response_data
+    count_path = str(verify.get("countPath") or "total")
+    if isinstance(data, dict):
+        for key in (count_path, "total", "totalCount", "count"):
+            if data.get(key) is not None:
+                try:
+                    expected_count = int(float(data[key]))
+                except (TypeError, ValueError):
+                    expected_count = None
+                break
+        if expected_count is None:
+            for key in ("records", "items", "list", "rows"):
+                if isinstance(data.get(key), list):
+                    expected_count = len(data[key])
+                    break
+    elif isinstance(data, list):
+        expected_count = len(data)
+
+    passed = actual_count is not None and expected_count is not None and actual_count == expected_count
+    return [{
+        "type": "数量一致性",
+        "expression": "接口返回数量 vs DB COUNT(*)",
+        "expected": expected_count if expected_count is not None else "无法获取",
+        "actual": actual_count if actual_count is not None else "—",
+        "pass": passed,
+    }]
+
+
+@lru_cache(maxsize=128)
+def table_columns(db_url: str, table: str) -> tuple[str, ...]:
+    """读取表列名（带缓存）；用于软删除、排序与 query 参数映射。"""
+    schema, _, name = table.rpartition(".")
+    schema = schema or "public"
+    sql = ("SELECT column_name FROM information_schema.columns "
+           f"WHERE table_schema = '{schema}' AND table_name = '{name}' ORDER BY ordinal_position")
+    result = run_check(db_url, sql)
+    if not result.get("ok"):
+        return ()
+    return tuple(str(row[0]) for row in result.get("rows") or [] if row)
+
+
+def _soft_delete_clause(columns: tuple[str, ...]) -> str:
+    if "deleted" in columns:
+        return "AND deleted = false"
+    if "is_deleted" in columns:
+        return "AND is_deleted = 0"
+    if "del_flag" in columns:
+        return "AND del_flag = 0"
+    return ""
+
+
+def _order_clause(columns: tuple[str, ...]) -> str:
+    if "created_at" in columns:
+        return "created_at DESC"
+    if "id" in columns:
+        return "id DESC"
+    return "1"
+
+
+def _snake_name(name: str) -> str:
+    return re.sub(r"([a-z])([A-Z])", r"\1_\2", name).lower()
+
+
+def _query_filter_clause(query_params: dict[str, Any], columns: tuple[str, ...]) -> str:
+    """把 query 参数映射到同名列：page/size 之外的条件参与 SQL 过滤。"""
+    column_set = set(columns)
+    clauses: list[str] = []
+    for key, value in query_params.items():
+        if key in ("page", "size") or value in (None, ""):
+            continue
+        column = _snake_name(key)
+        if column not in column_set:
+            continue
+        text = str(value).replace("'", "''")
+        if column in ("name", "title", "subtitle"):
+            clauses.append(f"AND {column} ILIKE '%{text}%'")
+        else:
+            clauses.append(f"AND {column} = '{text}'")
+    return " ".join(clauses)
+
+
 def run_full(case: dict[str, Any], env_db_url: str,
              request_body: Any = None, response_data: Any = None,
              baseline_count: int | None = None,
-             path_params: dict[str, Any] | None = None) -> dict[str, Any] | None:
+             path_params: dict[str, Any] | None = None,
+             request_query: str = "") -> dict[str, Any] | None:
     """执行 dbCheck（支持本次请求实参插值）并返回完整结果；非 SQL 返回 None。"""
     sql = (case.get("dbCheck") or "").strip()
     if not sql or not env_db_url:
         return None
     if not re.match(r"^(select|with)\b", sql, re.I):
         return None
-    rendered = _render_sql(sql, request_body, response_data, path_params)
+    from urllib.parse import parse_qs
+
+    verify = case.get("verifyDb") or {}
+    mode = verify.get("mode") if isinstance(verify, dict) else ""
+    query_params = {key: values[0] for key, values in parse_qs(request_query.lstrip("?")).items() if values}
+    if mode == "list_rows" and "{{response_ids}}" in sql:
+        ids = _response_ids(response_data, verify)
+        quoted = ",".join("'" + value.replace("'", "''") + "'" for value in ids) or "NULL"
+        sql = sql.replace("{{response_ids}}", quoted)
+    if mode == "list_page":
+        table_match = re.search(r"\bFROM\s+([A-Za-z0-9_\\.]+)", sql, re.I)
+        table = table_match.group(1) if table_match else ""
+        columns = table_columns(env_db_url, table) if table else ()
+        sql = sql.replace("{{soft_delete}}", _soft_delete_clause(columns))
+        sql = sql.replace("{{order_by}}", _order_clause(columns))
+        sql = sql.replace("{{query_filters}}", _query_filter_clause(query_params, columns))
+        query_params.setdefault("page", "1")
+        query_params.setdefault("size", "10")
+    rendered = _render_sql(sql, request_body, response_data, path_params, query_params)
     result = run_check(env_db_url, rendered)
     field_assertions: list[dict[str, Any]] = []
 
     # 创建类接口返回了主键 id：直接按 id 回查该行，证明"本次写入"确实落库（避免同名历史数据误判）
     lookup = None
-    new_id = None
-    if isinstance(response_data, (str, int)) and re.fullmatch(r"\d{1,30}", str(response_data)):
-        new_id = str(response_data)
-    elif isinstance(response_data, dict):
-        # 响应是 JSON 对象：id 可能在顶层，也可能在 data 子对象里（如 {"code":0,"data":{"id":2128...}}）
-        candidates = [response_data]
-        if isinstance(response_data.get("data"), dict):
-            candidates.append(response_data["data"])
-        for obj in candidates:
-            for key in ("id", "warehouseId", "orderId", "spuId", "userId", "roleId", "permissionId"):
-                if key in obj and re.fullmatch(r"\d{1,30}", str(obj[key])):
-                    new_id = str(obj[key])
-                    break
-            if new_id:
-                break
+    new_id = _response_id(response_data) or None
     m_from = re.search(r"\bFROM\s+([A-Za-z0-9_\\.]+)", rendered, re.I)
     if new_id and m_from:
         table = m_from.group(1)
@@ -274,12 +485,15 @@ def run_full(case: dict[str, Any], env_db_url: str,
     if not field_assertions:
         field_assertions = _field_assertions(request_body, result.get("columns") or [], result.get("rows") or [])
 
-    # 校验模式：落库（默认）/ 一致性（GET）/ 无副作用（负向写）
-    verify = case.get("verifyDb") or {}
-    mode = verify.get("mode") if isinstance(verify, dict) else ""
+    # 校验模式：落库（默认）/ 一致性（GET）/ 列表逐行 / 无副作用（负向写）
     if mode == "consistency":
         field_assertions = _consistency_assertions(
             verify, response_data, result.get("columns") or [], result.get("rows") or [])
+    elif mode in ("list_rows", "list_page"):
+        field_assertions = _list_rows_assertions(
+            verify, response_data, result.get("columns") or [], result.get("rows") or [])
+    elif mode == "count":
+        field_assertions = _count_assertions(verify, response_data, result)
     elif mode == "no_side_effect":
         # 负向写用例：比较请求前后目标表行数，必须相等（无副作用）
         before = baseline_count

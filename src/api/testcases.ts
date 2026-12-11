@@ -53,8 +53,11 @@ export const testcasesApi = {
   agentPreview: (requirementId: string) =>
     post<AgentCasePreview>("/testcases/agent/preview", { requirementId }),
   submitReview: (cases: TestCase[]) => post<number>("/testcases/review", { cases }),
+  /** 按当前接口契约重新生成 DB 校验（列表接口改为 COUNT 数量校验） */
+  refreshDbCheck: (id: string) => post<{ dbCheck: string; verifyDb: Record<string, unknown>; message: string }>(
+    `/testcases/${encodeURIComponent(id)}/refresh-db-check`, {}),
   /** 运行用例：API 用例真实执行；功能用例传 manualVerdict 记录人工结果 */
-  run: (id: string, opts?: { force?: boolean; manualVerdict?: "通过" | "失败" | "阻塞"; manualNote?: string }) =>
+  run: (id: string, opts?: { force?: boolean; envId?: string; manualVerdict?: "通过" | "失败" | "阻塞"; manualNote?: string }) =>
     post<CaseRunReport>(`/testcases/${encodeURIComponent(id)}/run`, opts ?? {}),
   reviewQueue: () => get<CaseReviewItem[]>("/testcases/reviews"),
   /** 状态直转（外层一键操作）：提交评审（草稿/失败→待评审）、通过/驳回（评审者） */

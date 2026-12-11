@@ -28,7 +28,10 @@ export function Login() {
       await login(email.trim(), password);
       navigate(params.get("next") || "/dashboard", { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "登录失败");
+      const message = err instanceof Error ? err.message : "登录失败";
+      setError(/HTTP 50[23]|无法连接后端/.test(message)
+        ? "后端暂不可用（可能正在启动或重启），请稍后重试"
+        : message);
     } finally {
       setBusy(false);
     }

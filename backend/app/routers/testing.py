@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import re
@@ -15,13 +16,13 @@ from urllib.parse import urlparse
 
 import httpx
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from .. import app_media, case_sections, defect_service, environments, git_context, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
+from .. import api_assets, api_scenario, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -42,7 +43,7 @@ from ..response import ok
 from ..schemas import (
     AgentCaseGenerateRequest, ApiDefCreate, ApiSampleRequest, ApiSend, AppRunRequest, CaseRunRequest, ElementCreate, FlowSave, GenerateCasesRequest, GenerateRequest,
     ImportYaml, RecorderStepIn, ReviewDecision, ReviewSubmit, RunRequest, ScriptCreate, ScriptUpdate, SplitConfirm,
-    SuiteCreate, TestCaseCreate, TestCaseUpdate,     ToolRun, YamlSave, RequirementCreate, RequirementUpdate,     UiBatchRequest, UiCompileRequest, UiRunOneRequest, UiRunRequest,
+    SuiteCreate, SuiteUpdate, TestCaseCreate, TestCaseUpdate,     ToolRun, YamlSave, RequirementCreate, RequirementUpdate,     UiBatchRequest, UiCompileRequest, UiRunOneRequest, UiRunRequest,
 )
 from .. import ui_media
 from ..store import store
@@ -1131,6 +1132,18 @@ def list_testcases(
     同时生效，不会混进其他需求的用例，也不会混进同需求其他章节的用例。
     """
     items = store.all("testCases", pid)
+    # 惰性回填用例来源证据与指纹（幂等）；旧数据首次读取后即具备来源字段
+    for index, item in enumerate(items):
+        doc = case_origin.backfill_case(item)
+        if doc.get("caseType") == "api" and str(doc.get("relatedApi") or "").strip() and not doc.get("script"):
+            try:
+                from .. import api_case_script
+                doc["script"] = api_case_script.to_pytest(doc)
+            except Exception:  # noqa: BLE001 —— 脚本生成失败不影响列表
+                pass
+        if doc != item:
+            store.put("testCases", doc["id"], doc)
+            items[index] = doc
     if not includeArchived:
         items = [item for item in items if not item.get("archived")]
     if requirementId:
@@ -1164,6 +1177,14 @@ def create_testcase(
         inferred = case_sections.infer_section(case)
         if inferred:
             case["sourceSection"] = inferred
+    case = case_origin.derive_request_from_steps(case)
+    case = case_origin.backfill_case(case)
+    if case.get("caseType") == "api" and str(case.get("relatedApi") or "").strip():
+        try:
+            from .. import api_case_script
+            case["script"] = api_case_script.to_pytest(case)
+        except Exception:  # noqa: BLE001 —— 脚本生成失败不应阻断用例保存
+            pass
     store.put("testCases", case["id"], case)
     return ok(case)
 
@@ -1175,9 +1196,21 @@ def update_testcase(
     pid: str = Depends(project_reviewer_scope),
 ) -> dict[str, Any]:
     case = must_doc("testCases", case_id, pid)
-    case.update({key: value for key, value in body.model_dump().items() if value is not None})
+    patch = body.model_dump(exclude_unset=True)
+    case.update({key: value for key, value in patch.items() if value is not None})
     case["projectId"] = pid
     case["updatedAt"] = now_label()
+    if any(key in patch for key in ("assertions", "relatedApi", "expected", "type", "designMethod", "title")):
+        case["fingerprint"] = case_origin.fingerprint(case)
+        case["manualEdited"] = True
+    case = case_origin.derive_request_from_steps(case)
+    case = case_origin.backfill_case(case)
+    if case.get("caseType") == "api" and str(case.get("relatedApi") or "").strip():
+        try:
+            from .. import api_case_script
+            case["script"] = api_case_script.to_pytest(case)
+        except Exception:  # noqa: BLE001 —— 脚本生成失败不应阻断用例保存
+            pass
     store.put("testCases", case_id, case)
     return ok(case)
 
@@ -1187,6 +1220,131 @@ def delete_testcase(case_id: str, pid: str = Depends(project_editor_scope)) -> d
     must_doc("testCases", case_id, pid)
     store.delete("testCases", case_id)
     return ok(None)
+
+
+def _execution_status(verdict: str) -> str:
+    return {
+        "通过": "通过", "已执行": "通过", "不符": "失败", "失败": "失败",
+        "无法执行": "错误", "跳过": "已停止", "不支持": "已停止", "阻塞": "已停止",
+    }.get(str(verdict or ""), "错误")
+
+
+def _record_execution(
+    pid: str,
+    case: dict[str, Any],
+    *,
+    execution_type: str,
+    trigger: str,
+    verdict: str,
+    detail: str = "",
+    request: Any = None,
+    response: Any = None,
+    assertions: Any = None,
+    exec_log: Any = None,
+    elapsed_ms: int = 0,
+    http: Any = None,
+    code: Any = None,
+    review: Any = None,
+    middleware_results: Any = None,
+    db_result: Any = None,
+) -> dict[str, Any]:
+    """单次执行落一条执行记录（单用例/场景/套件共用字段）。"""
+    status = _execution_status(verdict)
+    passed = 1 if status == "通过" else 0
+    skipped = 1 if status == "已停止" else 0
+    title = str(case.get("title") or case.get("id") or "")
+    record = {
+        "id": uid("R"), "projectId": pid,
+        "name": f"{execution_type} · {title}", "executionType": execution_type,
+        "trigger": trigger, "status": status, "targetName": title,
+        "passed": passed, "total": 1, "skipped": skipped,
+        "duration": f"{max(1, int((elapsed_ms or 0) / 1000))}s",
+        "durationMs": int(elapsed_ms or 0),
+        "time": datetime.now().strftime("%H:%M"), "createdAt": now_label(),
+        "startedAt": now_label(),
+        "result": "成功" if status == "通过" else ("已停止" if status == "已停止" else "失败"),
+        "failures": [] if status == "通过" else [{
+            "case": title, "error": detail, "caseId": case.get("id"), "category": "",
+        }],
+        "clusters": {},
+        "details": [{
+            "caseId": case.get("id"), "title": title, "verdict": verdict,
+            "detail": detail, "http": http, "code": code,
+            "request": request, "response": response,
+            "assertions": assertions or [], "execLog": exec_log or [],
+            "elapsedMs": elapsed_ms, "review": review,
+            "middlewareResults": middleware_results or [],
+            "dbResult": db_result,
+        }],
+    }
+    store.put("reports", record["id"], record)
+    return record
+
+
+def _refresh_stale_db_check(pid: str, case: dict[str, Any], db: Session) -> dict[str, Any]:
+    """旧版生成的列表 DB 校验依赖 {{response.*}}，响应结构变化后会渲染成 NULL。
+
+    这类用例在首次执行时按当前契约自动刷新为「表结构 + 入参」校验，避免历史用例持续假失败。
+    """
+    sql = str(case.get("dbCheck") or "")
+    if "{{response." not in sql:
+        return case
+    match = re.match(r"(GET|POST|PUT|DELETE|PATCH)\s+(\S+)", str(case.get("relatedApi") or ""))
+    if not match:
+        return case
+    from .. import api_case_gen
+
+    method, path = match.group(1).upper(), match.group(2)
+    api = db.scalar(select(TraceApi).where(
+        TraceApi.project_id == pid, TraceApi.method == method, TraceApi.path == path))
+    if not api:
+        return case
+    tables = api_case_gen.tables_of_api(db, pid, api.id)
+    if method == "GET":
+        new_sql, verify = api_case_gen._consistency_db(api, tables)
+    else:
+        body_fields = (api.request_schema or {}).get("bodyFields") or []
+        new_sql, verify = api_case_gen._write_db(True, tables, body_fields)
+    if new_sql:
+        case["dbCheck"] = new_sql
+        case["verifyDb"] = verify
+        case["updatedAt"] = now_label()
+        store.put("testCases", str(case.get("id")), case)
+    return case
+
+
+@router.post("/testcases/{case_id}/refresh-db-check")
+def refresh_db_check(
+    case_id: str,
+    pid: str = Depends(project_editor_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """按当前接口契约重新生成 DB 校验 SQL/模式（列表接口改为 COUNT 数量校验）。"""
+    from .. import api_case_gen
+
+    case = must_doc("testCases", case_id, pid)
+    related = str(case.get("relatedApi") or "")
+    match = re.match(r"(GET|POST|PUT|DELETE|PATCH)\s+(\S+)", related)
+    if not match:
+        raise HTTPException(400, "用例没有可解析的被测接口")
+    method, path = match.group(1).upper(), match.group(2)
+    api = db.scalar(select(TraceApi).where(
+        TraceApi.project_id == pid, TraceApi.method == method, TraceApi.path == path))
+    if not api:
+        raise HTTPException(404, "接口未在扫描资产中登记")
+    tables = api_case_gen.tables_of_api(db, pid, api.id)
+    if method == "GET":
+        sql, verify = api_case_gen._consistency_db(api, tables)
+    else:
+        body_fields = (api.request_schema or {}).get("bodyFields") or []
+        sql, verify = api_case_gen._write_db(True, tables, body_fields)
+    if not sql:
+        raise HTTPException(400, "该接口没有关联表，无法生成数据库校验")
+    case["dbCheck"] = sql
+    case["verifyDb"] = verify
+    case["updatedAt"] = now_label()
+    store.put("testCases", case_id, case)
+    return ok({"dbCheck": sql, "verifyDb": verify, "message": "已按接口契约刷新数据库校验"})
 
 
 @router.post("/testcases/{case_id}/run")
@@ -1224,24 +1382,42 @@ def run_testcase(
             "note": body.manualNote or "", "executor": user.name,
         }
         store.put("testCases", case_id, case)
+        _record_execution(
+            pid, case, execution_type="单用例", trigger="手动",
+            verdict=body.manualVerdict, detail=body.manualNote or "",
+        )
         return ok({"mode": "manual", "lastRun": case["lastRun"], "case": case})
 
     # API 测试用例：真实执行（目标环境按项目解析，见 environments.get_env）
+    # 旧版生成的列表 DB 校验先按当前契约刷新，避免 {{response.*}} 渲染 NULL 造成假失败
+    case = _refresh_stale_db_check(pid, case, db)
     # 经执行器 SPI 选取插件（api/webui/pytest 可插拔），缺省回退内置 api 执行
     from ..executors import registry
-    env = environments.get_env(pid)
-    plugin = registry.for_case(case)
-    if plugin and plugin.key != "api":
-        try:
-            report = plugin.run(case, env=env, force=body.force, delay_ms=300)
-        except Exception as exc:  # noqa: BLE001 —— 插件异常转为执行失败，不 500
-            report = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
-        report["mode"] = plugin.key
-        report["executor"] = {"key": plugin.key, "label": plugin.label, "framework": plugin.framework}
+    env = (environments.get_env_by_id(pid, body.envId) if body.envId else None) or environments.get_env(pid)
+    protocol = str(case.get("protocol") or "http").lower()
+    if protocol != "http":
+        adapter = protocols.get(protocol)
+        if adapter is None or not adapter.available():
+            report = {"verdict": "无法执行", "detail": f"协议 {protocol} 适配器不可用"}
+            report["mode"] = protocol
+            report["executor"] = {"key": protocol, "label": protocol, "framework": protocol}
+        else:
+            report = protocols.invoke(case, env=env, force=body.force)
+            report["mode"] = protocol
+            report["executor"] = {"key": protocol, "label": adapter.label, "framework": protocol}
     else:
-        report = run_api_case(case, schema_lookup=schema_lookup, force=body.force, env=env)
-        report["mode"] = "api"
-        report["executor"] = {"key": "api", "label": "API 接口执行", "framework": "httpx"}
+        plugin = registry.for_case(case)
+        if plugin and plugin.key != "api":
+            try:
+                report = plugin.run(case, env=env, force=body.force, delay_ms=300)
+            except Exception as exc:  # noqa: BLE001 —— 插件异常转为执行失败，不 500
+                report = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
+            report["mode"] = plugin.key
+            report["executor"] = {"key": plugin.key, "label": plugin.label, "framework": plugin.framework}
+        else:
+            report = run_api_case(case, schema_lookup=schema_lookup, force=body.force, env=env)
+            report["mode"] = "api"
+            report["executor"] = {"key": "api", "label": "API 接口执行", "framework": "httpx"}
     # 执行失败自动提缺陷草稿（地基二两阶段提交：人工确认才转正，同因去重）
     if report.get("verdict") in ("不符", "无法执行"):
         defect_service.create_draft(
@@ -1269,6 +1445,7 @@ def run_testcase(
         "http": (report.get("actual") or {}).get("http"),
         # 断言分层明细 + 执行日志 + 链路 ID（契约生成的用例才有断言）
         "assertions": report.get("assertionResults") or [],
+        "middlewareResults": report.get("middlewareResults") or [],
         "execLog": report.get("execLog") or [],
         "traceId": report.get("traceId", ""),
         "elapsedMs": report.get("elapsedMs", 0),
@@ -1281,6 +1458,18 @@ def run_testcase(
         "review": report.get("review"),
     }
     store.put("testCases", case_id, case)
+    _record_execution(
+        pid, case, execution_type="单用例", trigger="手动",
+        verdict=str(report.get("verdict", "")), detail=report.get("detail", ""),
+        request=report.get("request"), response=report.get("response"),
+        assertions=report.get("assertionResults"), exec_log=report.get("execLog"),
+        elapsed_ms=int(report.get("elapsedMs") or 0),
+        http=(report.get("actual") or {}).get("http"),
+        code=(report.get("actual") or {}).get("code"),
+        review=report.get("review"),
+        middleware_results=report.get("middlewareResults"),
+        db_result=report.get("dbResult"),
+    )
     report["lastRun"] = case["lastRun"]
     return ok(report)
 
@@ -1763,19 +1952,217 @@ async def import_cases(
 
 
 # ---------------- api testing ----------------
+def _trace_api_evidence(pid: str, db: Session | None = None) -> tuple[dict[str, dict], dict[str, dict]]:
+    """加载项目扫描证据：按 trace id 与归一后的 method+path 双索引。"""
+    if db is None:
+        with SessionLocal() as session:
+            return _trace_api_evidence(pid, session)
+    rows = db.scalars(select(TraceApi).where(TraceApi.project_id == pid)).all()
+    by_id: dict[str, dict] = {}
+    by_key: dict[str, dict] = {}
+    for row in rows:
+        evidence = {
+            "id": row.id, "method": row.method, "path": row.path, "service": row.service,
+            "summary": row.summary, "status": row.status,
+            "requestSchema": row.request_schema or {}, "responseSchema": row.response_schema or {},
+            "authRequirement": row.auth_requirement or "",
+            "updatedAt": row.updated_at.strftime("%Y-%m-%d %H:%M") if row.updated_at else "",
+        }
+        by_id[row.id] = evidence
+        by_key[api_assets.endpoint_key(row.method, row.path)] = evidence
+    return by_id, by_key
+
+
+def _lazy_backfill_api_def(item: dict[str, Any], by_id: dict[str, dict], by_key: dict[str, dict]) -> dict[str, Any]:
+    """旧记录补齐来源证据；能按 traceId 或 method+path 关联扫描证据时一并回填契约。"""
+    trace = by_id.get(str(item.get("traceId") or "")) or by_key.get(
+        api_assets.endpoint_key(str(item.get("method") or ""), str(item.get("path") or "")))
+    doc = api_assets.backfill_api_def(item, trace)
+    if trace and not doc.get("traceId"):
+        doc["traceId"] = trace["id"]
+    return doc
+
+
 @router.get("/api-defs")
-def list_api_defs(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.all("apiDefs", pid))
+def list_api_defs(pid: str = Depends(project_scope), db: Session = Depends(get_db)) -> dict[str, Any]:
+    items = store.all("apiDefs", pid)
+    by_id, by_key = _trace_api_evidence(pid, db)
+    result: list[dict[str, Any]] = []
+    for item in items:
+        doc = _lazy_backfill_api_def(item, by_id, by_key)
+        if doc != item:
+            store.put("apiDefs", doc["id"], doc)
+        result.append(doc)
+    return ok(result)
 
 
 @router.post("/api-defs")
 def create_api_def(body: ApiDefCreate, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
-    item = {
-        "id": uid("API"), "projectId": pid, "method": body.method, "path": body.path,
-        "summary": body.name, "status": "启用", "source": "手工", "module": body.module, "creator": "",
+    key = api_assets.endpoint_key(body.method, body.path)
+    existing = next((doc for doc in store.all("apiDefs", pid)
+                     if api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")) == key), None)
+    if existing:
+        item, changes = api_assets.merge_endpoint(existing, {
+            "method": body.method, "path": body.path, "summary": body.name, "status": "启用",
+            "module": body.module, "service": body.module, "source": "手工", "sourceType": "HUMAN",
+            "sources": [api_assets.make_source_ref("HUMAN", ref_id=existing.get("id", ""), label="手工")],
+        }, policy="apply_all")
+        store.put("apiDefs", item["id"], item)
+        return ok({**item, "merged": True, "changes": changes})
+    api_id = uid("API")
+    item, _ = api_assets.merge_endpoint(None, {
+        "id": api_id, "projectId": pid, "method": body.method, "path": body.path,
+        "summary": body.name, "status": "启用", "source": "手工", "module": body.module,
+        "service": body.module, "creator": "", "sourceType": "HUMAN",
+        "sources": [api_assets.make_source_ref("HUMAN", ref_id=api_id, label="手工")],
+    })
+    store.put("apiDefs", api_id, item)
+    return ok({**item, "merged": False, "changes": []})
+
+
+class ApiSyncRequest(BaseModel):
+    policy: str = "merge_contract"
+
+
+class SpecGenerateCasesRequest(BaseModel):
+    endpointKeys: list[str] = []
+    requirementId: str = ""
+
+
+def _scan_incoming(row: TraceApi) -> dict[str, Any]:
+    """把一条扫描证据转成台账合并输入。"""
+    updated = row.updated_at.strftime("%Y-%m-%d %H:%M") if row.updated_at else ""
+    stale = row.status == "stale"
+    return {
+        "method": row.method.upper(), "path": row.path, "summary": row.summary or "",
+        "service": row.service or "", "module": row.service or "未分组",
+        "requestSchema": row.request_schema or {}, "responseSchema": row.response_schema or {},
+        "authRequirement": row.auth_requirement or "",
+        "source": "代码扫描", "sourceType": "CODE_SCAN",
+        "sources": [api_assets.make_source_ref(
+            "CODE_SCAN", ref_id=row.id,
+            label=f"代码扫描 · {row.service or ''}".strip(" ·"),
+            version=updated, at=updated, status="stale" if stale else "active")],
+        "stale": stale, "lastSeenAt": updated,
     }
-    store.put("apiDefs", item["id"], item)
-    return ok(item)
+
+
+def _sync_plan(pid: str, db: Session) -> list[dict[str, Any]]:
+    """计算扫描证据与台账的差异，不写回。"""
+    docs = store.all("apiDefs", pid)
+    by_key = {
+        api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")): doc
+        for doc in docs
+    }
+    rows = db.scalars(select(TraceApi).where(TraceApi.project_id == pid)).all()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        incoming = _scan_incoming(row)
+        key = api_assets.endpoint_key(row.method, row.path)
+        existing = by_key.get(key)
+        changes: list[dict[str, Any]] = []
+        if not existing:
+            status = "created"
+        else:
+            changes = api_assets.diff_endpoint(existing, incoming)
+            locked = set(existing.get("lockedFields") or [])
+            conflict = any(change.get("field") in locked for change in changes)
+            service_source = (existing.get("fieldSources") or {}).get("service") or existing.get("primarySource")
+            if (existing.get("service") and incoming.get("service")
+                    and existing["service"] != incoming["service"]
+                    and api_assets.source_type_of(service_source) == "HUMAN"):
+                conflict = True
+            if row.status == "stale":
+                status = "unchanged" if existing.get("stale") else "stale"
+            elif conflict:
+                status = "conflict"
+            elif changes:
+                status = "updated"
+            else:
+                status = "unchanged"
+        items.append({
+            "key": key,
+            "status": status,
+            "changes": changes,
+            "existingId": existing.get("id") if existing else None,
+            "existing": existing,
+            "incoming": incoming,
+        })
+    return items
+
+
+def _apply_sync(pid: str, plan: list[dict[str, Any]], policy: str) -> dict[str, Any]:
+    counts = {"created": 0, "updated": 0, "stale": 0, "conflict": 0, "unchanged": 0, "skipped": 0}
+    applied: list[dict[str, Any]] = []
+    for item in plan:
+        status = item["status"]
+        existing = item.get("existing")
+        incoming = item["incoming"]
+        if status == "created":
+            api_id = uid("API")
+            doc, _ = api_assets.merge_endpoint(None, {
+                **incoming, "id": api_id, "projectId": pid, "creator": "",
+            })
+            code_ref = next((ref for ref in doc.get("sources") or [] if ref.get("type") == "CODE_SCAN"), {})
+            if code_ref.get("refId"):
+                doc["traceId"] = code_ref["refId"]
+            store.put("apiDefs", api_id, doc)
+            counts["created"] += 1
+            applied.append({"key": item["key"], "status": status, "id": api_id})
+            continue
+        if policy == "add_only":
+            counts["skipped"] += 1
+            applied.append({"key": item["key"], "status": "skipped", "id": item.get("existingId")})
+            continue
+        if status == "conflict" and policy != "apply_all":
+            counts["conflict"] += 1
+            applied.append({"key": item["key"], "status": "conflict", "id": item.get("existingId")})
+            continue
+        merged, _ = api_assets.merge_endpoint(existing, incoming, policy)
+        if status == "stale":
+            merged["stale"] = True
+        code_ref = next((ref for ref in merged.get("sources") or [] if ref.get("type") == "CODE_SCAN"), {})
+        if code_ref.get("refId") and not merged.get("traceId"):
+            merged["traceId"] = code_ref["refId"]
+        if merged != existing:
+            store.put("apiDefs", merged["id"], merged)
+        counts[status if status in counts else "updated"] += 1
+        applied.append({"key": item["key"], "status": status, "id": merged.get("id")})
+    return {**counts, "total": len(plan), "items": applied}
+
+
+@router.post("/api-defs/sync-preview")
+def preview_api_defs_sync(pid: str = Depends(project_scope), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """同步预览：只计算新增/更新/失效/冲突/未变化，不写回。"""
+    plan = _sync_plan(pid, db)
+    counts = {"created": 0, "updated": 0, "stale": 0, "conflict": 0, "unchanged": 0}
+    for item in plan:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    return ok({
+        "counts": counts,
+        "total": len(plan),
+        "items": [{
+            "key": item["key"], "status": item["status"], "changes": item["changes"],
+            "existingId": item["existingId"],
+            "summary": item["incoming"].get("summary") or "",
+            "service": item["incoming"].get("service") or "",
+            "method": item["incoming"].get("method"),
+            "path": item["incoming"].get("path"),
+        } for item in plan],
+    })
+
+
+@router.post("/api-defs/sync-apply")
+def apply_api_defs_sync(
+    body: ApiSyncRequest,
+    pid: str = Depends(project_editor_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """应用扫描同步：add_only 只补新增，merge_contract 合并字段，apply_all 覆盖全部非锁定字段。"""
+    if body.policy not in ("add_only", "merge_contract", "apply_all"):
+        raise HTTPException(400, f"未知同步策略：{body.policy}")
+    plan = _sync_plan(pid, db)
+    return ok(_apply_sync(pid, plan, body.policy))
 
 
 @router.delete("/api-defs/{api_id}")
@@ -1790,19 +2177,43 @@ def import_api_defs(body: ImportYaml, pid: str = Depends(project_editor_scope)) 
     parsed = parse_openapi(body.yaml)
     if not parsed:
         raise HTTPException(400, "未从 YAML 中解析到接口定义")
-    existing = store.all("apiDefs", pid)
-    added = []
+    docs = store.all("apiDefs", pid)
+    by_key = {
+        api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")): doc
+        for doc in docs
+    }
+    # 同一份 YAML 重复导入使用同一来源引用，避免来源证据重复
+    ref_id = f"openapi-paste:{hashlib.sha1(body.yaml.encode('utf-8')).hexdigest()[:12]}"
+    created: list[dict[str, Any]] = []
+    merged: list[dict[str, Any]] = []
     for item in parsed:
-        if any(def_item.get("method") == item["method"] and def_item.get("path") == item["path"] for def_item in existing):
-            continue
-        record = {
-            "id": uid("API"), "projectId": pid, "method": item["method"], "path": item["path"],
+        incoming = {
+            "method": item["method"], "path": item["path"],
             "summary": item["summary"] or "导入接口", "status": "待调试",
-            "source": "OpenAPI 导入", "module": body.module, "creator": "",
+            "source": "OpenAPI 导入", "sourceType": "SPEC",
+            "module": body.module, "service": body.module,
+            "sources": [api_assets.make_source_ref(
+                "SPEC", ref_id=ref_id, label=f"OpenAPI 粘贴 · {body.module}", version=ref_id)],
         }
-        store.put("apiDefs", record["id"], record)
-        added.append(record)
-    return ok(added)
+        key = api_assets.endpoint_key(item["method"], item["path"])
+        existing = by_key.get(key)
+        if existing:
+            doc, changes = api_assets.merge_endpoint(existing, incoming, "merge_contract")
+            store.put("apiDefs", doc["id"], doc)
+            merged.append({**doc, "changes": changes})
+        else:
+            record, _ = api_assets.merge_endpoint(None, {
+                **incoming, "id": uid("API"), "projectId": pid, "creator": "",
+            })
+            store.put("apiDefs", record["id"], record)
+            by_key[key] = record
+            created.append(record)
+    return ok({
+        "created": created,
+        "merged": merged,
+        "createdCount": len(created),
+        "mergedCount": len(merged),
+    })
 
 
 @router.post("/api-defs/sync-trace")
@@ -1810,32 +2221,535 @@ def sync_api_defs_from_trace(
     pid: str = Depends(project_editor_scope),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """把代码扫描出的接口（trace_apis）同步进接口管理。
+    """把代码扫描出的接口（trace_apis）同步进接口管理（兼容入口）。
 
-    - 项目隔离：只读本项目的 trace_apis，写入本项目的 apiDefs（X-Project-Id 作用域天然区分）；
-    - 幂等：按 method+path 去重，重扫后重跑只补新增接口；
-    - module 记服务归属（commerce-service 等），接口目录按服务分组；
-    - 状态「待调试」、来源「代码扫描」，与手工/导入的接口可区分。
+    - 先计算预览差异，再按默认 `add_only` 应用：只补新增，不覆盖已有字段；
+    - 保留旧返回字段 `created/skipped/total`，并新增 `updated/stale/conflict/unchanged` 计数；
+    - 需要更新服务归属或契约时，改用 `/api-defs/sync-preview` + `/api-defs/sync-apply`。
     """
-    apis = db.scalars(select(TraceApi).where(
-        TraceApi.project_id == pid, TraceApi.status == "active")).all()
-    existing = {(d.get("method", "").upper(), d.get("path", "")) for d in store.all("apiDefs", pid)}
-    created = 0
-    for a in apis:
-        key = (a.method.upper(), a.path)
-        if key in existing:
-            continue
-        machine_summary = re.match(r"^(GET|POST|PUT|DELETE|PATCH)\s+/", a.summary or "")
-        record = {
-            "id": uid("API"), "projectId": pid, "method": a.method.upper(), "path": a.path,
-            "summary": (a.summary or "") if not machine_summary else f"{a.method.upper()} {a.path}",
-            "status": "待调试", "source": "代码扫描",
-            "module": a.service or "未分组", "creator": "",
-            "traceId": a.id,
+    plan = _sync_plan(pid, db)
+    result = _apply_sync(pid, plan, "add_only")
+    active_total = sum(1 for item in plan if not item["incoming"].get("stale"))
+    return ok({
+        "created": result["created"],
+        "skipped": max(0, active_total - result["created"]),
+        "total": active_total,
+        "updated": result["updated"],
+        "stale": result["stale"],
+        "conflict": result["conflict"],
+        "unchanged": result["unchanged"],
+        "policy": "add_only",
+    })
+
+
+# ---------------- 接口规范资产 ----------------
+SPEC_TYPES = ("Swagger/OpenAPI", "Postman Collection", "RAML", "API Blueprint", "其他")
+SPEC_MAX_BYTES = 10 * 1024 * 1024
+SPEC_SUFFIXES = {".json", ".yaml", ".yml"}
+
+
+@router.get("/api-specs")
+def list_api_specs(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    items = store.all("apiSpecs", pid)
+    items.sort(key=lambda item: str(item.get("createdAt") or ""), reverse=True)
+    return ok(items)
+
+
+@router.get("/api-specs/{spec_id}")
+def get_api_spec(spec_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(must_doc("apiSpecs", spec_id, pid))
+
+
+def _merge_spec_endpoints(pid: str, spec: dict[str, Any]) -> tuple[int, int]:
+    """把规范端点合并进接口台账；同一规范重复解析不产生重复接口。"""
+    docs = store.all("apiDefs", pid)
+    by_key = {
+        api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")): doc
+        for doc in docs
+    }
+    spec_id = str(spec.get("id") or "")
+    version = f"v{spec.get('version') or 1}"
+    parsed_at = str(spec.get("parsedAt") or now_label())
+    created = merged = 0
+    for endpoint in spec.get("endpoints") or []:
+        tags = [str(tag) for tag in (endpoint.get("tags") or []) if tag]
+        incoming = {
+            "method": endpoint.get("method") or "GET",
+            "path": endpoint.get("path") or "/",
+            "summary": endpoint.get("summary") or "",
+            "module": tags[0] if tags else str(spec.get("name") or "规范导入"),
+            "service": "",
+            "requestSchema": endpoint.get("requestSchema") or {},
+            "responseSchema": endpoint.get("responseSchema") or {},
+            "authRequirement": endpoint.get("authRequirement") or "",
+            "source": "规范", "sourceType": "SPEC",
+            "sources": [api_assets.make_source_ref(
+                "SPEC", ref_id=spec_id, label=f"规范 · {spec.get('name') or spec_id}",
+                version=version, at=parsed_at)],
         }
-        store.put("apiDefs", record["id"], record)
-        created += 1
-    return ok({"created": created, "skipped": len(apis) - created, "total": len(apis)})
+        key = api_assets.endpoint_key(incoming["method"], incoming["path"])
+        existing = by_key.get(key)
+        if existing:
+            doc, _ = api_assets.merge_endpoint(existing, incoming, "merge_contract")
+            doc["specIds"] = list(dict.fromkeys([*(doc.get("specIds") or []), spec_id]))
+            store.put("apiDefs", doc["id"], doc)
+            merged += 1
+        else:
+            doc, _ = api_assets.merge_endpoint(None, {
+                **incoming, "id": uid("API"), "projectId": pid, "creator": "",
+            })
+            doc["specIds"] = [spec_id]
+            store.put("apiDefs", doc["id"], doc)
+            by_key[key] = doc
+            created += 1
+    return created, merged
+
+
+def _parse_api_spec_executor(task: dict[str, Any], report) -> str:
+    """规范解析任务：读取文件 → 解析 → 回写状态与端点清单。"""
+    pid = task["projectId"]
+    spec_id = str((task.get("payload") or {}).get("specId") or "")
+    doc = store.get("apiSpecs", spec_id, pid)
+    if not doc:
+        return "规范不存在或已被删除"
+    doc["status"] = "处理中"
+    doc["error"] = ""
+    store.put("apiSpecs", spec_id, doc)
+    report(10, "开始解析规范")
+    file_path = UPLOAD_ROOT / str(doc.get("fileRef") or "")
+    if not file_path.exists():
+        doc.update({"status": "处理失败", "error": "规范文件不存在，请重新上传", "parsedAt": now_label()})
+        store.put("apiSpecs", spec_id, doc)
+        return "解析失败：规范文件不存在"
+    try:
+        text = file_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        doc.update({"status": "处理失败", "error": f"读取规范文件失败：{exc}", "parsedAt": now_label()})
+        store.put("apiSpecs", spec_id, doc)
+        return f"解析失败：{exc}"
+    from .. import api_spec_parser
+
+    endpoints, error = api_spec_parser.parse_spec_text(text, str(doc.get("type") or ""))
+    if error:
+        doc.update({"status": "处理失败", "error": error, "parsedAt": now_label()})
+        store.put("apiSpecs", spec_id, doc)
+        return f"解析失败：{error}"
+    parsed_at = now_label()
+    next_version = int(doc.get("version") or 1) + 1
+    doc.update({
+        "status": "处理完成", "error": "", "endpoints": endpoints,
+        "endpointCount": len(endpoints), "parsedAt": parsed_at, "version": next_version,
+    })
+    created, merged = _merge_spec_endpoints(pid, doc)
+    doc.update({"createdCount": created, "mergedCount": merged})
+    store.put("apiSpecs", spec_id, doc)
+    report(90, f"解析出 {len(endpoints)} 个端点，新增 {created}，合并 {merged}")
+    return f"解析完成：{len(endpoints)} 个端点（新增 {created} / 合并 {merged}）"
+
+
+@router.post("/api-specs")
+async def upload_api_spec(
+    file: UploadFile = File(...),
+    name: str = Form(""),
+    description: str = Form(""),
+    type: str = Form("Swagger/OpenAPI"),
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """上传规范文件并登记；解析由后台任务完成（2.2）。"""
+    filename = Path(file.filename or "").name
+    suffix = Path(filename).suffix.lower()
+    if suffix not in SPEC_SUFFIXES:
+        raise HTTPException(400, "仅支持 .json / .yaml / .yml 文件")
+    if type not in SPEC_TYPES:
+        raise HTTPException(400, f"不支持的规范类型：{type}")
+    content = await file.read()
+    if len(content) > SPEC_MAX_BYTES:
+        raise HTTPException(400, "规范文件不能超过 10MB")
+    try:
+        content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(400, "规范文件必须是 UTF-8 编码") from exc
+    spec_id = uid("SPEC")
+    target_dir = UPLOAD_ROOT / "api-specs"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    file_ref = f"api-specs/{spec_id}{suffix}"
+    (UPLOAD_ROOT / file_ref).write_bytes(content)
+    doc = {
+        "id": spec_id, "projectId": pid,
+        "name": (name or Path(filename).stem or "未命名规范").strip(),
+        "description": description.strip(), "type": type,
+        "fileName": filename, "size": len(content), "fileRef": file_ref,
+        "status": "待处理", "error": "", "endpointCount": 0, "endpoints": [],
+        "version": 1, "createdAt": now_label(), "parsedAt": "",
+    }
+    store.put("apiSpecs", spec_id, doc)
+    task = task_runner.dispatch(
+        pid, f"规范解析 · {doc['name']}", "接口规范", user.name,
+        kind="api_spec_parse", payload={"specId": spec_id},
+    )
+    doc["taskId"] = task["id"]
+    store.put("apiSpecs", spec_id, doc)
+    return ok(doc)
+
+
+@router.post("/api-specs/{spec_id}/parse")
+def reparse_api_spec(
+    spec_id: str,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    doc = must_doc("apiSpecs", spec_id, pid)
+    doc.update({"status": "待处理", "error": ""})
+    store.put("apiSpecs", spec_id, doc)
+    task = task_runner.dispatch(
+        pid, f"规范解析 · {doc.get('name') or spec_id}", "接口规范", user.name,
+        kind="api_spec_parse", payload={"specId": spec_id},
+    )
+    doc["taskId"] = task["id"]
+    store.put("apiSpecs", spec_id, doc)
+    return ok(task)
+
+
+def _select_spec_endpoints(spec: dict[str, Any], endpoint_keys: list[str]) -> list[dict[str, Any]]:
+    endpoints = list(spec.get("endpoints") or [])
+    wanted = {api_assets.endpoint_key(*key.split(" ", 1)) for key in endpoint_keys if " " in key}
+    if wanted:
+        endpoints = [
+            endpoint for endpoint in endpoints
+            if api_assets.endpoint_key(str(endpoint.get("method") or ""), str(endpoint.get("path") or "")) in wanted
+        ]
+    return endpoints
+
+
+def _build_spec_case_candidates(
+    pid: str,
+    spec: dict[str, Any],
+    endpoints: list[dict[str, Any]],
+    requirement_id: str,
+    user_name: str,
+    trace_keys: set[str],
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    from .. import api_case_gen, api_case_script
+
+    spec_id = str(spec.get("id") or "")
+    version = f"v{spec.get('version') or 1}"
+    candidates: list[dict[str, Any]] = []
+    evidence_counts = {"triangulated": 0, "dual": 0, "single": 0}
+    for endpoint in endpoints:
+        api = case_origin.spec_endpoint_as_api(spec, endpoint)
+        key = api_assets.endpoint_key(api.method, api.path)
+        has_code = key in trace_keys
+        evidence = case_origin.check_evidence(
+            has_requirement=bool(requirement_id), has_code=has_code, has_spec=True)
+        drafts = api_case_gen.gen_for_api(api, requirement_id)
+        tags = [str(tag) for tag in (endpoint.get("tags") or []) if tag]
+        basis = ["api_spec"] + (["code_contract"] if has_code else []) + (["requirement"] if requirement_id else [])
+        refs = [{
+            "type": "api_spec", "refId": spec_id,
+            "label": f"规范 · {spec.get('name') or spec_id}", "version": version,
+        }]
+        if has_code:
+            refs.append({"type": "endpoint", "refId": key, "label": f"{api.method} {api.path}", "version": ""})
+        if requirement_id:
+            refs.append({"type": "requirement", "refId": requirement_id,
+                         "label": f"需求 {requirement_id}", "version": ""})
+        for draft in drafts:
+            doc = {
+                "projectId": pid, "module": tags[0] if tags else str(spec.get("name") or "规范导入"),
+                "title": draft["title"], "type": draft["kind"], "priority": draft["priority"],
+                "precondition": draft.get("precondition", ""), "steps": draft.get("steps") or [],
+                "expected": draft.get("expected", ""), "assertions": draft.get("assertions") or [],
+                "verify": f"依据：接口规范 {spec.get('name') or spec_id} {version}",
+                "dbCheck": draft.get("dbCheck", ""), "verifyDb": draft.get("verifyDb") or {},
+                "caseType": "api", "relatedApi": draft["relatedApi"],
+                "designMethod": draft.get("designMethod", ""),
+                "source": "接口文档生成", "sourceType": "SPEC", "origin": "api_spec",
+                "specIds": [spec_id], "basis": basis, "evidence": evidence["level"],
+                "sourceRefs": refs, "sync": {"state": "synced", "changedLayers": [], "sourceVersion": version},
+                "status": "草稿", "version": "v1", "owner": user_name, "updatedAt": now_label(),
+            }
+            if draft.get("needsTestData"):
+                doc["needsTestData"] = True
+            if draft.get("requestQuery"):
+                doc["requestQuery"] = draft["requestQuery"]
+            doc["script"] = api_case_script.to_pytest(doc)
+            evidence_counts[evidence["level"]] = evidence_counts.get(evidence["level"], 0) + 1
+            candidates.append(doc)
+    return candidates, evidence_counts
+
+
+def _spec_generation_result(
+    pid: str,
+    spec: dict[str, Any],
+    endpoint_keys: list[str],
+    requirement_id: str,
+    user_name: str,
+    db: Session,
+    *,
+    dry_run: bool,
+) -> dict[str, Any]:
+    endpoints = _select_spec_endpoints(spec, endpoint_keys)
+    if not endpoints:
+        raise HTTPException(400, "所选端点不存在")
+    trace_keys = {
+        api_assets.endpoint_key(row.method, row.path)
+        for row in db.scalars(select(TraceApi).where(TraceApi.project_id == pid)).all()
+    }
+    candidates, evidence_counts = _build_spec_case_candidates(
+        pid, spec, endpoints, requirement_id, user_name, trace_keys)
+    plan = case_origin.plan_generation(candidates, store.all("testCases", pid))
+    created: list[dict[str, Any]] = []
+    if not dry_run:
+        for item in plan["new"]:
+            case_id = f"TC-{next_numeric_id(store.all('testCases', pid), 'id', 'TC')}"
+            doc = {**item, "id": case_id}
+            store.put("testCases", case_id, doc)
+            created.append(doc)
+    planned = [{
+        "title": item["title"], "relatedApi": item["relatedApi"],
+        "evidence": item["evidence"], "module": item.get("module") or "",
+    } for item in plan["new"]]
+    action = "将新增" if dry_run else "新增"
+    return {
+        "created": created,
+        "planned": planned,
+        "createdCount": len(created),
+        "plannedCount": len(planned),
+        "skipped": plan["skipped"],
+        "skippedCount": len(plan["skipped"]),
+        "suspects": plan["suspects"],
+        "suspectCount": len(plan["suspects"]),
+        "evidenceCounts": evidence_counts,
+        "message": (
+            f"{action} {len(planned)} 条，跳过重复 {len(plan['skipped'])} 条，"
+            f"疑似补充 {len(plan['suspects'])} 条"
+        ),
+    }
+
+
+@router.post("/api-specs/{spec_id}/generate-cases")
+def generate_cases_from_spec(
+    spec_id: str,
+    body: SpecGenerateCasesRequest | None = None,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """从规范端点生成 API 用例草稿：按指纹去重，标注证据强度。"""
+    spec = must_doc("apiSpecs", spec_id, pid)
+    if spec.get("status") != "处理完成":
+        raise HTTPException(400, "规范尚未解析完成，请先完成解析")
+    if not spec.get("endpoints"):
+        raise HTTPException(400, "规范中没有可生成用例的端点")
+    return ok(_spec_generation_result(
+        pid, spec, body.endpointKeys if body else [], (body.requirementId if body else "") or "",
+        user.name, db, dry_run=False,
+    ))
+
+
+class GeneratePreviewRequest(BaseModel):
+    specId: str = ""
+    endpointKeys: list[str] = []
+    requirementId: str = ""
+
+
+class CaseSyncRequest(BaseModel):
+    specId: str = ""
+    caseIds: list[str] = []
+    policy: str = "append_missing"
+
+
+@router.post("/testcases/generate-preview")
+def preview_generated_cases(
+    body: GeneratePreviewRequest,
+    pid: str = Depends(project_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """生成预检（dry-run）：当前支持接口文档来源，返回将新增/跳过/疑似补充。"""
+    if not body.specId:
+        raise HTTPException(400, "预览暂只支持接口文档来源，请提供 specId")
+    spec = must_doc("apiSpecs", body.specId, pid)
+    if spec.get("status") != "处理完成":
+        raise HTTPException(400, "规范尚未解析完成，请先完成解析")
+    if not spec.get("endpoints"):
+        raise HTTPException(400, "规范中没有可生成用例的端点")
+    return ok(_spec_generation_result(
+        pid, spec, body.endpointKeys, body.requirementId, "", db, dry_run=True,
+    ))
+
+
+def _case_spec_ref(case: dict[str, Any]) -> dict[str, Any] | None:
+    for ref in case.get("sourceRefs") or []:
+        if ref.get("type") == "api_spec":
+            return ref
+    return None
+
+
+def _assertion_signature(assertion: Any) -> str:
+    if isinstance(assertion, dict):
+        return "|".join(str(assertion.get(key) or "") for key in ("type", "expression", "expected"))
+    return str(assertion)
+
+
+def _case_sync_plan(pid: str, spec_id: str, case_ids: list[str]) -> list[dict[str, Any]]:
+    """计算用例与来源规范的差异；只处理带 api_spec 来源证据的用例。"""
+    from .. import api_case_gen
+
+    wanted = set(case_ids or [])
+    plan: list[dict[str, Any]] = []
+    for case in store.all("testCases", pid):
+        if wanted and case.get("id") not in wanted:
+            continue
+        ref = _case_spec_ref(case)
+        if not ref:
+            continue
+        ref_spec_id = str(ref.get("refId") or "")
+        if spec_id and ref_spec_id != spec_id:
+            continue
+        spec = store.get("apiSpecs", ref_spec_id, pid)
+        endpoint = None
+        if spec:
+            key = case_origin.endpoint_of(case)
+            endpoint = next((
+                item for item in (spec.get("endpoints") or [])
+                if api_assets.endpoint_key(str(item.get("method") or ""), str(item.get("path") or "")) == key
+            ), None)
+        current_version = f"v{spec.get('version') or 1}" if spec else ""
+        known_version = str((case.get("sync") or {}).get("sourceVersion") or ref.get("version") or "")
+        if not spec or not endpoint:
+            plan.append({
+                "caseId": case.get("id"), "title": case.get("title") or "",
+                "status": "orphaned", "approved": case.get("status") == "通过",
+                "manual": bool(case.get("manualEdited") or case.get("lockedFields")),
+                "currentVersion": current_version, "knownVersion": known_version,
+                "added": [], "removed": [], "proposed": [],
+            })
+            continue
+        target_intent = case_origin.intent_of(case)
+        proposed: list[Any] = []
+        matched = False
+        for draft in api_case_gen.gen_for_api(case_origin.spec_endpoint_as_api(spec, endpoint)):
+            probe = {"type": draft.get("kind"), "title": draft.get("title"),
+                     "designMethod": draft.get("designMethod")}
+            if case_origin.intent_of(probe) == target_intent:
+                proposed = draft.get("assertions") or []
+                matched = True
+                break
+        current = case.get("assertions") or []
+        current_sigs = {_assertion_signature(item) for item in current}
+        proposed_sigs = {_assertion_signature(item) for item in proposed}
+        added = [item for item in proposed if _assertion_signature(item) not in current_sigs]
+        removed = [item for item in current if _assertion_signature(item) not in proposed_sigs] if matched else []
+        changed = matched and bool(added or removed)
+        manual = bool(case.get("manualEdited") or case.get("lockedFields"))
+        status = "conflict" if changed and manual else ("outdated" if changed else "synced")
+        plan.append({
+            "caseId": case.get("id"), "title": case.get("title") or "",
+            "status": status, "approved": case.get("status") == "通过",
+            "manual": manual, "currentVersion": current_version, "knownVersion": known_version,
+            "added": added, "removed": removed, "proposed": proposed,
+        })
+    return plan
+
+
+def _apply_case_sync(pid: str, plan: list[dict[str, Any]], policy: str) -> dict[str, Any]:
+    counts = {"synced": 0, "outdated": 0, "conflict": 0, "orphaned": 0, "skipped": 0, "revisions": 0}
+    for item in plan:
+        case = store.get("testCases", str(item["caseId"]), pid)
+        if not case:
+            continue
+        if item["status"] == "orphaned":
+            case["sync"] = {**(case.get("sync") or {}), "state": "orphaned"}
+            store.put("testCases", case["id"], case)
+            counts["orphaned"] += 1
+            continue
+        if item["status"] == "synced" or policy == "skip":
+            case["sync"] = {
+                **(case.get("sync") or {}),
+                "state": "synced" if item["status"] == "synced" else (case.get("sync") or {}).get("state", "synced"),
+                "sourceVersion": item["currentVersion"], "syncedAt": now_label(),
+            }
+            store.put("testCases", case["id"], case)
+            counts["skipped" if policy == "skip" else "synced"] += 1
+            continue
+        if item["status"] == "conflict" and policy != "adopt_source":
+            case["sync"] = {**(case.get("sync") or {}), "state": "conflict",
+                            "changedLayers": ["api_spec"], "sourceVersion": item["knownVersion"]}
+            store.put("testCases", case["id"], case)
+            counts["conflict"] += 1
+            continue
+        merged = (
+            list(item["proposed"]) if policy == "adopt_source"
+            else list(case.get("assertions") or []) + list(item["added"])
+        )
+        if not merged:
+            merged = list(case.get("assertions") or [])
+        if item["approved"]:
+            new_id = f"TC-{next_numeric_id(store.all('testCases', pid), 'id', 'TC')}"
+            revision = deepcopy(case)
+            revision.update({
+                "id": new_id, "title": f"{case.get('title') or ''}（变更草案）",
+                "status": "草稿", "version": "v1", "revisionOf": case.get("id"),
+                "assertions": merged, "manualEdited": False, "updatedAt": now_label(),
+                "sync": {"state": "synced", "changedLayers": ["api_spec"],
+                         "sourceVersion": item["currentVersion"], "syncedAt": now_label()},
+            })
+            revision["fingerprint"] = case_origin.fingerprint(revision)
+            store.put("testCases", new_id, revision)
+            counts["revisions"] += 1
+            continue
+        case["assertions"] = merged
+        if policy == "adopt_source":
+            case["manualEdited"] = False
+        case["fingerprint"] = case_origin.fingerprint(case)
+        case["sync"] = {
+            "state": "synced", "changedLayers": ["api_spec"],
+            "sourceVersion": item["currentVersion"], "syncedAt": now_label(),
+        }
+        case["updatedAt"] = now_label()
+        store.put("testCases", case["id"], case)
+        counts["outdated" if item["status"] == "outdated" else "conflict"] += 1
+    return {**counts, "checked": len(plan)}
+
+
+@router.post("/testcases/sync-preview")
+def preview_case_sync(body: CaseSyncRequest, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    plan = _case_sync_plan(pid, body.specId, body.caseIds)
+    counts = {"synced": 0, "outdated": 0, "conflict": 0, "orphaned": 0}
+    for item in plan:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    return ok({
+        "counts": counts,
+        "total": len(plan),
+        "items": [{
+            "caseId": item["caseId"], "title": item["title"], "status": item["status"],
+            "approved": item["approved"], "manual": item["manual"],
+            "currentVersion": item["currentVersion"], "knownVersion": item["knownVersion"],
+            "added": item["added"], "removed": item["removed"],
+        } for item in plan],
+    })
+
+
+@router.post("/testcases/sync-apply")
+def apply_case_sync(body: CaseSyncRequest, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    if body.policy not in ("append_missing", "adopt_source", "skip"):
+        raise HTTPException(400, f"未知同步策略：{body.policy}")
+    plan = _case_sync_plan(pid, body.specId, body.caseIds)
+    return ok(_apply_case_sync(pid, plan, body.policy))
+
+
+@router.delete("/api-specs/{spec_id}")
+def delete_api_spec(spec_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    doc = must_doc("apiSpecs", spec_id, pid)
+    file_ref = str(doc.get("fileRef") or "")
+    if file_ref:
+        try:
+            (UPLOAD_ROOT / file_ref).unlink(missing_ok=True)
+        except OSError:
+            pass
+    store.delete("apiSpecs", spec_id)
+    return ok(None)
 
 
 # ---------------- 接口用例：契约+需求驱动生成（订单模块试点） ----------------
@@ -1853,6 +2767,9 @@ class ApiCaseGenRequest(BaseModel):
     requirementId: str = ""
     obligationType: str = ""
     run: bool = True
+    # 证据层（阶段一开放 api_spec；其他来源后续 change）
+    basis: list[str] = []
+    specId: str = ""
 
 
 @router.post("/api-defs/generate-cases")
@@ -1869,6 +2786,14 @@ def generate_api_cases(
     """
     from .. import api_case_gen
     from ..executors import registry
+
+    if body.specId:
+        spec = must_doc("apiSpecs", body.specId, pid)
+        if spec.get("status") != "处理完成":
+            raise HTTPException(400, "规范尚未解析完成，请先完成解析")
+        keys = [f"{body.method} {body.path}"] if body.method and body.path else []
+        return ok(_spec_generation_result(
+            pid, spec, keys, body.requirementId, user.name, db, dry_run=False))
 
     api = None
     if body.apiId:
@@ -1912,12 +2837,19 @@ def generate_api_cases(
                              "该接口无可推导的此类义务用例（如金额字段不在契约/表结构中）")
 
     # 落库：草稿待评审；同接口同标题去重（幂等重跑只补新）
-    existing = {(c.get("relatedApi"), c.get("title")) for c in store.all("testCases", pid)}
+    existing_fps = {
+        str(case.get("fingerprint") or case_origin.fingerprint(case))
+        for case in store.all("testCases", pid)
+    }
     created: list[dict[str, Any]] = []
     for draft in drafts:
-        key = (draft["relatedApi"], draft["title"])
-        if key in existing:
+        fingerprint = case_origin.fingerprint({
+            "relatedApi": draft["relatedApi"], "title": draft["title"],
+            "type": draft["kind"], "assertions": draft["assertions"],
+        })
+        if fingerprint in existing_fps:
             continue
+        existing_fps.add(fingerprint)
         case_id = f"TC-{next_numeric_id(store.all('testCases', pid), 'id', 'TC')}"
         doc = {
             "id": case_id, "projectId": pid, "module": draft.get("module") or "",
@@ -1938,12 +2870,15 @@ def generate_api_cases(
             doc["needsTestData"] = True
         if draft.get("requestQuery"):
             doc["requestQuery"] = draft["requestQuery"]
+        doc["fingerprint"] = fingerprint
+        if body.basis:
+            doc["basis"] = list(body.basis)
+        doc = case_origin.backfill_case(doc)
         # 同步产出独立 pytest 脚本（可脱离平台执行，节省 token）
         from .. import api_case_script
         doc["script"] = api_case_script.to_pytest(doc)
         store.put("testCases", case_id, doc)
         created.append(doc)
-        existing.add(key)
 
     # 自检执行（SPI api 插件）：逐项校验点写回 lastRun
     runs: list[dict[str, Any]] = []
@@ -2024,11 +2959,23 @@ def generate_api_cases(
 @router.get("/api-defs/logs/tail")
 def api_platform_logs(lines: int = 80, pid: str = Depends(project_scope)) -> dict[str, Any]:
     """平台侧后端日志 tail（接口执行报错时的排障附件；脱敏由写入侧保证）。"""
-    log_file = Path(__file__).resolve().parents[2] / "logs" / "backend.log"
-    if not log_file.exists():
+    log_dir = Path(__file__).resolve().parents[3] / "logs"
+    # 兼容本地 Terminal / screen / LaunchAgent 三种启动方式：合并常见日志文件
+    names = ["backend.log", "backend-launchd.out", "backend-launchd.err"]
+    collected: list[str] = []
+    found: list[str] = []
+    for name in names:
+        path = log_dir / name
+        if not path.exists():
+            continue
+        found.append(name)
+        try:
+            collected.extend(path.read_text(encoding="utf-8", errors="ignore").splitlines()[-max(1, min(lines, 500)):])
+        except OSError:
+            continue
+    if not collected:
         return ok({"lines": [], "note": "暂无平台日志文件"})
-    content = log_file.read_text(encoding="utf-8", errors="ignore").splitlines()
-    return ok({"lines": content[-max(1, min(lines, 500)):], "file": log_file.name})
+    return ok({"lines": collected[-max(1, min(lines, 500)):], "file": "、".join(found)})
 
 
 def json_value(body: str, path: str) -> Any:
@@ -2146,6 +3093,237 @@ def sample_api_request(body: ApiSampleRequest, pid: str = Depends(project_scope)
     return ok(sample)
 
 
+class ScenarioFromCasesRequest(BaseModel):
+    caseIds: list[str] = []
+
+
+class ScenarioGenerateRequest(BaseModel):
+    caseIds: list[str] = []
+    name: str = ""
+    description: str = ""
+    sourceType: str = ""
+
+
+class ScenarioBody(BaseModel):
+    name: str = ""
+    description: str = ""
+    status: str = "草稿"
+    sourceType: str = "manual"
+    sourceRefs: list[dict[str, Any]] = []
+    variables: list[dict[str, Any]] = []
+    steps: list[dict[str, Any]] = []
+
+
+class ScenarioLinkRequest(BaseModel):
+    steps: list[dict[str, Any]] = []
+    variables: list[dict[str, Any]] = []
+
+
+class ScenarioDebugRequest(BaseModel):
+    steps: list[dict[str, Any]] = []
+    variables: list[dict[str, Any]] = []
+    stepId: str = ""
+    through: bool = True
+
+
+class SmartScenarioRequest(BaseModel):
+    goal: str = ""
+    resource: str = ""
+    cleanup: bool = True
+    name: str = ""
+
+
+class ScenarioRepairRequest(BaseModel):
+    steps: list[dict[str, Any]] = []
+    variables: list[dict[str, Any]] = []
+    stepId: str = ""
+
+
+@router.get("/api-scenarios/resource-candidates")
+def scenario_resource_candidates(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(scenario_authoring.resources(pid))
+
+
+@router.post("/api-scenarios/smart-preview")
+def preview_smart_scenario(body: SmartScenarioRequest, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    try:
+        return ok(scenario_authoring.smart_preview(pid, body.goal, body.resource, body.cleanup))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/api-scenarios/smart-generate")
+def generate_smart_scenario(
+    body: SmartScenarioRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    try:
+        return ok(scenario_authoring.smart_generate(pid, body.goal, body.resource, body.cleanup, body.name))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/api-scenarios/repair")
+def repair_scenario_steps(body: ScenarioRepairRequest, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    try:
+        return ok(scenario_repair.repair_draft(pid, body.steps, body.variables, body.stepId))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/api-scenarios/debug-step")
+def debug_scenario_step(
+    body: ScenarioDebugRequest,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """单步调试：运行目标步骤（through=true 时先执行前置步骤），不写执行记录。"""
+    try:
+        return ok(scenario_runner.debug_steps(pid, body.steps, body.variables, body.stepId, body.through))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/api-scenarios/link-variables")
+def link_scenario_variables(
+    body: ScenarioLinkRequest,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """自动关联步骤间变量：创建接口返回值带入后续路径/查询串/请求体。"""
+    steps, variables, changes = api_scenario.auto_link_variables(body.steps, body.variables)
+    return ok({"steps": steps, "variables": variables, "changes": changes})
+
+
+def _scenario_cases(pid: str, case_ids: list[str]) -> list[dict[str, Any]]:
+    cases = [case for case in (store.get("testCases", case_id, pid) for case_id in case_ids) if case]
+    if not cases:
+        raise HTTPException(400, "请选择至少一条用例")
+    return cases
+
+
+def _generate_scenario(
+    pid: str,
+    case_ids: list[str],
+    source_type: str,
+    name: str = "",
+    description: str = "",
+    *,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    cases = _scenario_cases(pid, case_ids)
+    steps, refs, warnings = api_scenario.build_from_cases(cases, source_type)
+    title = name or f"场景 · {cases[0].get('title') or cases[0].get('id') or '未命名'}"
+    doc = api_scenario.build_scenario(pid, title, source_type, steps, refs, description=description)
+    existing = next((item for item in store.all("apiScenarios", pid)
+                     if item.get("fingerprint") == doc["fingerprint"]), None)
+    if not dry_run and not existing:
+        store.put("apiScenarios", doc["id"], doc)
+    scenario = existing or (None if dry_run else doc)
+    return {
+        "scenario": scenario,
+        "id": (scenario or doc).get("id"),
+        "name": (scenario or doc).get("name"),
+        "steps": doc["steps"],
+        "sourceRefs": doc["sourceRefs"],
+        "warnings": warnings,
+        "fingerprint": doc["fingerprint"],
+        "existingId": existing.get("id") if existing else "",
+    }
+
+
+@router.get("/api-scenarios")
+def list_scenarios(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    items = store.all("apiScenarios", pid)
+    items.sort(key=lambda item: str(item.get("updatedAt") or ""), reverse=True)
+    return ok(items)
+
+
+@router.get("/api-scenarios/{scenario_id}")
+def get_scenario(scenario_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(must_doc("apiScenarios", scenario_id, pid))
+
+
+@router.post("/api-scenarios")
+def create_scenario(body: ScenarioBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    doc = api_scenario.build_scenario(
+        pid, body.name or "未命名场景", body.sourceType or "manual",
+        body.steps, body.sourceRefs, body.variables, body.description)
+    doc["status"] = body.status or "草稿"
+    store.put("apiScenarios", doc["id"], doc)
+    return ok(doc)
+
+
+@router.put("/api-scenarios/{scenario_id}")
+def update_scenario(
+    scenario_id: str,
+    body: ScenarioBody,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    doc = must_doc("apiScenarios", scenario_id, pid)
+    patch = body.model_dump(exclude_unset=True)
+    doc.update({key: value for key, value in patch.items() if value is not None})
+    doc["steps"] = [
+        {**step, "order": index, "id": step.get("id") or f"st-{index}"}
+        for index, step in enumerate(doc.get("steps") or [], start=1)
+    ]
+    doc["fingerprint"] = api_scenario.scenario_fingerprint(doc["steps"], doc.get("variables") or [])
+    doc["updatedAt"] = now_label()
+    store.put("apiScenarios", scenario_id, doc)
+    return ok(doc)
+
+
+@router.delete("/api-scenarios/{scenario_id}")
+def delete_scenario(scenario_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    must_doc("apiScenarios", scenario_id, pid)
+    store.delete("apiScenarios", scenario_id)
+    return ok(None)
+
+
+@router.post("/api-scenarios/preview")
+def preview_scenario(body: ScenarioGenerateRequest, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    source_type = body.sourceType if body.sourceType in ("functional_case", "api_case") else "functional_case"
+    return ok(_generate_scenario(pid, body.caseIds, source_type, body.name, body.description, dry_run=True))
+
+
+@router.post("/api-scenarios/from-functional-cases")
+def create_scenario_from_functional_cases(
+    body: ScenarioGenerateRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    return ok(_generate_scenario(pid, body.caseIds, "functional_case", body.name, body.description))
+
+
+@router.post("/api-scenarios/from-api-cases")
+def create_scenario_from_api_cases(
+    body: ScenarioGenerateRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    return ok(_generate_scenario(pid, body.caseIds, "api_case", body.name, body.description))
+
+
+@router.post("/api-scenarios/from-cases")
+def create_scenario_from_cases(
+    body: ScenarioFromCasesRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    """兼容入口：按选中端点用例生成场景，返回场景对象。"""
+    result = _generate_scenario(pid, body.caseIds, "api_case")
+    return ok(result.get("scenario") or result)
+
+
+@router.post("/api-scenarios/{scenario_id}/run")
+def run_scenario(
+    scenario_id: str,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    scenario = must_doc("apiScenarios", scenario_id, pid)
+    task = task_runner.dispatch(
+        pid, f"场景执行 · {scenario.get('name') or scenario_id}", "测试执行", user.name,
+        kind="api_scenario_run", payload={"scenarioId": scenario_id},
+    )
+    return ok(task)
+
+
 @router.get("/api-suites")
 def list_suites(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(store.all("suites", pid))
@@ -2154,18 +3332,98 @@ def list_suites(pid: str = Depends(project_scope)) -> dict[str, Any]:
 @router.post("/api-suites")
 def create_suite(body: SuiteCreate, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
     suite = {
-        "id": uid("S"), "projectId": pid, "name": body.name, "count": body.count,
-        "cron": body.cron, "lastResult": "-", "status": "启用",
+        "id": uid("S"), "projectId": pid, "name": body.name,
+        "count": len(body.caseIds) if body.caseIds else body.count,
+        "cron": body.cron, "lastResult": "-", "status": body.status or "启用",
+        "description": body.description, "tags": body.tags, "caseIds": body.caseIds,
+        "createdAt": now_label(), "updatedAt": now_label(),
     }
     store.put("suites", suite["id"], suite)
     return ok(suite)
 
 
-def _suite_executor(task: dict[str, Any], report) -> str | None:
-    """套件真实执行（地基一 W2）：遍历套件内 API 用例，逐条打到目标环境并判定。
+@router.patch("/api-suites/{suite_id}")
+def update_suite(
+    suite_id: str,
+    body: SuiteUpdate,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    suite = must_doc("suites", suite_id, pid)
+    patch = body.model_dump(exclude_unset=True)
+    suite.update({key: value for key, value in patch.items() if value is not None})
+    if "caseIds" in patch and patch["caseIds"] is not None:
+        suite["count"] = len(patch["caseIds"])
+    suite["updatedAt"] = now_label()
+    store.put("suites", suite_id, suite)
+    return ok(suite)
 
-    用例集：suite.caseIds 显式指定；未指定时为项目内全部 API 用例（有 relatedApi、未归档）。
-    产出：逐条回写用例 lastRun；汇总写入 reports 集合；更新套件 lastResult/count/lastRunAt。
+
+@router.delete("/api-suites/{suite_id}")
+def delete_suite(suite_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    must_doc("suites", suite_id, pid)
+    store.delete("suites", suite_id)
+    return ok(None)
+
+
+class SuiteBatchDelete(BaseModel):
+    ids: list[str] = []
+
+
+class SuiteRunRequest(BaseModel):
+    envId: str = ""
+    timeoutSeconds: int = 0
+    retries: int = 0
+
+
+@router.post("/api-suites/batch-delete")
+def batch_delete_suites(body: SuiteBatchDelete, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    deleted = 0
+    for suite_id in body.ids:
+        if store.get("suites", suite_id, pid):
+            store.delete("suites", suite_id)
+            deleted += 1
+    return ok({"deleted": deleted})
+
+
+def _scenario_suite_result(pid: str, scenario_doc: dict[str, Any]) -> dict[str, Any]:
+    """在套件中执行一个场景用例，汇总为一条套件明细（不额外生成场景报告）。"""
+    steps = list(scenario_doc.get("steps") or [])
+    if not steps:
+        return {"verdict": "无法执行", "detail": "场景没有可执行步骤", "steps": []}
+    debug = scenario_runner.debug_steps(pid, steps, scenario_doc.get("variables") or [], "", True)
+    results = debug.get("steps") or []
+    failed = [item for item in results if item.get("verdict") not in ("通过", "已执行")]
+    passed_steps = len(results) - len(failed)
+    if not failed:
+        verdict = "通过"
+        detail = f"全部 {len(results)} 步通过"
+    elif any(item.get("verdict") == "无法执行" for item in failed):
+        verdict = "无法执行"
+        detail = f"步骤 {passed_steps}/{len(results)} 通过；" + str(failed[0].get("detail") or "无法执行")
+    else:
+        verdict = "不符"
+        detail = f"步骤 {passed_steps}/{len(results)} 通过；" + str(failed[0].get("detail") or "断言不符")
+    focus = failed[0] if failed else (results[-1] if results else {})
+    return {
+        "verdict": verdict, "detail": detail,
+        "http": focus.get("http"),
+        "code": (focus.get("response") or {}).get("code"),
+        "request": focus.get("request"), "response": focus.get("response"),
+        "assertions": [item for step in results for item in (step.get("assertions") or [])],
+        "execLog": [
+            f"步骤 {index + 1} {step.get('name') or ''}：{step.get('verdict')}"
+            for index, step in enumerate(results)
+        ],
+        "elapsedMs": sum(int(step.get("elapsedMs") or 0) for step in results),
+        "stepResults": results,
+    }
+
+
+def _suite_executor(task: dict[str, Any], report) -> str | None:
+    """套件真实执行（地基一 W2）：遍历套件内 API 用例与场景用例，逐条打到目标环境并判定。
+
+    用例集：suite.caseIds 显式指定（可同时包含测试用例与场景 ID）；未指定时为项目内全部 API 用例。
+    产出：逐条回写用例/场景 lastRun；汇总写入 reports 集合；更新套件 lastResult/count/lastRunAt。
     """
     pid = task["projectId"]
     suite_id = task["payload"]["suiteId"]
@@ -2178,15 +3436,22 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         c for c in store.all("testCases", pid)
         if not c.get("archived") and (c.get("caseType") == "api" or (c.get("relatedApi") or "").strip())
     ]
+    scenarios: list[dict[str, Any]] = []
     if suite.get("caseIds"):
         wanted = set(suite["caseIds"])
         cases = [c for c in cases if c["id"] in wanted]
-    total = len(cases)
+        scenarios = [s for s in store.all("apiScenarios", pid) if s.get("id") in wanted]
+    total = len(cases) + len(scenarios)
     if total == 0:
-        return "套件内没有可执行的 API 用例"
+        return "套件内没有可执行的用例"
 
-    env = environments.get_env(pid)
-    report(10, f"目标环境 {env.base_url}，共 {total} 条用例")
+    payload = task.get("payload") or {}
+    env_id = str(payload.get("envId") or "")
+    timeout_seconds = int(payload.get("timeoutSeconds") or 0) or None
+    retries = max(0, int(payload.get("retries") or 0))
+    env = (environments.get_env_by_id(pid, env_id) if env_id else None) or environments.get_env(pid)
+    report(10, f"目标环境 {env.base_url}，共 {total} 条用例"
+               + (f"；超时 {timeout_seconds}s，重试 {retries} 次" if timeout_seconds or retries else ""))
     results: list[dict[str, Any]] = []
     passed = failed = skipped = 0
     with SessionLocal() as db:
@@ -2203,14 +3468,26 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
 
         from ..executors import registry
         for index, case in enumerate(cases, start=1):
+            case = _refresh_stale_db_check(pid, case, db)
             plugin = registry.for_case(case)
-            if plugin and plugin.key != "api":
-                try:
-                    outcome = plugin.run(case, env=env)
-                except Exception as exc:  # noqa: BLE001
-                    outcome = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
-            else:
-                outcome = run_api_case(case, schema_lookup=schema_lookup, force=False, env=env)
+            outcome: dict[str, Any] = {}
+            attempts = 0
+            for attempt in range(1 + retries):
+                attempts = attempt + 1
+                if plugin and plugin.key != "api":
+                    try:
+                        outcome = plugin.run(case, env=env)
+                    except Exception as exc:  # noqa: BLE001
+                        outcome = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
+                else:
+                    outcome = run_api_case(
+                        case, schema_lookup=schema_lookup, force=False, env=env,
+                        timeout=timeout_seconds,
+                    )
+                if str(outcome.get("verdict", "")) in ("通过", "已执行", "跳过", "不支持"):
+                    break
+                if attempt < retries:
+                    report(10 + int(89 * index / total), f"用例 {case['id']} 第 {attempts} 次未通过，重试")
             verdict = str(outcome.get("verdict", ""))
             if verdict in ("通过", "已执行"):
                 passed += 1
@@ -2223,6 +3500,14 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
                 "caseId": case["id"], "title": case.get("title", ""), "verdict": verdict,
                 "detail": outcome.get("detail", ""), "http": http_status,
                 "code": (outcome.get("actual") or {}).get("code"),
+                "attempts": attempts,
+                "request": outcome.get("request"), "response": outcome.get("response"),
+                "assertions": outcome.get("assertionResults") or [],
+                "execLog": outcome.get("execLog") or [],
+                "elapsedMs": int(outcome.get("elapsedMs") or 0),
+                "review": outcome.get("review"),
+                "middlewareResults": outcome.get("middlewareResults") or [],
+                "dbResult": outcome.get("dbResult"),
             })
             case["lastRun"] = {
                 "at": now_label(), "mode": "api", "verdict": verdict,
@@ -2231,6 +3516,42 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
             }
             store.put("testCases", case["id"], case)
             report(10 + int(89 * index / total), f"已执行 {index}/{total} · {case['id']} {verdict}")
+
+    scenario_runs: list[dict[str, Any]] = []
+    for offset, scenario_doc in enumerate(scenarios, start=1):
+        index = len(cases) + offset
+        scenario_id = str(scenario_doc.get("id") or "")
+        report(10 + int(89 * (index - 1) / total),
+               f"场景 {index}/{total}：{scenario_doc.get('name') or scenario_id}")
+        outcome = _scenario_suite_result(pid, scenario_doc)
+        verdict = str(outcome["verdict"])
+        if verdict in ("通过", "已执行"):
+            passed += 1
+        elif verdict in ("跳过", "不支持"):
+            skipped += 1
+        else:
+            failed += 1
+        results.append({
+            "caseId": scenario_id, "scenarioId": scenario_id,
+            "title": f"场景 · {scenario_doc.get('name') or scenario_id}",
+            "verdict": verdict, "detail": outcome.get("detail", ""),
+            "http": outcome.get("http"), "code": outcome.get("code"), "attempts": 1,
+            "request": outcome.get("request"), "response": outcome.get("response"),
+            "assertions": outcome.get("assertions") or [],
+            "execLog": outcome.get("execLog") or [],
+            "elapsedMs": int(outcome.get("elapsedMs") or 0),
+            "review": None, "middlewareResults": [], "dbResult": None,
+            "stepResults": outcome.get("steps") or [],
+        })
+        scenario_doc["lastRun"] = {
+            "at": now_label(), "status": "通过" if verdict == "通过" else "失败",
+            "detail": outcome.get("detail", ""),
+        }
+        scenario_doc["updatedAt"] = now_label()
+        store.put("apiScenarios", scenario_id, scenario_doc)
+        scenario_runs.append(scenario_doc)
+        report(10 + int(89 * index / total),
+               f"已执行 {index}/{total} · 场景 {scenario_doc.get('name') or scenario_id} {verdict}")
 
     elapsed = time.perf_counter() - started
     duration = f"{int(elapsed // 60)}m{int(elapsed % 60):02d}s" if elapsed >= 60 else f"{max(1, int(elapsed))}s"
@@ -2259,8 +3580,17 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         "clusters": clusters,
         "skipped": skipped,
         "details": results,
+        "executionType": "套件",
+        "trigger": str((task.get("payload") or {}).get("trigger") or "手动"),
+        "status": "通过" if result_text == "成功" else "失败",
+        "targetName": str(suite.get("name") or suite_id),
+        "startedAt": now_label(),
+        "durationMs": int(elapsed * 1000),
     }
     store.put("reports", report_doc["id"], report_doc)
+    for scenario_doc in scenario_runs:
+        scenario_doc["lastRun"]["reportId"] = report_doc["id"]
+        store.put("apiScenarios", str(scenario_doc.get("id")), scenario_doc)
     suite["lastResult"] = result_text
     suite["lastRunAt"] = now_label()
     suite["count"] = total
@@ -2295,25 +3625,98 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
 @router.post("/api-suites/{suite_id}/run")
 def run_suite(
     suite_id: str,
+    body: SuiteRunRequest | None = None,
     pid: str = Depends(project_editor_scope),
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """真实执行套件（地基一 W2）：后台任务驱动，立即返回任务记录，前端轮询进度。"""
     suite = must_doc("suites", suite_id, pid)
+    payload = {"suiteId": suite_id}
+    if body:
+        payload.update({
+            "envId": body.envId,
+            "timeoutSeconds": max(0, body.timeoutSeconds),
+            "retries": max(0, body.retries),
+        })
     task = task_runner.dispatch(
         pid,
         f"套件执行 · {suite.get('name', suite_id)}",
         "测试执行",
         user.name,
         kind="api_suite_run",
-        payload={"suiteId": suite_id},
+        payload=payload,
     )
     return ok(task)
 
 
+def _report_with_defaults(item: dict[str, Any]) -> dict[str, Any]:
+    doc = dict(item)
+    doc.setdefault("executionType", "套件")
+    doc.setdefault("trigger", "手动")
+    result = doc.get("result")
+    doc.setdefault("status", "通过" if result == "成功" else ("已停止" if result == "已停止" else "失败"))
+    doc.setdefault("targetName", doc.get("name") or "")
+    doc.setdefault("startedAt", doc.get("createdAt") or "")
+    doc.setdefault("durationMs", 0)
+    return doc
+
+
 @router.get("/api-reports")
-def list_reports(pid: str = Depends(project_scope)) -> dict[str, Any]:
-    return ok(store.all("reports", pid))
+def list_reports(
+    executionType: str | None = None,
+    status: str | None = None,
+    trigger: str | None = None,
+    caseId: str | None = None,
+    scenarioId: str | None = None,
+    suiteId: str | None = None,
+    taskId: str | None = None,
+    from_: str | None = Query(None, alias="from"),
+    to: str | None = None,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    items: list[dict[str, Any]] = []
+    for item in store.all("reports", pid):
+        doc = _report_with_defaults(item)
+        if doc != item:
+            store.put("reports", doc["id"], doc)
+        items.append(doc)
+    if executionType:
+        items = [item for item in items if item.get("executionType") == executionType]
+    if status:
+        items = [item for item in items if item.get("status") == status]
+    if trigger:
+        items = [item for item in items if item.get("trigger") == trigger]
+    if caseId:
+        items = [item for item in items if any(
+            str((detail or {}).get("caseId") or "") == caseId
+            for detail in (item.get("details") or []))]
+    if scenarioId:
+        items = [item for item in items if item.get("scenarioId") == scenarioId or any(
+            str((detail or {}).get("scenarioId") or "") == scenarioId
+            for detail in (item.get("details") or []))]
+    if suiteId:
+        items = [item for item in items if item.get("suiteId") == suiteId]
+    if taskId:
+        items = [item for item in items if item.get("taskId") == taskId]
+    if from_:
+        items = [item for item in items if str(item.get("startedAt") or item.get("createdAt") or "")[:10] >= from_]
+    if to:
+        items = [item for item in items if str(item.get("startedAt") or item.get("createdAt") or "")[:10] <= to]
+    return ok(items)
+
+
+class ReportBatchDelete(BaseModel):
+    ids: list[str] = []
+
+
+@router.post("/api-reports/batch-delete")
+def batch_delete_reports(body: ReportBatchDelete, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    deleted = 0
+    for report_id in body.ids:
+        if store.get("reports", report_id, pid):
+            store.delete("reports", report_id)
+            deleted += 1
+    return ok({"deleted": deleted})
 
 
 class TriageBody(BaseModel):
@@ -3692,6 +5095,8 @@ def _rerun_suite(pid: str, payload: dict[str, Any], user_name: str, src: dict[st
 
 
 task_runner.register("api_suite_run", _suite_executor)
+task_runner.register("api_scenario_run", scenario_runner.execute)
+task_runner.register("api_spec_parse", _parse_api_spec_executor)
 task_service.register_rerunnable("api_suite_run", _rerun_suite)
 
 

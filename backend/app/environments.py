@@ -39,6 +39,11 @@ def get_env(pid: str) -> Env:
         c_phone=str(creds.get("cPhone") or DEMO_ENV.c_phone),
         c_sms=str(creds.get("cSms") or DEMO_ENV.c_sms),
         db_url=str(creds.get("dbUrl") or ""),
+        redis_url=str(creds.get("redisUrl") or ""),
+        mq_type=str(creds.get("mqType") or ""),
+        mq_url=str(creds.get("mqUrl") or ""),
+        mq_user=str(creds.get("mqUser") or ""),
+        mq_pass=str(creds.get("mqPass") or ""),
         credential_error=credential_error,
     )
 
@@ -74,10 +79,20 @@ def save_env(
 def list_envs(pid: str) -> list[dict[str, Any]]:
     """台账列表（不含密文凭证；hasCredentials 标记是否已配置）。"""
     docs = store.all(COLLECTION, pid)
-    return [
-        {**{k: v for k, v in d.items() if k != "credentials"}, "hasCredentials": bool(d.get("credentials"))}
-        for d in docs
-    ]
+    result = []
+    for d in docs:
+        try:
+            creds = decrypt_json(d.get("credentials")) if d.get("credentials") else {}
+        except Exception:  # noqa: BLE001 —— 列表只做摘要，解密失败按未配置处理
+            creds = {}
+        result.append({
+            **{k: v for k, v in d.items() if k != "credentials"},
+            "hasCredentials": bool(d.get("credentials")),
+            "hasRedis": bool(creds.get("redisUrl")),
+            "hasMq": bool(creds.get("mqUrl")),
+            "mqType": str(creds.get("mqType") or ""),
+        })
+    return result
 
 
 def save_env_doc(
@@ -105,7 +120,15 @@ def save_env_doc(
         "baselineVersion": baseline_version,
     }
     if credentials is not None:
-        doc["credentials"] = encrypt_json(credentials)
+        # 合并而不是整体替换：表单留空的凭证项保持原值（Redis/MQ 连接不会被误清空）
+        previous: dict[str, Any] = {}
+        if existing.get("credentials"):
+            try:
+                previous = decrypt_json(existing["credentials"])
+            except Exception:  # noqa: BLE001 —— 旧密钥/损坏凭证：以本次输入为准
+                previous = {}
+        merged = {**previous, **{k: v for k, v in credentials.items() if v not in (None, "")}}
+        doc["credentials"] = encrypt_json(merged)
     store.put(COLLECTION, doc_id, doc)
     return {k: v for k, v in doc.items() if k != "credentials"}
 
@@ -131,5 +154,10 @@ def get_env_by_id(pid: str, env_id: str) -> Env | None:
         c_phone=str(creds.get("cPhone") or DEMO_ENV.c_phone),
         c_sms=str(creds.get("cSms") or DEMO_ENV.c_sms),
         db_url=str(creds.get("dbUrl") or ""),
+        redis_url=str(creds.get("redisUrl") or ""),
+        mq_type=str(creds.get("mqType") or ""),
+        mq_url=str(creds.get("mqUrl") or ""),
+        mq_user=str(creds.get("mqUser") or ""),
+        mq_pass=str(creds.get("mqPass") or ""),
         credential_error=credential_error,
     )

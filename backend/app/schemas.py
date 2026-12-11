@@ -39,6 +39,12 @@ class TestCaseCreate(BaseModel):
     dbCheck: str | None = None
     # 来源章节：需求详情按验收标准/非功能需求/异常与边界精准跳转用例列表
     sourceSection: Literal["acceptance", "nfr", "exception"] | None = None
+    assertions: list[dict[str, Any]] = Field(default_factory=list)
+    extractions: list[dict[str, Any]] = Field(default_factory=list)
+    middlewareChecks: list[dict[str, Any]] = Field(default_factory=list)
+    requestBody: dict[str, Any] | None = None
+    requestHeaders: dict[str, str] | None = None
+    requestQuery: str | None = None
 
 
 class TestCaseUpdate(BaseModel):
@@ -59,11 +65,18 @@ class TestCaseUpdate(BaseModel):
     testData: str | None = None
     dbCheck: str | None = None
     sourceSection: Literal["acceptance", "nfr", "exception"] | None = None
+    assertions: list[dict[str, Any]] | None = None
+    extractions: list[dict[str, Any]] | None = None
+    middlewareChecks: list[dict[str, Any]] | None = None
+    requestBody: dict[str, Any] | None = None
+    requestHeaders: dict[str, str] | None = None
+    requestQuery: str | None = None
 
 
 class CaseRunRequest(BaseModel):
-    """用例运行请求：force 用于放行删除类写操作。"""
+    """用例运行请求：force 用于放行删除类写操作；envId 指定环境台账。"""
     force: bool = False
+    envId: str = ""
     # 人工执行结果（功能测试用例）：verdict ∈ 通过/失败/阻塞
     manualVerdict: Literal["通过", "失败", "阻塞"] | None = None
     manualNote: str | None = None
@@ -133,6 +146,20 @@ class SuiteCreate(BaseModel):
     name: str = Field(min_length=1)
     cron: str = "0 2 * * *"
     count: int = 10
+    description: str = ""
+    tags: list[str] = Field(default_factory=list)
+    status: str = "启用"
+    caseIds: list[str] = Field(default_factory=list)
+
+
+class SuiteUpdate(BaseModel):
+    name: str | None = None
+    cron: str | None = None
+    count: int | None = None
+    description: str | None = None
+    tags: list[str] | None = None
+    status: str | None = None
+    caseIds: list[str] | None = None
 
 
 class ElementCreate(BaseModel):

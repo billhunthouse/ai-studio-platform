@@ -51,15 +51,18 @@ const CaseList = page(() => import("@/pages/project/CaseList"), "CaseList");
 const CaseDetail = page(() => import("@/pages/project/CaseDetail"), "CaseDetail");
 const CaseGenerate = page(() => import("@/pages/project/CaseGenerate"), "CaseGenerate");
 const CaseReview = page(() => import("@/pages/project/CaseReview"), "CaseReview");
+const ApiSpecs = page(() => import("@/pages/project/ApiSpecs"), "ApiSpecs");
 const ApiManage = page(() => import("@/pages/project/ApiManage"), "ApiManage");
 const ApiDebug = page(() => import("@/pages/project/ApiDebug"), "ApiDebug");
 const ApiSuites = page(() => import("@/pages/project/ApiSuites"), "ApiSuites");
 const ApiReports = page(() => import("@/pages/project/ApiReports"), "ApiReports");
 const ElementLibrary = page(() => import("@/pages/project/ElementLibrary"), "ElementLibrary");
 const ApiCases = page(() => import("@/pages/project/ApiCases"), "ApiCases");
+const ApiScenarios = page(() => import("@/pages/project/ApiScenarios"), "ApiScenarios");
 const UnitTests = page(() => import("@/pages/project/UnitTests"), "UnitTests");
 const UnitRuns = page(() => import("@/pages/project/UnitRuns"), "UnitRuns");
 const MiniProgram = page(() => import("@/pages/project/MiniProgram"), "MiniProgram");
+const AuthStates = page(() => import("@/pages/project/webui/AuthStates"), "AuthStates");
 const WebCases = page(() => import("@/pages/project/WebCases"), "WebCases");
 const UiCoverage = page(() => import("@/pages/project/UiCoverage"), "UiCoverage");
 const UiScripts = page(() => import("@/pages/project/UiScripts"), "UiScripts");
@@ -160,8 +163,10 @@ export function AppRouter() {
           <Route path="testcases/:caseId" element={<CaseDetail />} />
           <Route path="testcases/generate" element={<CaseGenerate />} />
           <Route path="testcases/review" element={<CaseReview />} />
+          <Route path="api/specs" element={<ApiSpecs />} />
           <Route path="api" element={<ApiManage />} />
           <Route path="api/cases" element={<ApiCases />} />
+          <Route path="api/scenarios" element={<ApiScenarios />} />
           <Route path="api/debug" element={<ApiDebug />} />
           <Route path="api/suites" element={<ApiSuites />} />
           <Route path="api/reports" element={<ApiReports />} />
@@ -172,6 +177,7 @@ export function AppRouter() {
           <Route path="webui/cases" element={<WebCases />} />
           <Route path="webui/scripts" element={<UiScripts />} />
           <Route path="webui/coverage" element={<UiCoverage />} />
+          <Route path="webui/auth-states" element={<AuthStates />} />
           <Route path="webui/recorder" element={<Recorder />} />
           <Route path="webui/runs" element={<UiRuns />} />
           <Route path="webui/runs/:runId" element={<UiRunBatch />} />

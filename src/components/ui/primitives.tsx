@@ -3,7 +3,7 @@ import { cx } from "@/lib/cx";
 import { Icon } from "./Icon";
 
 /* ---------------- Card ---------------- */
-export function Card({ title, extra, children, className }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, extra, children, className, bodyClassName = "p-5" }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string }) {
   return (
     <section className={cx("bg-white rounded-card border border-line shadow-card", className)}>
       {title && (
@@ -12,7 +12,7 @@ export function Card({ title, extra, children, className }: { title?: string; ex
           {extra}
         </header>
       )}
-      <div className="p-5">{children}</div>
+      <div className={bodyClassName}>{children}</div>
     </section>
   );
 }

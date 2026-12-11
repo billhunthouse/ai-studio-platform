@@ -14,10 +14,14 @@ export function Table({
   emptyGuide,
   loading = false,
   onRowClick,
+  actionsHeader = "操作",
+  actionsAlign = "right",
 }: {
   cols: string[];
   rows: ReactNode[][];
   actions?: (i: number) => ReactNode;
+  actionsHeader?: string;
+  actionsAlign?: "left" | "center" | "right";
   empty?: string;
   emptyAction?: ReactNode;
   /** 空态引导：见 Empty 组件的引导 props */
@@ -26,6 +30,10 @@ export function Table({
   onRowClick?: (i: number) => void;
 }) {
   const columnCount = cols.length + (actions ? 1 : 0);
+  const actionsAlignClass = actionsAlign === "center" ? "text-center"
+    : actionsAlign === "left" ? "text-left" : "text-right";
+  const actionsJustifyClass = actionsAlign === "center" ? "justify-center"
+    : actionsAlign === "left" ? "justify-start" : "justify-end";
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-full border-collapse text-[13px]">
@@ -34,7 +42,7 @@ export function Table({
             {cols.map((c) => (
               <th key={c} className="whitespace-nowrap px-3 py-3 text-[12px] font-medium text-ink-500">{c}</th>
             ))}
-            {actions && <th className="w-px whitespace-nowrap px-3 py-3 text-right text-[12px] font-medium text-ink-500">操作</th>}
+            {actions && <th className={cx("w-px whitespace-nowrap px-3 py-3 text-[12px] font-medium text-ink-500", actionsAlignClass)}>{actionsHeader}</th>}
           </tr>
         </thead>
         <tbody>
@@ -64,8 +72,8 @@ export function Table({
                 </td>
               ))}
               {actions && (
-                <td className="whitespace-nowrap px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                  <div className="inline-flex items-center justify-end gap-1">{actions(i)}</div>
+                <td className={cx("whitespace-nowrap px-3 py-2", actionsAlignClass)} onClick={(e) => e.stopPropagation()}>
+                  <div className={cx("inline-flex items-center gap-1", actionsJustifyClass)}>{actions(i)}</div>
                 </td>
               )}
             </tr>

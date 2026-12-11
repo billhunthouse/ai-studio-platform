@@ -22,6 +22,8 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote, unquote
 from typing import Any
 
 TIMEOUT = 8
@@ -41,6 +43,11 @@ class Env:
     c_phone: str
     c_sms: str
     db_url: str = ""  # 落库校验用的只读库连接（环境台账 credentials.dbUrl）
+    redis_url: str = ""  # Redis 校验连接（credentials.redisUrl）
+    mq_type: str = ""  # rabbitmq / kafka（credentials.mqType）
+    mq_url: str = ""  # AMQP / Kafka bootstrap 地址（credentials.mqUrl）
+    mq_user: str = ""
+    mq_pass: str = ""
     credential_error: str = ""  # 凭证解密/读取失败原因：DB 校验将不可用，运行结论需据此降级
 
 
@@ -56,11 +63,28 @@ DEMO_ENV = Env(
 
 
 # ---------------------------------------------------------------- HTTP 基础
+def _encode_query(query: str) -> str:
+    """查询串按 UTF-8 编码，避免中文/变量值导致 urllib 的 ascii 编码错误。"""
+    raw = str(query or "")
+    if not raw:
+        return raw
+    prefix = "?" if raw.startswith("?") else ""
+    pairs: list[str] = []
+    for pair in raw.lstrip("?").split("&"):
+        if not pair:
+            continue
+        key, sep, value = pair.partition("=")
+        pairs.append(f"{quote(unquote(key), safe='[]')}={quote(unquote(value), safe='')}" if sep
+                     else quote(pair, safe=""))
+    return prefix + "&".join(pairs)
+
+
 def _call(method: str, path: str, token: str = "", body: dict | None = None,
           query: str = "", env: Env = DEMO_ENV,
-          extra_headers: dict[str, str] | None = None) -> tuple[int, dict, dict[str, str]]:
+          extra_headers: dict[str, str] | None = None,
+          timeout: float | None = None) -> tuple[int, dict, dict[str, str]]:
     """真实调用目标环境。返回 (状态码, 响应体 dict, 响应头 dict)。"""
-    url = f"{env.base_url}{path}{query}"
+    url = f"{env.base_url}{path}{_encode_query(query)}"
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     if data:
@@ -70,7 +94,7 @@ def _call(method: str, path: str, token: str = "", body: dict | None = None,
     for k, v in (extra_headers or {}).items():
         req.add_header(k, v)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout or TIMEOUT) as r:
             text = r.read().decode("utf-8", "ignore")
             headers = {k.lower(): v for k, v in r.headers.items()}
             return r.status, json.loads(text) if text.startswith("{") else {}, headers
@@ -171,6 +195,46 @@ def json_path(data, expr: str):
     return cur
 
 
+def json_path_values(data, expr: str) -> list:
+    """带通配的 JSONPath 取值：支持 $.data[*].id / $.data.records[*].id / $.data[0].id。"""
+    path = str(expr or "").strip()
+    if path.startswith("$"):
+        path = path[1:]
+    path = path.lstrip(".")
+    if not path:
+        return [data]
+    current = [data]
+    for token in re.findall(r"\[[^\]]*\]|[^.\[\]]+", path):
+        nxt: list = []
+        if token == "[*]":
+            for item in current:
+                if isinstance(item, list):
+                    nxt.extend(item)
+                elif isinstance(item, dict):
+                    nxt.extend(item.values())
+            current = nxt
+            continue
+        indexed = re.fullmatch(r"\[(\d+)\]", token)
+        if indexed:
+            index = int(indexed.group(1))
+            for item in current:
+                if isinstance(item, (list, tuple)) and index < len(item):
+                    nxt.append(item[index])
+            current = nxt
+            continue
+        if token.startswith("["):
+            return []
+        for item in current:
+            if isinstance(item, dict) and token in item:
+                nxt.append(item[token])
+            elif token.isdigit() and isinstance(item, (list, tuple)):
+                index = int(token)
+                if index < len(item):
+                    nxt.append(item[index])
+        current = nxt
+    return current
+
+
 class _Missing:
     def __repr__(self) -> str:
         return "<不存在>"
@@ -196,6 +260,16 @@ def evaluate_assertions(assertions: list[dict], status: int, headers: dict[str, 
             v = json_path(resp, expr)
             actual = "<不存在>" if v is _MISSING else str(v)
             ok = (v is not _MISSING) and str(v) == expected
+        elif kind == "响应包含":
+            values: list = []
+            for candidate in str(expr or "").split("|"):
+                if candidate.strip():
+                    values.extend(json_path_values(resp, candidate.strip()))
+            rendered = [item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)
+                        for item in values]
+            matched = [item for item in rendered if expected and expected in item]
+            actual = "；".join((matched or rendered)[:5]) if rendered else "<不存在>"
+            ok = bool(matched)
         elif kind == "响应字段存在":
             v = json_path(resp, expr)
             actual = "<不存在>" if v is _MISSING else "存在"
@@ -274,7 +348,8 @@ def _has_db_check(case: dict) -> bool:
 
 
 def review_run(case: dict, *, env: Env, status: int, verdict: str, detail: str,
-               db_full: dict | None, request_ok: bool = True) -> dict:
+               db_full: dict | None, request_ok: bool = True,
+               middleware_results: list[dict] | None = None) -> dict:
     """对自动化运行结果做二次评审，给出可信结论，杜绝「假通过」。
 
     规则（任一命中即降级，不再以协议层「通过」作为最终结论）：
@@ -317,7 +392,7 @@ def review_run(case: dict, *, env: Env, status: int, verdict: str, detail: str,
             layer["status"] = "失败"
             layer["note"] = str(db_full.get("error"))[:160]
         elif (db_full.get("rowCount") or 0) < 1:
-            reason = "DB 校验查询成功但命中 0 行：接口返回成功，未查到落库记录，判定为不符"
+            reason = f"DB 校验查询成功但命中 0 行（HTTP {status}）：未查到落库记录，判定为不符"
             final = "不符"
             needs_attention = True
             layer["status"] = "失败"
@@ -325,7 +400,55 @@ def review_run(case: dict, *, env: Env, status: int, verdict: str, detail: str,
         else:
             layer["status"] = "通过"
             layer["note"] = f"命中 {db_full.get('rowCount')} 行"
+        failed_fields = [a for a in ((db_full or {}).get("fieldAssertions") or []) if not a.get("pass")]
+        if failed_fields and layer["status"] == "通过":
+            layer["status"] = "失败"
+            layer["note"] = "；".join(
+                f"{a.get('type')} 期望 {a.get('expected')} 实际 {a.get('actual')}" for a in failed_fields[:2])
+            final = "不符"
+            needs_attention = True
+            reason = (reason + "；" if reason else "") + f"落库/数量校验未通过：{layer['note']}"
         checkpoints.append(layer)
+
+    # Redis / MQ 中间件检查点：有执行结果时按真实结果判定；否则按配置透出「未执行」。
+    if middleware_results is None:
+        for check in case.get("middlewareChecks") or []:
+            if not isinstance(check, dict) or not check.get("enabled", True):
+                continue
+            check_type = str(check.get("type") or "").lower()
+            if check_type not in ("redis", "mq"):
+                continue
+            label = "Redis" if check_type == "redis" else "MQ"
+            target = str(check.get("target") or "")
+            expectation = str(check.get("expectation") or "")
+            note = f"{target} → {expectation}".strip(" →")
+            checkpoints.append({"layer": f"{label}校验", "status": "未执行", "note": note})
+            if check.get("required"):
+                final = "无法执行"
+                needs_attention = True
+                reason = (reason + "；" if reason else "") + \
+                         f"{label} 校验 {target or '未指定目标'} 需要环境接入，未执行（非通过）"
+    else:
+        for result in middleware_results:
+            label = "Redis" if result.get("type") == "redis" else "MQ"
+            status_text = str(result.get("status") or "未执行")
+            note = (f"{result.get('target') or ''} {result.get('command') or ''} "
+                    f"期望 {result.get('expected') or '—'} 实际 {result.get('actual') or '—'}").strip()
+            if result.get("note"):
+                note += f"（{result['note']}）"
+            checkpoints.append({"layer": f"{label}校验", "status": status_text, "note": note})
+            if status_text == "失败":
+                final = "不符"
+                needs_attention = True
+                reason = (reason + "；" if reason else "") + f"{label} 校验未通过：{note}"
+            elif status_text == "错误":
+                final = "无法执行"
+                needs_attention = True
+                reason = (reason + "；" if reason else "") + f"{label} 校验执行错误：{note}"
+            elif status_text == "未执行" and result.get("required"):
+                final = "无法执行"
+                needs_attention = True
+                reason = (reason + "；" if reason else "") + f"{label} 必检未执行：{note}"
 
     if needs_attention:
         checkpoints.append({"layer": "评审结论", "status": final, "note": reason})
@@ -452,18 +575,47 @@ def _sample_value(ftype: str, desc: str, name: str, env: Env | None = None,
     若字段声明了长度上限（接口 maxLength / DB varchar(n)），自动压缩中间修饰词，
     保留环境前缀和唯一后缀（见 _unique_name）。
     """
+    raw_type = str(ftype or "").strip()
+    lower = raw_type.lower()
+    lower_name = name.lower()
+    # 结构化类型优先：按 JSON 类型造值，避免把 List/对象/时间塞成字符串导致反序列化 500
+    if (lower.startswith(("list", "array", "set", "collection", "java.util.list", "java.util.set"))
+            or lower.endswith("[]")):
+        return []
+    if "map" in lower or lower.startswith(("object", "jsonobject")):
+        return {}
+    if any(token in lower for token in ("offsetdatetime", "localdatetime", "timestamp", "instant", "datetime")):
+        moment = datetime.now(timezone(timedelta(hours=8))) + timedelta(days=1)
+        if "offsetdatetime" in lower or "timestamp" in lower:
+            return moment.strftime("%Y-%m-%dT%H:%M:%S+08:00")
+        if "instant" in lower:
+            return moment.isoformat()
+        return moment.strftime("%Y-%m-%dT%H:%M:%S")
+    if "localdate" in lower or lower in ("date", "java.util.date"):
+        return (date.today() + timedelta(days=1)).isoformat()
+    if "localtime" in lower or lower in ("time", "java.time.localtime"):
+        return "10:00:00"
+    if lower in ("bigdecimal", "double", "float", "number", "decimal") or "decimal" in lower:
+        return 1.0
+    if lower in ("long", "integer", "int", "long", "bigint", "short", "int32", "int64"):
+        return 1
+    if lower in ("boolean", "bool"):
+        return True
+    if lower not in ("string", "char", "charsequence", "text", ""):
+        # 自定义对象/枚举类名：给空对象，避免字符串反序列化失败
+        return {}
     enums = re.findall(r"[A-Z][A-Z_]{2,}", desc or "")
     if enums and re.search(r"[:：]", desc or ""):
         return enums[0]
-    if ftype in ("Long", "Integer", "int", "long"):
-        return 1 if "id" not in name.lower() else 1
-    if ftype in ("Boolean", "boolean"):
-        return True
-    if ftype in ("List", "Array"):
-        return []
-    if any(k in name.lower() for k in ("name", "title", "nick")):
+    if any(key in lower_name for key in ("name", "title", "nick")):
         limit = _field_max_length(field or {"name": name, "type": ftype, "description": desc}, schema)
         return _unique_name(_env_prefix(env), limit)
+    if any(key in lower_name for key in ("url", "pic", "image", "video", "logo", "avatar")):
+        return "https://example.com/test.png"
+    if "email" in lower_name:
+        return "test@example.com"
+    if any(key in lower_name for key in ("phone", "mobile")):
+        return "13800138000"
     return "test-case"
 
 
@@ -477,14 +629,14 @@ def attach_db_field_limits(schema: dict | None, project_id: str, db_session=None
     if not schema:
         return schema
     if db_session is None:
-        from ..db import SessionLocal
+        from .db import SessionLocal
         ctx = SessionLocal()
     else:
         ctx = None
     session = ctx or db_session
     try:
         from sqlalchemy import select as _select
-        from ..trace_models import TraceTable
+        from .trace_models import TraceTable
         rows = session.scalars(
             _select(TraceTable).where(TraceTable.project_id == project_id, TraceTable.status == "active")
         ).all()
@@ -559,7 +711,7 @@ def probe_sample(method: str, path: str, schema: dict | None, env: Env = DEMO_EN
 
 # ---------------------------------------------------------------- 主入口
 def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | None = None,
-             project_id: str | None = None) -> dict:
+             project_id: str | None = None, timeout: float | None = None) -> dict:
     """执行一条用例，返回运行报告。schema_lookup(path,method)->schema|None 由调用方注入。"""
     env = env or DEMO_ENV
     related = (case.get("relatedApi") or "").strip()
@@ -592,16 +744,26 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
     if case.get("requestQuery"):
         query = "?" + str(case["requestQuery"]).lstrip("?")
 
-    # 请求体
+    # 请求体：用例显式配置优先，否则按契约构造
     body = None
     if method in ("POST", "PUT", "PATCH"):
-        negative = bool(re.search(r"缺失|缺少|缺省|未传|不传|非法|为空|空提交|超长|缺参", (case.get("title") or "") + (case.get("designMethod") or "")))
-        schema = schema_lookup(template_path, method) if schema_lookup else None
-        body = build_body(schema, negative, env)
-        # 负向用例发空 JSON「{}」（缺必填字段）——完全无 body 会被部分框架判为畸形报文 500，
-        # 那属于服务端缺陷，不应混淆进「参数校验」用例的主路径
-        if not body and not negative:
-            body = None
+        explicit = case.get("requestBody")
+        if explicit is not None:
+            if isinstance(explicit, str):
+                try:
+                    body = json.loads(explicit) if explicit.strip() else None
+                except json.JSONDecodeError:
+                    body = explicit
+            else:
+                body = explicit
+        else:
+            negative = bool(re.search(r"缺失|缺少|缺省|未传|不传|非法|为空|空提交|超长|缺参", (case.get("title") or "") + (case.get("designMethod") or "")))
+            schema = schema_lookup(template_path, method) if schema_lookup else None
+            body = build_body(schema, negative, env)
+            # 负向用例发空 JSON「{}」（缺必填字段）——完全无 body 会被部分框架判为畸形报文 500，
+            # 那属于服务端缺陷，不应混淆进「参数校验」用例的主路径
+            if not body and not negative:
+                body = None
 
     # 契约未声明请求体字段（如 Map<String,Object>）且用例未补测试数据：明确无法执行，不臆造字段
     if method in ("POST", "PUT", "PATCH") and body is None and case.get("needsTestData"):
@@ -649,14 +811,18 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
     trace_id = f"aitp-{_uuid.uuid4().hex[:16]}"
     no_token = "鉴权缺失" in (case.get("designMethod") or "")
     started = time.perf_counter()
+    extra_headers = {"X-Request-Id": trace_id}
+    for key, value in (case.get("requestHeaders") or {}).items():
+        if key:
+            extra_headers[str(key)] = str(value)
     status, resp, resp_headers = _call(method, path, "" if no_token else token, body, query,
-                                       env=env, extra_headers={"X-Request-Id": trace_id})
+                                       env=env, extra_headers=extra_headers, timeout=timeout)
     # 401 且带了令牌：可能是缓存令牌被新登录踢下线（单点登录环境）——刷新令牌重试一次
     if status == 401 and not no_token and token:
         TOKENS._cache.pop((env.base_url, "admin" if not path.startswith("/api/") else "customer"), None)
         token = TOKENS.for_path(path, env)
         status, resp, resp_headers = _call(method, path, token, body, query,
-                                           env=env, extra_headers={"X-Request-Id": trace_id})
+                                           env=env, extra_headers=extra_headers, timeout=timeout)
     elapsed_ms = max(1, int((time.perf_counter() - started) * 1000))
 
     # 执行日志（脱敏）：请求 → 响应 → 判定全过程
@@ -675,7 +841,8 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
     # 按 id 精确回查「本次写入」的行，避免同名历史数据误判
     db_full = db_check.run_full(case, getattr(env, "db_url", "") or "",
                                 request_body=body, response_data=resp,
-                                baseline_count=baseline_count, path_params=path_params)
+                                baseline_count=baseline_count, path_params=path_params,
+                                request_query=query)
     db_result = db_full["assertion"] if db_full else None
     db_field_assertions = db_full.get("fieldAssertions") if db_full else []
     if assertions:
@@ -705,9 +872,19 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
         verdict, detail = "无法执行", f"请求失败：{resp.get('msg', '网络错误')}"
         exec_log.append(f"× 请求异常：{detail}")
 
+    # Redis / MQ 真实校验（连接信息来自环境台账；未配置则返回「未执行」）
+    from . import middleware_check
+
+    middleware_results = middleware_check.run_checks(env, case)
+    for item in middleware_results:
+        exec_log.append(
+            f"中间件 {item['type']} {item['target'] or ''} {item['command'] or ''}："
+            f"{item['status']}（期望 {item['expected'] or '—'} 实际 {item['actual'] or '—'}）"
+        )
+
     # 运行结论评审：声明 DB 落库校验却未执行/查无记录时，杜绝「假通过」
     review = review_run(case, env=env, status=status, verdict=verdict, detail=detail,
-                        db_full=db_full)
+                        db_full=db_full, middleware_results=middleware_results)
     verdict, detail = review["verdict"], review["detail"]
     if review["needsAttention"]:
         exec_log.append(f"× 运行评审：{verdict} — {review['checkpoints'][-1]['note']}")
@@ -723,6 +900,7 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
         },
         "expectation": {k: v for k, v in exp.items() if v is not None},
         "assertionResults": assertion_results,
+        "middlewareResults": middleware_results,
         "execLog": exec_log,
         "traceId": trace_id,
         "elapsedMs": elapsed_ms,
@@ -732,6 +910,7 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
                     "headers": {"Authorization": "Bearer ****" if token else ""}},
         "response": {"http": status, "code": resp.get("code"),
                      "msg": str(resp.get("msg") or "")[:200],
-                     "body": json.dumps(mask_value(resp), ensure_ascii=False)[:4000]},
+                     # 保留完整响应体用于格式化查看；列表类接口 4k 会被截断成非法 JSON
+                     "body": json.dumps(mask_value(resp), ensure_ascii=False)[:200_000]},
         "dbResult": db_full,
     }

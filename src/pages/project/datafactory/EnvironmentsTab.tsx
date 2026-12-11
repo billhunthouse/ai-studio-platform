@@ -5,8 +5,9 @@ import { useApp } from "@/store/app";
 import { Btn, Card, Field, Input, Modal, Table, Tag } from "@/components/ui";
 
 const EMPTY = {
-  name: "", baseUrl: "", purpose: "", owner: "", baselineVersion: "",
+  envId: "", name: "", baseUrl: "", purpose: "", owner: "", baselineVersion: "",
   adminUser: "", adminPass: "", cPhone: "", cSms: "",
+  dbUrl: "", redisUrl: "", mqType: "", mqUrl: "", mqUser: "", mqPass: "",
 };
 
 /** 环境台账：用途 / owner / 数据基线版本 / 凭证（密文落库）——对应 QA 文档 §4.6 */
@@ -43,6 +44,20 @@ export function EnvironmentsTab({ envs, reload }: { envs: LedgerEnv[]; reload: (
     toast("环境已删除");
   };
 
+  /** 编辑已有环境：连接/凭证不回显，留空即保持原值（后端合并凭证）。 */
+  const edit = (env: LedgerEnv) => {
+    setForm({
+      ...EMPTY,
+      envId: env.id,
+      name: env.name,
+      baseUrl: env.baseUrl,
+      purpose: env.purpose || "",
+      owner: env.owner || "",
+      baselineVersion: env.baselineVersion || "",
+    });
+    setOpen(true);
+  };
+
   return (
     <Card
       title="环境台账"
@@ -50,15 +65,22 @@ export function EnvironmentsTab({ envs, reload }: { envs: LedgerEnv[]; reload: (
     >
       <div className="mb-3 text-[11px] text-ink-500">凭据加密存储、不回显；脚本与接口调试中用 ${"{变量名}"} 引用同名凭据。</div>
       <Table
-        cols={["名称", "地址", "用途", "负责人", "数据基线", "凭证", "操作"]}
+        cols={["名称", "地址", "用途", "负责人", "数据基线", "中间件", "凭证", "操作"]}
         rows={envs.map((e) => [
           e.name,
           <span key="u" className="font-mono text-[11px]">{e.baseUrl}</span>,
           e.purpose || "—",
           e.owner || "—",
           e.baselineVersion || "—",
+          <span key="mw" className="flex flex-wrap gap-1">
+            <Tag t={e.hasRedis ? "Redis" : "Redis 未配"} c={e.hasRedis ? "green" : "gray"} dot={false} />
+            <Tag t={e.hasMq ? (e.mqType || "MQ") : "MQ 未配"} c={e.hasMq ? "green" : "gray"} dot={false} />
+          </span>,
           <Tag key="c" t={e.hasCredentials ? "已配置" : "未配置"} c={e.hasCredentials ? "green" : "gray"} dot={false} />,
-          <Btn key="d" v="danger" onClick={() => void remove(e)}>删除</Btn>,
+          <span key="actions" className="flex gap-1">
+            <Btn v="secondary" size="sm" onClick={() => edit(e)}>编辑</Btn>
+            <Btn v="danger" size="sm" onClick={() => void remove(e)}>删除</Btn>
+          </span>,
         ])}
       />
       {envs.length === 0 && (
@@ -67,7 +89,8 @@ export function EnvironmentsTab({ envs, reload }: { envs: LedgerEnv[]; reload: (
         </div>
       )}
 
-      <Modal open={open} title="登记被测环境" onClose={() => setOpen(false)}>
+      <Modal open={open} title={form.envId ? "编辑被测环境" : "登记被测环境"}
+        onClose={() => { setOpen(false); setForm({ ...EMPTY }); }}>
         <div className="grid grid-cols-2 gap-3">
           <Field label="名称"><Input className="w-full" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label="地址（http/https）"><Input className="w-full" value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} placeholder="http://10.0.0.8:8080" /></Field>
@@ -80,8 +103,31 @@ export function EnvironmentsTab({ envs, reload }: { envs: LedgerEnv[]; reload: (
           <Field label="C 端手机号"><Input className="w-full" value={form.cPhone} onChange={(e) => setForm({ ...form, cPhone: e.target.value })} /></Field>
           <Field label="C 端验证码"><Input className="w-full" value={form.cSms} onChange={(e) => setForm({ ...form, cSms: e.target.value })} /></Field>
         </div>
+        <div className="mt-3 border-t border-ink-100 pt-3">
+          <div className="mb-2 text-[11px] font-medium text-ink-700">中间件校验（数据库 / Redis / MQ）</div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="只读库连接" hint="dbUrl，DB 落库校验使用">
+              <Input className="w-full font-mono text-[11px]" value={form.dbUrl} onChange={(e) => setForm({ ...form, dbUrl: e.target.value })}
+                placeholder="postgresql://user:pass@127.0.0.1:5432/db" />
+            </Field>
+            <Field label="Redis 连接" hint="redis://[:password@]host:port/db">
+              <Input className="w-full font-mono text-[11px]" value={form.redisUrl} onChange={(e) => setForm({ ...form, redisUrl: e.target.value })}
+                placeholder="redis://127.0.0.1:6379/0" />
+            </Field>
+            <Field label="MQ 类型">
+              <Input className="w-full" value={form.mqType} onChange={(e) => setForm({ ...form, mqType: e.target.value })}
+                placeholder="rabbitmq / kafka" />
+            </Field>
+            <Field label="MQ 地址" hint="amqp:// 或 host:9092">
+              <Input className="w-full font-mono text-[11px]" value={form.mqUrl} onChange={(e) => setForm({ ...form, mqUrl: e.target.value })}
+                placeholder="amqp://guest:guest@127.0.0.1:5672/%2F" />
+            </Field>
+            <Field label="MQ 用户名"><Input className="w-full" value={form.mqUser} onChange={(e) => setForm({ ...form, mqUser: e.target.value })} /></Field>
+            <Field label="MQ 密码"><Input className="w-full" type="password" value={form.mqPass} onChange={(e) => setForm({ ...form, mqPass: e.target.value })} /></Field>
+          </div>
+        </div>
         <div className="mt-4 flex items-center justify-between">
-          <span className="text-[10px] text-ink-400">凭证加密落库，列表不回显；留空的凭证项保持原值。</span>
+          <span className="text-[10px] text-ink-400">凭证与中间件连接均加密落库，列表不回显；留空的凭证项保持原值。</span>
           <Btn v="primary" disabled={busy} onClick={() => void save()}>{busy ? "保存中…" : "保存"}</Btn>
         </div>
       </Modal>

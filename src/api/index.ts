@@ -11,7 +11,7 @@ export { dashboardApi } from "./dashboard";
 export { requirementsApi } from "./requirements";
 export { testcasesApi } from "./testcases";
 export { apiTestApi } from "./api-test";
-export { webuiApi } from "./webui";
+export { webuiApi, webuiAuthApi } from "./webui";
 export { appAutoApi } from "./app-auto";
 export { oneLinerApi } from "./one-liner";
 export type {

@@ -11,6 +11,49 @@ import { Btn, Card, Input, Select, Table, Tag, Textarea } from "@/components/ui"
 import { cx } from "@/lib/cx";
 
 const BASE = "http://127.0.0.1:8086";
+
+type Sample = { filledPath: string; query: string; body: Record<string, unknown> | null; auth: string; notes: string[] };
+
+function parseQuery(query: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const pair of (query || "").replace(/^\?/, "").split("&")) {
+    if (!pair) continue;
+    const [key, ...rest] = pair.split("=");
+    if (!key) continue;
+    try {
+      out[decodeURIComponent(key)] = decodeURIComponent(rest.join("="));
+    } catch {
+      out[key] = rest.join("=");
+    }
+  }
+  return out;
+}
+
+function sampleText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function pathParamValue(template: string, filled: string, name: string): string {
+  const parts = (template || "").split("/");
+  const values = (filled || "").split("/");
+  if (parts.length !== values.length) return "";
+  const index = parts.findIndex((part) => part === `{${name}}` || part.includes(`{${name}}`));
+  return index >= 0 ? (values[index] ?? "") : "";
+}
+
+/** 响应体格式化：合法 JSON 缩进展示，非 JSON 原样返回。 */
+function prettyBody(text: string): string {
+  const raw = (text || "").trim();
+  if (!raw) return raw;
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return text;
+  }
+}
+
 const TABS = ["Params", "Body", "Headers", "断言"] as const;
 type Tab = (typeof TABS)[number];
 type AuthChoice = "auto" | "admin" | "customer" | "none";
@@ -82,6 +125,7 @@ export function ApiDebug() {
   ]);
   const [tab, setTab] = useState<Tab>("Params");
   const [res, setRes] = useState<ApiResponse | null>(null);
+  const [prettyJson, setPrettyJson] = useState(true);
   const [sending, setSending] = useState(false);
 
   const filteredApis = useMemo(() => {
@@ -92,7 +136,49 @@ export function ApiDebug() {
       .slice(0, 30);
   }, [apis, keyword]);
 
-  /** 选中真实接口：拉契约 → 探测真实样本 → 填充 URL/参数/Body */
+  /** 把真实样本回填到 URL / 参数表 / Body 表。 */
+  const applySample = (c: Contract | null, s: Sample) => {
+    const queryValues = parseQuery(s.query);
+    const pv: Record<string, string> = {};
+    if (c) {
+      for (const p of c.requestSchema.params ?? []) {
+        if (p.in === "path") pv[p.name] = pathParamValue(c.path, s.filledPath, p.name) || p.example || "";
+        else if (p.in === "query") {
+          pv[p.name] = queryValues[p.name] ?? (p.required ? (p.example ?? "") : "");
+        }
+      }
+    }
+    setParamValues(pv);
+    const bv: Record<string, string> = {};
+    if (c) {
+      for (const f of c.requestSchema.bodyFields ?? []) {
+        const value = s.body?.[f.name];
+        bv[f.name] = value !== undefined && value !== null
+          ? sampleText(value)
+          : (f.required ? (f.example ?? "") : "");
+      }
+    }
+    for (const [key, value] of Object.entries(s.body ?? {})) {
+      if (!(key in bv)) bv[key] = sampleText(value);
+    }
+    setBodyValues(bv);
+    setBodyJson(s.body ? JSON.stringify(s.body, null, 2) : "");
+    let path = s.filledPath;
+    if (c) path = c.path.replace(/\{([^}]+)\}/g, (_, key: string) => pv[key] || `{${key}}`);
+    let query = s.query;
+    if (c) {
+      const params = new URLSearchParams();
+      for (const p of c.requestSchema.params ?? []) {
+        if (p.in === "query" && pv[p.name]) params.set(p.name, pv[p.name]);
+      }
+      const built = params.toString();
+      if (built) query = `?${built}`;
+    }
+    setUrl(`${BASE}${path}${query}`);
+    setAuth(s.auth === "customer" ? "customer" : "admin");
+  };
+
+  /** 选中真实接口：拉契约 → 探测真实样本 → 自动回填参数与请求体 */
   const pickApi = async (a: ApiRow) => {
     setPicking(false);
     setKeyword("");
@@ -108,27 +194,39 @@ export function ApiDebug() {
         setContract(null);
         setMethod(a.method);
       }
-      const s = await apiTestApi.sample(a.method, a.path) as unknown as {
-        filledPath: string; query: string; body: Record<string, unknown> | null; auth: string; notes: string[];
-      };
-      setUrl(`${BASE}${s.filledPath}${s.query}`);
-      // 填充路径/查询参数默认值
-      const pv: Record<string, string> = {};
-      if (c) {
-        for (const p of c.requestSchema.params ?? []) {
-          if (p.in === "path") pv[p.name] = (s.filledPath.match(new RegExp(`${c.path.split("{")[0]}(.+?)(/|$)`)) ?? [])[1] ?? p.example ?? "";
-        }
-      }
-      setParamValues(pv);
-      // 填充请求体
-      const bv: Record<string, string> = {};
-      if (c) for (const f of c.requestSchema.bodyFields ?? []) bv[f.name] = "";
-      if (s.body) for (const [k, v] of Object.entries(s.body)) bv[k] = String(v);
-      setBodyValues(bv);
-      setBodyJson(s.body ? JSON.stringify(s.body) : "");
-      // 身份自动判定
-      setAuth(s.auth === "customer" ? "customer" : "admin");
-      toast(`已加载真实样本：${(c?.summary || a.path)}${s.notes.length ? `（${s.notes[0]}）` : ""}`);
+      const s = await apiTestApi.sample(a.method, a.path) as unknown as Sample;
+      applySample(c, s);
+      toast(`已按真实样本回填：${(c?.summary || a.path)}${s.notes.length ? `（${s.notes[0]}）` : ""}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "样本探测失败");
+    } finally {
+      setLoadingContract(false);
+    }
+  };
+
+  /** 手工修改参数后，按契约模板重建 URL（路径参数 + 查询串）。 */
+  const updateParam = (name: string, value: string) => {
+    const next = { ...paramValues, [name]: value };
+    setParamValues(next);
+    if (!contract) return;
+    const path = contract.path.replace(/\{([^}]+)\}/g, (_, key: string) => next[key] || `{${key}}`);
+    const params = new URLSearchParams();
+    for (const p of contract.requestSchema.params ?? []) {
+      if (p.in === "query" && next[p.name]) params.set(p.name, next[p.name]);
+    }
+    const query = params.toString();
+    setUrl(`${BASE}${path}${query ? `?${query}` : ""}`);
+  };
+
+  /** 重新探测真实样本并回填（不重新选择接口）。 */
+  const refillSample = async () => {
+    const path = contract?.path || url.replace(BASE, "").split("?")[0];
+    if (!path) { toast("请先选择接口或填写 URL"); return; }
+    setLoadingContract(true);
+    try {
+      const s = await apiTestApi.sample(method, path) as unknown as Sample;
+      applySample(contract, s);
+      toast(`已重新回填真实样本${s.notes.length ? `（${s.notes[0]}）` : ""}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "样本探测失败");
     } finally {
@@ -156,6 +254,9 @@ export function ApiDebug() {
     for (const f of contract.requestSchema.bodyFields ?? []) {
       const v = bodyValues[f.name];
       if (v === undefined || v === "") continue;
+      if (v.trim().startsWith("[") || v.trim().startsWith("{")) {
+        try { obj[f.name] = JSON.parse(v); continue; } catch { /* 非法 JSON 按字符串发送 */ }
+      }
       const t = (f.type ?? "").toLowerCase();
       if (t.includes("long") || t.includes("int")) obj[f.name] = Number(v) || v;
       else if (t.includes("bool")) obj[f.name] = v === "true";
@@ -203,6 +304,8 @@ export function ApiDebug() {
       owner: user?.name ?? "",
       caseType: "api",
       relatedApi: `${method} ${templatePath}`,
+      assertions,
+      requestHeaders: Object.fromEntries(extraHeaders.filter((h) => h.key).map((h) => [h.key, h.value])),
     });
     toast("已保存为 API 测试用例，可在用例页直接运行");
     navigate(`/project/ecommerce/testcases`);
@@ -250,6 +353,7 @@ export function ApiDebug() {
         <div className="mt-3 flex gap-2">
           <Select opts={["GET", "POST", "PUT", "DELETE", "PATCH"]} className="w-24" value={method} onChange={(e) => setMethod(e.target.value)} />
           <Input className="flex-1 font-mono text-[12px]" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="选择上方真实接口，或输入完整 URL" />
+          <Btn v="ghost" onClick={() => void refillSample()} disabled={loadingContract}>样本回填</Btn>
           <Select
             className="w-36"
             opts={["身份: 自动", "身份: 管理端", "身份: C 端会员", "身份: 不注入"]}
@@ -282,7 +386,7 @@ export function ApiDebug() {
             <button key={t} onClick={() => setTab(t)}
               className={cx("pb-2 text-xs border-b-2", tab === t ? "border-brand-500 text-brand-600" : "border-transparent text-ink-500")}>{t}</button>
           ))}
-          {!contract && <span className="ml-auto self-center pb-1 text-[10px] text-ink-400">选择真实接口后，参数与请求体将按追溯契约自动生成</span>}
+          {!contract && <span className="ml-auto self-center pb-1 text-[10px] text-ink-400">选择真实接口后，参数与请求体将按真实样本自动回填</span>}
         </div>
 
         {tab === "Params" && (
@@ -296,7 +400,7 @@ export function ApiDebug() {
                   <code className="font-mono text-[11px] font-semibold text-ink-800">{p.name}</code>,
                   <Tag t={p.in} c={p.in === "path" ? "amber" : "gray"} dot={false} />,
                   p.required ? <Tag t="必填" c="red" dot={false} /> : <span className="text-[11px] text-ink-400">可选</span>,
-                  <ParamCell desc={p.description ?? ""} value={paramValues[p.name] ?? ""} onChange={(v) => setParamValues({ ...paramValues, [p.name]: v })} />,
+                  <ParamCell desc={p.description ?? ""} value={paramValues[p.name] ?? ""} onChange={(v) => updateParam(p.name, v)} />,
                   <span className="text-[11px] text-ink-500">{p.description || p.type || "—"}</span>,
                 ])}
               />
@@ -394,9 +498,14 @@ export function ApiDebug() {
             <span className={res.assertionsPassed === res.assertionsTotal ? "text-emerald-600" : "text-red-500"}>
               断言 {res.assertionsPassed}/{res.assertionsTotal} 通过
             </span>
+            <Btn v="ghost" size="sm" onClick={() => setPrettyJson((current) => !current)}>
+              {prettyJson ? "原始" : "格式化"}
+            </Btn>
           </div>
         }>
-          <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 text-xs text-emerald-300">{res.body}</pre>
+          <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 text-xs text-emerald-300">
+            {prettyJson ? prettyBody(res.body) : res.body}
+          </pre>
         </Card>
       )}
     </div>

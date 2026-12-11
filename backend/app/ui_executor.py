@@ -75,7 +75,7 @@ class BrowserPool:
         self._pool_lock = threading.RLock()
         self._active_contexts = 0
 
-    def acquire(self, video_dir: str | None = None):
+    def acquire(self, storage_state: str | None = None, video_dir: str | None = None):
         """返回 (browser, page, release_fn)。线程安全，浏览器空闲自动回收。
 
         video_dir 传入时按目录录制 webm（context close 后才会落盘），
@@ -98,6 +98,8 @@ class BrowserPool:
             self._last_used = time.time()
             browser = self._browser
             opts: dict[str, Any] = {"viewport": {"width": 1440, "height": 900}}
+            if storage_state:
+                opts["storage_state"] = storage_state
             if video_dir:
                 opts["record_video_dir"] = video_dir
                 # 录制分辨率小于视口，体积可控（800x500 约 0.1~0.3MB/s）
@@ -296,6 +298,41 @@ def _capture(page, media: Path | None, name: str) -> str:
         return ""
 
 
+def prepare_auth_storage(project_id: str | None, base_url: str) -> dict[str, Any]:
+    """按站点匹配登录态并落地为临时文件；返回 {path,id,site}，匹配不到返回空 dict。"""
+    if not project_id:
+        return {}
+    from . import webui_auth
+
+    matched = webui_auth.match_for_url(project_id, base_url or "")
+    if not matched:
+        return {}
+    import json as _json
+    import os as _os
+    import tempfile as _tempfile
+
+    handle, path = _tempfile.mkstemp(prefix="webui-auth-", suffix=".json")
+    with _os.fdopen(handle, "w", encoding="utf-8") as fh:
+        _json.dump(matched.get("state") or {}, fh)
+    _os.chmod(path, 0o600)
+    return {"path": path, "id": matched["id"], "site": (matched.get("sites") or [""])[0]}
+
+
+LOGIN_URL_HINT = ("login", "signin", "sign-in", "passport", "auth/")
+
+
+def _looks_like_login(page, url: str) -> bool:
+    """判断当前页是否登录页：URL 命中登录路径，或页面存在可见密码框。"""
+    low = (url or "").lower()
+    if any(hint in low for hint in LOGIN_URL_HINT):
+        return True
+    try:
+        box = page.locator('input[type="password"]')
+        return box.count() > 0 and box.first.is_visible()
+    except Exception:  # noqa: BLE001 —— 页面正在跳转时取不到元素，按未过期处理
+        return False
+
+
 def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool = True,
                  pool: "BrowserPool | None" = None, run_id: str = "",
                  project_id: str | None = None,
@@ -320,9 +357,23 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
                     "steps": [], "detail": f"变量解析失败：{exc}", "assertions": 0,
                     "assertionsPassed": 0, "finalUrl": "", "pageText": "", "screenshot": "", "durationMs": 0}
 
+    # 登录态：按用例 baseUrl 的站点匹配最近一次有效会话；匹配不到就按干净会话执行
+    auth_state_id = ""
+    auth_state_site = ""
+    expired_auth = False
+    storage_path = None
+    prepared = prepare_auth_storage(project_id, str(ir_case.get("baseUrl") or ""))
+    if prepared:
+        auth_state_id = prepared["id"]
+        auth_state_site = prepared["site"]
+        storage_path = prepared["path"]
+
     p = pool or POOL
     media = ui_media.run_dir(run_id) if run_id else None
-    browser, page, release = p.acquire(video_dir=str(media) if (media and record_video) else None)
+    browser, page, release = p.acquire(
+        video_dir=str(media) if (media and record_video) else None,
+        storage_state=storage_path,
+    )
     video = page.video if (media and record_video) else None
     case_id = ir_case.get("caseId", "case")
     results: list[StepResult] = []
@@ -348,6 +399,15 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
                 if path:
                     shots[i] = name
                     shot = path
+            if i == 1 and storage_path and not expired_auth:
+                if _looks_like_login(page, page.url):
+                    expired_auth = True
+                    try:
+                        from . import webui_auth
+
+                        webui_auth.mark_expired(project_id or "", auth_state_id)
+                    except Exception:  # noqa: BLE001 —— 标记失败不影响执行
+                        pass
             results.append(r)
             if r.status == "failed":
                 if not shot:
@@ -366,6 +426,8 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
         result = {
             "caseId": case_id,
             "verdict": verdict,
+            "authState": ({"id": auth_state_id, "site": auth_state_site, "expired": expired_auth}
+                          if auth_state_id else None),
             "steps": [dict(r.__dict__, shot=shots.get(r.index, "")) for r in results],
             "assertions": sum(1 for r in results if r.keyword == "assert"),
             "assertionsPassed": sum(1 for r in results if r.keyword == "assert" and r.status == "passed"),
@@ -379,6 +441,11 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
     finally:
         release()
         p.maybe_recycle()
+        if storage_path:
+            try:
+                Path(storage_path).unlink(missing_ok=True)
+            except OSError:
+                pass
 
     # context 关闭后视频才落盘：把 Playwright 的随机文件名改成固定 video.webm
     video_name = ""

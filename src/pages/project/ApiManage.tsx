@@ -9,8 +9,15 @@ import { confirmDelete } from "@/lib/confirm";
 import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { PerfImportModal } from "./api/PerfImportModal";
+import { SourceBadges } from "./api/SourceBadges";
+import { SourceDetailDrawer } from "./api/SourceDetailDrawer";
+import { SyncPreviewModal } from "./api/SyncPreviewModal";
 
 const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "DELETE", "PATCH"];
+const SOURCE_OPTIONS = ["全部来源", "规范", "代码扫描", "需求设计", "手工维护"];
+const SOURCE_TYPE: Record<string, string> = {
+  "规范": "SPEC", "代码扫描": "CODE_SCAN", "需求设计": "DOC_PARSE", "手工维护": "HUMAN",
+};
 const SAMPLE_YAML = `openapi: 3.0.3
 info:
   title: 会员中心 API
@@ -41,14 +48,23 @@ export function ApiManage() {
   const imported = params.get("imported") === "1";
   const importedParam = params.get("count");
   const [module, setModule] = useState("全部");
+  const [sourceFilter, setSourceFilter] = useState("全部来源");
   const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [open, setOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [sourceEndpoint, setSourceEndpoint] = useState<ApiEndpoint | null>(null);
   const [yaml, setYaml] = useState("");
   const [form, setForm] = useState({ method: "GET" as HttpMethod, path: "", name: "", module: "用户" });
 
   const modules = ["全部", ...Array.from(new Set(data.map((d) => d.module)))];
-  const list = data.filter((d) => (module === "全部" || d.module === module) && (!query || d.path.includes(query) || d.summary.includes(query)));
+  const moduleCount = (name: string) => name === "全部" ? data.length : data.filter((x) => x.module === name).length;
+  const list = data.filter((d) => {
+    if (module !== "全部" && d.module !== module) return false;
+    if (query && !d.path.includes(query) && !d.summary.includes(query)) return false;
+    if (sourceFilter !== "全部来源" && !(d.sources ?? []).some((ref) => ref.type === SOURCE_TYPE[sourceFilter])) return false;
+    return true;
+  });
   // 每个接口的关联用例数（relatedApi = "METHOD path"）
   const caseCount = new Map<string, number>();
   for (const c of caseList) {
@@ -62,20 +78,23 @@ export function ApiManage() {
   const create = async () => {
     if (!form.path.trim() || !form.name.trim()) { toast("请填写路径与名称"); return; }
     const item = await apiTestApi.create(form);
-    setData([item, ...data]);
+    const fresh = await apiTestApi.definitions();
+    setData(fresh);
     setOpen(false);
     setForm({ method: "GET", path: "", name: "", module: "用户" });
-    toast("接口已创建");
+    toast(item.merged ? "已合并到已有接口" : "接口已创建");
   };
 
   const doImport = async () => {
     try {
-      const added = await apiTestApi.importYaml(yaml || SAMPLE_YAML);
+      const result = await apiTestApi.importYaml(yaml || SAMPLE_YAML);
       const fresh = await apiTestApi.definitions();
       setData(fresh);
       setImportOpen(false);
       setYaml("");
-      toast(`已导入 ${added.length} 个接口`);
+      toast(result.mergedCount > 0
+        ? `导入完成：新增 ${result.createdCount} 个，合并 ${result.mergedCount} 个`
+        : `已导入 ${result.createdCount} 个接口`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "导入失败");
     }
@@ -114,23 +133,6 @@ export function ApiManage() {
     void genCases(d, gap.type);
   };
 
-  const [syncing, setSyncing] = useState(false);
-  /** 把代码扫描的接口（trace_apis）同步进接口管理：幂等，按服务分组 */
-  const syncTrace = async () => {
-    setSyncing(true);
-    try {
-      const r = await apiTestApi.syncTrace();
-      setData(await apiTestApi.definitions());
-      toast(r.created > 0
-        ? `已同步 ${r.created} 个扫描接口（跳过已有 ${r.skipped} 个），按服务分组展示`
-        : `没有新增：${r.total} 个扫描接口均已在列表中`);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "同步失败");
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   const remove = async (id: string) => {
     const target = data.find((x) => x.id === id);
     if (!confirmDelete(target?.path ?? id)) return;
@@ -142,37 +144,55 @@ export function ApiManage() {
   return (
     <div className="space-y-3">
       {imported && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-md px-4 py-2">{(() => { const n = importedParam ? Number(importedParam) : importedCount; return n ? `已从「接口设计生成」导入 ${n} 个接口定义` : "接口已存在，未新增"; })()}</div>}
-      <div className="grid grid-cols-4 gap-4">
-        <Card title="接口目录">
-          {modules.map((d) => (
-            <button key={d} onClick={() => setModule(d)} className={cx("w-full text-left py-1.5 text-xs hover:text-brand-600", module === d && "text-brand-600 font-medium")}>
-              ▸ {d} <span className="text-ink-500">({d === "全部" ? data.length : data.filter((x) => x.module === d).length})</span>
-            </button>
-          ))}
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <Card title="接口目录" className="lg:w-48 lg:shrink-0" bodyClassName="p-2">
+          <div className="max-h-[60vh] space-y-0.5 overflow-y-auto pr-0.5">
+            {modules.map((d) => {
+              const active = module === d;
+              return (
+                <button key={d} type="button" onClick={() => setModule(d)} title={d}
+                  className={cx("flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors",
+                    active ? "bg-brand-50 font-medium text-brand-600" : "text-ink-600 hover:bg-ink-50 hover:text-brand-600")}>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", active ? "bg-brand-500" : "bg-ink-300")} />
+                    <span className="truncate">{d}</span>
+                  </span>
+                  <span className={cx("shrink-0 tabular-nums text-[10px]", active ? "text-brand-500" : "text-ink-400")}>
+                    {moduleCount(d)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </Card>
-        <Card className="col-span-3">
-          <Toolbar placeholder="搜索路径/名称" onSearch={setQuery} filters={<span />}>
-            <Btn v="secondary" size="sm" loading={syncing} onClick={() => void syncTrace()}
-              title="把代码扫描出的接口加载进来（幂等，按服务分组，仅当前项目）">同步扫描接口</Btn>
+        <Card className="min-w-0 flex-1">
+          <Toolbar placeholder="搜索路径/名称" onSearch={setQuery}
+            filters={<Select opts={SOURCE_OPTIONS} value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} />}>
+            <Btn v="secondary" size="sm" onClick={() => setSyncOpen(true)}
+              title="先预览新增/更新/失效/冲突，再选择合并策略">同步扫描接口</Btn>
             <Btn v="secondary" size="sm" onClick={() => setPerfOpen(true)}>导入到性能测试</Btn>
             <Btn v="secondary" size="sm" onClick={() => setImportOpen(true)}>导入 OpenAPI</Btn>
             <Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>
           </Toolbar>
           <Table
-            cols={["方法", "路径", "名称", "用例", "义务覆盖", "状态", "创建人"]}
+            cols={["接口名称", "来源", "用例", "必测项覆盖", "状态", "创建人"]}
             rows={list.map((d) => {
               const ob = obligationByApi.get(`${d.method} ${d.path}`);
               return [
-                d.method,
-                <code key="p">{d.path}</code>,
-                d.summary,
+                <span key="api" className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Tag t={d.method} /><code className="truncate text-ink-700" title={d.path}>{d.path}</code>
+                  </span>
+                  {d.summary && <span className="truncate pl-1 text-[11px] font-normal text-ink-400" title={d.summary}>{d.summary}</span>}
+                </span>,
+                <SourceBadges key="src" sources={d.sources} stale={d.stale} onOpen={() => setSourceEndpoint(d)} />,
                 <span key="c" className="tabular-nums text-[11px] text-ink-500">
                   {caseCount.get(`${d.method} ${d.path}`) ?? 0} 条
                 </span>,
                 ob ? (
                   <span key="ob" className="flex items-center gap-1"
                     title={ob.obligations.filter((o) => o.status === "gap")
-                      .map((o) => `缺口：${o.label}（${o.reason}）`).join("\n") || "义务全部覆盖"}>
+                      .map((o) => `未覆盖：${o.label}（${o.reason}）`).join("\n") || "必测项全部覆盖"}>
                     <Tag t={`${ob.covered}/${ob.obligations.length}`}
                       c={ob.gap === 0 ? "green" : "amber"} dot={false} />
                     {ob.gap > 0 && <span className="text-[10px] text-amber-600">缺 {ob.gap}</span>}
@@ -192,11 +212,12 @@ export function ApiManage() {
               linkText: "去需求管理导入",
               onLink: () => navigate(`/project/${projectId}/requirements`),
             }}
+            actionsAlign="center"
             actions={(i) => (
               <>
                 {obligationByApi.get(`${list[i].method} ${list[i].path}`)?.gap ? (
                   <Btn v="secondary" size="sm" loading={genBusy === list[i].id}
-                    title="按测试义务缺口定向生成用例（试点：金额精度）"
+                    title="按未覆盖的必测项定向生成用例（试点：金额精度）"
                     onClick={() => fillGap(list[i])}>补缺口</Btn>
                 ) : null}
                 <Btn v="secondary" size="sm" loading={genBusy === list[i].id}
@@ -275,6 +296,10 @@ export function ApiManage() {
         )}
       </Modal>
       <PerfImportModal open={perfOpen} apis={data} onClose={() => setPerfOpen(false)} />
+      <SyncPreviewModal open={syncOpen} onClose={() => setSyncOpen(false)}
+        onApplied={() => { void apiTestApi.definitions().then(setData); }} />
+      <SourceDetailDrawer endpoint={sourceEndpoint} open={!!sourceEndpoint}
+        onClose={() => setSourceEndpoint(null)} />
     </div>
   );
 }

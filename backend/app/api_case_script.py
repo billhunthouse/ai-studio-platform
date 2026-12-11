@@ -12,10 +12,45 @@ from typing import Any
 
 _HEADER = '''import json
 import os
+import re
 import urllib.request
 import urllib.error
 
 BASE_URL = os.environ.get("BASE_URL", "").rstrip("/")
+
+
+def _json_path_values(data, expr):
+    """带通配的 JSONPath 取值（与平台执行器口径一致）。"""
+    path = expr[1:] if str(expr).startswith("$") else str(expr)
+    path = path.lstrip(".")
+    current = [data]
+    for token in re.findall(r"\\[[^\\]]*\\]|[^.\\[\\]]+", path):
+        nxt = []
+        if token == "[*]":
+            for item in current:
+                if isinstance(item, list):
+                    nxt.extend(item)
+                elif isinstance(item, dict):
+                    nxt.extend(item.values())
+            current = nxt
+            continue
+        indexed = re.fullmatch(r"\\[(\\d+)\\]", token)
+        if indexed:
+            index = int(indexed.group(1))
+            for item in current:
+                if isinstance(item, (list, tuple)) and index < len(item):
+                    nxt.append(item[index])
+            current = nxt
+            continue
+        if token.startswith("["):
+            return []
+        for item in current:
+            if isinstance(item, dict) and token in item:
+                nxt.append(item[token])
+            elif token.isdigit() and isinstance(item, (list, tuple)) and int(token) < len(item):
+                nxt.append(item[int(token)])
+        current = nxt
+    return current
 
 
 def _token():
@@ -89,6 +124,11 @@ def to_pytest(case: dict[str, Any]) -> str:
             lines.append(f"    assert {expected.lower()!r} in headers.get({expr!r}, '').lower(), '响应头缺 {expr}'")
         elif kind == "JSONPath":
             lines.append(f"    assert str(data.get('code')) == {expected!r}, '业务码不符'")
+        elif kind == "响应包含":
+            lines.append(f"    _values = _json_path_values(data, {expr!r})")
+            lines.append(
+                f"    assert any({expected!r} in (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)) "
+                f"for v in _values), f'响应未包含 {expected}'")
         elif kind == "响应字段存在":
             lines.append(f"    assert data.get('data') is not None, '响应字段缺失 {expr}'")
         elif kind == "被拒绝":

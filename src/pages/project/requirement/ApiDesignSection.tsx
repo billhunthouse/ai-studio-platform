@@ -16,9 +16,9 @@ export function ApiDesignSection({ req }: { req: Requirement }) {
   const importToApi = async () => {
     setImporting(true);
     try {
-      // 幂等导入（后端同方法同路径跳过），随后跳转接口管理并展示结果提示条
-      const added = await apiTestApi.importYaml(req.apiYaml!, `需求-${req.id}`);
-      navigate(`/project/${projectId}/api?imported=1&count=${added.length}`);
+      // 幂等导入（同方法同路径合并来源），随后跳转接口管理并展示结果提示条
+      const result = await apiTestApi.importYaml(req.apiYaml!, `需求-${req.id}`);
+      navigate(`/project/${projectId}/api?imported=1&count=${result.createdCount + result.mergedCount}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "导入失败");
     } finally {

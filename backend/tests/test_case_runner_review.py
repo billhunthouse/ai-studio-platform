@@ -43,6 +43,33 @@ def test_no_limit_keeps_full_readable_value():
     assert "测试数据" in value and value.startswith(f"{PREFIX}-")
 
 
+def test_sample_value_structured_types():
+    """List/时间/小数/对象按 JSON 类型造值，避免字符串反序列化导致 500。"""
+    assert _sample_value("List<String>", "主图 URL 列表", "pics") == []
+    assert _sample_value("List<SkuSave>", "SKU 列表", "skus") == []
+    moment = _sample_value("java.time.OffsetDateTime", "定时上架时间", "scheduleOnAt")
+    assert moment.endswith("+08:00") and "T" in moment
+    assert _sample_value("BigDecimal", "价格", "price") == 1.0
+    assert _sample_value("ProductService.SkuSave", "", "sku") == {}
+    assert _sample_value("Boolean", "", "clearScheduleOnAt") is True
+
+
+def test_build_body_product_schema():
+    from app.case_runner import build_body
+    schema = {"bodyFields": [
+        {"name": "pics", "type": "List<String>", "required": True},
+        {"name": "skus", "type": "List<SkuSave>", "required": True},
+        {"name": "scheduleOnAt", "type": "java.time.OffsetDateTime", "required": True},
+        {"name": "clearScheduleOnAt", "type": "Boolean", "required": True},
+        {"name": "name", "type": "String", "required": True},
+    ]}
+    body = build_body(schema, False, DEMO_ENV)
+    assert body["pics"] == [] and body["skus"] == []
+    assert body["scheduleOnAt"].endswith("+08:00")
+    assert body["clearScheduleOnAt"] is True
+    assert "测试数据" in body["name"]
+
+
 # ---------------- 运行结论评审（防假通过） ----------------
 
 def _case_with_dbcheck() -> dict:
@@ -103,3 +130,41 @@ def test_review_request_failure():
     review = review_run({}, env=DEMO_ENV, status=-1, verdict="无法执行",
                         detail="请求失败：连接超时", db_full=None)
     assert review["verdict"] == "无法执行"
+
+
+def test_review_adds_middleware_checkpoints():
+    """Redis/MQ 检查点：非必检时透出「未执行」，不影响协议层结论。"""
+    case = {"middlewareChecks": [
+        {"type": "redis", "target": "login:fail:13800000001", "command": "GET",
+         "expectation": "1", "enabled": True, "required": False},
+        {"type": "mq", "target": "order.created", "command": "断言存在",
+         "expectation": "事件存在", "enabled": True, "required": False},
+    ]}
+    review = review_run(case, env=DEMO_ENV, status=200, verdict="通过", detail="", db_full=None)
+    assert review["verdict"] == "通过"
+    layers = {cp["layer"]: cp["status"] for cp in review["checkpoints"]}
+    assert layers.get("Redis校验") == "未执行"
+    assert layers.get("MQ校验") == "未执行"
+
+
+def test_review_required_middleware_downgrades():
+    """勾选「必检」但环境未接入：结论降级为无法执行，避免只凭 HTTP 200 判通过。"""
+    case = {"middlewareChecks": [
+        {"type": "redis", "target": "login:fail:13800000001", "command": "GET",
+         "expectation": "1", "enabled": True, "required": True},
+    ]}
+    review = review_run(case, env=DEMO_ENV, status=200, verdict="通过", detail="", db_full=None)
+    assert review["verdict"] == "无法执行"
+    assert review["needsAttention"] is True
+    assert any(cp["layer"] == "Redis校验" and cp["status"] == "未执行" for cp in review["checkpoints"])
+
+
+def test_review_disabled_middleware_is_ignored():
+    """停用的检查点不参与评审。"""
+    case = {"middlewareChecks": [
+        {"type": "redis", "target": "k", "command": "GET", "expectation": "1",
+         "enabled": False, "required": True},
+    ]}
+    review = review_run(case, env=DEMO_ENV, status=200, verdict="通过", detail="", db_full=None)
+    assert review["verdict"] == "通过"
+    assert all(cp["layer"] != "Redis校验" for cp in review["checkpoints"])
