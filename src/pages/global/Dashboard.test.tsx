@@ -161,6 +161,20 @@ describe("Dashboard 工作台", () => {
     expect(navigateMock).toHaveBeenCalledWith("/project/ecommerce/requirements");
   });
 
+  it("统计卡 hint 不含编造的环比数字", async () => {
+    dashboardMock.mockResolvedValue(realData);
+    usageMock.mockResolvedValue({ calls: 0, totalTokens: 0, trend: [] });
+    const { container } = render(<Dashboard />);
+    await waitFor(() => expect(container.textContent).toContain("测试通过率"));
+
+    // 假环比：较上周 +18% / 较上月 -24% 都是种子数据里的演示值，必须清掉
+    const html = container.innerHTML;
+    expect(html).not.toContain("较上周");
+    expect(html).not.toContain("较上月");
+    expect(html).not.toContain("+18%");
+    expect(html).not.toContain("-24%");
+  });
+
   it("Token 消耗指标无记录时显示占位符而不是编造数字", async () => {
     dashboardMock.mockResolvedValue(realData);
     usageMock.mockResolvedValue({ calls: 0, totalTokens: 0, trend: [] });

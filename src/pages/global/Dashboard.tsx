@@ -9,9 +9,9 @@ import { ProjectCreateModal, OnboardingChecklist } from "@/components/business";
 
 const STAT_META = [
   { icon: "folder" as const, hint: "当前可访问的项目" },
-  { icon: "sparkles" as const, hint: "较上周 +18%" },
-  { icon: "check" as const, hint: "近 7 天执行结果" },
-  { icon: "database" as const, hint: "较上月 -24%" },
+  { icon: "sparkles" as const, hint: "已落库用例总数" },
+  { icon: "check" as const, hint: "通过 ÷ 已执行" },
+  { icon: "database" as const, hint: "本月 AI 调用合计" },
 ];
 
 /** 统计口径说明：汇总卡数字由后端按真实数据现算，非示例基线 */
