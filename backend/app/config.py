@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     zentao_account: str = ""
     zentao_password: str = ""
     zentao_product: str = ""
+    # MySQL 直读通道（开源版 REST API 未开放时的兜底）
+    zentao_db_host: str = ""
+    zentao_db_port: str = "3306"
+    zentao_db_name: str = "zentao"
+    zentao_db_user: str = "root"
+    zentao_db_password: str = ""
+    zentao_ssh_host: str = ""
+    zentao_ssh_user: str = ""
+    zentao_ssh_password: str = ""
+    zentao_ssh_container: str = "zentao-billnb666"
 
     @property
     def oauth_providers(self) -> dict[str, dict[str, Any]]:
