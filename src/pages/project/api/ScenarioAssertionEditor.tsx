@@ -3,7 +3,7 @@ import type { Assertion } from "@/api/types";
 import { useApp } from "@/store/app";
 import { Btn, Input, Select } from "@/components/ui";
 
-const ASSERT_TYPES = ["状态码", "JSONPath", "响应包含", "响应时间", "响应头包含", "响应字段存在"];
+const ASSERT_TYPES = ["状态码", "gRPC状态", "Thrift状态", "Dubbo状态", "消息数量", "JSONPath", "响应包含", "响应时间", "响应头包含", "响应字段存在"];
 const ASSERT_PATHS = ["$.data[*].id", "$.data[*].name", "$.data", "$.code"];
 
 /** 场景步骤断言编辑：类型、表达式、期望值 + 常用断言模板。 */

@@ -28,6 +28,14 @@ export function buildCaseDescription({
       parts.push(`业务码 code=${expected}`);
     } else if (assertion.type === "JSONPath") {
       parts.push(`${assertion.expression}=${expected}`);
+    } else if (assertion.type === "gRPC状态") {
+      parts.push(`gRPC 状态 ${expected}`);
+    } else if (assertion.type === "Thrift状态") {
+      parts.push(`Thrift 状态 ${expected}`);
+    } else if (assertion.type === "Dubbo状态") {
+      parts.push(`Dubbo 状态 ${expected}`);
+    } else if (assertion.type === "消息数量") {
+      parts.push(`收到消息 ${expected} 条`);
     } else if (assertion.type === "响应包含") {
       parts.push(`${assertion.expression} 包含 ${expected}`);
     } else if (assertion.type === "响应字段存在") {

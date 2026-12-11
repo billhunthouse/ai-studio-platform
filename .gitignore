@@ -37,3 +37,6 @@ backend/scan_preview.json
 .idea/
 .workbuddy/
 package-lock.json
+
+# Maven / sidecar 构建产物
+sidecar/**/target/

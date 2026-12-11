@@ -111,6 +111,19 @@ export function ApiDebug() {
 
   // 请求状态
   const initialPath = params.get("path") ?? "";
+  const [protocol, setProtocol] = useState<"http" | "websocket" | "grpc" | "thrift" | "dubbo">("http");
+  const [operation, setOperation] = useState("");
+  const [protoSource, setProtoSource] = useState("");
+  const [protoName, setProtoName] = useState("");
+  const [thriftTransport, setThriftTransport] = useState("framed");
+  const [thriftProtocol, setThriftProtocol] = useState("binary");
+  const [dubboInterface, setDubboInterface] = useState("");
+  const [dubboMethod, setDubboMethod] = useState("");
+  const [dubboParameterTypes, setDubboParameterTypes] = useState("");
+  const [dubboRegistry, setDubboRegistry] = useState("");
+  const [dubboGroup, setDubboGroup] = useState("");
+  const [dubboVersion, setDubboVersion] = useState("");
+  const [dubboToken, setDubboToken] = useState("");
   const [method, setMethod] = useState(params.get("method") ?? "GET");
   const [url, setUrl] = useState(initialPath ? `${BASE}${initialPath}` : "");
   const [auth, setAuth] = useState<"auto" | "admin" | "customer" | "none">("auto");
@@ -182,6 +195,7 @@ export function ApiDebug() {
   const pickApi = async (a: ApiRow) => {
     setPicking(false);
     setKeyword("");
+    setProtocol("http");
     setLoadingContract(true);
     try {
       let c: Contract | null = null;
@@ -234,6 +248,50 @@ export function ApiDebug() {
     }
   };
 
+  /** 协议切换：按协议设置默认方法与断言。 */
+  const changeProtocol = (next: "http" | "websocket" | "grpc" | "thrift" | "dubbo") => {
+    setProtocol(next);
+    setRes(null);
+    setContract(null);
+    if (next === "http") {
+      setMethod("GET");
+      setTab("Params");
+      setAssertions((current) => current.length === 1 && current[0].type === "响应时间"
+        ? [
+          { type: "状态码", expression: "-", expected: "200" },
+          { type: "JSONPath", expression: "$.code", expected: "0" },
+        ]
+        : current);
+      return;
+    }
+    setMethod(next === "grpc" ? "GRPC" : next === "thrift" ? "THRIFT" : next === "dubbo" ? "DUBBO" : "WS");
+    setBodyMode("JSON");
+    setTab("Body");
+    setAssertions((current) => {
+      const httpDefault = current.length === 2
+        && current[0].type === "状态码"
+        && current[1].type === "JSONPath"
+        && current[1].expression === "$.code";
+      const plainTime = current.length === 1 && current[0].type === "响应时间";
+      if (!httpDefault && !plainTime) return current;
+      if (next === "grpc") return [{ type: "gRPC状态", expression: "-", expected: "OK" }];
+      if (next === "thrift") return [{ type: "Thrift状态", expression: "-", expected: "OK" }];
+      if (next === "dubbo") return [{ type: "Dubbo状态", expression: "-", expected: "OK" }];
+      return [{ type: "响应时间", expression: "-", expected: "< 500ms" }];
+    });
+  };
+
+  const loadProto = async (file: File | null) => {
+    if (!file) return;
+    try {
+      setProtoSource(await file.text());
+      setProtoName(file.name);
+      toast(`已加载 proto：${file.name}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "proto 读取失败");
+    }
+  };
+
   // 从追溯实体页等入口带 path/method 跳转进来时，自动探测真实样本
   useEffect(() => {
     const p = params.get("path");
@@ -270,13 +328,59 @@ export function ApiDebug() {
 
   const send = async () => {
     if (!url.trim()) { toast("请先选择接口或填写 URL"); return; }
+    const websocket = protocol === "websocket";
+    const grpc = protocol === "grpc";
+    const thrift = protocol === "thrift";
+    const dubbo = protocol === "dubbo";
+    if (websocket && !/^wss?:\/\//i.test(url.trim())) {
+      toast("WebSocket 地址需以 ws:// 或 wss:// 开头");
+      return;
+    }
+    if (grpc || thrift) {
+      if (!/^(grpcs?:\/\/|thrifts?:\/\/)?[^/\s]+:\d+$/i.test(url.trim())) {
+        toast(`${thrift ? "Thrift" : "gRPC"} 目标需为 host:port`);
+        return;
+      }
+      if (!operation.trim()) {
+        toast(thrift ? "请填写 Service.Method" : "请填写 gRPC 方法：package.Service/Method");
+        return;
+      }
+    }
+    if (thrift && !protoSource.trim()) {
+      toast("Thrift 调用需要上传 .thrift IDL");
+      return;
+    }
+    if (dubbo) {
+      if (!/^https?:\/\//i.test(url.trim())) {
+        toast("Dubbo sidecar 地址需以 http:// 或 https:// 开头");
+        return;
+      }
+      if (!dubboInterface.trim() || !dubboMethod.trim()) {
+        toast("Dubbo 调用需要接口名与方法名");
+        return;
+      }
+    }
     setSending(true);
     setRes(null);
+    const sendMethod = (dubbo ? "DUBBO" : thrift ? "THRIFT" : grpc ? "GRPC" : websocket ? "WS" : method) as "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "WS" | "GRPC" | "THRIFT" | "DUBBO";
     try {
       const response = await apiTestApi.send({
-        method: method as "GET" | "POST" | "PUT" | "DELETE" | "PATCH",
+        protocol,
+        method: sendMethod,
         url,
-        body: method === "GET" ? "" : buildRequestBody(),
+        body: protocol !== "http" ? bodyJson : method === "GET" ? "" : buildRequestBody(),
+        operation: grpc || thrift ? operation.trim() : dubbo ? `${dubboInterface.trim()}#${dubboMethod.trim()}` : undefined,
+        proto: grpc || thrift ? protoSource : undefined,
+        transport: thrift ? thriftTransport : undefined,
+        serialization: thrift ? thriftProtocol : undefined,
+        dubboInterface: dubbo ? dubboInterface.trim() : undefined,
+        dubboMethod: dubbo ? dubboMethod.trim() : undefined,
+        dubboParameterTypes: dubbo
+          ? dubboParameterTypes.split(",").map((item) => item.trim()).filter(Boolean) : undefined,
+        dubboRegistry: dubbo ? dubboRegistry.trim() : undefined,
+        dubboGroup: dubbo ? dubboGroup.trim() : undefined,
+        dubboVersion: dubbo ? dubboVersion.trim() : undefined,
+        dubboToken: dubbo ? dubboToken.trim() : undefined,
         auth: effectiveAuth,
         headers: Object.fromEntries(extraHeaders.filter((h) => h.key).map((h) => [h.key, h.value])),
         assertions,
@@ -291,6 +395,182 @@ export function ApiDebug() {
 
   /** 保存为测试用例（关联真实被测接口，可在用例页直接运行） */
   const saveCase = async () => {
+    if (protocol === "dubbo") {
+      if (!/^https?:\/\//i.test(url.trim())) {
+        toast("Dubbo sidecar 地址需以 http:// 或 https:// 开头");
+        return;
+      }
+      if (!dubboInterface.trim() || !dubboMethod.trim()) {
+        toast("Dubbo 用例需要接口名与方法名");
+        return;
+      }
+      let payload: Record<string, unknown> | null = null;
+      if (bodyJson.trim()) {
+        try {
+          const parsed = JSON.parse(bodyJson) as unknown;
+          payload = Array.isArray(parsed) ? { args: parsed } : parsed as Record<string, unknown>;
+        } catch {
+          toast("参数不是合法 JSON");
+          return;
+        }
+      }
+      const parameterTypes = dubboParameterTypes.split(",").map((item) => item.trim()).filter(Boolean);
+      await testcasesApi.create({
+        title: `Dubbo · ${dubboInterface.trim()}#${dubboMethod.trim()}`,
+        module: "Dubbo",
+        type: "正向",
+        priority: "P1",
+        precondition: `Dubbo sidecar 可访问：${url}`,
+        steps: [`连接 sidecar ${url}`, `泛化调用 ${dubboInterface}#${dubboMethod}`, "核对响应"],
+        expected: "Dubbo 状态 OK 且响应字段符合预期",
+        source: "API 调试",
+        owner: user?.name ?? "",
+        caseType: "api",
+        protocol: "dubbo",
+        target: url,
+        operation: `${dubboInterface.trim()}#${dubboMethod.trim()}`,
+        dubboInterface: dubboInterface.trim(),
+        dubboMethod: dubboMethod.trim(),
+        dubboParameterTypes: parameterTypes,
+        dubboRegistry: dubboRegistry.trim(),
+        dubboGroup: dubboGroup.trim(),
+        dubboVersion: dubboVersion.trim(),
+        dubboToken: dubboToken.trim(),
+        relatedApi: `DUBBO ${url}`,
+        requestBody: payload,
+        assertions,
+        requestHeaders: Object.fromEntries(extraHeaders.filter((h) => h.key).map((h) => [h.key, h.value])),
+      });
+      toast("已保存为 Dubbo 测试用例");
+      navigate("/project/ecommerce/testcases");
+      return;
+    }
+    if (protocol === "thrift") {
+      if (!/^(thrifts?:\/\/)?[^/\s]+:\d+$/i.test(url.trim()) || !operation.trim()) {
+        toast("Thrift 用例需要 host:port 与 Service.Method");
+        return;
+      }
+      if (!protoSource.trim()) {
+        toast("Thrift 用例需要上传 .thrift IDL");
+        return;
+      }
+      let payload: Record<string, unknown> | null = null;
+      if (bodyJson.trim()) {
+        try {
+          payload = JSON.parse(bodyJson) as Record<string, unknown>;
+        } catch {
+          toast("请求参数不是合法 JSON");
+          return;
+        }
+      }
+      const operationName = operation.trim().replace(/^\/+/, "");
+      await testcasesApi.create({
+        title: `Thrift · ${operationName}`,
+        module: "Thrift",
+        type: "正向",
+        priority: "P1",
+        precondition: `可访问 ${url}，并具备对应 IDL`,
+        steps: [`连接 ${url}`, `调用 ${operationName}`, "核对响应"],
+        expected: "Thrift 状态 OK 且响应字段符合预期",
+        source: "API 调试",
+        owner: user?.name ?? "",
+        caseType: "api",
+        protocol: "thrift",
+        target: url,
+        operation: operationName,
+        thriftIdl: protoSource,
+        thriftTransport,
+        thriftProtocol,
+        relatedApi: `THRIFT ${url}/${operationName}`,
+        requestBody: payload,
+        assertions,
+        requestHeaders: Object.fromEntries(extraHeaders.filter((h) => h.key).map((h) => [h.key, h.value])),
+      });
+      toast("已保存为 Thrift 测试用例");
+      navigate("/project/ecommerce/testcases");
+      return;
+    }
+    if (protocol === "grpc") {
+      if (!/^(grpcs?:\/\/)?[^/\s]+:\d+$/i.test(url.trim()) || !operation.trim()) {
+        toast("gRPC 用例需要 host:port 与 package.Service/Method");
+        return;
+      }
+      let payload: Record<string, unknown> | null = null;
+      let requestMessages: Array<Record<string, unknown>> | null = null;
+      if (bodyJson.trim()) {
+        try {
+          const parsed = JSON.parse(bodyJson) as unknown;
+          if (Array.isArray(parsed)) {
+            requestMessages = parsed as Array<Record<string, unknown>>;
+          } else {
+            payload = parsed as Record<string, unknown>;
+          }
+        } catch {
+          toast("请求消息不是合法 JSON");
+          return;
+        }
+      }
+      const operationName = operation.trim().replace(/^\/+/, "");
+      await testcasesApi.create({
+        title: `gRPC · ${operationName}`,
+        module: "gRPC",
+        type: "正向",
+        priority: "P1",
+        precondition: `可访问 ${url} 且已开启 reflection 或提供 proto`,
+        steps: [`连接 ${url}`, `调用 ${operationName}`, "核对响应消息"],
+        expected: "gRPC 状态 OK 且响应字段符合预期",
+        source: "API 调试",
+        owner: user?.name ?? "",
+        caseType: "api",
+        protocol: "grpc",
+        target: url,
+        operation: operationName,
+        grpcProto: protoSource || undefined,
+        relatedApi: `GRPC ${url}/${operationName}`,
+        requestBody: payload,
+        requestMessages,
+        assertions,
+        requestHeaders: Object.fromEntries(extraHeaders.filter((h) => h.key).map((h) => [h.key, h.value])),
+      });
+      toast("已保存为 gRPC 测试用例");
+      navigate("/project/ecommerce/testcases");
+      return;
+    }
+    if (protocol === "websocket") {
+      if (!/^wss?:\/\//i.test(url.trim())) {
+        toast("WebSocket 地址需以 ws:// 或 wss:// 开头");
+        return;
+      }
+      let payload: Record<string, unknown> | null = null;
+      if (bodyJson.trim()) {
+        try {
+          payload = JSON.parse(bodyJson) as Record<string, unknown>;
+        } catch {
+          toast("消息不是合法 JSON");
+          return;
+        }
+      }
+      await testcasesApi.create({
+        title: `WebSocket · ${url}`,
+        module: "WebSocket",
+        type: "正向",
+        priority: "P1",
+        precondition: `可连接 ${url}`,
+        steps: [`连接 ${url}`, "发送消息", "核对响应消息"],
+        expected: "收到响应消息且断言通过",
+        source: "API 调试",
+        owner: user?.name ?? "",
+        caseType: "api",
+        protocol: "websocket",
+        relatedApi: `WS ${url}`,
+        requestBody: payload,
+        assertions,
+        requestHeaders: Object.fromEntries(extraHeaders.filter((h) => h.key).map((h) => [h.key, h.value])),
+      });
+      toast("已保存为 WebSocket 测试用例");
+      navigate("/project/ecommerce/testcases");
+      return;
+    }
     const templatePath = contract?.path ?? url.replace(BASE, "");
     await testcasesApi.create({
       title: contract?.summary || `${method} ${templatePath}`,
@@ -351,9 +631,24 @@ export function ApiDebug() {
 
         {/* 请求行 */}
         <div className="mt-3 flex gap-2">
-          <Select opts={["GET", "POST", "PUT", "DELETE", "PATCH"]} className="w-24" value={method} onChange={(e) => setMethod(e.target.value)} />
-          <Input className="flex-1 font-mono text-[12px]" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="选择上方真实接口，或输入完整 URL" />
-          <Btn v="ghost" onClick={() => void refillSample()} disabled={loadingContract}>样本回填</Btn>
+          <Select className="w-32" opts={["HTTP", "WebSocket", "gRPC", "Thrift", "Dubbo"]}
+            value={protocol === "http" ? "HTTP" : protocol === "websocket" ? "WebSocket" : protocol === "grpc" ? "gRPC" : protocol === "thrift" ? "Thrift" : "Dubbo"}
+            onChange={(e) => changeProtocol(e.target.value === "WebSocket" ? "websocket"
+              : e.target.value === "gRPC" ? "grpc" : e.target.value === "Thrift" ? "thrift"
+                : e.target.value === "Dubbo" ? "dubbo" : "http")} />
+          {protocol === "http" ? (
+            <Select opts={["GET", "POST", "PUT", "DELETE", "PATCH"]} className="w-24" value={method} onChange={(e) => setMethod(e.target.value)} />
+          ) : (
+            <Tag t={protocol === "grpc" ? "gRPC" : protocol === "thrift" ? "Thrift" : protocol === "dubbo" ? "Dubbo" : "WS"} c="blue" dot={false} />
+          )}
+          <Input className="flex-1 font-mono text-[12px]" value={url} onChange={(e) => setUrl(e.target.value)}
+            placeholder={protocol === "websocket" ? "ws://127.0.0.1:8086/ws/orders"
+              : protocol === "grpc" ? "127.0.0.1:50051"
+                : protocol === "thrift" ? "127.0.0.1:9090"
+                  : protocol === "dubbo" ? "http://127.0.0.1:8090（sidecar）" : "选择上方真实接口，或输入完整 URL"} />
+          {protocol === "http" && (
+            <Btn v="ghost" onClick={() => void refillSample()} disabled={loadingContract}>样本回填</Btn>
+          )}
           <Select
             className="w-36"
             opts={["身份: 自动", "身份: 管理端", "身份: C 端会员", "身份: 不注入"]}
@@ -363,6 +658,52 @@ export function ApiDebug() {
           <Btn onClick={send} disabled={sending}>{sending ? "发送中…" : "发送"}</Btn>
           <Btn v="ghost" onClick={saveCase}>保存为用例</Btn>
         </div>
+        {(protocol === "grpc" || protocol === "thrift") && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Input className="w-[360px] font-mono text-[12px]" value={operation}
+              onChange={(e) => setOperation(e.target.value)}
+              placeholder={protocol === "grpc"
+                ? "package.Service/Method，例如 demo.UserService/GetUser"
+                : "Service.Method，例如 EchoService.echo"} />
+            <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-line bg-white px-3 text-[11px] text-ink-600 hover:border-brand-300">
+              {protocol === "grpc" ? "上传 proto（可选）" : "上传 .thrift IDL"}
+              <input type="file" accept=".proto,.thrift" className="hidden" onChange={(e) => void loadProto(e.target.files?.[0] ?? null)} />
+            </label>
+            {protoName && <Tag t={protoName} c="gray" dot={false} />}
+            {protocol === "thrift" && (
+              <>
+                <Select className="w-28" opts={["framed", "buffered"]} value={thriftTransport}
+                  onChange={(e) => setThriftTransport(e.target.value)} />
+                <Select className="w-28" opts={["binary", "compact"]} value={thriftProtocol}
+                  onChange={(e) => setThriftProtocol(e.target.value)} />
+              </>
+            )}
+            <span className="text-[10px] text-ink-400">
+              {protocol === "grpc" ? "服务开启 reflection 时无需上传 proto" : "Thrift 需要 IDL 才能动态构造请求"}
+            </span>
+          </div>
+        )}
+        {protocol === "dubbo" && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Input className="w-[300px] font-mono text-[11px]" value={dubboInterface}
+              onChange={(e) => setDubboInterface(e.target.value)} placeholder="com.demo.UserService" />
+            <Input className="w-40 font-mono text-[11px]" value={dubboMethod}
+              onChange={(e) => setDubboMethod(e.target.value)} placeholder="getUser" />
+            <Input className="w-[280px] font-mono text-[11px]" value={dubboParameterTypes}
+              onChange={(e) => setDubboParameterTypes(e.target.value)}
+              placeholder="参数类型，逗号分隔：java.lang.Long" />
+            <Input className="w-[320px] font-mono text-[11px]" value={dubboRegistry}
+              onChange={(e) => setDubboRegistry(e.target.value)}
+              placeholder="registry 或直连：zookeeper://... / dubbo://127.0.0.1:20880" />
+            <Input className="w-28 font-mono text-[11px]" value={dubboGroup}
+              onChange={(e) => setDubboGroup(e.target.value)} placeholder="group" />
+            <Input className="w-28 font-mono text-[11px]" value={dubboVersion}
+              onChange={(e) => setDubboVersion(e.target.value)} placeholder="version" />
+            <Input type="password" className="w-40 font-mono text-[11px]" value={dubboToken}
+              onChange={(e) => setDubboToken(e.target.value)} placeholder="sidecar token" />
+            <span className="text-[10px] text-ink-400">经 Dubbo sidecar 泛化调用；参数按 parameterTypes 顺序传数组</span>
+          </div>
+        )}
         <p className="mt-1.5 text-[11px] text-ink-400">
           请求经平台后端代理发送至真实业务后端（127.0.0.1:8086）；
           身份「自动」按路径前缀选择：/api/** 使用 C 端会员（张三 13800000001），其余使用管理端 admin，鉴权自动注入，无需手填 token。
@@ -391,7 +732,13 @@ export function ApiDebug() {
 
         {tab === "Params" && (
           pathParams.length === 0 ? (
-            <div className="mt-3 text-xs text-ink-400">{contract ? "该接口无路径/查询参数" : "尚未选择接口"}</div>
+            <div className="mt-3 text-xs text-ink-400">
+              {protocol === "websocket" ? "WebSocket 无路径/查询参数"
+                : protocol === "grpc" ? "gRPC 无路径/查询参数，方法在请求行填写"
+                  : protocol === "thrift" ? "Thrift 无路径/查询参数，方法在请求行填写"
+                    : protocol === "dubbo" ? "Dubbo 无路径/查询参数，接口与方法在请求行填写"
+                      : contract ? "该接口无路径/查询参数" : "尚未选择接口"}
+            </div>
           ) : (
             <div className="mt-3">
               <Table
@@ -409,7 +756,25 @@ export function ApiDebug() {
         )}
 
         {tab === "Body" && (
-          method === "GET" ? (
+          protocol !== "http" ? (
+            <div className="mt-3 space-y-2">
+              <div className="text-[10px] text-ink-400">
+                {protocol === "grpc"
+                  ? "请求消息 JSON；数组表示多条发送消息（client / bidi streaming），字段名与 proto 一致"
+                  : protocol === "thrift"
+                    ? "方法参数 JSON；单参数可直接写结构体字段，多参数需按参数名包裹"
+                    : protocol === "dubbo"
+                      ? "参数数组，按 parameterTypes 顺序提供；单参数也可直接写对象"
+                      : "发送一条 JSON 文本消息；留空则只等待服务端推送"}
+              </div>
+              <Textarea className="h-40 w-full font-mono text-xs" spellCheck={false} value={bodyJson}
+                onChange={(e) => setBodyJson(e.target.value)}
+                placeholder={protocol === "grpc" ? '{"id":"1"}'
+                  : protocol === "thrift" ? '{"request":{"message":"hi","id":1}}'
+                    : protocol === "dubbo" ? '[1] 或 {"id":1}'
+                      : '{"type":"subscribe","channels":["orders"]}'} />
+            </div>
+          ) : method === "GET" ? (
             <div className="mt-3 text-xs text-ink-400">GET 请求无请求体</div>
           ) : bodyFields.length === 0 && bodyMode === "表格" ? (
             <div className="mt-3 space-y-2">
@@ -474,7 +839,7 @@ export function ApiDebug() {
             <Table
               cols={["类型", "表达式", "期望值"]}
               rows={assertions.map((a, i) => [
-                <Select opts={["状态码", "JSONPath", "响应时间"]} className="w-full" value={a.type}
+                <Select opts={["状态码", "gRPC状态", "Thrift状态", "Dubbo状态", "消息数量", "JSONPath", "响应包含", "响应字段存在", "响应时间"]} className="w-full" value={a.type}
                   onChange={(e) => setAssertions(assertions.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)))} />,
                 <Input className="w-full font-mono text-[11px]" value={a.expression}
                   onChange={(e) => setAssertions(assertions.map((x, j) => (j === i ? { ...x, expression: e.target.value } : x)))} />,
@@ -492,7 +857,14 @@ export function ApiDebug() {
       {res && (
         <Card title="响应" extra={
           <div className="flex gap-3 items-center text-xs">
-            <Tag t={`${res.status} ${res.statusText}`} c={res.status === 200 ? "green" : "red"} />
+            {res.protocol && (
+              <Tag t={res.protocol === "websocket" ? "WebSocket" : res.protocol === "grpc" ? "gRPC"
+                : res.protocol === "thrift" ? "Thrift" : res.protocol === "dubbo" ? "Dubbo" : "HTTP"} c="blue" dot={false} />
+            )}
+            <Tag t={`${res.status} ${res.statusText}`}
+              c={res.status === 200 || res.status === 101
+                || ((res.protocol === "grpc" || res.protocol === "thrift" || res.protocol === "dubbo")
+                  && res.status === 0) ? "green" : "red"} />
             <span>{res.timeMs}ms</span>
             <span>{res.sizeKb}KB</span>
             <span className={res.assertionsPassed === res.assertionsTotal ? "text-emerald-600" : "text-red-500"}>
@@ -503,6 +875,12 @@ export function ApiDebug() {
             </Btn>
           </div>
         }>
+          {res.detail && (
+            <div className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{res.detail}</div>
+          )}
+          {res.messages && res.messages.length > 0 && (
+            <div className="mb-2 text-[10px] text-ink-400">收到 {res.messages.length} 条消息</div>
+          )}
           <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 text-xs text-emerald-300">
             {prettyJson ? prettyBody(res.body) : res.body}
           </pre>

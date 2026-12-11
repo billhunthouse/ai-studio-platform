@@ -3001,6 +3001,14 @@ def evaluate_assertions(assertions: list[dict[str, Any]], status: int, body: str
                 ok_value = str(status) == expected
             elif kind == "JSONPath":
                 ok_value = str(json_value(body, str(assertion.get("expression", "")))) == expected
+            elif kind == "响应字段存在":
+                value = json_value(body, str(assertion.get("expression", "")))
+                ok_value = value is not None and (expected != "非空" or value not in (None, "", []))
+            elif kind == "响应包含":
+                from ..case_runner import json_path_values
+                values = json_path_values(json.loads(body), str(assertion.get("expression", "")))
+                ok_value = any(expected in (item if isinstance(item, str) else json.dumps(item, ensure_ascii=False))
+                               for item in values)
             elif kind == "响应时间":
                 limit = int("".join(ch for ch in expected if ch.isdigit()) or "500")
                 ok_value = elapsed_ms < limit
@@ -3014,10 +3022,10 @@ def evaluate_assertions(assertions: list[dict[str, Any]], status: int, body: str
     return passed, len(assertions)
 
 
-def validate_target(url: str) -> None:
+def validate_target(url: str, schemes: tuple[str, ...] = ("http", "https")) -> None:
     parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise HTTPException(400, "URL 必须是以 http:// 或 https:// 开头的完整地址")
+    if parsed.scheme not in set(schemes) or not parsed.hostname:
+        raise HTTPException(400, f"URL 必须是以 {' / '.join(schemes)}:// 开头的完整地址")
     if "{{" in url:
         raise HTTPException(400, "URL 仍包含 {{变量}}，请填写可访问的真实地址")
     if settings.allow_private_targets:
@@ -3034,6 +3042,152 @@ def validate_target(url: str) -> None:
 
 @router.post("/api-defs/send")
 def send_api_request(body: ApiSend, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    if str(body.protocol or "http").lower() == "websocket":
+        validate_target(body.url, ("ws", "wss"))
+        env = environments.get_env(pid)
+        assertions = body.assertions if isinstance(body.assertions, list) else []
+        if not assertions:
+            assertions = [{"type": "响应时间", "expression": "-", "expected": "< 500ms"}]
+        outcome = protocols.invoke({
+            "title": "WebSocket 调试", "protocol": "websocket",
+            "relatedApi": f"WS {body.url}", "target": body.url,
+            "requestBody": body.body, "requestHeaders": body.headers,
+            "auth": body.auth, "assertions": assertions, "caseType": "api",
+        }, env=env)
+        actual = outcome.get("actual") or {}
+        response = outcome.get("response") or {}
+        body_text = str(response.get("body") or "")
+        results = outcome.get("assertionResults") or []
+        return ok({
+            "protocol": "websocket",
+            "status": int(outcome.get("status") or actual.get("http") or 0),
+            "statusText": str(outcome.get("statusText") or ""),
+            "timeMs": int(outcome.get("elapsedMs") or 0),
+            "sizeKb": round(len(body_text.encode("utf-8")) / 1024, 2),
+            "body": body_text,
+            "assertionsPassed": sum(1 for item in results if item.get("pass")),
+            "assertionsTotal": len(results),
+            "messages": outcome.get("messages") or [],
+            "verdict": outcome.get("verdict"),
+            "detail": outcome.get("detail") or "",
+        })
+    if str(body.protocol or "http").lower() == "grpc":
+        raw_target = re.sub(r"^(grpc|grpcs)://", "", body.url.strip(), flags=re.I)
+        host, sep, port = raw_target.rpartition(":")
+        if not sep or not host or not port.isdigit():
+            raise HTTPException(400, "gRPC 目标需为 host:port，例如 127.0.0.1:50051")
+        validate_target(f"http://{raw_target}")
+        if not body.operation.strip():
+            raise HTTPException(400, "gRPC 调用需要填写 package.Service/Method")
+        env = environments.get_env(pid)
+        assertions = body.assertions if isinstance(body.assertions, list) else []
+        if not assertions:
+            assertions = [{"type": "gRPC状态", "expression": "-", "expected": "OK"}]
+        outcome = protocols.invoke({
+            "title": "gRPC 调试", "protocol": "grpc",
+            "relatedApi": f"GRPC {raw_target}/{body.operation.strip().lstrip('/')}",
+            "target": raw_target, "operation": body.operation.strip().lstrip("/"),
+            "grpcProto": body.proto, "requestBody": body.body,
+            "requestHeaders": body.headers, "auth": body.auth,
+            "assertions": assertions, "caseType": "api",
+        }, env=env)
+        actual = outcome.get("actual") or {}
+        response = outcome.get("response") or {}
+        body_text = str(response.get("body") or "")
+        results = outcome.get("assertionResults") or []
+        return ok({
+            "protocol": "grpc",
+            "status": int(outcome.get("status") or actual.get("code") or 0),
+            "statusText": str(outcome.get("statusText") or ""),
+            "timeMs": int(outcome.get("elapsedMs") or 0),
+            "sizeKb": round(len(body_text.encode("utf-8")) / 1024, 2),
+            "body": body_text,
+            "assertionsPassed": sum(1 for item in results if item.get("pass")),
+            "assertionsTotal": len(results),
+            "messages": outcome.get("messages") or [],
+            "verdict": outcome.get("verdict"),
+            "detail": outcome.get("detail") or "",
+        })
+    if str(body.protocol or "http").lower() == "thrift":
+        raw_target = re.sub(r"^thrifts?://", "", body.url.strip(), flags=re.I)
+        host, sep, port = raw_target.rpartition(":")
+        if not sep or not host or not port.isdigit():
+            raise HTTPException(400, "Thrift 目标需为 host:port，例如 127.0.0.1:9090")
+        validate_target(f"http://{raw_target}")
+        if not body.operation.strip():
+            raise HTTPException(400, "Thrift 调用需要填写 Service.Method")
+        if not body.proto.strip():
+            raise HTTPException(400, "Thrift 调用需要上传 .thrift IDL")
+        env = environments.get_env(pid)
+        assertions = body.assertions if isinstance(body.assertions, list) else []
+        if not assertions:
+            assertions = [{"type": "Thrift状态", "expression": "-", "expected": "OK"}]
+        outcome = protocols.invoke({
+            "title": "Thrift 调试", "protocol": "thrift",
+            "relatedApi": f"THRIFT {raw_target}/{body.operation.strip().lstrip('/')}",
+            "target": raw_target, "operation": body.operation.strip().lstrip("/"),
+            "thriftIdl": body.proto, "thriftTransport": body.transport or "framed",
+            "thriftProtocol": body.serialization or "binary",
+            "requestBody": body.body, "requestHeaders": body.headers, "auth": body.auth,
+            "assertions": assertions, "caseType": "api",
+        }, env=env)
+        actual = outcome.get("actual") or {}
+        response = outcome.get("response") or {}
+        body_text = str(response.get("body") or "")
+        results = outcome.get("assertionResults") or []
+        return ok({
+            "protocol": "thrift",
+            "status": int(outcome.get("status") or actual.get("code") or 0),
+            "statusText": str(outcome.get("statusText") or ""),
+            "timeMs": int(outcome.get("elapsedMs") or 0),
+            "sizeKb": round(len(body_text.encode("utf-8")) / 1024, 2),
+            "body": body_text,
+            "assertionsPassed": sum(1 for item in results if item.get("pass")),
+            "assertionsTotal": len(results),
+            "messages": outcome.get("messages") or [],
+            "verdict": outcome.get("verdict"),
+            "detail": outcome.get("detail") or "",
+        })
+    if str(body.protocol or "http").lower() == "dubbo":
+        validate_target(body.url)
+        if not body.dubboInterface.strip() or not body.dubboMethod.strip():
+            raise HTTPException(400, "Dubbo 调用需要接口名与方法名")
+        assertions = body.assertions if isinstance(body.assertions, list) else []
+        if not assertions:
+            assertions = [{"type": "Dubbo状态", "expression": "-", "expected": "OK"}]
+        env = environments.get_env(pid)
+        outcome = protocols.invoke({
+            "title": "Dubbo 调试", "protocol": "dubbo",
+            "relatedApi": f"DUBBO {body.url}",
+            "target": body.url,
+            "dubboInterface": body.dubboInterface.strip(),
+            "dubboMethod": body.dubboMethod.strip(),
+            "dubboParameterTypes": body.dubboParameterTypes,
+            "dubboRegistry": body.dubboRegistry,
+            "dubboGroup": body.dubboGroup,
+            "dubboVersion": body.dubboVersion,
+            "dubboToken": body.dubboToken,
+            "requestBody": body.body,
+            "requestHeaders": body.headers,
+            "assertions": assertions, "caseType": "api",
+        }, env=env)
+        actual = outcome.get("actual") or {}
+        response = outcome.get("response") or {}
+        body_text = str(response.get("body") or "")
+        results = outcome.get("assertionResults") or []
+        return ok({
+            "protocol": "dubbo",
+            "status": int(outcome.get("status") or actual.get("code") or 0),
+            "statusText": str(outcome.get("statusText") or ""),
+            "timeMs": int(outcome.get("elapsedMs") or 0),
+            "sizeKb": round(len(body_text.encode("utf-8")) / 1024, 2),
+            "body": body_text,
+            "assertionsPassed": sum(1 for item in results if item.get("pass")),
+            "assertionsTotal": len(results),
+            "messages": outcome.get("messages") or [],
+            "verdict": outcome.get("verdict"),
+            "detail": outcome.get("detail") or "",
+        })
     validate_target(body.url)
     started = time.perf_counter()
     headers = dict(body.headers)
@@ -3469,12 +3623,15 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         from ..executors import registry
         for index, case in enumerate(cases, start=1):
             case = _refresh_stale_db_check(pid, case, db)
-            plugin = registry.for_case(case)
+            protocol = str(case.get("protocol") or "http").lower()
+            plugin = registry.for_case(case) if protocol == "http" else None
             outcome: dict[str, Any] = {}
             attempts = 0
             for attempt in range(1 + retries):
                 attempts = attempt + 1
-                if plugin and plugin.key != "api":
+                if protocol != "http":
+                    outcome = protocols.invoke(case, env=env, timeout=timeout_seconds)
+                elif plugin and plugin.key != "api":
                     try:
                         outcome = plugin.run(case, env=env)
                     except Exception as exc:  # noqa: BLE001
@@ -3510,7 +3667,7 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
                 "dbResult": outcome.get("dbResult"),
             })
             case["lastRun"] = {
-                "at": now_label(), "mode": "api", "verdict": verdict,
+                "at": now_label(), "mode": protocol, "verdict": verdict,
                 "detail": outcome.get("detail", ""), "http": http_status,
                 "review": outcome.get("review"),
             }

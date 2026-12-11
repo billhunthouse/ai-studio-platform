@@ -11,9 +11,11 @@
 - 统一执行结果 envelope：`status / statusText / code / metadata / messages / body / elapsedMs / raw`。
 - 单用例、套件、场景执行统一按协议分派，不再直接耦合 `case_runner`。
 - 新增 WebSocket 单请求单响应适配器：连接、发送一条消息、接收一条消息、超时、关闭。
-- 调试面板新增协议选择；WebSocket 模式支持 URL、请求头、消息 JSON、断言与响应展示。
-- 保存 WebSocket 用例并可在套件中执行；场景步骤预留 `protocol` 字段。
-- gRPC、Thrift、Dubbo 不在本变更实现，按后续变更逐协议接入。
+- 新增 gRPC 适配器：unary 与 server/client/bidi streaming，支持 server reflection 或上传 proto、metadata、deadline、gRPC 状态码与 `gRPC状态` / `消息数量` 断言。
+- 新增 Thrift 适配器：上传 `.thrift` IDL，thriftpy2 动态加载，支持 struct/list/map/enum 参数、framed/buffered 与 binary/compact。
+- 新增 Dubbo sidecar：平台通过 HTTP /invoke 调用 Java sidecar，由 `GenericService.$invoke` 完成泛化调用。
+- 调试面板新增协议选择；WebSocket / gRPC / Thrift / Dubbo 模式支持目标、消息 JSON、Metadata、断言与响应展示。
+- 保存多协议用例并可在套件中执行；场景步骤预留 `protocol` 字段。
 
 ## Impact
 

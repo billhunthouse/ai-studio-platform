@@ -244,7 +244,7 @@ _MISSING = _Missing()
 
 
 def evaluate_assertions(assertions: list[dict], status: int, headers: dict[str, str],
-                        resp: dict, elapsed_ms: int) -> list[dict]:
+                        resp: dict, elapsed_ms: int, status_text: str = "") -> list[dict]:
     """逐条断言判定（规范 §5 分层）：返回 [{type, expression, expected, actual, pass}]。"""
     results = []
     for a in assertions:
@@ -260,6 +260,18 @@ def evaluate_assertions(assertions: list[dict], status: int, headers: dict[str, 
             v = json_path(resp, expr)
             actual = "<不存在>" if v is _MISSING else str(v)
             ok = (v is not _MISSING) and str(v) == expected
+        elif kind == "gRPC状态":
+            actual = status_text or str(status)
+            ok = expected.upper() in actual.upper() or expected == str(status)
+        elif kind == "Thrift状态":
+            actual = status_text or str(status)
+            ok = expected.upper() == actual.upper()
+        elif kind == "Dubbo状态":
+            actual = status_text or str(status)
+            ok = expected.upper() == actual.upper()
+        elif kind == "消息数量":
+            actual = len(resp.get("messages") or []) if isinstance(resp, dict) else 0
+            ok = str(actual) == expected
         elif kind == "响应包含":
             values: list = []
             for candidate in str(expr or "").split("|"):

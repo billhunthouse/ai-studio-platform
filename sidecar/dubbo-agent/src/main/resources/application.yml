@@ -1,0 +1,14 @@
+server:
+  port: ${SIDECAR_PORT:8090}
+
+dubbo:
+  application:
+    name: aitp-dubbo-sidecar
+    qos-enable: false
+  consumer:
+    check: false
+    timeout: 5000
+
+logging:
+  level:
+    root: INFO

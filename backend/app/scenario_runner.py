@@ -6,7 +6,7 @@ import re
 import time
 from typing import Any
 
-from . import case_runner, environments
+from . import case_runner, environments, protocols
 from .logic import now_label, uid
 from .store import store
 
@@ -184,6 +184,9 @@ def _run_step(step: dict[str, Any], index: int, variables: dict[str, Any], env,
     case = {
         "title": step.get("name") or f"场景步骤 {index}",
         "relatedApi": endpoint,
+        "target": step.get("target"),
+        "protocol": step.get("protocol") or "http",
+        "auth": step.get("auth"),
         "caseType": "api",
         "designMethod": "场景步骤",
         "requestQuery": substitute(step.get("requestQuery") or "", variables),
@@ -205,9 +208,13 @@ def _run_step(step: dict[str, Any], index: int, variables: dict[str, Any], env,
         result["verdict"] = "无法执行"
         result["endpoint"] = endpoint
         return result
-    # 清理步骤是显式编排的删除动作，不受演示数据保护限制
-    outcome = case_runner.run_case(case, schema_lookup=schema_lookup, env=env,
-                                   force=bool(step.get("teardown")))
+    protocol = str(case.get("protocol") or "http").lower()
+    if protocol != "http":
+        outcome = protocols.invoke(case, env=env)
+    else:
+        # 清理步骤是显式编排的删除动作，不受演示数据保护限制
+        outcome = case_runner.run_case(case, schema_lookup=schema_lookup, env=env,
+                                       force=bool(step.get("teardown")))
     _record_step_inputs(variables, index, outcome.get("request"))
     verdict = str(outcome.get("verdict") or "错误")
     detail = str(outcome.get("detail") or "")

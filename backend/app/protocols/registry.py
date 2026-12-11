@@ -11,6 +11,9 @@ _LOADED = False
 _BUILTIN = [
     ("app.protocols.http_adapter", "PLUGIN"),
     ("app.protocols.websocket_adapter", "PLUGIN"),
+    ("app.protocols.grpc_adapter", "PLUGIN"),
+    ("app.protocols.thrift_adapter", "PLUGIN"),
+    ("app.protocols.dubbo_adapter", "PLUGIN"),
 ]
 
 

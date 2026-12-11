@@ -41,6 +41,9 @@ export function ApiCaseEditorModal({ open, mode, initial, relatedApi, onClose, o
   /** 用接口真实样本填充查询串、请求体与路径值，避免页面上出现空参数。 */
   const fillSample = async () => {
     const related = (relatedApi || initial?.relatedApi || "").trim();
+    if ((initial?.protocol || "http").toLowerCase() !== "http" || related.toUpperCase().startsWith("WS ")) {
+      return; // WebSocket 用例没有 HTTP 样本可探测
+    }
     const [method, ...rest] = related.split(" ");
     const path = rest.join(" ");
     if (!method || !path) return;
@@ -83,7 +86,9 @@ export function ApiCaseEditorModal({ open, mode, initial, relatedApi, onClose, o
     setMiddlewareChecks(initialChecks);
     setQuery(initial?.requestQuery ?? "");
     setHeaders(Object.entries(initial?.requestHeaders ?? {}).map(([key, value]) => ({ key, value })));
-    setBody(initial?.requestBody ? JSON.stringify(initial.requestBody, null, 2) : "");
+    setBody(initial?.requestMessages?.length
+      ? JSON.stringify(initial.requestMessages, null, 2)
+      : initial?.requestBody ? JSON.stringify(initial.requestBody, null, 2) : "");
     setRunReport(null);
   }, [open, initial]);
 
@@ -98,9 +103,12 @@ export function ApiCaseEditorModal({ open, mode, initial, relatedApi, onClose, o
   const save = async () => {
     if (!title.trim()) { setError("请填写用例标题"); return; }
     let requestBody: Record<string, unknown> | null = null;
+    let requestMessages: Array<Record<string, unknown>> | null = null;
     if (body.trim()) {
       try {
-        requestBody = JSON.parse(body) as Record<string, unknown>;
+        const parsed = JSON.parse(body) as unknown;
+        if (Array.isArray(parsed)) requestMessages = parsed as Array<Record<string, unknown>>;
+        else requestBody = parsed as Record<string, unknown>;
       } catch {
         setError("请求体不是合法 JSON");
         return;
@@ -112,7 +120,7 @@ export function ApiCaseEditorModal({ open, mode, initial, relatedApi, onClose, o
       title: title.trim(), priority, type, precondition, expected,
       assertions, extractions, requestQuery: query,
       requestHeaders: Object.fromEntries(headers.filter((h) => h.key).map((h) => [h.key, h.value])),
-      requestBody, dbCheck, middlewareChecks,
+      requestBody, requestMessages, dbCheck, middlewareChecks,
     };
     try {
       if (mode === "create") {

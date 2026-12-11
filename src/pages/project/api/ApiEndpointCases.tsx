@@ -72,6 +72,11 @@ export function ApiEndpointCases({ endpoint, cases, api, checked, onToggleCheck,
             <button className="min-w-0 flex-1 text-left" onClick={() => onEdit(item)}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[12px] font-medium text-ink-800">{item.title}</span>
+                {item.protocol && item.protocol !== "http" && (
+                  <Tag t={item.protocol === "websocket" ? "WS" : item.protocol === "grpc" ? "gRPC"
+                    : item.protocol === "thrift" ? "Thrift" : item.protocol === "dubbo" ? "Dubbo"
+                      : item.protocol.toUpperCase()} c="blue" dot={false} />
+                )}
                 <Tag t={item.type} c={TYPE_TONE[item.type] ?? "gray"} dot={false} />
                 <span className="text-[10px] text-ink-400">优先级 {item.priority}</span>
                 <Tag t={item.status} c={STATUS_TONE[item.status] ?? "gray"} dot={false} />

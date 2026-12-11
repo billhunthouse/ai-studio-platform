@@ -381,6 +381,26 @@ export interface TestCase {
   /** 测试工程师 AGENT 扩展字段 */
   designMethod?: string;
   relatedApi?: string;
+  /** 协议：http（默认）/ websocket / grpc；后续扩展 thrift / dubbo */
+  protocol?: string;
+  /** 非 HTTP 协议目标（gRPC host:port / WebSocket url） */
+  target?: string;
+  /** gRPC 方法：package.Service/Method */
+  operation?: string;
+  /** gRPC proto 契约（服务未开 reflection 时使用） */
+  grpcProto?: string;
+  /** Thrift IDL 与传输/序列化配置 */
+  thriftIdl?: string;
+  thriftTransport?: string;
+  thriftProtocol?: string;
+  /** Dubbo sidecar 通用调用配置 */
+  dubboInterface?: string;
+  dubboMethod?: string;
+  dubboParameterTypes?: string[];
+  dubboRegistry?: string;
+  dubboGroup?: string;
+  dubboVersion?: string;
+  dubboToken?: string;
   testData?: string;
   dbCheck?: string;
   /** DB 校验模式（landing / no_side_effect / consistency 等，由契约生成时写入） */
@@ -413,6 +433,8 @@ export interface TestCase {
   /** Redis / MQ 中间件校验点（DB 用 dbCheck/verifyDb） */
   middlewareChecks?: MiddlewareCheck[];
   requestBody?: Record<string, unknown> | null;
+  /** gRPC client/bidi streaming 的多条请求消息 */
+  requestMessages?: Array<Record<string, unknown>> | null;
   requestHeaders?: Record<string, string> | null;
   requestQuery?: string;
   /** 最近一次运行/执行结果 */
@@ -540,6 +562,8 @@ export interface ScenarioStep {
   order: number;
   name: string;
   endpoint: string;
+  protocol?: string;
+  target?: string;
   requestQuery?: string;
   requestHeaders?: Record<string, string>;
   requestBody?: Record<string, unknown> | null;
@@ -758,6 +782,10 @@ export interface ApiResponse {
   body: string;
   assertionsPassed: number;
   assertionsTotal: number;
+  protocol?: string;
+  messages?: Array<{ direction: string; data: string; atMs?: number }>;
+  verdict?: string;
+  detail?: string;
 }
 
 export interface ApiDefinitionInput {

@@ -4,7 +4,7 @@ import { Btn, Input, Select, Table, Tag, Textarea } from "@/components/ui";
 import { JsonViewerModal } from "./JsonViewerModal";
 import { BackendLogModal } from "./BackendLogModal";
 
-const ASSERT_TYPES = ["状态码", "JSONPath", "响应包含", "响应时间", "响应头包含", "响应字段存在"];
+const ASSERT_TYPES = ["状态码", "gRPC状态", "Thrift状态", "Dubbo状态", "消息数量", "JSONPath", "响应包含", "响应时间", "响应头包含", "响应字段存在"];
 const REDIS_COMMANDS = ["GET", "HGET", "TTL", "EXISTS"];
 const MQ_COMMANDS = ["消费一条", "断言存在", "断言数量"];
 type Tone = "green" | "red" | "amber" | "gray" | "blue";

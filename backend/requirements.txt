@@ -36,3 +36,11 @@ Pillow>=10
 # 中间件校验真实执行（Redis 用内置 RESP；RabbitMQ / Kafka 客户端）
 pika>=1.3
 kafka-python>=3.0
+
+# 多协议 API 测试（WebSocket / gRPC unary；gRPC 缺失时适配器标记不可用，不影响启动）
+websockets>=15
+grpcio>=1.60
+grpcio-reflection>=1.60
+grpcio-tools>=1.60
+# Thrift IDL 动态加载与客户端（缺失时 thrift 适配器标记不可用）
+thriftpy2>=0.7

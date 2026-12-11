@@ -33,6 +33,20 @@ class TestCaseCreate(BaseModel):
     owner: str = "张伟"
     # 测试类型：api=API 测试用例（可自动运行）；functional=功能测试用例（人工执行）
     caseType: Literal["api", "functional"] | None = None
+    protocol: str | None = None
+    target: str | None = None
+    operation: str | None = None
+    grpcProto: str | None = None
+    thriftIdl: str | None = None
+    thriftTransport: str | None = None
+    thriftProtocol: str | None = None
+    dubboInterface: str | None = None
+    dubboMethod: str | None = None
+    dubboParameterTypes: list[str] | None = None
+    dubboRegistry: str | None = None
+    dubboGroup: str | None = None
+    dubboVersion: str | None = None
+    dubboToken: str | None = None
     designMethod: str | None = None
     relatedApi: str | None = None
     testData: str | None = None
@@ -43,6 +57,7 @@ class TestCaseCreate(BaseModel):
     extractions: list[dict[str, Any]] = Field(default_factory=list)
     middlewareChecks: list[dict[str, Any]] = Field(default_factory=list)
     requestBody: dict[str, Any] | None = None
+    requestMessages: list[dict[str, Any]] | None = None
     requestHeaders: dict[str, str] | None = None
     requestQuery: str | None = None
 
@@ -60,6 +75,20 @@ class TestCaseUpdate(BaseModel):
     source: str | None = None
     owner: str | None = None
     caseType: Literal["api", "functional"] | None = None
+    protocol: str | None = None
+    target: str | None = None
+    operation: str | None = None
+    grpcProto: str | None = None
+    thriftIdl: str | None = None
+    thriftTransport: str | None = None
+    thriftProtocol: str | None = None
+    dubboInterface: str | None = None
+    dubboMethod: str | None = None
+    dubboParameterTypes: list[str] | None = None
+    dubboRegistry: str | None = None
+    dubboGroup: str | None = None
+    dubboVersion: str | None = None
+    dubboToken: str | None = None
     designMethod: str | None = None
     relatedApi: str | None = None
     testData: str | None = None
@@ -69,6 +98,7 @@ class TestCaseUpdate(BaseModel):
     extractions: list[dict[str, Any]] | None = None
     middlewareChecks: list[dict[str, Any]] | None = None
     requestBody: dict[str, Any] | None = None
+    requestMessages: list[dict[str, Any]] | None = None
     requestHeaders: dict[str, str] | None = None
     requestQuery: str | None = None
 
@@ -128,9 +158,21 @@ class ImportYaml(BaseModel):
 
 
 class ApiSend(BaseModel):
+    protocol: str = "http"
     method: str = "POST"
     url: str = ""
     body: str = ""
+    operation: str = ""
+    proto: str = ""
+    transport: str = ""
+    serialization: str = ""
+    dubboInterface: str = ""
+    dubboMethod: str = ""
+    dubboParameterTypes: list[str] = Field(default_factory=list)
+    dubboRegistry: str = ""
+    dubboGroup: str = ""
+    dubboVersion: str = ""
+    dubboToken: str = ""
     headers: dict[str, str] = Field(default_factory=dict)
     # 鉴权注入：admin=管理端身份 / customer=C 端会员 / none=不注入（由 headers 自带）
     auth: Literal["admin", "customer", "none"] = "none"

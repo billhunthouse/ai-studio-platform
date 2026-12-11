@@ -68,7 +68,12 @@ export const apiTestApi = {
   /** 平台侧后端日志 tail（执行报错排障附件） */
   logTail: (lines = 80) => get<{ lines: string[]; file?: string; note?: string }>(`/api-defs/logs/tail?lines=${lines}`),
   send: (req: {
-    method: HttpMethod; url: string; body: string;
+    protocol?: "http" | "websocket" | "grpc" | "thrift" | "dubbo";
+    method: HttpMethod | "WS" | "GRPC" | "THRIFT" | "DUBBO"; url: string; body: string;
+    operation?: string; proto?: string;
+    transport?: string; serialization?: string;
+    dubboInterface?: string; dubboMethod?: string; dubboParameterTypes?: string[];
+    dubboRegistry?: string; dubboGroup?: string; dubboVersion?: string; dubboToken?: string;
     auth?: "admin" | "customer" | "none";
     headers?: Record<string, string>;
     assertions: Assertion[];

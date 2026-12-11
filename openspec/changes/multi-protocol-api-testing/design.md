@@ -14,9 +14,9 @@
 - 统一结果 envelope，断言与报告可跨协议复用。
 
 **Non-Goals**
-- gRPC / Thrift / Dubbo 本变更不实现。
+- 不直接在 Python 内实现 Dubbo/Hessian 协议；Dubbo 统一走 Java sidecar。
 - WebSocket 多消息、订阅、二进制/Protobuf 帧不实现。
-- 场景编排的 WebSocket UI 不实现，仅预留 `protocol` 字段与分派。
+- 场景编排的 WebSocket / gRPC UI 暂不实现，仅预留 `protocol` 字段与分派。
 
 ## Decisions
 
@@ -83,7 +83,36 @@ HTTP 适配器只补充字段，不改变既有 `actual/http/response` 结构；
 - 断言上下文：`status=101`、`headers=握手响应头`、`resp=消息体`
 - 结果：`http=101`（兼容旧展示）、`protocol=websocket`、`messages=[...]`
 
-### 6. 前端
+### 6. gRPC 适配器
+
+- 契约来源：上传 `.proto`（grpc_tools 编译 descriptor）或 server reflection（v1alpha）。
+- 动态消息：`message_factory` + `json_format.ParseDict`；响应 `MessageToDict`。
+- unary：`unary_unary.with_call`。
+- server streaming：`unary_stream`，收集全部消息。
+- client streaming：`stream_unary`，请求消息数组。
+- bidi：`stream_stream`，请求消息数组并收集响应。
+- 断言：`gRPC状态` 匹配状态名；`消息数量` 比较消息条数；流式消息可通过 `$.messages[n].field` 使用 JSONPath。
+- 状态：成功 `status=0 / statusText=OK`；错误返回 gRPC code 名称与详情。
+
+### 7. Thrift 适配器
+
+- `thriftpy2.load` 动态加载上传的 `.thrift` IDL，按内容哈希缓存。
+- operation 为 `Service.Method`；通过 service 的 `thrift_spec` 递归转换 struct/list/map/enum。
+- 传输支持 `framed` / `buffered`，序列化支持 `binary` / `compact`。
+- 参数支持两种写法：多参数按参数名包裹；单参数允许直接写结构体字段。
+- 断言：`Thrift状态` 期望 `OK`；响应字段用 JSONPath；异常返回 `ERROR` 与异常详情。
+
+### 8. Dubbo sidecar
+
+- 平台不重写 Dubbo 协议，调用 sidecar `POST /invoke`。
+- sidecar 请求：registry / interface / method / parameterTypes / args / group / version / timeoutMs。
+- sidecar 使用 Apache Dubbo `ReferenceConfig<GenericService>` + `$invoke`；按接口/分组/版本缓存引用。
+- sidecar 对 JSON 数字按 parameterTypes 转 Long/Integer/Double/Boolean/BigDecimal。
+- 平台断言 `Dubbo状态=OK` 或 `ERROR`，响应字段用 JSONPath。
+- sidecar 支持可选 `X-Sidecar-Token`。
+- 无注册中心时 `registry` 可传 `dubbo://host:port` 直连，联调用 Demo Provider 验证。
+
+### 9. 前端
 
 - 调试面板请求行新增协议选择 `HTTP / WebSocket`
 - WebSocket 模式：
