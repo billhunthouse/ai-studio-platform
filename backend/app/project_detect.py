@@ -26,17 +26,39 @@ def _read_text(path: Path) -> str:
         return ""
 
 
+def _backend_hint(root: Path) -> bool:
+    """根目录是后端工程，或 monorepo 的 backend/ 子目录是后端工程。"""
+    markers = ("pom.xml", "build.gradle", "requirements.txt", "pyproject.toml",
+               "manage.py", "go.mod", "Cargo.toml")
+    if any((root / m).exists() for m in markers):
+        return True
+    if (root / "src" / "main" / "java").is_dir():
+        return True
+    # monorepo：backend / server / api 子目录里带后端标记
+    for sub in ("backend", "server", "api", "service"):
+        d = root / sub
+        if not d.is_dir():
+            continue
+        if any((d / m).exists() for m in markers):
+            return True
+        if (d / "app").is_dir() and any((d / "app").glob("*.py")):
+            return True
+    return False
+
+
 def detect(repo_path: str) -> list[str]:
-    """返回平台列表，如 ['backend'] / ['web'] / ['h5'] / ['mp'] / ['app']。"""
+    """返回平台列表，如 ['backend'] / ['web'] / ['h5'] / ['mp'] / ['app']。
+
+    支持 monorepo：前后端同仓时（如根有 package.json、backend/ 有 requirements.txt），
+    同时返回 backend 与 web。
+    """
     root = Path(repo_path)
     if not root.is_dir():
         return []
     platforms: list[str] = []
 
-    # ---- backend：Maven / Gradle / Python 工程
-    if ((root / "pom.xml").exists() or (root / "build.gradle").exists()
-            or (root / "requirements.txt").exists() or (root / "pyproject.toml").exists()
-            or (root / "src" / "main" / "java").is_dir()):
+    # ---- backend：Maven / Gradle / Python / Go / Rust 工程（含 monorepo 子目录）
+    if _backend_hint(root):
         platforms.append("backend")
 
     # ---- 前端工程
