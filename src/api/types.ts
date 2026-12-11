@@ -653,6 +653,10 @@ export interface ApiReportDetail {
   stepId?: string;
   name?: string;
   endpoint?: string;
+  protocol?: string;
+  scenarioId?: string;
+  /** 套件中的场景用例：逐步结果 */
+  stepResults?: ApiReportDetail[];
   verdict: string;
   detail: string;
   http: number | null;

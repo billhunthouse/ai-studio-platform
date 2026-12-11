@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiTestApi, dataFactoryApi, testcasesApi, traceApi } from "@/api";
 import type { ApiResponse, Assertion, DataSet } from "@/api/types";
@@ -189,6 +189,12 @@ export function ApiDebug() {
     }
     setUrl(`${BASE}${path}${query}`);
     setAuth(s.auth === "customer" ? "customer" : "admin");
+    // 自动定位到有值的参数页签：有请求体优先 Body，其次 Params，最后 Headers
+    const hasBody = Object.values(bv).some((value) => value.trim() !== "")
+      || Boolean(s.body && Object.keys(s.body).length > 0);
+    const hasParams = Object.values(pv).some((value) => value.trim() !== "");
+    const hasHeaders = extraHeaders.some((header) => header.key.trim() !== "");
+    setTab(hasBody ? "Body" : hasParams ? "Params" : hasHeaders ? "Headers" : "Params");
   };
 
   /** 选中真实接口：拉契约 → 探测真实样本 → 自动回填参数与请求体 */
@@ -292,11 +298,14 @@ export function ApiDebug() {
     }
   };
 
-  // 从追溯实体页等入口带 path/method 跳转进来时，自动探测真实样本
+  // 从接口管理/追溯实体页带 path/method 跳转进来时，自动探测真实样本并回填参数
+  const bootstrapped = useRef(false);
   useEffect(() => {
     const p = params.get("path");
     const m = params.get("method");
-    if (p && m && !url) void pickApi({ id: "", method: m, path: p, summary: "", service: "" });
+    if (!p || !m || bootstrapped.current) return;
+    bootstrapped.current = true;
+    void pickApi({ id: "", method: m, path: p, summary: "", service: "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

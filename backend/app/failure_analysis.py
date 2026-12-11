@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from .llm import chat_json
@@ -19,15 +20,28 @@ ROOT_KEYS = {"summary", "categories"}
 CATEGORY_KEYS = {"category", "explanation", "suggestions"}
 MAX_FAILURES_IN_PROMPT = 20
 
-SYSTEM_PROMPT = """你是资深测试分析工程师。输入是一次接口套件执行的失败聚类与失败明细（JSON）。
+SYSTEM_PROMPT = """你是资深测试分析工程师。输入是一次接口执行的失败聚类与失败明细（JSON）。
 请输出 JSON（且只输出 JSON），结构严格为：
 {
-  "summary": "一句话总体归因",
+  "summary": "一句话总体归因（≤40字）",
   "categories": [
-    {"category": "类别名（必须来自输入 clusters 的键）", "explanation": "该类失败的共性原因", "suggestions": ["修复建议1", "修复建议2"]}
+    {"category": "类别名（必须来自输入 clusters 的键）", "explanation": "最核心原因（≤60字，只写一条）", "suggestions": ["可执行动作（≤30字）"]}
   ]
 }
-要求：只解释输入中真实存在的类别与失败，不得编造类别、用例或数字；建议要可执行。"""
+要求：
+- 只解释输入中真实存在的类别与失败，不得编造类别、用例或数字；
+- 极简：summary 一句话，explanation 一条核心原因，suggestions 最多 3 条；
+- 不要复述完整期望/实际值，不要罗列所有校验点，不要输出长段落；
+- 建议必须是可直接执行的动作。"""
+
+
+def _concise(text: Any, limit: int) -> str:
+    """取第一句并截断，避免模型输出长段落。"""
+    value = re.sub(r"\s+", " ", str(text or "")).strip()
+    for separator in ("。", "；", ";"):
+        if separator in value:
+            value = value.split(separator, 1)[0].strip()
+    return value[:limit] + ("…" if len(value) > limit else "")
 
 
 def _sanitize(raw: dict[str, Any], clusters: dict[str, int]) -> tuple[dict[str, Any], list[str]]:
@@ -36,7 +50,7 @@ def _sanitize(raw: dict[str, Any], clusters: dict[str, int]) -> tuple[dict[str, 
     for extra in sorted(set(raw) - ROOT_KEYS):
         conflicts.append(f"越界字段已剔除: {extra}")
 
-    summary = str(raw.get("summary") or "")[:300]
+    summary = _concise(raw.get("summary"), 100)
     categories: list[dict[str, Any]] = []
     for item in raw.get("categories") or []:
         if not isinstance(item, dict):
@@ -50,8 +64,8 @@ def _sanitize(raw: dict[str, Any], clusters: dict[str, int]) -> tuple[dict[str, 
             continue
         categories.append({
             "category": name,
-            "explanation": str(item.get("explanation") or "")[:500],
-            "suggestions": [str(s)[:200] for s in (item.get("suggestions") or []) if s][:5],
+            "explanation": _concise(item.get("explanation"), 140),
+            "suggestions": [_concise(s, 60) for s in (item.get("suggestions") or []) if s][:3],
         })
 
     missing = [c for c in clusters if c not in {i["category"] for i in categories}]

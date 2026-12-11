@@ -1269,6 +1269,9 @@ def _record_execution(
         "clusters": {},
         "details": [{
             "caseId": case.get("id"), "title": title, "verdict": verdict,
+            "endpoint": case.get("relatedApi") or case.get("target") or "",
+            "protocol": case.get("protocol") or "http",
+            "scenarioId": case.get("id") if execution_type == "场景" else "",
             "detail": detail, "http": http, "code": code,
             "request": request, "response": response,
             "assertions": assertions or [], "execLog": exec_log or [],
@@ -3655,6 +3658,8 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
             http_status = (outcome.get("actual") or {}).get("http")
             results.append({
                 "caseId": case["id"], "title": case.get("title", ""), "verdict": verdict,
+                "endpoint": case.get("relatedApi") or case.get("target") or "",
+                "protocol": case.get("protocol") or "http",
                 "detail": outcome.get("detail", ""), "http": http_status,
                 "code": (outcome.get("actual") or {}).get("code"),
                 "attempts": attempts,
@@ -3691,6 +3696,8 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         results.append({
             "caseId": scenario_id, "scenarioId": scenario_id,
             "title": f"场景 · {scenario_doc.get('name') or scenario_id}",
+            "endpoint": f"SCENE {scenario_doc.get('name') or scenario_id}",
+            "protocol": "scene",
             "verdict": verdict, "detail": outcome.get("detail", ""),
             "http": outcome.get("http"), "code": outcome.get("code"), "attempts": 1,
             "request": outcome.get("request"), "response": outcome.get("response"),
@@ -3832,8 +3839,17 @@ def list_reports(
     pid: str = Depends(project_scope),
 ) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
+    cases_by_id = {str(case.get("id")): case for case in store.all("testCases", pid)}
     for item in store.all("reports", pid):
         doc = _report_with_defaults(item)
+        # 历史报告没有 endpoint：按 caseId 回填接口，层级视图才能按接口分组
+        for detail in doc.get("details") or []:
+            if detail.get("endpoint"):
+                continue
+            case = cases_by_id.get(str(detail.get("caseId") or ""))
+            if case:
+                detail["endpoint"] = case.get("relatedApi") or case.get("target") or ""
+                detail["protocol"] = case.get("protocol") or detail.get("protocol") or "http"
         if doc != item:
             store.put("reports", doc["id"], doc)
         items.append(doc)

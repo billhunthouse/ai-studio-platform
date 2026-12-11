@@ -1,0 +1,702 @@
+<title>执行报告树预览</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="API 测试执行报告的层级预览页。左侧按接口分组，展开后看到用例，再展开看到具体校验点；支持按通过、失败、跳过筛选和搜索。页面是浅色蓝灰的执行报告界面，类似 Allure 测试报告的树形结构。也叫测试报告层级、用例执行明细、接口测试报告。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f2f5fa;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --surface-hover: #f1f5f9;
+  --fg: #172033;
+  --fg-soft: #334155;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --brand: #2563eb;
+  --brand-soft: #eff6ff;
+  --pass: #047857;
+  --pass-soft: #ecfdf5;
+  --fail: #dc2626;
+  --fail-soft: #fef2f2;
+  --skip: #64748b;
+  --skip-soft: #f1f5f9;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --scene: #7c3aed;
+  --scene-soft: #f5f3ff;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 30px rgba(15, 23, 42, .05);
+  --radius: 12px;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0c111d;
+    --surface: #131a29;
+    --surface-soft: #0f1624;
+    --surface-hover: #1a2334;
+    --fg: #e6edf7;
+    --fg-soft: #c4cfdf;
+    --muted: #94a3b8;
+    --faint: #718096;
+    --line: #263145;
+    --line-strong: #334155;
+    --brand: #7aa2ff;
+    --brand-soft: #16233d;
+    --pass: #4ade80;
+    --pass-soft: #10241b;
+    --fail: #fb7185;
+    --fail-soft: #2b1419;
+    --skip: #94a3b8;
+    --skip-soft: #1a2332;
+    --warn: #fbbf24;
+    --warn-soft: #2a2110;
+    --scene: #c4b5fd;
+    --scene-soft: #211a3a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 14px 36px rgba(0, 0, 0, .22);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c111d;
+  --surface: #131a29;
+  --surface-soft: #0f1624;
+  --surface-hover: #1a2334;
+  --fg: #e6edf7;
+  --fg-soft: #c4cfdf;
+  --muted: #94a3b8;
+  --faint: #718096;
+  --line: #263145;
+  --line-strong: #334155;
+  --brand: #7aa2ff;
+  --brand-soft: #16233d;
+  --pass: #4ade80;
+  --pass-soft: #10241b;
+  --fail: #fb7185;
+  --fail-soft: #2b1419;
+  --skip: #94a3b8;
+  --skip-soft: #1a2332;
+  --warn: #fbbf24;
+  --warn-soft: #2a2110;
+  --scene: #c4b5fd;
+  --scene-soft: #211a3a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 14px 36px rgba(0, 0, 0, .22);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 22px 40px;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.page { max-width: 1160px; margin: 0 auto; }
+
+.crumbs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 12px;
+}
+.crumbs span.sep { color: var(--faint); }
+.page-title {
+  margin: 10px 0 0;
+  font-family: "Inter Tight", Inter, "PingFang SC", sans-serif;
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.page-title .muted { color: var(--muted); font-weight: 500; }
+.subline {
+  margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px 14px;
+  color: var(--muted); font-size: 12px;
+}
+.subline b { color: var(--fg-soft); font-weight: 500; }
+
+.summary-card {
+  margin-top: 18px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+}
+.summary-top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 16px 18px 14px;
+}
+.status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+}
+.status-pill.fail { color: var(--fail); background: var(--fail-soft); }
+.status-pill.pass { color: var(--pass); background: var(--pass-soft); }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.summary-meta { color: var(--muted); font-size: 12px; }
+.summary-meta b { color: var(--fg-soft); font-weight: 500; }
+.spacer { flex: 1; }
+.ghost-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 5px 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg-soft);
+  border-radius: 8px; font-size: 12px;
+}
+.ghost-btn:hover { background: var(--surface-hover); }
+.ghost-btn:focus-visible, .chip:focus-visible, .group-head:focus-visible,
+.case-head:focus-visible, .icon-btn:focus-visible {
+  outline: 2px solid var(--brand); outline-offset: 2px;
+}
+.stat-row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px; background: var(--line); border-top: 1px solid var(--line);
+}
+.stat {
+  background: var(--surface); padding: 12px 18px 13px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.stat .k { color: var(--muted); font-size: 11px; }
+.stat .v { color: var(--fg); font-size: 22px; font-weight: 600; line-height: 1.2; }
+.stat .v small { color: var(--muted); font-size: 11px; font-weight: 500; margin-left: 3px; }
+.stat .v.pass { color: var(--pass); }
+.stat .v.fail { color: var(--fail); }
+.stat .v.skip { color: var(--skip); }
+.progress-wrap { padding: 13px 18px 16px; border-top: 1px solid var(--line); }
+.progress-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.progress-head b { margin-left: auto; color: var(--fg-soft); font-weight: 600; }
+.bar { margin-top: 8px; height: 8px; border-radius: 999px; background: var(--surface-hover); display: flex; overflow: hidden; }
+.bar span { display: block; height: 100%; }
+.bar .b-pass { background: var(--pass); }
+.bar .b-fail { background: var(--fail); }
+.bar .b-skip { background: var(--line-strong); }
+
+.report-card {
+  margin-top: 18px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 14px 16px; border-bottom: 1px solid var(--line);
+}
+.search-box {
+  flex: 1 1 260px; min-width: 0; position: relative;
+}
+.search-box svg {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  width: 15px; height: 15px; color: var(--faint); pointer-events: none;
+}
+.search-box input {
+  width: 100%; height: 34px; border: 1px solid var(--line); background: var(--surface-soft);
+  border-radius: 8px; padding: 0 12px 0 32px; font-size: 12px; outline: none;
+}
+.search-box input:focus { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font-size: 11px;
+}
+.chip .n { font-variant-numeric: tabular-nums; color: var(--faint); }
+.chip.active { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+.chip.active .n { color: var(--brand); }
+.toolbar-actions { display: flex; gap: 6px; margin-left: auto; }
+
+.tree { padding: 10px 12px 16px; }
+.group { border-radius: 10px; }
+.group + .group { margin-top: 4px; }
+.group[hidden] { display: none; }
+.group-head {
+  width: 100%; display: flex; align-items: center; gap: 9px;
+  padding: 10px 10px; border: 0; border-radius: 9px; background: transparent;
+  text-align: left; min-width: 0;
+}
+.group-head:hover { background: var(--surface-soft); }
+.chev {
+  flex: 0 0 auto; width: 7px; height: 7px; margin-left: 2px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg); transition: transform .16s ease;
+}
+.group.open > .group-head .chev, .case.open > .case-head .chev { transform: rotate(45deg); }
+.method {
+  flex: 0 0 auto; min-width: 42px; text-align: center;
+  padding: 2px 6px; border-radius: 5px;
+  font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .02em;
+}
+.method.get { color: var(--brand); background: var(--brand-soft); }
+.method.post { color: var(--pass); background: var(--pass-soft); }
+.method.put { color: var(--warn); background: var(--warn-soft); }
+.method.delete { color: var(--fail); background: var(--fail-soft); }
+.method.scene { color: var(--scene); background: var(--scene-soft); }
+.group-path {
+  min-width: 0; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--fg);
+}
+.group-desc {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-size: 11px;
+}
+.group-meta { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+.mini-count {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 999px; font-size: 10px; font-variant-numeric: tabular-nums;
+}
+.mini-count.pass { color: var(--pass); background: var(--pass-soft); }
+.mini-count.fail { color: var(--fail); background: var(--fail-soft); }
+.mini-count.skip { color: var(--skip); background: var(--skip-soft); }
+.group-body {
+  display: none; margin-left: 23px; padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.group.open > .group-body { display: block; }
+
+.case { border-radius: 9px; }
+.case[hidden] { display: none; }
+.case + .case { margin-top: 1px; }
+.case-head {
+  width: 100%; display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border: 0; background: transparent; border-radius: 8px;
+  text-align: left; min-width: 0;
+}
+.case-head:hover { background: var(--surface-soft); }
+.case.open > .case-head { background: var(--surface-soft); }
+.st {
+  flex: 0 0 auto; position: relative; width: 17px; height: 17px; border-radius: 50%;
+  border: 1px solid currentColor;
+}
+.st::after { content: ""; position: absolute; }
+.st.pass { color: var(--pass); background: var(--pass-soft); }
+.st.pass::after {
+  left: 4.5px; top: 3.5px; width: 6px; height: 3px;
+  border-left: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg);
+}
+.st.fail { color: var(--fail); background: var(--fail-soft); }
+.st.fail::before, .st.fail::after {
+  left: 4px; top: 7.2px; width: 7px; height: 1.6px; background: currentColor;
+}
+.st.fail::before { transform: rotate(45deg); }
+.st.fail::after { transform: rotate(-45deg); }
+.st.skip { color: var(--skip); background: var(--skip-soft); }
+.st.skip::after { left: 4px; top: 7.3px; width: 7px; height: 1.5px; background: currentColor; }
+.case-id {
+  flex: 0 0 auto; color: var(--faint); font-family: var(--mono); font-size: 10px;
+}
+.case-title {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--fg-soft); font-size: 12px; font-weight: 500;
+}
+.case.open .case-title { color: var(--fg); }
+.case-meta { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 0 auto; }
+.case-meta .cp-count { color: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; }
+.case-meta .dur { color: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; }
+.badge-fail {
+  padding: 1px 6px; border-radius: 5px; color: var(--fail); background: var(--fail-soft);
+  font-size: 10px; font-weight: 600;
+}
+.case-body {
+  display: none; margin-left: 27px; padding-left: 16px; padding-bottom: 8px;
+  border-left: 1px solid var(--line);
+}
+.case.open > .case-body { display: block; }
+.fail-note {
+  margin: 2px 0 8px; padding: 8px 10px; border-radius: 8px;
+  background: var(--fail-soft); color: var(--fail); font-size: 11px;
+  border: 1px solid color-mix(in srgb, var(--fail) 18%, transparent);
+}
+.cp {
+  display: grid; grid-template-columns: 16px 58px minmax(0, 1fr); align-items: start;
+  gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 11px;
+}
+.cp:hover { background: var(--surface-soft); }
+.cp.failed { background: var(--fail-soft); }
+.cp-layer { color: var(--faint); font-size: 10px; white-space: nowrap; padding-top: 1px; }
+.cp-main { min-width: 0; color: var(--fg-soft); }
+.cp-main code { color: var(--fg); font-size: 10.5px; }
+.cp-values { margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 10px; }
+.cp-values .val {
+  font-family: var(--mono); font-size: 10px; padding: 0 4px; border-radius: 4px;
+  background: var(--surface); border: 1px solid var(--line);
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.cp-main code { overflow-wrap: anywhere; }
+.cp.failed .cp-values .val.actual { color: var(--fail); border-color: color-mix(in srgb, var(--fail) 25%, transparent); }
+.cp-empty {
+  padding: 9px 10px; border-radius: 8px; background: var(--surface-soft);
+  color: var(--muted); font-size: 11px;
+}
+.scene-steps { display: grid; gap: 2px; }
+.scene-step {
+  display: flex; align-items: center; gap: 8px; padding: 5px 6px;
+  color: var(--fg-soft); font-size: 11px; border-radius: 6px;
+}
+.scene-step:hover { background: var(--surface-soft); }
+.scene-step code { color: var(--muted); font-size: 10px; }
+
+.preview-note {
+  margin-top: 14px; color: var(--faint); font-size: 11px; display: flex; gap: 6px; align-items: baseline;
+}
+.preview-note b { color: var(--muted); font-weight: 500; }
+
+@media (max-width: 760px) {
+  .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .group-path { max-width: 100%; white-space: normal; }
+  .group-desc { display: none; }
+  .group-meta .mini-count { display: none; }
+  .group-head { align-items: flex-start; flex-wrap: wrap; }
+  .group-path { flex: 1 1 100%; order: 3; }
+  .case-meta .cp-count { display: none; }
+  .toolbar-actions { margin-left: 0; }
+  .cp { grid-template-columns: 16px minmax(0, 1fr); }
+  .cp-layer { grid-column: 2; padding-top: 0; }
+  .cp-main { grid-column: 2; }
+}
+</style>
+
+<div class="page">
+  <div class="crumbs">
+    <span>项目空间</span><span class="sep">/</span><span>电商核心系统</span>
+    <span class="sep">/</span><span>API 测试</span><span class="sep">/</span><span>执行记录</span>
+  </div>
+  <h1 class="page-title">执行记录 <span class="muted">·</span> 【冒烟】属性相关 <span class="muted">#1</span></h1>
+  <div class="subline">
+    <span>套件执行</span><span>触发 <b>手动</b></span><span>环境 <b>shang-pivot</b></span>
+    <span>开始 <b>2026/12/11 21:04:53</b></span><span>耗时 <b>2.4s</b></span>
+  </div>
+
+  <section class="summary-card">
+    <div class="summary-top">
+      <span class="status-pill fail"><i class="status-dot"></i>失败</span>
+      <span class="summary-meta">1 条用例未通过 · 2 条跳过</span>
+      <span class="spacer"></span>
+      <button class="ghost-btn" type="button" id="expandAll">全部展开</button>
+      <button class="ghost-btn" type="button" id="collapseAll">全部收起</button>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><span class="k">用例总数</span><span class="v">12<small>条</small></span></div>
+      <div class="stat"><span class="k">通过</span><span class="v pass">9<small>条</small></span></div>
+      <div class="stat"><span class="k">失败</span><span class="v fail">1<small>条</small></span></div>
+      <div class="stat"><span class="k">跳过</span><span class="v skip">2<small>条</small></span></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-head"><span>通过率</span><b>75%</b></div>
+      <div class="bar" aria-label="通过 9 条，失败 1 条，跳过 2 条">
+        <span class="b-pass" style="width:75%"></span>
+        <span class="b-fail" style="width:8.33%"></span>
+        <span class="b-skip" style="width:16.67%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="report-card">
+    <div class="toolbar">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16.5 16.5 4 4"></path></svg>
+        <input id="search" type="search" placeholder="搜索接口 / 用例" aria-label="搜索接口或用例">
+      </div>
+      <div class="chips" role="group" aria-label="按状态筛选">
+        <button class="chip active" type="button" data-filter="all">全部 <span class="n">12</span></button>
+        <button class="chip" type="button" data-filter="pass">通过 <span class="n">9</span></button>
+        <button class="chip" type="button" data-filter="fail">失败 <span class="n">1</span></button>
+        <button class="chip" type="button" data-filter="skip">跳过 <span class="n">2</span></button>
+      </div>
+    </div>
+
+    <div class="tree" id="tree">
+      <section class="group open" data-text="GET /admin/attributes 查询属性列表">
+        <button class="group-head" type="button" aria-expanded="true">
+          <i class="chev" aria-hidden="true"></i>
+          <span class="method get">GET</span>
+          <code class="group-path">/admin/attributes</code>
+          <span class="group-desc">查询属性列表</span>
+          <span class="group-meta">
+            <span class="mini-count pass">2 通过</span>
+            <span class="mini-count fail" hidden>0 失败</span>
+          </span>
+        </button>
+        <div class="group-body">
+          <article class="case" data-status="pass" data-text="TC-1212 查询属性列表-正常调用 查询属性列表">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev" aria-hidden="true"></i>
+              <code class="case-id">TC-1212</code>
+              <span class="case-title">查询属性列表-正常调用</span>
+              <span class="case-meta"><span class="cp-count">4 校验点</span><span class="dur">142ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">状态码 <code>200</code> <div class="cp-values"><span class="val">期望 200</span></div></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">JSONPath <code>$.code</code> 等于 <code>0</code></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">结构</span><div class="cp-main">响应字段 <code>$.data</code> 非空</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">列表记录数与库内数量一致 <div class="cp-values"><span class="val">8 = 8 条</span></div></div></div>
+            </div>
+          </article>
+          <article class="case" data-status="pass" data-text="TC-1213 查询属性列表-未携带令牌 查询属性列表">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev" aria-hidden="true"></i>
+              <code class="case-id">TC-1213</code>
+              <span class="case-title">查询属性列表-未携带令牌</span>
+              <span class="case-meta"><span class="cp-count">3 校验点</span><span class="dur">38ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">状态码 <code>401</code>，请求被拒绝</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">JSONPath <code>$.code</code> 等于 <code>40100</code></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">安全</span><div class="cp-main">响应不包含业务数据</div></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="group open" data-text="POST /admin/attributes 创建属性">
+        <button class="group-head" type="button" aria-expanded="true">
+          <i class="chev" aria-hidden="true"></i>
+          <span class="method post">POST</span>
+          <code class="group-path">/admin/attributes</code>
+          <span class="group-desc">创建属性</span>
+          <span class="group-meta"><span class="mini-count pass">5 通过</span></span>
+        </button>
+        <div class="group-body">
+          <article class="case" data-status="pass" data-text="TC-1214 创建属性-正常调用">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev"></i>
+              <code class="case-id">TC-1214</code><span class="case-title">创建属性-正常调用</span>
+              <span class="case-meta"><span class="cp-count">5 校验点</span><span class="dur">211ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">状态码 <code>200</code></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">JSONPath <code>$.code</code> 等于 <code>0</code></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">结构</span><div class="cp-main">响应字段 <code>$.data</code> 非空</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">按返回主键回查本次写入行成功</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">name / type / categoryId 字段与入参一致</div></div>
+            </div>
+          </article>
+          <article class="case" data-status="pass" data-text="TC-1215 创建属性-缺少必填 categoryId">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev"></i>
+              <code class="case-id">TC-1215</code><span class="case-title">创建属性-缺少必填 categoryId</span>
+              <span class="case-meta"><span class="cp-count">3 校验点</span><span class="dur">44ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">请求被拒绝，未落库</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">返回参数校验错误码</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">请求前后行数不变</div></div>
+            </div>
+          </article>
+          <article class="case" data-status="pass" data-text="TC-1216 创建属性-缺少必填 name">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev"></i>
+              <code class="case-id">TC-1216</code><span class="case-title">创建属性-缺少必填 name</span>
+              <span class="case-meta"><span class="cp-count">3 校验点</span><span class="dur">41ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">请求被拒绝，未落库</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">返回参数校验错误码</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">请求前后行数不变</div></div>
+            </div>
+          </article>
+          <article class="case" data-status="pass" data-text="TC-1217 创建属性-缺少必填 type">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev"></i>
+              <code class="case-id">TC-1217</code><span class="case-title">创建属性-缺少必填 type</span>
+              <span class="case-meta"><span class="cp-count">3 校验点</span><span class="dur">39ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">请求被拒绝，未落库</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">返回参数校验错误码</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">请求前后行数不变</div></div>
+            </div>
+          </article>
+          <article class="case" data-status="pass" data-text="TC-1218 创建属性-未携带令牌">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev"></i>
+              <code class="case-id">TC-1218</code><span class="case-title">创建属性-未携带令牌</span>
+              <span class="case-meta"><span class="cp-count">3 校验点</span><span class="dur">35ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">状态码 <code>401</code>，请求被拒绝</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">返回未授权错误码</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">请求前后行数不变</div></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="group open" data-text="PUT /admin/attributes/{id} 更新属性">
+        <button class="group-head" type="button" aria-expanded="true">
+          <i class="chev" aria-hidden="true"></i>
+          <span class="method put">PUT</span>
+          <code class="group-path">/admin/attributes/{id}</code>
+          <span class="group-desc">更新属性</span>
+          <span class="group-meta">
+            <span class="mini-count pass">1 通过</span>
+            <span class="mini-count fail">1 失败</span>
+          </span>
+        </button>
+        <div class="group-body">
+          <article class="case open" data-status="fail" data-text="TC-1219 更新属性-正常调用 数据库字段一致 name">
+            <button class="case-head" type="button" aria-expanded="true">
+              <i class="st fail" aria-label="失败"></i><i class="chev" aria-hidden="true"></i>
+              <code class="case-id">TC-1219</code>
+              <span class="case-title">更新属性-正常调用</span>
+              <span class="case-meta"><span class="badge-fail">1/9 未通过</span><span class="cp-count">9 校验点</span><span class="dur">188ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="fail-note">数据库字段 <code>name</code> 与期望不一致，落库回查未通过。</div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">状态码 <code>200</code> <div class="cp-values"><span class="val">期望 200 / 实际 200</span></div></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">响应头 <code>Content-Type</code> 包含 <code>json</code></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">JSONPath <code>$.code</code> 等于 <code>0</code></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">结构</span><div class="cp-main">响应字段 <code>$.data</code> 非空</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">按返回主键查询落库行成功 <div class="cp-values"><span class="val">1 行</span></div></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">字段一致 <code>categoryId</code> <div class="cp-values"><span class="val">期望 3 / 实际 3</span></div></div></div>
+              <div class="cp failed"><i class="st fail"></i><span class="cp-layer">数据库</span><div class="cp-main">字段一致 <code>name</code>
+                <div class="cp-values">
+                  <span>期望 <span class="val">127-测试数据-1211215415-566000-66000</span></span>
+                  <span>实际 <span class="val actual">127-测试数据-1211200046-080000-80000</span></span>
+                </div>
+              </div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">字段一致 <code>type</code></div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">落库</span><div class="cp-main">落库回查 <code>commerce.attribute.id = 2131…</code></div></div>
+            </div>
+          </article>
+          <article class="case" data-status="pass" data-text="TC-1220 更新属性-未携带令牌">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev"></i>
+              <code class="case-id">TC-1220</code><span class="case-title">更新属性-未携带令牌</span>
+              <span class="case-meta"><span class="cp-count">3 校验点</span><span class="dur">32ms</span></span>
+            </button>
+            <div class="case-body">
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">协议层</span><div class="cp-main">状态码 <code>401</code>，请求被拒绝</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">业务码</span><div class="cp-main">返回未授权错误码</div></div>
+              <div class="cp"><i class="st pass"></i><span class="cp-layer">数据库</span><div class="cp-main">请求前后行数不变</div></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="group open" data-text="DELETE /admin/attributes/{id} 删除属性">
+        <button class="group-head" type="button" aria-expanded="true">
+          <i class="chev" aria-hidden="true"></i>
+          <span class="method delete">DELETE</span>
+          <code class="group-path">/admin/attributes/{id}</code>
+          <span class="group-desc">删除属性</span>
+          <span class="group-meta"><span class="mini-count skip">2 跳过</span></span>
+        </button>
+        <div class="group-body">
+          <article class="case" data-status="skip" data-text="TC-1221 删除属性-正常调用">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st skip" aria-label="跳过"></i><i class="chev"></i>
+              <code class="case-id">TC-1221</code><span class="case-title">删除属性-正常调用</span>
+              <span class="case-meta"><span class="cp-count">未执行</span></span>
+            </button>
+            <div class="case-body"><div class="cp-empty">前序用例失败，跳过删除；删除类写操作默认不执行。</div></div>
+          </article>
+          <article class="case" data-status="skip" data-text="TC-1222 删除属性-未携带令牌">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st skip" aria-label="跳过"></i><i class="chev"></i>
+              <code class="case-id">TC-1222</code><span class="case-title">删除属性-未携带令牌</span>
+              <span class="case-meta"><span class="cp-count">未执行</span></span>
+            </button>
+            <div class="case-body"><div class="cp-empty">前序用例失败，跳过删除。</div></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="group open" data-text="SCENE 场景 智能场景 属性 SC-YSMBHU">
+        <button class="group-head" type="button" aria-expanded="true">
+          <i class="chev" aria-hidden="true"></i>
+          <span class="method scene">SCENE</span>
+          <code class="group-path">智能场景 · 属性</code>
+          <span class="group-desc">场景用例 · 4 步</span>
+          <span class="group-meta"><span class="mini-count pass">1 通过</span></span>
+        </button>
+        <div class="group-body">
+          <article class="case" data-status="pass" data-text="SC-YSMBHU 场景 智能场景 属性">
+            <button class="case-head" type="button" aria-expanded="false">
+              <i class="st pass" aria-label="通过"></i><i class="chev"></i>
+              <code class="case-id">SC-YSMBHU</code><span class="case-title">场景 · 智能场景 · 属性</span>
+              <span class="case-meta"><span class="cp-count">4 步</span><span class="dur">1.2s</span></span>
+            </button>
+            <div class="case-body">
+              <div class="scene-steps">
+                <div class="scene-step"><i class="st pass"></i><span>步骤 1 · 创建属性</span><code>POST /admin/attributes</code></div>
+                <div class="scene-step"><i class="st pass"></i><span>步骤 2 · 更新属性</span><code>PUT /admin/attributes/${id}</code></div>
+                <div class="scene-step"><i class="st pass"></i><span>步骤 3 · 列表包含新建值</span><code>$.data[*].name</code></div>
+                <div class="scene-step"><i class="st pass"></i><span>步骤 4 · 清理测试数据</span><code>DELETE /admin/attributes/${id}</code></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <div class="preview-note"><b>预览说明</b><span>这是报告层级的交互预览，数据为示例；实际页面将复用执行记录中的接口、用例与校验点数据。</span></div>
+</div>
+
+<script>
+(function () {
+  const groups = Array.from(document.querySelectorAll('.group'));
+  const cases = Array.from(document.querySelectorAll('.case'));
+  const search = document.getElementById('search');
+  const chips = Array.from(document.querySelectorAll('.chip'));
+  let filter = 'all';
+
+  function setOpen(el, open) {
+    el.classList.toggle('open', open);
+    const head = el.querySelector(':scope > .group-head, :scope > .case-head');
+    if (head) head.setAttribute('aria-expanded', String(open));
+  }
+
+  document.querySelectorAll('.group-head, .case-head').forEach((head) => {
+    head.addEventListener('click', () => {
+      const owner = head.parentElement;
+      setOpen(owner, !owner.classList.contains('open'));
+    });
+  });
+
+  function applyFilter() {
+    const q = search.value.trim().toLowerCase();
+    groups.forEach((group) => {
+      let visible = 0;
+      group.querySelectorAll('.case').forEach((item) => {
+        const text = (item.dataset.text || '').toLowerCase();
+        const groupText = (group.dataset.text || '').toLowerCase();
+        const matchStatus = filter === 'all' || item.dataset.status === filter;
+        const matchText = !q || text.includes(q) || groupText.includes(q);
+        const show = matchStatus && matchText;
+        item.hidden = !show;
+        if (show) visible += 1;
+      });
+      group.hidden = visible === 0;
+      if (visible > 0 && (q || filter !== 'all')) setOpen(group, true);
+    });
+  }
+
+  chips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      filter = chip.dataset.filter;
+      chips.forEach((item) => item.classList.toggle('active', item === chip));
+      applyFilter();
+    });
+  });
+  search.addEventListener('input', applyFilter);
+
+  document.getElementById('expandAll').addEventListener('click', () => {
+    groups.forEach((group) => {
+      setOpen(group, true);
+      group.querySelectorAll('.case').forEach((item) => setOpen(item, true));
+    });
+  });
+  document.getElementById('collapseAll').addEventListener('click', () => {
+    groups.forEach((group) => {
+      group.querySelectorAll('.case').forEach((item) => setOpen(item, false));
+      setOpen(group, false);
+    });
+  });
+})();
+</script>
