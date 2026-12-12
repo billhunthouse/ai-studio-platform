@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     quality_model_timeout_seconds: int = 180
     quality_vector_url: str = "http://127.0.0.1:6333"
     quality_embedding_model: str = "qwen3-embedding:0.6b"
+    # InfluxDB 2.x（row36 实时性能报告持久化，环境变量优先）
+    influxdb_url: str = "http://127.0.0.1:8086"
+    influxdb_token: str = ""
+    influxdb_org: str = "ai-studio"
+    influxdb_bucket: str = "perf-metrics"
 
     @property
     def oauth_providers(self) -> dict[str, dict[str, Any]]:

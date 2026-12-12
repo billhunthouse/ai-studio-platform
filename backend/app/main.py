@@ -15,7 +15,7 @@ from .llm_config import current_user_id
 from .request_metrics import RequestMetricsMiddleware
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, perf_nodes, performance, pipeline as pipeline_router, prd, projects, quality, repos, request_metrics as request_metrics_router, requirement_recovery, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, influx as influx_router, perf_nodes, performance, pipeline as pipeline_router, prd, projects, quality, repos, request_metrics as request_metrics_router, requirement_recovery, security, security_center, skill_hub, skills, tasks, test_plans, test_runs, testing, topology, trace
 from .seed import seed_all
 from .routers import runtime as quality_runtime
 from .runtime import service as runtime_service
@@ -144,6 +144,8 @@ for router in (
     mcp_connect.router,
     skills.router,
     tasks.router,
+    test_plans.router,
+    test_runs.router,
     trace.router,
     topology.router,
     security_center.router,
@@ -161,6 +163,7 @@ for router in (
     integrations.router,
     approvals.router,
     performance.router,
+    influx_router.router,
     perf_nodes.router,
     usage_router.router,
     request_metrics_router.router,
