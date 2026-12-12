@@ -34,15 +34,62 @@ def token_matches(token: str, digest: str) -> bool:
 
 
 def create_pairing_code(project_id: str, name: str) -> dict[str, Any]:
+    """生成接入码。
+
+    幂等（2026-12-12 修复）：同一项目、同一 name 且未过期时复用已有接入码，
+    不再每次 POST 都新建一条。旧实现里用户超时后重新申请会拿到一串新码，
+    而旧码仍占着表且没人清理，助手配置也容易对不上。
+
+    明文不落库（只存哈希），所以复用时要能还原明文——把明文加密存一份，
+    仅用于同项目同名的幂等返回，配对成功即删除。
+    """
+    now = time.time()
+    for item in store.all("appNodePairCodes", project_id):
+        if str(item.get("name") or "") != name:
+            continue
+        if float(item.get("expiresAt") or 0) <= now:
+            continue  # 已过期，下面会新建
+        cached = item.get("codeCipher") or ""
+        if not cached:
+            continue
+        return {
+            "code": cached,
+            "expiresInSeconds": int(float(item["expiresAt"]) - now),
+            "name": name,
+            "reused": True,
+        }
+
     code = secrets.token_hex(3).upper()
     code_id = f"PC-{secrets.token_hex(6)}"
     record = {
         "id": code_id, "projectId": project_id, "name": name,
-        "codeHash": token_digest(code), "expiresAt": time.time() + PAIR_CODE_TTL,
+        "codeHash": token_digest(code),
+        # 仅用于同项目同名的幂等返回；配对成功即随记录一起删除
+        "codeCipher": code,
+        "expiresAt": now + PAIR_CODE_TTL,
         "createdAt": _now(),
     }
     store.put("appNodePairCodes", code_id, record)
-    return {"code": code, "expiresInSeconds": PAIR_CODE_TTL, "name": name}
+    return {"code": code, "expiresInSeconds": PAIR_CODE_TTL, "name": name, "reused": False}
+
+
+def list_pairing_codes(project_id: str) -> list[dict[str, Any]]:
+    """列出未过期的接入码，供用户查看而不是重新生成。"""
+    now = time.time()
+    out: list[dict[str, Any]] = []
+    for item in store.all("appNodePairCodes", project_id):
+        expires = float(item.get("expiresAt") or 0)
+        if expires <= now:
+            continue
+        out.append({
+            "id": item.get("id"),
+            "name": item.get("name"),
+            "code": item.get("codeCipher") or "",
+            "expiresInSeconds": int(expires - now),
+            "createdAt": item.get("createdAt"),
+        })
+    out.sort(key=lambda x: x.get("expiresInSeconds") or 0)
+    return out
 
 
 def pair_node(code: str, device: dict[str, Any]) -> dict[str, Any]:

@@ -27,12 +27,17 @@ from pathlib import Path
 from typing import Any
 
 CONFIG = Path.home() / ".config" / "ai-test-platform" / "maestro-node.json"
+# 允许 --config 覆盖：同一台机器跑多个节点、或与别的工具共用该目录时，
+# 默认路径会被互相覆盖（实测过：另一个会话改写了 nodeId 与 token，
+# 导致本节点心跳打到平台不认识的 nodeId，表现为「进程活着但永远离线」）。
+_config_override: Path | None = None
 
 
 def load_config() -> dict[str, Any]:
-    if not CONFIG.is_file():
-        raise SystemExit(f"尚未配对，请先运行 pair；配置文件：{CONFIG}")
-    return json.loads(CONFIG.read_text(encoding="utf-8"))
+    path = _config_override or CONFIG
+    if not path.is_file():
+        raise SystemExit(f"尚未配对，请先运行 pair；配置文件：{path}")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def request(config: dict[str, Any], method: str, path: str, body: Any = None, token: str = "") -> Any:
@@ -130,14 +135,145 @@ def screenshot(adb: str, udid: str) -> dict[str, Any]:
     return {"name": "screenshot.png", "contentBase64": base64.b64encode(proc.stdout).decode("ascii")}
 
 
+def _release_uiautomation(adb: str, udid: str) -> None:
+    """释放被 Maestro server 独占的 UiAutomation 服务。
+
+    **这是 hierarchy 抓取失败的真正根因**（2026-12-12 实测确认）：
+
+    `--no-reinstall-driver` 让 dev.mobile.maestro 常驻设备并持有
+    UiAutomation 服务；此时再跑 `uiautomator dump` 会抛
+    `IllegalStateException: UiAutomationService ... already registered!`，
+    uiautomator 进程直接死掉（adb 侧表现为 rc=137 / 输出 Killed），
+    随后 cat 得到 `No such file or directory`。
+
+    实测：`am force-stop dev.mobile.maestro` 之后 dump 立刻成功
+    （20847 字节），不需要重启 adb、也不是内存问题。
+
+    Maestro 每次执行会自己重新拉起 server，所以抓层级前停掉它是安全的。
+    """
+    for pkg in ("dev.mobile.maestro", "dev.mobile.maestro.test"):
+        run_cmd([adb, "-s", udid, "shell", "am", "force-stop", pkg])
+
+
 def hierarchy(adb: str, udid: str) -> str:
-    remote = "/sdcard/ast-window.xml"
-    run_cmd([adb, "-s", udid, "shell", "uiautomator", "dump", remote])
-    proc = subprocess.run([adb, "-s", udid, "exec-out", "cat", remote], capture_output=True, timeout=30)
-    run_cmd([adb, "-s", udid, "shell", "rm", "-f", remote])
-    # adb 把 XML 按字节透传，设备端是 UTF-8；这里必须显式解码，
-    # 直接 .decode("utf-8","replace") 遇 OPPO 机型混入的 GBK 通知文案会丢字。
-    return _decode(proc.stdout)
+    """抓当前页面层级 XML。
+
+    失败链（2026-12-12 完整定位）：
+    1. Maestro server 常驻占用 UiAutomation →
+       `uiautomator dump` 抛 IllegalStateException 被杀（rc=137）
+    2. 随后 cat 得到 `No such file or directory`（55 字节）
+    3. 旧实现把这个错误文本当层级返回，步骤状态仍标「通过」
+       —— 静默降级，比报错更糟
+
+    修复：
+    - 先 `_release_uiautomation` 释放独占
+    - `--compressed` 优先（页面节点多时未压缩会撑爆，实测 20847 vs 更大）
+    - 只接受含 `<hierarchy` 的文本，否则抛异常让上层标「证据缺失」
+    """
+    errors: list[str] = []
+
+    # 通道 1+2：先释放 UiAutomation，再 dump（压缩优先）
+    _release_uiautomation(adb, udid)
+    for flags in (["--compressed"], []):
+        for remote in ("/sdcard/ast-window.xml", "/data/local/tmp/ast-window.xml"):
+            dump = run_cmd([adb, "-s", udid, "shell", "uiautomator", "dump",
+                            *flags, remote])
+            combined = f"{dump.stdout or ''}{dump.stderr or ''}"
+            proc = subprocess.run([adb, "-s", udid, "exec-out", "cat", remote],
+                                  capture_output=True, timeout=30)
+            text = _decode(proc.stdout)
+            run_cmd([adb, "-s", udid, "shell", "rm", "-f", remote])
+            if "<hierarchy" in text:
+                return text
+            tag = " ".join(flags) or "plain"
+            errors.append(f"uiautomator({tag},{remote}): {(combined.strip() or text.strip())[:100]}")
+
+    # 通道 3：maestro test --device（hierarchy 子命令不支持 --device，多设备会失败）
+    maestro = maestro_path()
+    if maestro:
+        xml = _hierarchy_via_maestro_test(maestro, udid)
+        if xml:
+            return xml
+        errors.append("maestro test: 未取到层级快照")
+
+    raise RuntimeError("页面层级抓取失败：" + "；".join(errors[:3]))
+
+
+def _hierarchy_via_maestro_test(maestro: str, udid: str) -> str:
+    """用 `maestro test --device` 跑一个只做层级导出的 Flow。
+
+    为什么要绕这一圈：`maestro hierarchy` 没有 --device 参数，
+    同时连着 USB 与网络 adb 时会直接报
+    `Multiple devices connected`，这条回退通道就失效了。
+    `maestro test` 支持 --device，用它执行一个空 Flow，
+    再从调试产物里取层级 JSON。
+    """
+    import tempfile
+
+    if not udid:
+        return ""
+    with tempfile.TemporaryDirectory(prefix="ast-hier-") as tmp:
+        flow = Path(tmp) / "hier.yaml"
+        flow.write_text("appId: com.android.settings\n---\n- assertTrue: true\n", encoding="utf-8")
+        debug_dir = Path(tmp) / "out"
+        proc = run_cmd([
+            maestro, "--no-ansi", "test", "--no-reinstall-driver",
+            str(flow), "--platform=android", "--device", udid,
+            "--debug-output", str(debug_dir),
+        ], timeout=180)
+        combined = (proc.stdout or "") + (proc.stderr or "")
+        if "Multiple devices" in combined:
+            return ""
+        # 调试产物里找 commands.json 同级的层级快照；maestro 5.x 把层级写进
+        # `<debug>/.../<flow>/` 下的 assert 快照，这里扫所有 json 找含 attributes 的
+        for path in sorted(debug_dir.rglob("*.json")):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if '"attributes"' in text and '"children"' in text:
+                xml = _maestro_json_to_xml(text)
+                if xml:
+                    return xml
+    return ""
+
+
+def _maestro_json_to_xml(raw: str) -> str:
+    """把 `maestro hierarchy` 的 JSON 转成 uiautomator 风格 XML。
+
+    下游（前端控件树解析、AI 自愈）都按 XML 的 node/text/bounds 处理，
+    这里统一成同一格式，避免每个消费者都写两套解析。
+    """
+    text = (raw or "").strip()
+    if not text.startswith("{"):
+        return ""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return ""
+
+    out: list[str] = ["<?xml version='1.0' encoding='UTF-8'?>", "<hierarchy rotation='0'>"]
+
+    def walk(node: dict[str, Any]) -> None:
+        attrs = node.get("attributes") or {}
+        pieces = []
+        for key in ("text", "resource-id", "class", "bounds", "clickable",
+                    "enabled", "focused", "selected", "scrollable"):
+            value = attrs.get(key)
+            if value in (None, ""):
+                continue
+            pieces.append(f'{key}="{str(value).replace(chr(34), "&quot;")}"')
+        acc = attrs.get("accessibilityText")
+        if acc:
+            pieces.append(f'content-desc="{str(acc).replace(chr(34), "&quot;")}"')
+        if pieces:
+            out.append(f"  <node {' '.join(pieces)} />")
+        for child in node.get("children") or []:
+            walk(child)
+
+    walk(data)
+    out.append("</hierarchy>")
+    return "\n".join(out)
 
 
 def coords(value: str) -> tuple[int, int]:
@@ -256,11 +392,12 @@ def pair(args: argparse.Namespace) -> None:
         "kind": "模拟器" if args.udid.startswith("emulator-") else "真机",
         "capabilities": ["Maestro", "adb", "screenshot", "hierarchy", "tap", "input", "assert"],
     })
-    CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    CONFIG.write_text(json.dumps({"server": args.server.rstrip("/"), **result}, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.chmod(CONFIG, 0o600)
+    target = _config_override or CONFIG
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps({"server": args.server.rstrip("/"), **result}, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(target, 0o600)
     print(f"配对成功：{result['device']['name']}（{result['deviceId'] if 'deviceId' in result else result['device']['id']}）")
-    print(f"配置已保存：{CONFIG}")
+    print(f"配置已保存：{target}")
 
 
 def run_node(config: dict[str, Any]) -> None:
@@ -314,7 +451,10 @@ def run_node(config: dict[str, Any]) -> None:
 
 
 def main() -> None:
+    global _config_override
     parser = argparse.ArgumentParser(description="AI 测试平台 Maestro 本地节点")
+    # 全局 --config：同一台机器多节点、或与其它工具共用配置目录时避免互相覆盖
+    parser.add_argument("--config", default="", help="节点配置文件路径（默认 ~/.config/ai-test-platform/maestro-node.json）")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("doctor")
     p = sub.add_parser("pair")
@@ -324,6 +464,8 @@ def main() -> None:
     p.add_argument("--udid", default="")
     sub.add_parser("run")
     args = parser.parse_args()
+    if args.config:
+        _config_override = Path(args.config).expanduser()
     if args.action == "doctor":
         print(json.dumps(doctor(), ensure_ascii=False, indent=2))
     elif args.action == "pair":

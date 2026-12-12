@@ -129,6 +129,12 @@ def create_pair_code(body: PairCodeBody, pid: str = Depends(project_editor_scope
     return ok(app_nodes.create_pairing_code(pid, body.name.strip()))
 
 
+@router.get("/nodes/pair-codes")
+def list_pair_codes(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """列出未过期接入码：超时后可直接查看剩余时间，不必重新生成。"""
+    return ok(app_nodes.list_pairing_codes(pid))
+
+
 @router.post("/nodes/pair")
 def pair(body: PairBody) -> dict[str, Any]:
     try:
