@@ -25,8 +25,13 @@ def _artifact(result: dict[str, Any], name: str) -> dict[str, Any]:
 
 
 def execute_step(node_id: str, step: dict[str, Any], run_id: str, index: int,
-                 package: str = "", timeout: int = 180) -> tuple[str, str, str, str, str, str]:
-    """返回 status, error, screenshot, hierarchy, log, trace。"""
+                 package: str = "", timeout: int = 300) -> tuple[str, str, str, str, str, str]:
+    """返回 status, error, screenshot, hierarchy, log, trace。
+
+    timeout 默认 300s：节点侧 maestro 单步最长 240s，平台若沿用 app_nodes
+    的 180s 默认值，会在节点还没回结果时先判「本地节点执行超时」，
+    把真机慢启动误报成执行器故障。
+    """
     try:
         flow = step_flow(step, package)
     except ValueError as exc:

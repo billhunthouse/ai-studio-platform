@@ -191,6 +191,26 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _maestro_text(value: str) -> str:
+    """文本 → Maestro 的 text 正则。
+
+    Maestro 的 ``text`` 字段按**正则**匹配，不是字面量。旧实现无条件 re.escape，
+    把「播客|Podcast」这种多语言断言转义成字面量 `播客\\|Podcast`，
+    导致设备切到中文（zh-CN）后断言英文文案必然失败，且失败原因伪装成「环境问题」。
+
+    这里只转义真正会破坏正则语义的字符，保留 | . * + ? ^ $ { } [ ] ( ) 的用法，
+    让断言可以写成「播客|Podcast」覆盖多语言，或「6 Minute English.*」覆盖截断文案。
+    仍拒绝纯空值与换行，避免生成空断言。
+    """
+    text = str(value or "").strip()
+    if not text:
+        raise ValueError("断言文本为空")
+    # 已带正则语法（交替/量词/字符组/锚点）时原样使用；否则按字面量安全转义
+    if re.search(r"[|*+?^$\[\]()\\]", text):
+        return text
+    return re.escape(text)
+
+
 def _maestro_selector(value: str) -> dict[str, str]:
     """App IR 定位值 → Maestro selector；无法无损转换时显式拒绝。"""
     text = str(value or "").strip()
@@ -198,14 +218,14 @@ def _maestro_selector(value: str) -> dict[str, str]:
         return {"id": text[3:]}
     if text.startswith("accessibility="):
         # Android accessibility 文本在 Maestro 中按 text 匹配。
-        return {"text": re.escape(text[len("accessibility="):])}
+        return {"text": _maestro_text(text[len("accessibility="):])}
     if text.startswith("text="):
-        return {"text": re.escape(text[len("text="):])}
+        return {"text": _maestro_text(text[len("text="):])}
     if text.startswith("template="):
         raise ValueError("Maestro 编译目标不支持图像模板定位，请改用语义定位或坐标")
     if text.startswith("xpath="):
         raise ValueError("Maestro 编译目标不支持 XPath，请改用 resource-id、文本或坐标")
-    return {"text": re.escape(text)}
+    return {"text": _maestro_text(text)}
 
 
 def _maestro_locator_yaml(selector: dict[str, str]) -> str:
@@ -271,7 +291,7 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
             if expected.startswith("id="):
                 selector = {"id": expected[3:]}
             else:
-                selector = {"text": re.escape(expected)}
+                selector = {"text": _maestro_text(expected)}
             lines.append(f"- assertVisible: {_maestro_locator_yaml(selector)}")
         elif keyword == "screenshot":
             filename = re.sub(r"[^A-Za-z0-9_.-]", "_", str(args.get("filename") or "step.png"))

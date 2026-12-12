@@ -191,3 +191,41 @@ describe("AppRunHistory · 列表列取值", () => {
     expect(/\d+\s*张/.test(text)).toBe(false);
   });
 });
+
+describe("AppRunHistory · 触发回归按钮", () => {
+  const baseProps = {
+    loading: false,
+    error: null,
+    reload: () => {},
+    focusCase: null,
+    onClearFocus: () => {},
+    onOpenRun: () => {},
+    onRerun: () => {},
+    onLive: () => {},
+  };
+
+  it("未选设备时按钮禁用，并给出原因", () => {
+    render(<AppRunHistory runs={[realRun]} {...baseProps} regressionHint="请先在上方选择在线空闲设备" />);
+    const btn = screen.getByRole("button", { name: "触发回归" }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.title).toContain("请先在上方选择在线空闲设备");
+  });
+
+  it("选中设备后按钮可用，点击调用真实回归回调", () => {
+    const onRegression = vi.fn();
+    render(<AppRunHistory runs={[realRun]} {...baseProps} onRegression={onRegression} regressionHint="把记录重新提交到 D-NODE-0A430E11 执行" />);
+    const btn = screen.getByRole("button", { name: "触发回归" }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    expect(btn.title).toContain("D-NODE-0A430E11");
+    btn.click();
+    expect(onRegression).toHaveBeenCalledTimes(1);
+  });
+
+  it("回调缺省时点击只提示，不发请求", () => {
+    render(<AppRunHistory runs={[realRun]} {...baseProps} />);
+    const btn = screen.getByRole("button", { name: "触发回归" }) as HTMLButtonElement;
+    btn.click();
+    // 未接回归时按钮禁用，onClick 不会触发业务请求
+    expect(btn.disabled).toBe(true);
+  });
+});

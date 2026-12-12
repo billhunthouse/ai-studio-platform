@@ -53,7 +53,10 @@ class BatchBody(BaseModel):
 
 
 class StartBody(BaseModel):
-    caseId: str = ""
+    # caseId 用 None 兜底：历史执行记录（试运行 / 平台触发回归）没有 caseId，
+    # 前端如实回传 null 时 pydantic 会判 422「Input should be a valid string」，
+    # 把「缺省值」误报成「请求非法」。这里统一按 None 接收，业务侧再归一成空串。
+    caseId: str | None = None
     flow: str = ""
     deviceId: str
     irSteps: list[dict[str, Any]] = []

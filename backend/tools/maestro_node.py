@@ -55,7 +55,18 @@ def request(config: dict[str, Any], method: str, path: str, body: Any = None, to
 
 
 def run_cmd(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    """统一按字节捕获再解码。
+
+    坑：Windows 下 Maestro / adb 输出含中文（设备名、断言失败原因），
+    用 text=True 会按 GBK 解码直接抛 UnicodeDecodeError，把「步骤失败」
+    变成「执行异常」。必须拿 bytes 再 utf-8 宽松解码。
+    """
+    proc = subprocess.run(args, capture_output=True, timeout=timeout)
+    return subprocess.CompletedProcess(
+        args, proc.returncode,
+        proc.stdout.decode("utf-8", "replace"),
+        proc.stderr.decode("utf-8", "replace"),
+    )
 
 
 def adb_path() -> str:
@@ -65,8 +76,24 @@ def adb_path() -> str:
 
 
 def maestro_path() -> str:
-    candidates = [os.environ.get("MAESTRO_PATH", ""), shutil.which("maestro") or "",
-                  str(Path.home() / ".maestro" / "bin" / "maestro")]
+    """定位 Maestro 可执行文件。
+
+    坑：Windows 上 Maestro 是 maestro.bat（不是无扩展名的 maestro），
+    shutil.which("maestro") 在未加 PATH 时返回空；只查 ~/.maestro/bin/maestro
+    会让 doctor 一直 ready=false，节点执行 run_step 直接抛「未找到 Maestro CLI」。
+    """
+    home = Path.home()
+    candidates = [
+        os.environ.get("MAESTRO_PATH", ""),
+        shutil.which("maestro") or "",
+        shutil.which("maestro.bat") or "",
+        str(home / ".maestro" / "bin" / "maestro"),
+        str(home / ".maestro" / "bin" / "maestro.bat"),
+        r"D:\environment\maestro\bin\maestro.bat",
+        r"D:\environment\maestro\bin\maestro",
+        "/usr/local/bin/maestro",
+        "/opt/homebrew/bin/maestro",
+    ]
     return next((item for item in candidates if item and Path(item).is_file()), "")
 
 
@@ -137,11 +164,16 @@ def execute(config: dict[str, Any], command: dict[str, Any]) -> dict[str, Any]:
         with tempfile.TemporaryDirectory(prefix="ast-maestro-") as tmp:
             flow = Path(tmp) / "flow.yaml"
             flow.write_text(str(payload.get("yaml") or ""), encoding="utf-8")
-            args = [maestro, "--no-ansi", "test", str(flow), "--platform=android", "--format", "junit",
+            # --no-reinstall-driver 是硬要求：不带的话 Maestro 每次执行都重装
+            # driver + server 两个 APK，OPPO/ColorOS 会弹「继续安装」安全确认框，
+            # 而该页「继续安装」是自绘按钮、uiautomator 抓不到 bounds，
+            # 只能人肉点，导致每次平台执行都卡到 180s 命令超时。
+            args = [maestro, "--no-ansi", "test", "--no-reinstall-driver",
+                    str(flow), "--platform=android", "--format", "junit",
                     "--output", str(Path(tmp) / "junit.xml")]
             if udid:
                 args.extend(["--device", udid])
-            proc = run_cmd(args, timeout=240)
+            proc = run_cmd(args, timeout=220)
             output = (proc.stdout or "") + (proc.stderr or "")
             artifacts["log"] = {"text": output}
             artifacts["screenshot"] = screenshot(adb, udid)
@@ -156,8 +188,9 @@ def execute(config: dict[str, Any], command: dict[str, Any]) -> dict[str, Any]:
 
 def doctor() -> dict[str, Any]:
     adb = adb_path()
+    # 原生通道只要 java + maestro + adb 齐备即可，不限定 macOS Intel。
+    # 保留 macIntel 字段供历史脚本参考，但不计入 ready（Windows/Linux 同样可用）。
     checks = {
-        "macIntel": sys.platform == "darwin" and platform.machine() == "x86_64",
         "java": bool(shutil.which("java")),
         "maestro": bool(maestro_path()),
         "adb": bool(adb),
@@ -166,8 +199,14 @@ def doctor() -> dict[str, Any]:
     if adb:
         out = run_cmd([adb, "devices"]).stdout
         devices = [line.split("\t")[0] for line in out.splitlines()[1:] if "\tdevice" in line]
-    return {"architecture": platform.machine(), "macOS": platform.mac_ver()[0], "checks": checks,
-            "devices": devices, "ready": all(checks.values()) and bool(devices)}
+    return {
+        "architecture": platform.machine(),
+        "os": platform.platform(),
+        "macIntel": sys.platform == "darwin" and platform.machine() == "x86_64",
+        "checks": checks,
+        "devices": devices,
+        "ready": all(checks.values()) and bool(devices),
+    }
 
 
 def pair(args: argparse.Namespace) -> None:
