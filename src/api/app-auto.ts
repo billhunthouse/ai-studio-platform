@@ -97,6 +97,85 @@ export const appAutoApi = {
   }) => post<AppStartResult>("/app/runs/start", input),
   subscribe,
 
+  /** 设备面板实时画面：MJPEG 流。用 fetch 读流再转 blob URL —— <img> 无法带鉴权头。 */
+  subscribeScreen: (
+    deviceId: string,
+    onFrame: (blobUrl: string) => void,
+    onError: (message: string) => void,
+  ): (() => void) => {
+    const controller = new AbortController();
+    const token = getAccessToken();
+    const pid = getActiveProjectId();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (pid) headers["X-Project-Id"] = pid;
+    let lastUrl = "";
+    void fetch(`${API_BASE}/app/devices/${encodeURIComponent(deviceId)}/panel/stream`, {
+      headers, credentials: "include", signal: controller.signal,
+    }).then(async (response) => {
+      if (!response.ok || !response.body) {
+        onError(`实时画面连接失败：HTTP ${response.status}`);
+        return;
+      }
+      const reader = response.body.getReader();
+      let buffer = new Uint8Array(0);
+      // multipart 分片按 \r\n\r\n 切头，再按 Content-Length 取体
+      const findHeaderEnd = (buf: Uint8Array) => {
+        for (let i = 0; i + 3 < buf.length; i += 1) {
+          if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) return i;
+        }
+        return -1;
+      };
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const merged = new Uint8Array(buffer.length + value.length);
+        merged.set(buffer); merged.set(value, buffer.length);
+        buffer = merged;
+        while (true) {
+          const headEnd = findHeaderEnd(buffer);
+          if (headEnd < 0) break;
+          const header = new TextDecoder().decode(buffer.subarray(0, headEnd));
+          const lenMatch = header.match(/Content-Length:\s*(\d+)/i);
+          const typeMatch = header.match(/Content-Type:\s*([^\r\n]+)/i);
+          if (!lenMatch) { buffer = buffer.subarray(headEnd + 4); continue; }
+          const len = Number(lenMatch[1]);
+          const bodyStart = headEnd + 4;
+          if (buffer.length < bodyStart + len) break;
+          const body = buffer.subarray(bodyStart, bodyStart + len);
+          buffer = buffer.subarray(bodyStart + len);
+          const contentType = (typeMatch?.[1] ?? "").trim();
+          if (contentType.startsWith("text/plain")) {
+            onError(new TextDecoder().decode(body));
+            continue;
+          }
+          if (lastUrl) URL.revokeObjectURL(lastUrl);
+          lastUrl = URL.createObjectURL(new Blob([body], { type: contentType || "image/jpeg" }));
+          onFrame(lastUrl);
+        }
+      }
+    }).catch((exc: unknown) => {
+      if (controller.signal.aborted) return;
+      onError(exc instanceof Error ? exc.message : "实时画面中断");
+    });
+    return () => {
+      controller.abort();
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+    };
+  },
+  panelTouch: (deviceId: string, x: number, y: number) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/touch`, { x, y }),
+  panelInput: (deviceId: string, x: number, y: number, text: string) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/input`, { x, y, text }),
+  panelSwipe: (deviceId: string, fromX: number, fromY: number, toX: number, toY: number, durationMs = 300) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/swipe`, { fromX, fromY, toX, toY, durationMs }),
+  panelKey: (deviceId: string, code: string) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/key`, { code }),
+
   /** 阶段 D：治理 */
   governance: () => get<AppGovernance>("/app/governance"),
   saveBaseline: (input: {

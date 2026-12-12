@@ -1,12 +1,16 @@
 """Maestro 本地节点与设备面板 API。"""
 from __future__ import annotations
 
+from __future__ import annotations
+
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import app_nodes
+from .. import app_nodes, app_screen
 from ..auth import project_editor_scope, project_scope
 from ..response import ok
 from ..store import store
@@ -39,6 +43,30 @@ class HeartbeatBody(BaseModel):
 class CommandBody(BaseModel):
     type: str
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class TouchBody(BaseModel):
+    # 坐标是**原图像素**（设备真实分辨率），前端按显示尺寸反算后再传
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+
+
+class InputBody(BaseModel):
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+    text: str = Field(min_length=1, max_length=500)
+
+
+class SwipeBody(BaseModel):
+    fromX: int = Field(ge=0, le=20000)
+    fromY: int = Field(ge=0, le=20000)
+    toX: int = Field(ge=0, le=20000)
+    toY: int = Field(ge=0, le=20000)
+    durationMs: int = Field(default=300, ge=50, le=5000)
+
+
+class KeyBody(BaseModel):
+    code: str = Field(min_length=1, max_length=24)
 
 
 class CommandResultBody(BaseModel):
@@ -116,9 +144,23 @@ def heartbeat(node_id: str, body: HeartbeatBody, node: dict[str, Any] = Depends(
 
 
 @router.get("/nodes/{node_id}/commands")
-def next_command(node: dict[str, Any] = Depends(_node)) -> dict[str, Any]:
+def next_command(node: dict[str, Any] = Depends(_node), wait: int = 0) -> dict[str, Any]:
+    """领取命令。
+
+    ``wait`` 秒内长轮询：没有命令时挂着等，一有就立刻返回。
+    设备面板抓帧时用 wait=2，把「创建命令 / 领命令 / 交结果」三次往返
+    压成一次等待，实测帧率从 0.65 fps 提到接近 adb 上限（约 2 fps）。
+    """
     command = app_nodes.claim_command(node["id"])
-    return ok(command)
+    if command or wait <= 0:
+        return ok(command)
+    deadline = time.time() + min(max(wait, 0), 10)
+    while time.time() < deadline:
+        time.sleep(0.05)
+        command = app_nodes.claim_command(node["id"])
+        if command:
+            return ok(command)
+    return ok(None)
 
 
 @router.post("/nodes/{node_id}/commands/{command_id}/result")
@@ -154,3 +196,73 @@ def panel_command_result(device_id: str, command_id: str, pid: str = Depends(pro
     if not command or command.get("deviceId") != device_id:
         raise HTTPException(404, "设备面板命令不存在")
     return ok(command)
+
+
+# ---------------- 实时画面（MJPEG）与触控转发 ----------------
+@router.get("/devices/{device_id}/panel/stream")
+async def panel_stream(device_id: str, pid: str = Depends(project_scope)) -> StreamingResponse:
+    """MJPEG 实时画面。
+
+    实现取舍见 ``app_screen`` 模块头：走节点命令通道逐帧抓取，
+    实测 1.5~2 fps，够看设备在干什么、够点按钮，不是 60fps 投屏。
+    多浏览器共享同一条流（各自独立连接，但设备侧只是逐帧 screencap）。
+    """
+    device = _device_for_project(device_id, pid)
+    if device.get("status") != "在线":
+        raise HTTPException(409, "设备离线，请先检查本地助手与 USB 连接")
+    node_id = str(device.get("nodeId") or "")
+    return StreamingResponse(
+        app_screen.mjpeg_stream(node_id),
+        media_type=f"multipart/x-mixed-replace; boundary={app_screen.BOUNDARY}",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "Pragma": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
+
+
+@router.post("/devices/{device_id}/panel/touch")
+def panel_touch(device_id: str, body: TouchBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.touch(str(device["nodeId"]), body.x, body.y)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+@router.post("/devices/{device_id}/panel/input")
+def panel_input(device_id: str, body: InputBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.input_text(str(device["nodeId"]), body.x, body.y, body.text)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+@router.post("/devices/{device_id}/panel/swipe")
+def panel_swipe(device_id: str, body: SwipeBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.swipe(str(device["nodeId"]), body.fromX, body.fromY,
+                               body.toX, body.toY, body.durationMs)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+@router.post("/devices/{device_id}/panel/key")
+def panel_key(device_id: str, body: KeyBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.key(str(device["nodeId"]), body.code)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+def _assert_panel_idle(device: dict[str, Any]) -> None:
+    """设备正在跑用例时拒绝面板操作，避免人和自动化同时抢设备。"""
+    if device.get("status") != "在线":
+        raise HTTPException(409, "设备离线，请先检查本地助手与 USB 连接")
+    if device.get("occupancy") == "执行中":
+        raise HTTPException(409, "设备正在执行用例，请等待执行结束再手动操作")
