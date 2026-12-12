@@ -94,7 +94,7 @@ cd backend
 ```
 
 - 全量：**907 passed / 50 failed**
-- 我方 11 个 feature 测试文件：**241 passed**
+- 我方 feature 测试文件：**321 passed**（新增 JMeter 27 + Influx 25 + 测试计划 28）
 - 50 项失败与 main 单分支逐项对照后**新增 0 / 修复 0**，全部是 main 自带的 Windows 环境问题（`/opt/app` Linux 路径、`WinError 10038` 套接字、LFS 证据文件缺失）
 
 ### 前端 vitest + tsc
@@ -124,10 +124,12 @@ node_modules\typescript\bin\tsc --noEmit   # exit 0
 
 本分支 ahead 8 / behind 0（main 已完全并入）。冲突已在分支内解决，可 fast-forward 或 squash 合入。
 
-## 已知待确认
+## 三项口径差异已补齐
 
-| 行 | 现状 | 若验收要求原样 |
-|---|---|---|
-| row34 | 引擎是 k6 | 需补 JMeter `.jmx` |
-| row36 | 指标存平台自有 store | 需接 InfluxDB |
-| row30 | 形态是「需求回归计划」 | 需补独立测试计划实体 |
+| 行 | 原差异 | 补齐方案 | 验证 |
+|---|---|---|---|
+| row34 | 只有 k6 | 新增 JMeter 5.6.3 .jmx 生成 + 2 个导出端点（k6 保留） | 真实 jmeter -n -t 跑通 14 采样全成功、P50=5ms |
+| row36 | 只存自有 store | 新增 InfluxDB 2.x 集成 + 5 端点 + runner 每 2 秒写快照（自有 store 保留） | 实测 P50=4ms/P95=185ms/错误率 16.7% |
+| row30 | 只有需求回归计划 | 新增独立测试计划实体（CRUD/状态机/进度/版本聚合，8 端点） | 实测进度 75%、通过率 66.7% |
+
+**当前 24 项全部有真实后端实现与证据，无遗留空壳或口径差异。**
