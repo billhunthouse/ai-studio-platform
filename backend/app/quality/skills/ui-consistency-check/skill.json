@@ -1,0 +1,35 @@
+{
+  "id": "ui-consistency-check",
+  "title": "界面一致性检查",
+  "agent": "design",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查设计是否声明组件、标记与键盘焦点",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "组件",
+      "pattern": "组件|component",
+      "action": "指定设计系统组件或差异原因",
+      "on_match": false
+    },
+    {
+      "id": "样式",
+      "pattern": "token|设计变量|设计令牌",
+      "action": "记录颜色间距变量",
+      "on_match": false
+    },
+    {
+      "id": "焦点",
+      "pattern": "焦点|focus",
+      "action": "补充键盘焦点行为",
+      "on_match": false
+    }
+  ]
+}

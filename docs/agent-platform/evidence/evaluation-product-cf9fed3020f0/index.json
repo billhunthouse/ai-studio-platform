@@ -1,0 +1,37 @@
+{
+  "id": "KI-c0c9985b32ea4e8c9c917423a15c53f2",
+  "projectId": "ecommerce",
+  "kbId": "KB-EVAL-9c82b0468ffb04a6cebbddc4",
+  "name": "索引：固定检索实验",
+  "type": "知识索引",
+  "kind": "knowledge-index",
+  "status": "已完成",
+  "progress": 100,
+  "trigger": "U-001",
+  "startedAt": "2026-12-06T07:33:45.288145+00:00",
+  "finishedAt": "2026-12-06T07:34:05.640414+00:00",
+  "logs": [
+    "2026-12-06T07:33:45.636726+00:00 固定合成数据集准备完成；等待真实嵌入与索引",
+    "2026-12-06T07:33:46.218691+00:00 独立Worker已领取",
+    "2026-12-06T07:33:58.657892+00:00 已建立 8/16 个分块，尚未发布",
+    "2026-12-06T07:34:05.631101+00:00 已建立 16/16 个分块，尚未发布",
+    "2026-12-06T07:34:05.640418+00:00 全部分块核验完成，已原子发布新索引"
+  ],
+  "result": "索引已发布",
+  "output": {
+    "model": "qwen3-embedding:0.6b",
+    "indexId": "KI-c0c9985b32ea4e8c9c917423a15c53f2",
+    "indexed": 16,
+    "collection": "quality_knowledge_abfcff456d21",
+    "sourceHash": "5d88fd147b7c7226d06fa9ef08007e3c46f6ff5001933407f1cc8d5c36e0cef2"
+  },
+  "runtime": {
+    "status": "completed",
+    "statusLabel": "索引已发布",
+    "processed": 16,
+    "total": 16,
+    "sourceHash": "5d88fd147b7c7226d06fa9ef08007e3c46f6ff5001933407f1cc8d5c36e0cef2",
+    "model": "qwen3-embedding:0.6b",
+    "kbId": "KB-EVAL-9c82b0468ffb04a6cebbddc4"
+  }
+}

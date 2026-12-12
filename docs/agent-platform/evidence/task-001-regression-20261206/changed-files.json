@@ -1,0 +1,35 @@
+{
+  "scope": "Final source/document changes relative to turn baseline. Evidence files are indexed separately in evidence-manifest.json; planning files are local recovery state.",
+  "changes": [
+    {
+      "path": "backend/tests/test_runtime_corrections.py",
+      "before": "8f0566aeb900a1a0562ea1620e64d6f508579b6ff1e706fcf4b1917aed4df796",
+      "after": "b92c7d7aa1a537248bb3c4643dbf1b67d00208e8970cfe66c54a7fb12f1be8ea"
+    },
+    {
+      "path": "docs/agent-platform/00-任务目标与验收清单.md",
+      "before": "db2f1f1a6b8cf59dcc6e26b7ab18e360545c444bfc8d26cb818c7e56eb0c2f0a",
+      "after": "da8735c537c4c0a02017d26ef230a184dcfcc5e493540f401f86d857649a9afa"
+    },
+    {
+      "path": "docs/agent-platform/05-验收记录.md",
+      "before": "2e94175dfa773937ad93adfcac5ced3afe83a22114fb9c487377fb5a9c55ef7c",
+      "after": "c1da8db09a2f424ae29d2cd8b9cf901853d78b304b3c9215b2d66d2d90a9df96"
+    },
+    {
+      "path": "docs/agent-platform/README.md",
+      "before": "d24359516c0daaa39e8d1a71059b5a39115194ab64b2334a25ed12aa1ae5fc0c",
+      "after": "b2f68d9570c364c0ad407fb55be1c958759bd25350c0c24b3478369480f7121d"
+    },
+    {
+      "path": "docs/测试平台任务001-回归检查报告-2026-12-06.md",
+      "before": null,
+      "after": "e291d270cf3409379df8595a931048d44eee02a742b42629296e06e95572d98b"
+    },
+    {
+      "path": "docs/测试平台接手文档-2026-12-06.md",
+      "before": "c4864b6e77e5fddc3f33306cf18b3bb3a7fc14779385d418cea592a48fce1015",
+      "after": "9bb80f8fe67b83bd3335d8b915f06349db49e27d29f72b57762a66164eb628a1"
+    }
+  ]
+}

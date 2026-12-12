@@ -1,0 +1,31 @@
+{
+  "recoveryCheck": "pass",
+  "errors": [],
+  "configuredTokenLimit": 80000,
+  "checkpointFiles": {
+    "task_plan.md": {
+      "bytes": 2915,
+      "sha256": "25628b3c9b8550947ed8dd640aab217e78eb7b35413a2210f57051cf41de9bbb"
+    },
+    "findings.md": {
+      "bytes": 22494,
+      "sha256": "86404bdf273d3beb16ef1312d6942f0b86a666ff8e8650fd1cf485936759a39d"
+    },
+    "progress.md": {
+      "bytes": 19511,
+      "sha256": "d8476ac251ba54f7536de954ab272ea33c402c62e8ad422fd8496499d8bd43a9"
+    },
+    "context-recovery.md": {
+      "bytes": 7901,
+      "sha256": "f2f87e1136b176745c2691aeb5b69a8ae87aeafb61e3debf02ec0e2899cffd78"
+    }
+  },
+  "nextStep": "记录工作树和运行状态，先执行修订与Runtime联合回归，再验证七项安全边界及全量/前端检查，输出本轮检查报告后停止。",
+  "sessionMetadataRequested": false,
+  "sessionFilesExamined": 0,
+  "observedCompactionCount": 0,
+  "lastCompactionEvents": [],
+  "automaticThresholdTrigger": "unverified",
+  "currentThreadHotReload": "unverified",
+  "limitations": "Checks file availability and config syntax, not checkpoint factual accuracy. Compacted events prove occurrence but do not identify automatic/manual cause. Does not trigger compaction or install lifecycle hooks."
+}

@@ -12,10 +12,15 @@ from fastapi.responses import JSONResponse
 from .audit import audit_middleware
 from .config import settings
 from .llm_config import current_user_id
+from .request_metrics import RequestMetricsMiddleware
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, perf_nodes, performance, pipeline as pipeline_router, prd, projects, quality, repos, request_metrics as request_metrics_router, requirement_recovery, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
 from .seed import seed_all
+from .routers import runtime as quality_runtime
+from .runtime import service as runtime_service
+from . import knowledge_jobs
+from .skills import registry as skill_registry
 
 logger = logging.getLogger("ai-test-platform")
 
@@ -23,6 +28,10 @@ logger = logging.getLogger("ai-test-platform")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     seed_all()
+    skill_registry.reload()
+    logger.info("平台 Skill 注册表已加载：%d 个（核心=%s）", len(skill_registry.skills),
+                skill_registry.health()["ready"])
+    runtime_service.initialize()
     try:
         added = external_market.seed_market_builtin()
         market_registry.ensure_defaults()
@@ -50,6 +59,9 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="AI 测试开发平台 API", version="1.0.0", lifespan=lifespan)
 
+# 请求性能采集放最外层：它要覆盖包括鉴权失败在内的所有 /api 请求耗时。
+# 用 add_middleware 而不是 @app.middleware("http")，保证在 audit 之前进入。
+app.add_middleware(RequestMetricsMiddleware)
 app.middleware("http")(audit_middleware)
 
 
@@ -143,10 +155,15 @@ for router in (
     orchestrator.router,
     pipeline_router.router,
     quality.router,
+    quality.quality_gate_router,
+    quality_runtime.router,
+    requirement_recovery.router,
     integrations.router,
     approvals.router,
     performance.router,
+    perf_nodes.router,
     usage_router.router,
+    request_metrics_router.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

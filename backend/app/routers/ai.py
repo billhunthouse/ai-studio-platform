@@ -6,15 +6,17 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from ..auth import get_current_user, project_editor_scope, project_scope
 from .. import task_runner
+from ..auth import get_current_user, project_editor_scope, project_scope, project_role
+from ..db import get_db
 from ..config import settings
 from ..kb import delete_chunks, index_text, search
 from ..models import User
 from ..llm import LLMError, LLMUnavailable, chat_text
 from ..llm_config import get_user_config
-from ..logic import now_label, uid, workflow_run
+from ..logic import now_label, uid
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
 from ..schemas import (
@@ -22,6 +24,7 @@ from ..schemas import (
     WorkflowRunRequest, WorkflowSave,
 )
 from ..store import store
+from ..knowledge_transactions import knowledge_transaction
 
 router = APIRouter()
 UPLOAD_ROOT = Path(settings.upload_dir).resolve()
@@ -31,18 +34,20 @@ def doc_public(doc: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in doc.items() if key != "storedPath"}
 
 
-def refresh_kb_counts(pid: str, kb_id: str) -> None:
-    kb = store.get("kbs", kb_id, pid)
+def refresh_kb_counts(pid: str, kb_id: str, source=store) -> None:
+    kb = source.get("kbs", kb_id, pid)
     if not kb:
         return
-    kb["docs"] = len([item for item in store.all("kbDocs", pid) if item.get("kbId") == kb_id])
-    kb["chunks"] = len([item for item in store.all("kbChunks", pid) if item.get("kbId") == kb_id])
+    kb["docs"] = len([item for item in source.all("kbDocs", pid) if item.get("kbId") == kb_id])
+    kb["chunks"] = len([item for item in source.all("kbChunks", pid) if item.get("kbId") == kb_id])
     kb["updatedAt"] = now_label()
-    store.put("kbs", kb_id, kb)
+    if kb.get("activeIndexId"):
+        kb["vectorStatus"] = "stale"
+    source.put("kbs", kb_id, kb)
 
 
-def must_doc(collection: str, doc_id: str, pid: str) -> dict[str, Any]:
-    item = store.get(collection, doc_id, pid)
+def must_doc(collection: str, doc_id: str, pid: str, source=store) -> dict[str, Any]:
+    item = source.get(collection, doc_id, pid)
     if not item:
         raise HTTPException(404, f"{collection} 不存在: {doc_id}")
     return item
@@ -76,12 +81,13 @@ def create_knowledge(body: KbCreate, pid: str = Depends(project_editor_scope)) -
 
 @router.delete("/knowledge/{kb_id}")
 def delete_knowledge(kb_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
-    must_doc("kbs", kb_id, pid)
-    store.delete("kbs", kb_id)
-    for doc in store.all("kbDocs", pid):
-        if doc.get("kbId") == kb_id:
-            delete_chunks(store, pid, doc["id"])
-            store.delete("kbDocs", doc["id"])
+    with knowledge_transaction(pid, kb_id) as source:
+        must_doc("kbs", kb_id, pid, source)
+        source.delete("kbs", kb_id)
+        for doc in source.all("kbDocs", pid):
+            if doc.get("kbId") == kb_id:
+                delete_chunks(source, pid, doc["id"])
+                source.delete("kbDocs", doc["id"])
     return ok(None)
 
 
@@ -128,9 +134,15 @@ async def upload_kb_doc(
         "chunks": 0,
         "uploadedAt": now_label(),
     }
-    doc["chunks"] = index_text(store, pid, kbId, doc["id"], text)
-    store.put("kbDocs", doc["id"], doc)
-    refresh_kb_counts(pid, kbId)
+    try:
+        with knowledge_transaction(pid, kbId) as source:
+            must_doc("kbs", kbId, pid, source)
+            doc["chunks"] = index_text(source, pid, kbId, doc["id"], text)
+            source.put("kbDocs", doc["id"], doc)
+            refresh_kb_counts(pid, kbId, source)
+    except Exception:
+        stored.unlink(missing_ok=True)
+        raise
     return ok(doc_public(doc))
 
 
@@ -144,19 +156,24 @@ def reparse_kb_doc(doc_id: str, pid: str = Depends(project_editor_scope)) -> dic
     if UPLOAD_ROOT not in path.parents or not path.exists():
         raise HTTPException(400, "源文件已丢失，请重新上传")
     text = extract_text(path, doc["filename"])
-    doc["chunks"] = index_text(store, pid, doc["kbId"], doc_id, text)
-    doc["parseStatus"] = "已解析"
-    store.put("kbDocs", doc_id, doc)
-    refresh_kb_counts(pid, doc["kbId"])
+    with knowledge_transaction(pid, doc["kbId"]) as source:
+        must_doc("kbs", doc["kbId"], pid, source)
+        doc = must_doc("kbDocs", doc_id, pid, source)
+        doc["chunks"] = index_text(source, pid, doc["kbId"], doc_id, text)
+        doc["parseStatus"] = "已解析"
+        source.put("kbDocs", doc_id, doc)
+        refresh_kb_counts(pid, doc["kbId"], source)
     return ok(doc_public(doc))
 
 
 @router.delete("/knowledge/docs/{doc_id}")
 def delete_kb_doc(doc_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
     doc = must_doc("kbDocs", doc_id, pid)
-    delete_chunks(store, pid, doc_id)
-    store.delete("kbDocs", doc_id)
-    refresh_kb_counts(pid, doc["kbId"])
+    with knowledge_transaction(pid, doc["kbId"]) as source:
+        doc = must_doc("kbDocs", doc_id, pid, source)
+        delete_chunks(source, pid, doc_id)
+        source.delete("kbDocs", doc_id)
+        refresh_kb_counts(pid, doc["kbId"], source)
     return ok(None)
 
 
@@ -172,6 +189,14 @@ def kb_doc_chunks(doc_id: str, pid: str = Depends(project_scope)) -> dict[str, A
 
 @router.post("/knowledge/recall")
 def recall(body: RecallRequest, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    if body.mode == "hybrid":
+        from ..knowledge_search import search as hybrid_search
+        try:
+            return ok(hybrid_search(pid, body.query, body.topK, getattr(body, "kbId", None), body.rerank))
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(503, "混合检索失败：" + str(exc)[:200]) from exc
     return ok(search(pid, body.query, body.topK, getattr(body, "kbId", None)))
 
 
@@ -214,6 +239,14 @@ def weknora_sync(
     from .. import weknora
 
     return ok(weknora.sync_into_platform(body.kbId, body.projectId))
+
+
+# ---------------- 知识库向量索引（main 引入：租约式任务 + 原子发布） ----------------
+@router.post("/knowledge/{kb_id}/index")
+def index_knowledge(kb_id: str, pid: str = Depends(project_editor_scope),
+                    user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from .. import knowledge_jobs
+    return ok(knowledge_jobs.submit(db, pid, kb_id, user.id))
 
 
 # ---------------- 知识库评测集（批次 6） ----------------
@@ -407,13 +440,10 @@ def patch_confirm(
     raise HTTPException(404, "确认卡不存在")
 
 
-def _effective_chat_config(user_id: str) -> dict[str, Any]:
-    """助手实际使用的配置：用户级模型配置优先于全局聊天配置。
-
-    个人中心填写的 base_url / api_key / model 是同一套凭证；全局 chatConfig 的模型名
-    若与之不一致（例如用户改用 DeepSeek，全局仍是 GPT-4o），请求会直接被模型服务拒绝。
-    """
+def _effective_chat_config(pid: str, user_id: str) -> dict[str, Any]:
+    """助手实际使用的配置：项目配置覆盖全局配置，用户模型配置优先。"""
     config = dict(store.single("chatConfig", {}) or {})
+    config.update(store.get("chatConfigs", pid, pid) or {})
     user_cfg = get_user_config(user_id) or {}
     if user_cfg.get("model"):
         config["model"] = user_cfg["model"]
@@ -421,13 +451,13 @@ def _effective_chat_config(user_id: str) -> dict[str, Any]:
 
 
 @router.get("/ai/config")
-def get_chat_config(_: str = Depends(project_scope), user: User = Depends(get_current_user)) -> dict[str, Any]:
-    return ok(_effective_chat_config(user.id))
+def get_chat_config(pid: str = Depends(project_scope), user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return ok(_effective_chat_config(pid, user.id))
 
 
 @router.put("/ai/config")
-def save_chat_config(body: ChatConfigModel, _: str = Depends(project_scope)) -> dict[str, Any]:
-    store.set_single("chatConfig", body.model_dump())
+def save_chat_config(body: ChatConfigModel, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    store.put("chatConfigs", pid, {"projectId": pid, **body.model_dump()})
     return ok(body.model_dump())
 
 
@@ -437,6 +467,7 @@ def send_message(
     body: ChatSend,
     pid: str = Depends(project_scope),
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     conversation = store.get("conversations", conversation_id, pid)
     if not conversation:
@@ -444,12 +475,16 @@ def send_message(
             "id": uid("CV"), "projectId": pid, "title": body.text[:16], "updatedAt": now_label(), "messages": [],
         }
     user_message = {"id": uid("M"), "role": "user", "content": body.text}
-    config = _effective_chat_config(user.id)
+    config = _effective_chat_config(pid, user.id)
     kb_ids = config.get("kbIds") or []
+    retrieve = search
+    if config.get("retrievalMode") == "hybrid":
+        from ..knowledge_search import search as hybrid_search
+        retrieve = lambda p, q, k, kid=None: hybrid_search(p, q, k, kid, bool(config.get("rerank")))
     if kb_ids:
         merged = []
         for kb_id in kb_ids:
-            merged.extend(search(pid, body.text, 5, kb_id))
+            merged.extend(retrieve(pid, body.text, 5, kb_id))
         hits = []
         seen = set()
         for hit in sorted(merged, key=lambda item: item["score"], reverse=True):
@@ -459,7 +494,7 @@ def send_message(
                 hits.append(hit)
         hits = hits[:5]
     else:
-        hits = search(pid, body.text, 5)
+        hits = retrieve(pid, body.text, 5)
     context = "\n\n".join(f"[{hit['doc']} · 段落 {hit['chunkIndex']}]\n{hit['content']}" for hit in hits) or "（知识库没有检索到相关内容）"
     system_prompt = config.get("systemPrompt") or "你是物业与测试领域的资深助手。"
     system = (
@@ -473,7 +508,7 @@ def send_message(
     tool_traces: list[dict[str, Any]] = []
     usage: dict[str, int] = {}
     try:
-        content, usage, tool_traces = _answer_with_tools(system, body.text, pid, user.name, config, tool_traces)
+        content, usage, tool_traces = _answer_with_tools(system, body.text, pid, user.name, config, tool_traces, role=project_role(pid, user, db))
     except LLMUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
     except LLMError as exc:
@@ -542,6 +577,7 @@ def _answer_with_tools(
     operator: str,
     config: dict[str, Any],
     traces: list[dict[str, Any]],
+    *, role: str,
 ) -> tuple[str, dict[str, int], list[dict[str, Any]]]:
     """对话主循环：模型可调用内建工具（地基二缺陷工具集），最多 3 轮。
 
@@ -557,7 +593,7 @@ def _answer_with_tools(
         content, usage = chat_text(system, question, config.get("model"))
         return content, usage, traces
 
-    registry = registry_from_agent_tools(pid, operator)
+    registry = registry_from_agent_tools(pid, operator, role=role)
     try:
         content, new_traces, usage_total = run_react(
             system,
@@ -596,7 +632,17 @@ def save_workflow(body: WorkflowSave, pid: str = Depends(project_editor_scope)) 
 
 
 @router.post("/workflows/run")
-def run_workflow(body: WorkflowRunRequest, _: str = Depends(project_editor_scope)) -> dict[str, Any]:
+def run_workflow(body: WorkflowRunRequest, pid: str = Depends(project_editor_scope),
+                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     if not body.nodes:
         raise HTTPException(400, "工作流没有节点")
-    return ok(workflow_run(body.name, body.nodes))
+    from ..workflow_engine import run
+    from .. import tasks as task_service
+    task = task_service.create(pid, body.name, "工作流", user.name)
+    try:
+        result = run(body.name, body.nodes, pid, user.name, project_role(pid, user, db))
+    except Exception as exc:
+        task_service.finish(task, False, str(exc))
+        raise
+    task_service.finish(task, result["status"] == "已完成", result["logs"][-1] if result["logs"] else result["status"])
+    return ok(result)

@@ -1,0 +1,16 @@
+{
+  "id": "decision-table-analysis",
+  "title": "判定表分析",
+  "agent": "analysis",
+  "version": "1.0.0",
+  "tool": "decision-table-analysis",
+  "description": "最多三个布尔条件；检测遗漏、矛盾和重复的条件组合。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

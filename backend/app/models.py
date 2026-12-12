@@ -122,6 +122,62 @@ class Requirement(Base):
 
     project: Mapped[Project] = relationship(back_populates="requirements")
     files: Mapped[list["RequirementFile"]] = relationship(back_populates="requirement", cascade="all, delete-orphan")
+    approval: Mapped["RequirementApproval | None"] = relationship(
+        back_populates="requirement", cascade="all, delete-orphan", uselist=False
+    )
+
+
+class RequirementApproval(Base):
+    """人工需求评审当前状态；AI 质量评估仍使用独立的 requirement_reviews 集合。"""
+
+    __tablename__ = "requirement_approvals"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    requirement_id: Mapped[str] = mapped_column(
+        ForeignKey("requirements.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), default="未提交", index=True)
+    round: Mapped[int] = mapped_column(Integer, default=0)
+    submitted_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    submitted_by_name: Mapped[str] = mapped_column(String(80), default="")
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_by_name: Mapped[str] = mapped_column(String(80), default="")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_comment: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    requirement: Mapped[Requirement] = relationship(back_populates="approval")
+    events: Mapped[list["RequirementApprovalEvent"]] = relationship(
+        back_populates="approval", cascade="all, delete-orphan", order_by="RequirementApprovalEvent.created_at"
+    )
+
+
+class RequirementApprovalEvent(Base):
+    """人工需求评审不可覆盖的提交、评论与决策时间线。"""
+
+    __tablename__ = "requirement_approval_events"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    approval_id: Mapped[str] = mapped_column(
+        ForeignKey("requirement_approvals.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    requirement_id: Mapped[str] = mapped_column(ForeignKey("requirements.id", ondelete="CASCADE"), index=True)
+    round: Mapped[int] = mapped_column(Integer, default=0)
+    action: Mapped[str] = mapped_column(String(20))
+    from_status: Mapped[str] = mapped_column(String(20), default="")
+    to_status: Mapped[str] = mapped_column(String(20), default="")
+    content: Mapped[str] = mapped_column(Text, default="")
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    approval: Mapped[RequirementApproval] = relationship(back_populates="events")
 
 
 class RequirementFile(Base):

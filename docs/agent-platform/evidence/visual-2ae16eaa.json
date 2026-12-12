@@ -1,0 +1,1459 @@
+{
+  "id": "QX-4d3fe15396394638beae806d0698de46",
+  "taskId": "QT-7a7143cbb0144137b197a6c4b75b11c8",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "feedback",
+  "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "人工核对只读商品接口和桌面/移动/Firefox浏览器用例后批准基线比较",
+    "decision": "approved",
+    "reviewedAt": "2026-12-05T18:26:44.650635+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d"
+  },
+  "output": {
+    "counts": {
+      "passed": 5
+    },
+    "source": "platform-executor",
+    "planned": 5,
+    "results": [
+      {
+        "id": "products",
+        "kind": "api",
+        "title": "视觉复测前商品接口只读健康检查",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 54.87,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "desktop",
+        "kind": "web",
+        "title": "Chromium桌面",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 2392.62,
+        "screenshot": "desktop.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "mobile",
+        "kind": "web",
+        "title": "Chromium移动视口",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 1622.43,
+        "screenshot": "mobile.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "firefox",
+        "kind": "web",
+        "title": "Firefox桌面",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 3616.15,
+        "screenshot": "firefox.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "visual",
+        "kind": "visual",
+        "title": "已审批截图基线比较",
+        "outcome": "passed",
+        "threshold": 0.01,
+        "comparisons": [
+          {
+            "name": "firefox.png",
+            "changedRatio": 0.0
+          },
+          {
+            "name": "mobile.png",
+            "changedRatio": 0.0
+          },
+          {
+            "name": "desktop.png",
+            "changedRatio": 0.0
+          }
+        ],
+        "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+      }
+    ],
+    "verdict": "pass",
+    "executed": 5,
+    "passRate": 100.0,
+    "diagnosis": [],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "products",
+          "kind": "api"
+        },
+        {
+          "id": "desktop",
+          "kind": "web"
+        },
+        {
+          "id": "mobile",
+          "kind": "web"
+        },
+        {
+          "id": "firefox",
+          "kind": "web"
+        },
+        {
+          "id": "visual",
+          "kind": "visual"
+        }
+      ]
+    },
+    "modelCalls": [],
+    "unverified": [],
+    "capabilities": [
+      "api",
+      "web",
+      "visual"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d",
+    "executionRate": 100.0,
+    "integrityIssues": []
+  },
+  "error": "",
+  "createdAt": "2026-12-05T18:26:43.593967+00:00",
+  "finishedAt": "2026-12-05T18:26:54.506487+00:00",
+  "steps": [
+    {
+      "id": "QS-9c54ef1f5d15422b927e570ea80338e2",
+      "name": "intake",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "本地商城首页在Chromium桌面、移动视口和Firefox显示尚品汇，无页面脚本异常。",
+              "sha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+            }
+          ],
+          "requirementSha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+        }
+      },
+      "startedAt": "2026-12-05T18:26:43.670526+00:00",
+      "finishedAt": "2026-12-05T18:26:43.678758+00:00"
+    },
+    {
+      "id": "QS-a107eaf7fc9c4d778a909b3ec907d80b",
+      "name": "requirement",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "本地商城首页在Chromium桌面、移动视口和Firefox显示尚品汇，无页面脚本异常。"
+          ],
+          "summary": "依据提交材料建立规则清单，未执行模型语义推理。",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:26:43.681505+00:00",
+      "finishedAt": "2026-12-05T18:26:43.686125+00:00"
+    },
+    {
+      "id": "QS-7b0f6465cc0f4542b702f2b47cce5e39",
+      "name": "plan",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，1条环境错误",
+            "0条断言失败，0条环境错误",
+            "2条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误"
+          ],
+          "capabilities": [
+            "api",
+            "web",
+            "visual"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-05T18:26:43.688613+00:00",
+      "finishedAt": "2026-12-05T18:26:43.693934+00:00"
+    },
+    {
+      "id": "QS-e149aba0afea408897bb096a9365d9bc",
+      "name": "design",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [
+            {
+              "id": "products",
+              "body": null,
+              "path": "/api/products",
+              "title": "视觉复测前商品接口只读健康检查",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            }
+          ],
+          "webCases": [
+            {
+              "id": "desktop",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "Chromium桌面",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "mobile",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "Chromium移动视口",
+              "browser": "chromium",
+              "viewport": "mobile"
+            },
+            {
+              "id": "firefox",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "Firefox桌面",
+              "browser": "firefox",
+              "viewport": "desktop"
+            }
+          ],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:26:43.696228+00:00",
+      "finishedAt": "2026-12-05T18:26:43.701770+00:00"
+    },
+    {
+      "id": "QS-9838731734d245229d0397b6a2167626",
+      "name": "review",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-05T18:26:43.704555+00:00",
+      "finishedAt": "2026-12-05T18:26:43.711333+00:00"
+    },
+    {
+      "id": "QS-ce9323ab1ea54fdc926e9006e08e5eac",
+      "name": "script",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"products\", \"body\": null, \"path\": \"/api/products\", \"title\": \"视觉复测前商品接口只读健康检查\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"desktop\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium桌面\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"mobile\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium移动视口\", \"browser\": \"chromium\", \"viewport\": \"mobile\"}, {\"id\": \"firefox\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Firefox桌面\", \"browser\": \"firefox\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "scriptHash": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d"
+      },
+      "startedAt": "2026-12-05T18:26:43.713905+00:00",
+      "finishedAt": "2026-12-05T18:26:43.720682+00:00"
+    },
+    {
+      "id": "QS-9fd1ace01cc64369b8e5a77b3c4c6511",
+      "name": "execute",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "execution": {
+          "metrics": null,
+          "results": [
+            {
+              "id": "products",
+              "kind": "api",
+              "title": "视觉复测前商品接口只读健康检查",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 54.87,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "desktop",
+              "kind": "web",
+              "title": "Chromium桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2392.62,
+              "screenshot": "desktop.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "mobile",
+              "kind": "web",
+              "title": "Chromium移动视口",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1622.43,
+              "screenshot": "mobile.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "firefox",
+              "kind": "web",
+              "title": "Firefox桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 3616.15,
+              "screenshot": "firefox.png",
+              "consoleErrors": []
+            }
+          ],
+          "executor": {
+            "cpus": 1.5,
+            "kind": "docker-pytest",
+            "image": "ai-quality-runner:1",
+            "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+            "network": "internal-fixed-proxy",
+            "memoryMiB": 1536,
+            "timeoutSeconds": 180
+          },
+          "exitCode": 0,
+          "durationSeconds": 8.66
+        }
+      },
+      "startedAt": "2026-12-05T18:26:44.767656+00:00",
+      "finishedAt": "2026-12-05T18:26:53.993178+00:00"
+    },
+    {
+      "id": "QS-9983a2aa07e742a0bfa8dfe4c885f669",
+      "name": "tools",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "toolResults": [
+          {
+            "id": "visual",
+            "kind": "visual",
+            "title": "已审批截图基线比较",
+            "outcome": "passed",
+            "threshold": 0.01,
+            "comparisons": [
+              {
+                "name": "firefox.png",
+                "changedRatio": 0.0
+              },
+              {
+                "name": "mobile.png",
+                "changedRatio": 0.0
+              },
+              {
+                "name": "desktop.png",
+                "changedRatio": 0.0
+              }
+            ],
+            "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+          }
+        ]
+      },
+      "startedAt": "2026-12-05T18:26:54.010011+00:00",
+      "finishedAt": "2026-12-05T18:26:54.473336+00:00"
+    },
+    {
+      "id": "QS-b71d16dac35844bea211593944f8ce09",
+      "name": "diagnose",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "diagnosis": []
+      },
+      "startedAt": "2026-12-05T18:26:54.476340+00:00",
+      "finishedAt": "2026-12-05T18:26:54.480205+00:00"
+    },
+    {
+      "id": "QS-29ae987966b44ae3a20f13af65517cfb",
+      "name": "report",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "report": {
+          "counts": {
+            "passed": 5
+          },
+          "source": "platform-executor",
+          "planned": 5,
+          "results": [
+            {
+              "id": "products",
+              "kind": "api",
+              "title": "视觉复测前商品接口只读健康检查",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 54.87,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "desktop",
+              "kind": "web",
+              "title": "Chromium桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2392.62,
+              "screenshot": "desktop.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "mobile",
+              "kind": "web",
+              "title": "Chromium移动视口",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1622.43,
+              "screenshot": "mobile.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "firefox",
+              "kind": "web",
+              "title": "Firefox桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 3616.15,
+              "screenshot": "firefox.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "visual",
+              "kind": "visual",
+              "title": "已审批截图基线比较",
+              "outcome": "passed",
+              "threshold": 0.01,
+              "comparisons": [
+                {
+                  "name": "firefox.png",
+                  "changedRatio": 0.0
+                },
+                {
+                  "name": "mobile.png",
+                  "changedRatio": 0.0
+                },
+                {
+                  "name": "desktop.png",
+                  "changedRatio": 0.0
+                }
+              ],
+              "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+            }
+          ],
+          "verdict": "pass",
+          "executed": 5,
+          "passRate": 100.0,
+          "diagnosis": [],
+          "evaluation": {
+            "version": "evidence-contract-v1",
+            "expected": [
+              {
+                "id": "products",
+                "kind": "api"
+              },
+              {
+                "id": "desktop",
+                "kind": "web"
+              },
+              {
+                "id": "mobile",
+                "kind": "web"
+              },
+              {
+                "id": "firefox",
+                "kind": "web"
+              },
+              {
+                "id": "visual",
+                "kind": "visual"
+              }
+            ]
+          },
+          "modelCalls": [],
+          "unverified": [],
+          "capabilities": [
+            "api",
+            "web",
+            "visual"
+          ],
+          "designReview": {
+            "checks": [
+              "Schema",
+              "唯一ID",
+              "必要断言",
+              "写授权",
+              "能力输入完整性"
+            ],
+            "issues": [],
+            "status": "pass"
+          },
+          "scriptSha256": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d",
+          "executionRate": 100.0,
+          "integrityIssues": []
+        }
+      },
+      "startedAt": "2026-12-05T18:26:54.482931+00:00",
+      "finishedAt": "2026-12-05T18:26:54.489078+00:00"
+    },
+    {
+      "id": "QS-b0aeedb32f524e7b9e1d79225b6bc452",
+      "name": "feedback",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "feedback": {
+          "id": "QX-4d3fe15396394638beae806d0698de46",
+          "kind": "regression-priority",
+          "runId": "QX-4d3fe15396394638beae806d0698de46",
+          "status": "pending_review",
+          "summary": "0条断言失败，0条环境错误",
+          "projectId": "ecommerce",
+          "recommendations": [],
+          "automaticModification": false
+        }
+      },
+      "startedAt": "2026-12-05T18:26:54.491975+00:00",
+      "finishedAt": "2026-12-05T18:26:54.500001+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-182e181d257748609c693bebf952d070",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "ccbca4ba650bcc702be895981d63fd395350a0558d783d19b187fb771dc0b37f",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "本地商城首页在Chromium桌面、移动视口和Firefox显示尚品汇，无页面脚本异常。",
+            "sha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+          }
+        ],
+        "requirementSha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-186ea42f17404d14aba1f1e493a17266",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-e4a9ef337a584c2c9ef6aa8707e4ee0f",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "30a8215f3a90a4086502f192a49b10ee049d8e32da3f203534c9a19526896b77",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+        "scriptSha256": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"products\", \"body\": null, \"path\": \"/api/products\", \"title\": \"视觉复测前商品接口只读健康检查\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"desktop\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium桌面\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"mobile\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium移动视口\", \"browser\": \"chromium\", \"viewport\": \"mobile\"}, {\"id\": \"firefox\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Firefox桌面\", \"browser\": \"firefox\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-44820754c9434097ae65b4a8fc02b232",
+      "name": ".exit-code",
+      "kind": "executor-evidence",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-88141f333a264157a2078980fa64385d",
+      "name": "junit.xml",
+      "kind": "executor-evidence",
+      "sha256": "8df1342c510dca2904e864779f13808052ac82ebb1ce9232fa92aa1e3a451e46",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-9d2e4688abfd47c09efcbaca4375c107",
+      "name": "firefox-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "5b45650aa9c4252739283e0cb1749434c6485a4622a5dd511412842a42359d20",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-034e694063bd410a9a9df99aa07f934a",
+      "name": "firefox.png",
+      "kind": "executor-evidence",
+      "sha256": "b194efa1ead807df4f82e05f9f8610e9104cee319892a755f66c7f166b6abce9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-5dde5a610eb84ad8af9ac249b67dd5ce",
+      "name": "mobile-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "33d6e18ef4f2c252c9ede23966c741cd8ecb60f70cabaf3571c143a6bd3f6899",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-ef09f096eb894b159d87c7795c6eeecc",
+      "name": "mobile.png",
+      "kind": "executor-evidence",
+      "sha256": "88c6e9bf3e03724b296011f7541654a708d082319979a452964067eb047cefb4",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-0445957a6d394902aa29c66e42aafefd",
+      "name": "desktop-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "0e00792da8c1568e37a4de5995505ca7817d7b44eccc9fa566486d36098d6428",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-bcfbd0ea66b34e99acedf389dbff8589",
+      "name": "desktop.png",
+      "kind": "executor-evidence",
+      "sha256": "38584919106292a1f7d548b6b975e254f5ff3da366731dd0e00f05ffe2793665",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-81b0efd4cead4c5ab35384bd455acc93",
+      "name": "video/page@2cd8a3aec8838e3f8a6174ec52b5fdd9.webm",
+      "kind": "executor-evidence",
+      "sha256": "a502a18ac3ea38e4cc2c482560dccd3c86dfc10171f7ac9d423db01314f84a8c",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-452792c8b53e445abd041007e461fe12",
+      "name": "video/page@c3e94a70d1bf1c5ea65b33fa309e39fa.webm",
+      "kind": "executor-evidence",
+      "sha256": "7d280431c1d4ab352a1eb4c5bb6b280a5f59effc41acb34225626346a78911c4",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-3b50f9ba7a4349f09aa3653bc519061e",
+      "name": "video/page@0575f984bd0a84fd683281fad5fcd166.webm",
+      "kind": "executor-evidence",
+      "sha256": "4776b010355952be4e3dca26d2b4417f71fd26bcafc0c2f72e6535506fdbfdba",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-3bfd98b0cb3b4f068e2d19a10ff3a8ee",
+      "name": "results.jsonl",
+      "kind": "executor-evidence",
+      "sha256": "ef69ea8625e663a5700390caef69ebee7c69b3ea8829eb9294e1cf78837ff531",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-4062ebe4b7d649fc865e11d9ea3ddaa9",
+      "name": "runner.log",
+      "kind": "executor-evidence",
+      "sha256": "622d06052ee9bc3af234edc852ccb9267b6357ab1ca901ed10c0260a5567afeb",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-730d5ee38ab841099964367f2943f91d",
+      "name": "execution.json",
+      "kind": "execution",
+      "sha256": "073fca465c230ef3c0b210895fccbbd0339482598d35473f3fa99659b10070cb",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "products",
+            "kind": "api",
+            "title": "视觉复测前商品接口只读健康检查",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 54.87,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "desktop",
+            "kind": "web",
+            "title": "Chromium桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2392.62,
+            "screenshot": "desktop.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "mobile",
+            "kind": "web",
+            "title": "Chromium移动视口",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1622.43,
+            "screenshot": "mobile.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "firefox",
+            "kind": "web",
+            "title": "Firefox桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 3616.15,
+            "screenshot": "firefox.png",
+            "consoleErrors": []
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "exitCode": 0,
+        "durationSeconds": 8.66
+      },
+      "download": false
+    },
+    {
+      "id": "QA-e56b3fc3ffaf4d85bf67963470cc9ece",
+      "name": "diff-firefox.png",
+      "kind": "visual-diff",
+      "sha256": "c115da7f2b9e7aeff48462c879f42a1279f91c2bc80f6d7036c4c84e25083f12",
+      "provenance": {
+        "origin": "platform-comparison",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+        "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-bd24038c3bc741d0bafa0f428807b54a",
+      "name": "diff-mobile.png",
+      "kind": "visual-diff",
+      "sha256": "a0efa563bd05d4fe724d95d5ef6ed9f70fbb4208441fc8b8d1f8083ad65dfc41",
+      "provenance": {
+        "origin": "platform-comparison",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+        "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-be2392338ed645b1967a15c0598731f3",
+      "name": "diff-desktop.png",
+      "kind": "visual-diff",
+      "sha256": "d845c7a0655377eed2d2ef0a381fea1728f5f06bd25dcc6508917ca4a49c1df3",
+      "provenance": {
+        "origin": "platform-comparison",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+        "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-375e8ec6888c42b6a60eb8b8baccfad7",
+      "name": "visual-report.json",
+      "kind": "visual",
+      "sha256": "66a5b80f38a6e4a3d1da4bdef99f08dc0675b493d6e5111b3822af85a5b2d782",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "threshold": 0.01,
+        "comparisons": [
+          {
+            "name": "firefox.png",
+            "changedRatio": 0.0
+          },
+          {
+            "name": "mobile.png",
+            "changedRatio": 0.0
+          },
+          {
+            "name": "desktop.png",
+            "changedRatio": 0.0
+          }
+        ],
+        "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-aeab76808b574297a08e1842347b1727",
+      "name": "quality-report.json",
+      "kind": "report",
+      "sha256": "33af7c08ee7b3135d3aca4ff730c40cb64f2213d2110c21ef0df8e156376d5f9",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "counts": {
+          "passed": 5
+        },
+        "source": "platform-executor",
+        "planned": 5,
+        "results": [
+          {
+            "id": "products",
+            "kind": "api",
+            "title": "视觉复测前商品接口只读健康检查",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 54.87,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "desktop",
+            "kind": "web",
+            "title": "Chromium桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2392.62,
+            "screenshot": "desktop.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "mobile",
+            "kind": "web",
+            "title": "Chromium移动视口",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1622.43,
+            "screenshot": "mobile.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "firefox",
+            "kind": "web",
+            "title": "Firefox桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 3616.15,
+            "screenshot": "firefox.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "visual",
+            "kind": "visual",
+            "title": "已审批截图基线比较",
+            "outcome": "passed",
+            "threshold": 0.01,
+            "comparisons": [
+              {
+                "name": "firefox.png",
+                "changedRatio": 0.0
+              },
+              {
+                "name": "mobile.png",
+                "changedRatio": 0.0
+              },
+              {
+                "name": "desktop.png",
+                "changedRatio": 0.0
+              }
+            ],
+            "baselineRunId": "QX-9c9deffbe2d049378a7f37d4c045dfa1"
+          }
+        ],
+        "verdict": "pass",
+        "executed": 5,
+        "passRate": 100.0,
+        "diagnosis": [],
+        "evaluation": {
+          "version": "evidence-contract-v1",
+          "expected": [
+            {
+              "id": "products",
+              "kind": "api"
+            },
+            {
+              "id": "desktop",
+              "kind": "web"
+            },
+            {
+              "id": "mobile",
+              "kind": "web"
+            },
+            {
+              "id": "firefox",
+              "kind": "web"
+            },
+            {
+              "id": "visual",
+              "kind": "visual"
+            }
+          ]
+        },
+        "modelCalls": [],
+        "unverified": [],
+        "capabilities": [
+          "api",
+          "web",
+          "visual"
+        ],
+        "designReview": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        },
+        "scriptSha256": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d",
+        "executionRate": 100.0,
+        "integrityIssues": []
+      },
+      "download": false
+    },
+    {
+      "id": "QA-bd8d7064f22945f881eff928c6421c65",
+      "name": "feedback-proposal.json",
+      "kind": "feedback",
+      "sha256": "b8a30458493a60a783a901f6a5e39bfed1536cc529d90b843ebabb7d222da258",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "id": "QX-4d3fe15396394638beae806d0698de46",
+        "kind": "regression-priority",
+        "runId": "QX-4d3fe15396394638beae806d0698de46",
+        "status": "pending_review",
+        "summary": "0条断言失败，0条环境错误",
+        "projectId": "ecommerce",
+        "recommendations": [],
+        "automaticModification": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 265,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "8943a6f2ece3b858a38536b9ee3b81244e4cd0b9bc781f46989d9f4d19a33b81"
+      },
+      "createdAt": "2026-12-05T18:26:43.593967+00:00"
+    },
+    {
+      "id": 266,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-8cf92ed2b1ec4373"
+      },
+      "createdAt": "2026-12-05T18:26:43.642117+00:00"
+    },
+    {
+      "id": 267,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:26:43.670526+00:00"
+    },
+    {
+      "id": 268,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:26:43.677430+00:00"
+    },
+    {
+      "id": 269,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:26:43.681505+00:00"
+    },
+    {
+      "id": 270,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:26:43.684779+00:00"
+    },
+    {
+      "id": 271,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:26:43.688613+00:00"
+    },
+    {
+      "id": 272,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:26:43.692637+00:00"
+    },
+    {
+      "id": 273,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:26:43.696228+00:00"
+    },
+    {
+      "id": 274,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:26:43.700377+00:00"
+    },
+    {
+      "id": 275,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:26:43.704555+00:00"
+    },
+    {
+      "id": 276,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:26:43.709986+00:00"
+    },
+    {
+      "id": 277,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:26:43.713905+00:00"
+    },
+    {
+      "id": 278,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:26:43.719335+00:00"
+    },
+    {
+      "id": 279,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-05T18:26:43.723858+00:00"
+    },
+    {
+      "id": 280,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "人工核对只读商品接口和桌面/移动/Firefox浏览器用例后批准基线比较",
+        "decision": "approved",
+        "reviewedAt": "2026-12-05T18:26:44.650635+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "919998c06ced4440762674a3e88cb020cf18cba1ef789799f1609281dd6e082d"
+      },
+      "createdAt": "2026-12-05T18:26:44.644113+00:00"
+    },
+    {
+      "id": 281,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-8cf92ed2b1ec4373"
+      },
+      "createdAt": "2026-12-05T18:26:44.731173+00:00"
+    },
+    {
+      "id": 282,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:26:44.767656+00:00"
+    },
+    {
+      "id": 283,
+      "kind": "node_completed",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:26:53.991073+00:00"
+    },
+    {
+      "id": 284,
+      "kind": "node_started",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:26:54.010011+00:00"
+    },
+    {
+      "id": 285,
+      "kind": "node_completed",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:26:54.472343+00:00"
+    },
+    {
+      "id": 286,
+      "kind": "node_started",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:26:54.476340+00:00"
+    },
+    {
+      "id": 287,
+      "kind": "node_completed",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:26:54.479229+00:00"
+    },
+    {
+      "id": 288,
+      "kind": "node_started",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:26:54.482931+00:00"
+    },
+    {
+      "id": 289,
+      "kind": "node_completed",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:26:54.488112+00:00"
+    },
+    {
+      "id": 290,
+      "kind": "node_started",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:26:54.491975+00:00"
+    },
+    {
+      "id": 291,
+      "kind": "node_completed",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:26:54.499027+00:00"
+    },
+    {
+      "id": 292,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-05T18:26:54.505558+00:00"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "minimum_pass_rate": 95
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "minimum_pass_rate": 101
+    },
+    "expected_status": "invalid",
+    "finding": ""
+  },
+  {
+    "name": "缺失审批和证据",
+    "input": {
+      "minimum_pass_rate": 95
+    },
+    "expected_status": "block",
+    "finding": "quality-report"
+  }
+]

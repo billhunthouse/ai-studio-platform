@@ -35,3 +35,6 @@ backend/scan_preview.json
 .idea/
 .workbuddy/
 package-lock.json
+
+# 本机环境与账号速查（含明文口令，禁止提交）
+/环境与账号配置.md

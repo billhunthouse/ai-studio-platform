@@ -7,7 +7,9 @@ from sqlalchemy import create_engine, pool
 
 from app.config import settings
 from app.db import Base
-import app.models  # noqa: F401 - registers all tables
+import app.models  # noqa: F401 - registers core tables
+import app.trace_models  # noqa: F401 - registers trace and release governance tables
+import app.requirement_recovery_models  # noqa: F401 - registers candidate evidence tables
 
 config = context.config
 if config.config_file_name is not None:

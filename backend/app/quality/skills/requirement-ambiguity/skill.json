@@ -1,0 +1,23 @@
+{
+  "id": "requirement-ambiguity",
+  "title": "需求歧义",
+  "agent": "requirement",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "定位无法客观判定的形容词和未量化承诺",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "模糊表述",
+      "pattern": "尽快|适当|若干|友好|视情况|等情况",
+      "action": "替换为阈值、范围或显式规则",
+      "on_match": true
+    }
+  ]
+}

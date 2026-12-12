@@ -1,12 +1,18 @@
-"""文炫 17 项 · row05 多模型配置：内置供应商幂等补齐 + 真实连接探测。
+"""文炫 24 项 · row05 多模型配置：内置供应商幂等补齐 + 真实连接探测。
 
 对应 Excel「支持 DeepSeek、通义千问、硅基流动及其他模型配置 / 支持连接测试」。
 核心断言：连接测试必须是真实 HTTP 探测，不许按供应商名字硬编码返回「正常」。
+
+合并 main 后的口径变化（本文件已对齐）：
+- 探测实现从自建 urllib 改为 ``app/provider_health.py`` 的 ``probe``，
+  底层走 ``net_policy.checked_get``（httpx），所以 mock 打在 httpx.get 上；
+- 结果字段从 ``lastTestDetail`` 改为 ``httpStatus`` + ``lastError``；
+- apiKey 改存 ``credentials``（加密），对外只给 ``hasApiKey`` 布尔；
+- 「没探测过就归零」由 ``public_provider`` 依据 ``checkedAt`` 判定。
 """
 from __future__ import annotations
 
 import json
-import urllib.error
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -29,18 +35,46 @@ def _headers_for(user_id: str, role: str = "开发者") -> dict[str, str]:
 
 
 class _FakeResp:
-    def __init__(self, status: int = 200, body: bytes = b'{"data":[]}'):
-        self.status = status
-        self._body = body
+    """模拟 httpx.Response 的最小面：status_code / json() / headers。"""
 
-    def read(self, _n: int = -1) -> bytes:
-        return self._body
+    def __init__(self, status: int = 200, payload: dict | None = None,
+                 headers: dict | None = None):
+        self.status_code = status
+        self._payload = payload if payload is not None else {"data": []}
+        self.headers = headers or {}
 
-    def __enter__(self) -> "_FakeResp":
-        return self
+    def json(self) -> dict:
+        return self._payload
 
-    def __exit__(self, *a) -> bool:
-        return False
+
+def _set_credentials(provider_id: str, api_key: str, base_url: str = "") -> dict:
+    """按 main 的口径写入供应商：apiKey 走 credentials 加密，baseUrl 明文。"""
+    from app.crypto import encrypt_json
+    from app.store import store
+
+    provider = store.get("providers", provider_id) or {}
+    if base_url:
+        provider["baseUrl"] = base_url
+    provider["credentials"] = encrypt_json({"apiKey": api_key})
+    provider["apiKey"] = ""  # main 的 public_provider 会强制清空
+    store.put("providers", provider_id, provider)
+    return provider
+
+
+def _patch_get(monkeypatch, handler) -> list[dict]:
+    """把 provider_health 依赖的 net_policy.checked_get 换成 handler，返回调用记录。
+
+    注意：``provider_health`` 里是 ``from .net_policy import checked_get``（模块级名字绑定），
+    所以要 patch ``app.provider_health.checked_get``，而不是 httpx.get。
+    """
+    calls: list[dict] = []
+
+    def fake_checked_get(url, **kwargs):  # noqa: ANN001
+        calls.append({"url": url, "kwargs": kwargs})
+        return handler(url, kwargs)
+
+    monkeypatch.setattr("app.provider_health.checked_get", fake_checked_get)
+    return calls
 
 
 def test_builtin_providers_cover_qwen_and_siliconflow(app_client, admin_headers) -> None:
@@ -75,32 +109,39 @@ def test_builtin_providers_are_idempotent(app_client, admin_headers) -> None:
         assert item["id"] in ids
 
 
-def test_probe_without_key_reports_not_configured(app_client, admin_headers) -> None:
-    """没填真实 key 时如实报「未配置密钥」，不能伪装成正常。"""
+def test_probe_without_key_reports_failure(app_client, admin_headers) -> None:
+    """没填真实 key 时探测必须失败并给出原因，不能伪装成正常。"""
     from app.store import store
 
     provider = store.get("providers", "MP-5") or {}
+    provider["credentials"] = {}
     provider["apiKey"] = ""
     store.put("providers", "MP-5", provider)
 
     resp = app_client.post("/api/v1/admin/providers/MP-5/test", headers=admin_headers)
     assert resp.status_code == 200, resp.text
     item = next(i for i in resp.json()["data"] if i["id"] == "MP-5")
-    assert item["status"] == "未配置密钥"
-    assert item["latencyMs"] == 0
-    assert "尚未填写真实 API Key" in item["lastTestDetail"]
+    assert item["status"] == "异常", "无 key 不能报正常"
+    assert item["hasApiKey"] is False
+    assert item["lastError"], "必须给出失败原因"
 
 
-def test_masked_key_counts_as_unconfigured(app_client, admin_headers) -> None:
-    """种子里的掩码 key（sk-****a3f2）不能被当成真实 key 去探测。"""
+def test_masked_key_is_not_treated_as_real(app_client, admin_headers, monkeypatch) -> None:
+    """种子里的掩码 key（sk-****a3f2）不能被当成真实 key 拿去探测成功。"""
     from app.store import store
 
     provider = store.get("providers", "MP-1") or {}
-    assert "****" in provider.get("apiKey", ""), "种子数据应保留掩码 key 形态"
+    # main 口径下 apiKey 对外为空；这里模拟「掩码字符串被误存成真实凭据」的历史数据
+    from app.crypto import encrypt_json
+
+    provider["credentials"] = encrypt_json({"apiKey": "sk-****a3f2"})
+    store.put("providers", "MP-1", provider)
+
+    _patch_get(monkeypatch, lambda url, kw: _FakeResp(401, {"error": "invalid key"}))
     resp = app_client.post("/api/v1/admin/providers/MP-1/test", headers=admin_headers)
     item = next(i for i in resp.json()["data"] if i["id"] == "MP-1")
-    assert item["status"] == "未配置密钥"
-    assert item["latencyMs"] == 0
+    assert item["status"] == "异常", "掩码 key 探测必须失败"
+    assert "401" in (item["lastError"] or "")
 
 
 def test_probe_missing_base_url(app_client, admin_headers) -> None:
@@ -109,33 +150,22 @@ def test_probe_missing_base_url(app_client, admin_headers) -> None:
 
     provider = store.get("providers", "MP-3") or {}
     provider["baseUrl"] = ""
-    provider["apiKey"] = "sk-real-looking-key-0123456789"
     store.put("providers", "MP-3", provider)
+    _set_credentials("MP-3", "sk-real-looking-key-0123456789")
 
     resp = app_client.post("/api/v1/admin/providers/MP-3/test", headers=admin_headers)
     assert resp.status_code == 200, resp.text
     item = next(i for i in resp.json()["data"] if i["id"] == "MP-3")
     assert item["status"] == "异常"
-    assert item["lastTestDetail"] == "未配置 Base URL"
+    assert item["lastError"], "必须说明缺 Base URL"
 
 
 def test_probe_real_http_success(app_client, admin_headers, monkeypatch) -> None:
-    """配了真实 key 时打 GET {baseUrl}/models，200 记「正常」+ 延迟 + 真实字节数。"""
-    from app.store import store
+    """配了真实 key 时打 GET {baseUrl}/models，200 且 data 是数组才记「正常」。"""
+    _set_credentials("MP-3", "sk-live-0123456789abcdef", "https://api.deepseek.com")
 
-    provider = store.get("providers", "MP-3") or {}
-    provider["baseUrl"] = "https://api.deepseek.com"
-    provider["apiKey"] = "sk-live-0123456789abcdef"
-    store.put("providers", "MP-3", provider)
-
-    calls: list[dict] = []
-
-    def fake_urlopen(req, timeout=None):  # noqa: ANN001
-        calls.append({"url": req.full_url, "method": req.get_method(),
-                      "auth": req.get_header("Authorization"), "timeout": timeout})
-        return _FakeResp(200, json.dumps({"data": [{"id": "deepseek-chat"}]}).encode())
-
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    calls = _patch_get(monkeypatch, lambda url, kw: _FakeResp(
+        200, {"data": [{"id": "deepseek-chat"}]}))
 
     resp = app_client.post("/api/v1/admin/providers/MP-3/test", headers=admin_headers)
     assert resp.status_code == 200, resp.text
@@ -143,57 +173,54 @@ def test_probe_real_http_success(app_client, admin_headers, monkeypatch) -> None
 
     assert calls, "必须发出真实 HTTP 请求"
     assert calls[0]["url"] == "https://api.deepseek.com/models"
-    assert calls[0]["method"] == "GET"
-    assert calls[0]["auth"] == "Bearer sk-live-0123456789abcdef"
+    assert calls[0]["kwargs"]["headers"]["Authorization"] == "Bearer sk-live-0123456789abcdef"
     assert item["status"] == "正常"
-    assert item["lastTestDetail"].startswith("HTTP 200")
-    assert "bytes" in item["lastTestDetail"]
-    # lastTestAt 必须是可解析的 ISO 时间
-    assert datetime.fromisoformat(item["lastTestAt"]) is not None
+    assert item["httpStatus"] == 200
+    assert item["lastError"] == ""
+    assert item["latencyMs"] >= 0
+    assert item["checkedAt"], "真实探测必须留下 checkedAt 时间戳"
 
 
 def test_probe_http_error_is_recorded_with_code(app_client, admin_headers, monkeypatch) -> None:
-    """上游 401/500 要如实落到 lastTestDetail，不能笼统写「异常」。"""
-    from app.store import store
-
-    provider = store.get("providers", "MP-3") or {}
-    provider["baseUrl"] = "https://api.deepseek.com"
-    provider["apiKey"] = "sk-bad-key-000000000000"
-    store.put("providers", "MP-3", provider)
-
-    def fake_urlopen(req, timeout=None):  # noqa: ANN001
-        raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)
-
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    """上游 401/500 要如实落到 httpStatus 与 lastError。"""
+    _set_credentials("MP-3", "sk-bad-key-000000000000", "https://api.deepseek.com")
+    _patch_get(monkeypatch, lambda url, kw: _FakeResp(401, {"error": "Unauthorized"}))
 
     resp = app_client.post("/api/v1/admin/providers/MP-3/test", headers=admin_headers)
     item = next(i for i in resp.json()["data"] if i["id"] == "MP-3")
     assert item["status"] == "异常"
-    assert "HTTP 401" in item["lastTestDetail"]
+    assert item["httpStatus"] == 401
+    assert "401" in (item["lastError"] or "")
+
+
+def test_probe_non_catalog_response_is_rejected(app_client, admin_headers, monkeypatch) -> None:
+    """200 但返回不是模型目录（无 data 数组）时不能算正常。"""
+    _set_credentials("MP-3", "sk-live-0123456789abcdef", "https://api.deepseek.com")
+    _patch_get(monkeypatch, lambda url, kw: _FakeResp(200, {"object": "list"}))
+
+    resp = app_client.post("/api/v1/admin/providers/MP-3/test", headers=admin_headers)
+    item = next(i for i in resp.json()["data"] if i["id"] == "MP-3")
+    assert item["status"] == "异常"
+    assert "模型目录" in (item["lastError"] or "")
 
 
 def test_probe_network_error_names_exception(app_client, admin_headers, monkeypatch) -> None:
-    """连不上时把异常类型写进 detail，方便判断是 DNS 还是超时。"""
-    from app.store import store
+    """连不上时把异常类型写进 lastError，方便判断是 DNS 还是超时。"""
+    _set_credentials("MP-3", "sk-live-0123456789abcdef", "https://api.deepseek.com")
 
-    provider = store.get("providers", "MP-3") or {}
-    provider["baseUrl"] = "https://api.deepseek.com"
-    provider["apiKey"] = "sk-live-0123456789abcdef"
-    store.put("providers", "MP-3", provider)
-
-    def fake_urlopen(req, timeout=None):  # noqa: ANN001
+    def boom(url, kw):  # noqa: ANN001
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    _patch_get(monkeypatch, boom)
 
     resp = app_client.post("/api/v1/admin/providers/MP-3/test", headers=admin_headers)
     item = next(i for i in resp.json()["data"] if i["id"] == "MP-3")
     assert item["status"] == "异常"
-    assert "TimeoutError" in item["lastTestDetail"]
+    assert "TimeoutError" in (item["lastError"] or "")
 
 
 def test_provider_crud_roundtrip(app_client, admin_headers) -> None:
-    """新增自定义供应商（如本地 Ollama）→ 改 Base URL → 出现在列表里。"""
+    """新增自定义供应商（如本地 Ollama）→ 改 models → 出现在列表里。"""
     created = app_client.post("/api/v1/admin/providers", headers=admin_headers, json={
         "name": "本地 Ollama", "models": "qwen2.5:14b",
         "apiKey": "ollama", "baseUrl": "http://127.0.0.1:11434/v1",
@@ -202,6 +229,8 @@ def test_provider_crud_roundtrip(app_client, admin_headers) -> None:
     provider = created.json()["data"]
     assert provider["status"] == "未检测"
     assert provider["id"].startswith("MP-")
+    assert provider["apiKey"] == "", "apiKey 不能明文回传"
+    assert provider["hasApiKey"] is True
 
     updated = app_client.put(f"/api/v1/admin/providers/{provider['id']}", headers=admin_headers,
                              json={"models": "qwen2.5:14b,llama3.1:8b"})
@@ -218,10 +247,9 @@ def test_providers_require_admin(app_client) -> None:
 
 
 def test_untested_providers_do_not_show_fake_status(app_client, admin_headers) -> None:
-    """种子里的「正常 320ms / 异常」都是演示数字，没探测过就不许显示成真状态。"""
+    """种子里的「正常 320ms / 异常」都是演示数字，没 checkedAt 就不许显示成真状态。"""
     from app.store import store
 
-    # 造一个带假状态、没有 lastTestAt 的供应商
     store.put("providers", "MP-FAKE-PROBE", {
         "id": "MP-FAKE-PROBE", "name": "假状态供应商", "models": "x",
         "apiKey": "sk-****abcd", "baseUrl": "https://example.com/v1",
@@ -230,26 +258,20 @@ def test_untested_providers_do_not_show_fake_status(app_client, admin_headers) -
 
     items = app_client.get("/api/v1/admin/providers", headers=admin_headers).json()["data"]
     fake = next(i for i in items if i["id"] == "MP-FAKE-PROBE")
-    assert fake["status"] == "未配置密钥", "没探测过 + 掩码 key 应归为未配置密钥"
+    assert fake["status"] == "未检测", "没探测过必须归为未检测"
     assert fake["latencyMs"] == 0, "假延迟必须清零"
 
 
 def test_tested_provider_keeps_real_status(app_client, admin_headers, monkeypatch) -> None:
     """真实探测过的供应商保留真实结果，不被归一化覆盖。"""
-    from app.store import store
-
-    provider = store.get("providers", "MP-3") or {}
-    provider["baseUrl"] = "https://api.deepseek.com"
-    provider["apiKey"] = "sk-live-0123456789abcdef"
-    store.put("providers", "MP-3", provider)
-
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=None: _FakeResp(200, b'{"data":[]}'))
+    _set_credentials("MP-3", "sk-live-0123456789abcdef", "https://api.deepseek.com")
+    _patch_get(monkeypatch, lambda url, kw: _FakeResp(200, {"data": []}))
     app_client.post("/api/v1/admin/providers/MP-3/test", headers=admin_headers)
 
     items = app_client.get("/api/v1/admin/providers", headers=admin_headers).json()["data"]
     item = next(i for i in items if i["id"] == "MP-3")
     assert item["status"] == "正常"
-    assert item["lastTestAt"], "真实探测应留下时间戳"
+    assert item["checkedAt"], "真实探测应留下时间戳"
 
 
 def test_health_check_no_longer_crashes(app_client, admin_headers) -> None:

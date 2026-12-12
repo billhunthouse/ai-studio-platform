@@ -1,0 +1,57 @@
+{
+  "checkedAt": "2026-12-09",
+  "baseUrl": "http://127.0.0.1:8443",
+  "project": "ecommerce",
+  "pages": {
+    "workbench": {
+      "path": "/project/ecommerce/requirements-workbench",
+      "desktop": {
+        "viewport": [1440, 1000],
+        "document": [1440, 1000],
+        "body": [1440, 1000],
+        "overflow": false,
+        "loginForm": false,
+        "contentCheck": "需求工作台",
+        "screenshot": "workbench-desktop-latest.png",
+        "sha256": "9856427d4370ca81cba9e97aeb1badcddd63d2a596ce82670c378b81f3fe3d09"
+      },
+      "mobile": {
+        "viewport": [390, 844],
+        "document": [390, 844],
+        "body": [390, 844],
+        "overflow": false,
+        "loginForm": false,
+        "contentCheck": "需求工作台",
+        "screenshot": "workbench-mobile-latest.png",
+        "sha256": "cfcd119b69e7ec91f5380dde53229f915dea1eab75e6c4a6a33bc9eaf1786e7a"
+      }
+    },
+    "trace": {
+      "path": "/project/ecommerce/trace",
+      "desktop": {
+        "viewport": [1440, 1000],
+        "document": [1440, 1000],
+        "body": [1440, 1000],
+        "overflow": false,
+        "loginForm": false,
+        "contentCheck": "需求追踪",
+        "screenshot": "trace-desktop-latest.png",
+        "sha256": "6e298bd635707aad4e806d890a10c903db828fbcb9e8f401f5e829bf3ffe26d4"
+      },
+      "mobile": {
+        "viewport": [390, 844],
+        "document": [390, 844],
+        "body": [390, 844],
+        "overflow": false,
+        "loginForm": false,
+        "contentCheck": "需求追踪",
+        "screenshot": "trace-mobile-latest.png",
+        "sha256": "5458385216479a65c62527b15fa86c9db35d3ec4d6a10ae2b7bb0ccc521df4eb"
+      }
+    }
+  },
+  "notes": [
+    "页面级横向溢出检查通过；宽表格/导航允许在内部容器滚动。",
+    "所有截图均在真实登录态目标路由生成，未使用登录页作为验收证据。"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "expectedDocId": "DOC-SD9CN6",
+  "hits": [
+    {
+      "id": "CH-JLTJLK",
+      "docId": "DOC-SD9CN6",
+      "doc": "物流规则.md",
+      "chunkIndex": 1,
+      "content": "已发货订单不能直接取消；需要发起售后申请，商家确认收货后退款。",
+      "score": 0.03278688524590164,
+      "sourceSha256": "4c9abd2879be23883baf3deae57a0384511625ae2b6200b32b1c763f1f0f79b6",
+      "retrievalMode": "hybrid",
+      "scoreType": "reciprocal-rank-fusion",
+      "reranker": "qwen3:1.7b"
+    },
+    {
+      "id": "CH-8YQ75L",
+      "docId": "DOC-VLELNR",
+      "doc": "登录规则.md",
+      "chunkIndex": 1,
+      "content": "登录状态失效时，用户查询订单将收到HTTP401，需要重新登录取得令牌。",
+      "score": 0.015873015873015872,
+      "sourceSha256": "0dd3683dc34f6696f8e17597752fffa5a1016d984cab827e30a3307fe3446e56",
+      "retrievalMode": "hybrid",
+      "scoreType": "reciprocal-rank-fusion",
+      "reranker": "qwen3:1.7b"
+    }
+  ],
+  "passed": true,
+  "durationMs": 27737
+}

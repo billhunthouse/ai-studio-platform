@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-06",
+  "scope": "Task 001 platform regression only; no target business acceptance",
+  "status": "passed_with_known_skip_and_warnings",
+  "targetedBefore": {
+    "passed": 12,
+    "exitCode": 0
+  },
+  "targetedWithBoundaries": {
+    "passed": 21,
+    "exitCode": 0
+  },
+  "backendFull": {
+    "passed": 522,
+    "skipped": 1,
+    "warnings": 10,
+    "exitCode": 0
+  },
+  "frontend": {
+    "passed": 45,
+    "exitCode": 0
+  },
+  "typescriptExitCode": 0,
+  "buildExitCode": 0,
+  "diffCheckExitCode": 0,
+  "newTestFunctions": 7,
+  "newTestInstances": 9,
+  "productCodeModified": false,
+  "businessProjectsStarted": false,
+  "nextStageStarted": false,
+  "skipReason": "tests/test_app_case_steps.py:45 missing backend/data/repos/P-learningback/learningback fixture",
+  "boundaryResults": {
+    "nonadmin_self_review": "passed",
+    "post_approval_tampering": "passed",
+    "passing_case_protection": "passed",
+    "concurrent_execute_idempotency": "passed",
+    "duplicate_and_concurrent_review": "passed",
+    "new_run_independent_approval": "passed",
+    "source_evidence_immutability": "passed"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "url": "http://127.0.0.1:8444/project/ecommerce/quality/runtime?run=QX-fdbb78a686d448c5b2dc0835bb807d22",
+  "runId": "QX-fdbb78a686d448c5b2dc0835bb807d22",
+  "checks": [
+    {
+      "viewport": "desktop",
+      "horizontalOverflow": false,
+      "runtimeUrl": "http://127.0.0.1:8444/project/ecommerce/quality/runtime?run=QX-fdbb78a686d448c5b2dc0835bb807d22"
+    },
+    {
+      "viewport": "mobile",
+      "horizontalOverflow": false
+    }
+  ],
+  "pageErrors": [],
+  "finalUrl": "http://127.0.0.1:8444/project/ecommerce/quality/runtime?run=QX-fdbb78a686d448c5b2dc0835bb807d22",
+  "status": "passed"
+}

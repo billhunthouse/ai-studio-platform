@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="12" time="0.359" timestamp="2026-12-05T18:16:07.456405+00:00" hostname="3b3320c5adcd"><testcase classname="test_generated" name="test_api[login]" time="0.036" /><testcase classname="test_generated" name="test_api[product]" time="0.034" /><testcase classname="test_generated" name="test_api[address]" time="0.106" /><testcase classname="test_generated" name="test_api[cart]" time="0.031" /><testcase classname="test_generated" name="test_api[submit]" time="0.025"><failure message="AssertionError: HTTP 500 != 200">case = {'assertions': [{'expected': 0, 'operator': 'equals', 'path': 'code'}], 'body': {'addressId': '{{address}}', 'cartItem...74276a29e140278b2eae6'}, 'captures': {'order': 'data.orderId'}, 'headers': {'Authorization': 'Bearer {{tokenA}}'}, ...}
+
+    @pytest.mark.parametrize('case', json.loads('[{"id": "login", "body": {"code": "123456", "phone": "19900000101", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户A演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenA": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "product", "body": null, "path": "/api/products/246", "title": "记录测试SKU与初始库存", "method": "GET", "status": 200, "headers": {}, "captures": {"sku": "data.skus.0.skuId", "stock": "data.skus.0.availableStock"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "address", "body": {"city": "测试市", "name": "自动验收合成人员", "phone": "19900000101", "detail": "隔离环境不配送地址", "district": "测试区", "province": "测试省", "isDefault": false}, "path": "/api/addresses", "title": "创建本地合成收货地址", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"address": "data"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "cart", "body": {"skuId": "{{sku}}", "quantity": 1}, "path": "/api/cart/items", "title": "加入一件商品到购物车", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"cart": "data.cartItemId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "submit", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "提交本地待付款订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"order": "data.orderId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "duplicate", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "同一幂等键返回同一订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.orderId", "expected": "{{order}}", "operator": "equals"}]}, {"id": "login_b", "body": {"code": "123456", "phone": "19900000102", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户B演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenB": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "ownership", "body": null, "path": "/api/orders/{{order}}", "title": "另一用户不能读取订单", "method": "GET", "status": 404, "headers": {"Authorization": "Bearer {{tokenB}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 40400, "operator": "equals"}]}, {"id": "cancel", "body": null, "path": "/api/orders/{{order}}/cancel", "title": "取消本次创建的未支付订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "closed", "body": null, "path": "/api/orders/{{order}}", "title": "订单状态变为CLOSED", "method": "GET", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.order.status", "expected": "CLOSED", "operator": "equals"}]}, {"id": "restock", "body": null, "path": "/api/products/246", "title": "取消订单后库存恢复初值", "method": "GET", "status": 200, "headers": {}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.skus.0.availableStock", "expected": "{{stock}}", "operator": "equals"}]}, {"id": "cleanup_address", "body": null, "path": "/api/addresses/{{address}}", "title": "删除本次创建的合成地址", "method": "DELETE", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}]'), ids=lambda c: c['id'])
+    def test_api(case):
+&gt;       api(case)
+
+/input/test_generated.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+case = {'assertions': [{'expected': 0, 'operator': 'equals', 'path': 'code'}], 'body': {'addressId': '2129278661616840706', '...OTY0OTQ1NjcsImp0aSI6ImY3OTFiMjQzNjYwMDQxNjU4NGMwMTRmNTliOTJjNWU3In0.BfnWROHjPDjEPkgvCRTbX3hzjgX5r2h5eczWfNpmREs'}, ...}
+
+    def api(case):
+        case=substitute(case)
+        started=time.perf_counter(); result={'id':case['id'],'title':case['title'],'kind':'api','outcome':'passed','assertions':0}
+        try:
+            body=json.dumps(case['body']).encode() if case.get('body') is not None else None
+            req=Request(os.environ['API_TARGET']+case['path'],data=body,method=case['method'],headers={'Content-Type':'application/json',**case.get('headers',{})})
+            try: response=build_opener(NoRedirect).open(req,timeout=15)
+            except HTTPError as exc: response=exc
+            with response:
+                result['httpStatus']=response.status
+                raw=response.read(2*1024*1024+1)
+                assert len(raw)&lt;=2*1024*1024,'response exceeds limit'
+            assert result['httpStatus']==case['status'],f"HTTP {result['httpStatus']} != {case['status']}"
+            parsed=json.loads(raw)
+            for rule in case['assertions']:
+                assertion(parsed,rule);result['assertions']+=1
+            for key,path in case.get('captures',{}).items(): VALUES[key]=resolve(parsed,path)
+            result['responseKeys']=list(parsed)[:30] if isinstance(parsed,dict) else ['array']
+        except AssertionError as exc: result.update(outcome='failed',error=str(exc)[:800])
+        except Exception as exc: result.update(outcome='error',error=type(exc).__name__+': '+str(exc)[:400])
+        result['durationMs']=round((time.perf_counter()-started)*1000,2)
+        record(result)
+&gt;       assert result['outcome']=='passed',result.get('error')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: HTTP 500 != 200
+
+/opt/quality/harness.py:61: AssertionError</failure></testcase><testcase classname="test_generated" name="test_api[duplicate]" time="0.000"><failure message="KeyError: 'order'">case = {'assertions': [{'expected': 0, 'operator': 'equals', 'path': 'code'}, {'expected': '{{order}}', 'operator': 'equals',...y': 'course-3e65840e1fa74276a29e140278b2eae6'}, 'captures': {}, 'headers': {'Authorization': 'Bearer {{tokenA}}'}, ...}
+
+    @pytest.mark.parametrize('case', json.loads('[{"id": "login", "body": {"code": "123456", "phone": "19900000101", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户A演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenA": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "product", "body": null, "path": "/api/products/246", "title": "记录测试SKU与初始库存", "method": "GET", "status": 200, "headers": {}, "captures": {"sku": "data.skus.0.skuId", "stock": "data.skus.0.availableStock"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "address", "body": {"city": "测试市", "name": "自动验收合成人员", "phone": "19900000101", "detail": "隔离环境不配送地址", "district": "测试区", "province": "测试省", "isDefault": false}, "path": "/api/addresses", "title": "创建本地合成收货地址", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"address": "data"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "cart", "body": {"skuId": "{{sku}}", "quantity": 1}, "path": "/api/cart/items", "title": "加入一件商品到购物车", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"cart": "data.cartItemId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "submit", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "提交本地待付款订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"order": "data.orderId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "duplicate", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "同一幂等键返回同一订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.orderId", "expected": "{{order}}", "operator": "equals"}]}, {"id": "login_b", "body": {"code": "123456", "phone": "19900000102", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户B演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenB": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "ownership", "body": null, "path": "/api/orders/{{order}}", "title": "另一用户不能读取订单", "method": "GET", "status": 404, "headers": {"Authorization": "Bearer {{tokenB}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 40400, "operator": "equals"}]}, {"id": "cancel", "body": null, "path": "/api/orders/{{order}}/cancel", "title": "取消本次创建的未支付订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "closed", "body": null, "path": "/api/orders/{{order}}", "title": "订单状态变为CLOSED", "method": "GET", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.order.status", "expected": "CLOSED", "operator": "equals"}]}, {"id": "restock", "body": null, "path": "/api/products/246", "title": "取消订单后库存恢复初值", "method": "GET", "status": 200, "headers": {}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.skus.0.availableStock", "expected": "{{stock}}", "operator": "equals"}]}, {"id": "cleanup_address", "body": null, "path": "/api/addresses/{{address}}", "title": "删除本次创建的合成地址", "method": "DELETE", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}]'), ids=lambda c: c['id'])
+    def test_api(case):
+&gt;       api(case)
+
+/input/test_generated.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/quality/harness.py:40: in api
+    case=substitute(case)
+         ^^^^^^^^^^^^^^^^
+/opt/quality/harness.py:15: in substitute
+    if isinstance(value,dict): return {k:substitute(v) for k,v in value.items()}
+                                         ^^^^^^^^^^^^^
+/opt/quality/harness.py:16: in substitute
+    if isinstance(value,list): return [substitute(v) for v in value]
+                                       ^^^^^^^^^^^^^
+/opt/quality/harness.py:15: in substitute
+    if isinstance(value,dict): return {k:substitute(v) for k,v in value.items()}
+                                         ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+value = '{{order}}'
+
+    def substitute(value):
+        import re
+        if isinstance(value,str):
+            match = re.fullmatch(r'\{\{([A-Za-z0-9_]+)\}\}', value)
+&gt;           if match: return VALUES[match.group(1)]
+                             ^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'order'
+
+/opt/quality/harness.py:13: KeyError</failure></testcase><testcase classname="test_generated" name="test_api[login_b]" time="0.011" /><testcase classname="test_generated" name="test_api[ownership]" time="0.000"><failure message="KeyError: 'order'">case = {'assertions': [{'expected': 40400, 'operator': 'equals', 'path': 'code'}], 'body': None, 'captures': {}, 'headers': {'Authorization': 'Bearer {{tokenB}}'}, ...}
+
+    @pytest.mark.parametrize('case', json.loads('[{"id": "login", "body": {"code": "123456", "phone": "19900000101", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户A演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenA": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "product", "body": null, "path": "/api/products/246", "title": "记录测试SKU与初始库存", "method": "GET", "status": 200, "headers": {}, "captures": {"sku": "data.skus.0.skuId", "stock": "data.skus.0.availableStock"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "address", "body": {"city": "测试市", "name": "自动验收合成人员", "phone": "19900000101", "detail": "隔离环境不配送地址", "district": "测试区", "province": "测试省", "isDefault": false}, "path": "/api/addresses", "title": "创建本地合成收货地址", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"address": "data"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "cart", "body": {"skuId": "{{sku}}", "quantity": 1}, "path": "/api/cart/items", "title": "加入一件商品到购物车", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"cart": "data.cartItemId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "submit", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "提交本地待付款订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"order": "data.orderId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "duplicate", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "同一幂等键返回同一订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.orderId", "expected": "{{order}}", "operator": "equals"}]}, {"id": "login_b", "body": {"code": "123456", "phone": "19900000102", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户B演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenB": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "ownership", "body": null, "path": "/api/orders/{{order}}", "title": "另一用户不能读取订单", "method": "GET", "status": 404, "headers": {"Authorization": "Bearer {{tokenB}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 40400, "operator": "equals"}]}, {"id": "cancel", "body": null, "path": "/api/orders/{{order}}/cancel", "title": "取消本次创建的未支付订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "closed", "body": null, "path": "/api/orders/{{order}}", "title": "订单状态变为CLOSED", "method": "GET", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.order.status", "expected": "CLOSED", "operator": "equals"}]}, {"id": "restock", "body": null, "path": "/api/products/246", "title": "取消订单后库存恢复初值", "method": "GET", "status": 200, "headers": {}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.skus.0.availableStock", "expected": "{{stock}}", "operator": "equals"}]}, {"id": "cleanup_address", "body": null, "path": "/api/addresses/{{address}}", "title": "删除本次创建的合成地址", "method": "DELETE", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}]'), ids=lambda c: c['id'])
+    def test_api(case):
+&gt;       api(case)
+
+/input/test_generated.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/quality/harness.py:40: in api
+    case=substitute(case)
+         ^^^^^^^^^^^^^^^^
+/opt/quality/harness.py:15: in substitute
+    if isinstance(value,dict): return {k:substitute(v) for k,v in value.items()}
+                                         ^^^^^^^^^^^^^
+/opt/quality/harness.py:14: in substitute
+    return re.sub(r'\{\{([A-Za-z0-9_]+)\}\}',lambda m:str(VALUES[m.group(1)]),value)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/re/__init__.py:186: in sub
+    return _compile(pattern, flags).sub(repl, string, count)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = &lt;re.Match object; span=(12, 21), match='{{order}}'&gt;
+
+&gt;   return re.sub(r'\{\{([A-Za-z0-9_]+)\}\}',lambda m:str(VALUES[m.group(1)]),value)
+                                                          ^^^^^^^^^^^^^^^^^^
+E   KeyError: 'order'
+
+/opt/quality/harness.py:14: KeyError</failure></testcase><testcase classname="test_generated" name="test_api[cancel]" time="0.000"><failure message="KeyError: 'order'">case = {'assertions': [{'expected': 0, 'operator': 'equals', 'path': 'code'}], 'body': None, 'captures': {}, 'headers': {'Authorization': 'Bearer {{tokenA}}'}, ...}
+
+    @pytest.mark.parametrize('case', json.loads('[{"id": "login", "body": {"code": "123456", "phone": "19900000101", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户A演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenA": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "product", "body": null, "path": "/api/products/246", "title": "记录测试SKU与初始库存", "method": "GET", "status": 200, "headers": {}, "captures": {"sku": "data.skus.0.skuId", "stock": "data.skus.0.availableStock"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "address", "body": {"city": "测试市", "name": "自动验收合成人员", "phone": "19900000101", "detail": "隔离环境不配送地址", "district": "测试区", "province": "测试省", "isDefault": false}, "path": "/api/addresses", "title": "创建本地合成收货地址", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"address": "data"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "cart", "body": {"skuId": "{{sku}}", "quantity": 1}, "path": "/api/cart/items", "title": "加入一件商品到购物车", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"cart": "data.cartItemId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "submit", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "提交本地待付款订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"order": "data.orderId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "duplicate", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "同一幂等键返回同一订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.orderId", "expected": "{{order}}", "operator": "equals"}]}, {"id": "login_b", "body": {"code": "123456", "phone": "19900000102", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户B演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenB": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "ownership", "body": null, "path": "/api/orders/{{order}}", "title": "另一用户不能读取订单", "method": "GET", "status": 404, "headers": {"Authorization": "Bearer {{tokenB}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 40400, "operator": "equals"}]}, {"id": "cancel", "body": null, "path": "/api/orders/{{order}}/cancel", "title": "取消本次创建的未支付订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "closed", "body": null, "path": "/api/orders/{{order}}", "title": "订单状态变为CLOSED", "method": "GET", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.order.status", "expected": "CLOSED", "operator": "equals"}]}, {"id": "restock", "body": null, "path": "/api/products/246", "title": "取消订单后库存恢复初值", "method": "GET", "status": 200, "headers": {}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.skus.0.availableStock", "expected": "{{stock}}", "operator": "equals"}]}, {"id": "cleanup_address", "body": null, "path": "/api/addresses/{{address}}", "title": "删除本次创建的合成地址", "method": "DELETE", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}]'), ids=lambda c: c['id'])
+    def test_api(case):
+&gt;       api(case)
+
+/input/test_generated.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/quality/harness.py:40: in api
+    case=substitute(case)
+         ^^^^^^^^^^^^^^^^
+/opt/quality/harness.py:15: in substitute
+    if isinstance(value,dict): return {k:substitute(v) for k,v in value.items()}
+                                         ^^^^^^^^^^^^^
+/opt/quality/harness.py:14: in substitute
+    return re.sub(r'\{\{([A-Za-z0-9_]+)\}\}',lambda m:str(VALUES[m.group(1)]),value)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/re/__init__.py:186: in sub
+    return _compile(pattern, flags).sub(repl, string, count)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = &lt;re.Match object; span=(12, 21), match='{{order}}'&gt;
+
+&gt;   return re.sub(r'\{\{([A-Za-z0-9_]+)\}\}',lambda m:str(VALUES[m.group(1)]),value)
+                                                          ^^^^^^^^^^^^^^^^^^
+E   KeyError: 'order'
+
+/opt/quality/harness.py:14: KeyError</failure></testcase><testcase classname="test_generated" name="test_api[closed]" time="0.000"><failure message="KeyError: 'order'">case = {'assertions': [{'expected': 0, 'operator': 'equals', 'path': 'code'}, {'expected': 'CLOSED', 'operator': 'equals', 'path': 'data.order.status'}], 'body': None, 'captures': {}, 'headers': {'Authorization': 'Bearer {{tokenA}}'}, ...}
+
+    @pytest.mark.parametrize('case', json.loads('[{"id": "login", "body": {"code": "123456", "phone": "19900000101", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户A演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenA": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "product", "body": null, "path": "/api/products/246", "title": "记录测试SKU与初始库存", "method": "GET", "status": 200, "headers": {}, "captures": {"sku": "data.skus.0.skuId", "stock": "data.skus.0.availableStock"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "address", "body": {"city": "测试市", "name": "自动验收合成人员", "phone": "19900000101", "detail": "隔离环境不配送地址", "district": "测试区", "province": "测试省", "isDefault": false}, "path": "/api/addresses", "title": "创建本地合成收货地址", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"address": "data"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "cart", "body": {"skuId": "{{sku}}", "quantity": 1}, "path": "/api/cart/items", "title": "加入一件商品到购物车", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"cart": "data.cartItemId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "submit", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "提交本地待付款订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"order": "data.orderId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "duplicate", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "同一幂等键返回同一订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.orderId", "expected": "{{order}}", "operator": "equals"}]}, {"id": "login_b", "body": {"code": "123456", "phone": "19900000102", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户B演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenB": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "ownership", "body": null, "path": "/api/orders/{{order}}", "title": "另一用户不能读取订单", "method": "GET", "status": 404, "headers": {"Authorization": "Bearer {{tokenB}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 40400, "operator": "equals"}]}, {"id": "cancel", "body": null, "path": "/api/orders/{{order}}/cancel", "title": "取消本次创建的未支付订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "closed", "body": null, "path": "/api/orders/{{order}}", "title": "订单状态变为CLOSED", "method": "GET", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.order.status", "expected": "CLOSED", "operator": "equals"}]}, {"id": "restock", "body": null, "path": "/api/products/246", "title": "取消订单后库存恢复初值", "method": "GET", "status": 200, "headers": {}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.skus.0.availableStock", "expected": "{{stock}}", "operator": "equals"}]}, {"id": "cleanup_address", "body": null, "path": "/api/addresses/{{address}}", "title": "删除本次创建的合成地址", "method": "DELETE", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}]'), ids=lambda c: c['id'])
+    def test_api(case):
+&gt;       api(case)
+
+/input/test_generated.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/quality/harness.py:40: in api
+    case=substitute(case)
+         ^^^^^^^^^^^^^^^^
+/opt/quality/harness.py:15: in substitute
+    if isinstance(value,dict): return {k:substitute(v) for k,v in value.items()}
+                                         ^^^^^^^^^^^^^
+/opt/quality/harness.py:14: in substitute
+    return re.sub(r'\{\{([A-Za-z0-9_]+)\}\}',lambda m:str(VALUES[m.group(1)]),value)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.12/re/__init__.py:186: in sub
+    return _compile(pattern, flags).sub(repl, string, count)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = &lt;re.Match object; span=(12, 21), match='{{order}}'&gt;
+
+&gt;   return re.sub(r'\{\{([A-Za-z0-9_]+)\}\}',lambda m:str(VALUES[m.group(1)]),value)
+                                                          ^^^^^^^^^^^^^^^^^^
+E   KeyError: 'order'
+
+/opt/quality/harness.py:14: KeyError</failure></testcase><testcase classname="test_generated" name="test_api[restock]" time="0.010" /><testcase classname="test_generated" name="test_api[cleanup_address]" time="0.012"><failure message="AssertionError: HTTP 500 != 200">case = {'assertions': [{'expected': 0, 'operator': 'equals', 'path': 'code'}], 'body': None, 'captures': {}, 'headers': {'Authorization': 'Bearer {{tokenA}}'}, ...}
+
+    @pytest.mark.parametrize('case', json.loads('[{"id": "login", "body": {"code": "123456", "phone": "19900000101", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户A演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenA": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "product", "body": null, "path": "/api/products/246", "title": "记录测试SKU与初始库存", "method": "GET", "status": 200, "headers": {}, "captures": {"sku": "data.skus.0.skuId", "stock": "data.skus.0.availableStock"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "address", "body": {"city": "测试市", "name": "自动验收合成人员", "phone": "19900000101", "detail": "隔离环境不配送地址", "district": "测试区", "province": "测试省", "isDefault": false}, "path": "/api/addresses", "title": "创建本地合成收货地址", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"address": "data"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "cart", "body": {"skuId": "{{sku}}", "quantity": 1}, "path": "/api/cart/items", "title": "加入一件商品到购物车", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"cart": "data.cartItemId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "submit", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "提交本地待付款订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {"order": "data.orderId"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "duplicate", "body": {"addressId": "{{address}}", "cartItemIds": ["{{cart}}"], "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"}, "path": "/api/orders", "title": "同一幂等键返回同一订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.orderId", "expected": "{{order}}", "operator": "equals"}]}, {"id": "login_b", "body": {"code": "123456", "phone": "19900000102", "clientType": "web"}, "path": "/api/auth/phone", "title": "合成用户B演示验证码登录", "method": "POST", "status": 200, "headers": {}, "captures": {"tokenB": "data.accessToken"}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "ownership", "body": null, "path": "/api/orders/{{order}}", "title": "另一用户不能读取订单", "method": "GET", "status": 404, "headers": {"Authorization": "Bearer {{tokenB}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 40400, "operator": "equals"}]}, {"id": "cancel", "body": null, "path": "/api/orders/{{order}}/cancel", "title": "取消本次创建的未支付订单", "method": "POST", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}, {"id": "closed", "body": null, "path": "/api/orders/{{order}}", "title": "订单状态变为CLOSED", "method": "GET", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.order.status", "expected": "CLOSED", "operator": "equals"}]}, {"id": "restock", "body": null, "path": "/api/products/246", "title": "取消订单后库存恢复初值", "method": "GET", "status": 200, "headers": {}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}, {"path": "data.skus.0.availableStock", "expected": "{{stock}}", "operator": "equals"}]}, {"id": "cleanup_address", "body": null, "path": "/api/addresses/{{address}}", "title": "删除本次创建的合成地址", "method": "DELETE", "status": 200, "headers": {"Authorization": "Bearer {{tokenA}}"}, "captures": {}, "assertions": [{"path": "code", "expected": 0, "operator": "equals"}]}]'), ids=lambda c: c['id'])
+    def test_api(case):
+&gt;       api(case)
+
+/input/test_generated.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+case = {'assertions': [{'expected': 0, 'operator': 'equals', 'path': 'code'}], 'body': None, 'captures': {}, 'headers': {'Aut...OTY0OTQ1NjcsImp0aSI6ImY3OTFiMjQzNjYwMDQxNjU4NGMwMTRmNTliOTJjNWU3In0.BfnWROHjPDjEPkgvCRTbX3hzjgX5r2h5eczWfNpmREs'}, ...}
+
+    def api(case):
+        case=substitute(case)
+        started=time.perf_counter(); result={'id':case['id'],'title':case['title'],'kind':'api','outcome':'passed','assertions':0}
+        try:
+            body=json.dumps(case['body']).encode() if case.get('body') is not None else None
+            req=Request(os.environ['API_TARGET']+case['path'],data=body,method=case['method'],headers={'Content-Type':'application/json',**case.get('headers',{})})
+            try: response=build_opener(NoRedirect).open(req,timeout=15)
+            except HTTPError as exc: response=exc
+            with response:
+                result['httpStatus']=response.status
+                raw=response.read(2*1024*1024+1)
+                assert len(raw)&lt;=2*1024*1024,'response exceeds limit'
+            assert result['httpStatus']==case['status'],f"HTTP {result['httpStatus']} != {case['status']}"
+            parsed=json.loads(raw)
+            for rule in case['assertions']:
+                assertion(parsed,rule);result['assertions']+=1
+            for key,path in case.get('captures',{}).items(): VALUES[key]=resolve(parsed,path)
+            result['responseKeys']=list(parsed)[:30] if isinstance(parsed,dict) else ['array']
+        except AssertionError as exc: result.update(outcome='failed',error=str(exc)[:800])
+        except Exception as exc: result.update(outcome='error',error=type(exc).__name__+': '+str(exc)[:400])
+        result['durationMs']=round((time.perf_counter()-started)*1000,2)
+        record(result)
+&gt;       assert result['outcome']=='passed',result.get('error')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: HTTP 500 != 200
+
+/opt/quality/harness.py:61: AssertionError</failure></testcase></testsuite></testsuites>

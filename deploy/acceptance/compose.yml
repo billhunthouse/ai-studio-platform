@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: shang
+      POSTGRES_USER: shang
+      POSTGRES_PASSWORD: ${ACCEPTANCE_DB_PASSWORD:?required}
+    ports:
+      - "127.0.0.1:55434:5432"
+    volumes:
+      - commerce-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shang -d shang"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7
+    ports:
+      - "127.0.0.1:56380:6379"
+  qdrant:
+    image: qdrant/qdrant:v1.16.3
+    ports:
+      - "127.0.0.1:6333:6333"
+    mem_limit: 512m
+    volumes:
+      - vector-data:/qdrant/storage
+  local-model:
+    image: ollama/ollama:latest
+    profiles: ["model"]
+    ports:
+      - "127.0.0.1:11434:11434"
+    mem_limit: 4g
+    cpus: 2
+    volumes:
+      - model-data:/root/.ollama
+volumes:
+  vector-data:
+  model-data:
+  commerce-data:

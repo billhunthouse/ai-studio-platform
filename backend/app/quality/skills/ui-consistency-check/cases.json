@@ -1,0 +1,18 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "复用组件，遵守色彩 token，提供可见焦点"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "复用组件，遵守色彩 token"
+    },
+    "expected_status": "review",
+    "finding": "焦点"
+  }
+]

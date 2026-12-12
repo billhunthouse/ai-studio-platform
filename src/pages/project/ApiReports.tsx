@@ -34,6 +34,27 @@ export function ApiReports() {
   const [analyzing, setAnalyzing] = useState(false);
   const { toast } = useApp();
 
+  /** 生成 Allure 产物：CLI 缺失时如实提示，不假装成功 */
+  const buildAllure = async (report: ApiReport) => {
+    try {
+      const res = await apiTestApi.buildAllure(report.id);
+      if (res.ok) {
+        toast(`Allure 报告已生成（${res.written} 条用例，${((res.sizeBytes ?? 0) / 1024 / 1024).toFixed(2)} MB）`);
+        window.open(apiTestApi.allureUrl(report.id), "_blank", "noopener");
+      } else if (res.cliMissing) {
+        toast(res.message ?? "未找到 allure 命令行，结果目录已生成");
+      } else {
+        toast(`Allure 生成失败：${res.message ?? "未知原因"}`);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Allure 生成失败");
+    }
+  };
+
+  const openAllure = (report: ApiReport) => {
+    window.open(apiTestApi.allureUrl(report.id), "_blank", "noopener");
+  };
+
   /** 针对单条失败补充提单（地基二：生成草稿，人工确认后转正；自动草稿在套件执行时已生成） */
   const fileDraft = async (report: ApiReport, caseName: string, error: string) => {
     try {
@@ -96,6 +117,11 @@ export function ApiReports() {
           actions={(i) => (
             <>
               <Btn v="ghost" onClick={() => setDetail(sorted[i])}>查看</Btn>
+              {sorted[i].allure?.ok ? (
+                <Btn v="ghost" onClick={() => openAllure(sorted[i])}>Allure</Btn>
+              ) : (
+                <Btn v="ghost" onClick={() => void buildAllure(sorted[i])}>生成 Allure</Btn>
+              )}
               <Btn v="ghost" onClick={() => { downloadText(`${sorted[i].name}.json`, JSON.stringify(sorted[i], null, 2), "application/json"); toast("报告已导出"); }}>导出</Btn>
             </>
           )}
@@ -112,7 +138,20 @@ export function ApiReports() {
           { label: "执行时间", value: detail.time },
           { label: "结果", value: <Tag t={detail.result} /> },
         ] : []}
-        footer={<Btn v="ghost" onClick={() => { if (detail) { downloadText(`${detail.name}.json`, JSON.stringify(detail, null, 2), "application/json"); toast("报告已导出"); } }}>导出报告</Btn>}
+        footer={
+          <>
+            {detail?.allure?.ok && (
+              <>
+                <Btn v="ghost" onClick={() => openAllure(detail)}>打开 Allure</Btn>
+                <Btn v="ghost" onClick={() => window.open(apiTestApi.allureDownloadUrl(detail.id), "_blank", "noopener")}>下载 Allure</Btn>
+              </>
+            )}
+            {detail && !detail.allure?.ok && (
+              <Btn v="ghost" onClick={() => void buildAllure(detail)}>生成 Allure</Btn>
+            )}
+            <Btn v="ghost" onClick={() => { if (detail) { downloadText(`${detail.name}.json`, JSON.stringify(detail, null, 2), "application/json"); toast("报告已导出"); } }}>导出报告</Btn>
+          </>
+        }
       >
         {detail && (
           <div className="space-y-4">

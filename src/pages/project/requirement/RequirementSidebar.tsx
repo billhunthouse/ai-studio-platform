@@ -65,18 +65,6 @@ export function RequirementSidebar({
       </div>
       <h2 className="mt-2 text-[16px] font-semibold leading-7 tracking-[-0.02em] text-ink-900">{req.title}</h2>
 
-      {req.description && (
-        <div className="mt-3 rounded-lg border border-line bg-ink-50/60 px-3 py-2.5">
-          <div className="mb-1 text-[10px] font-medium text-ink-500">需求摘要</div>
-          <pre className="whitespace-pre-wrap break-words font-sans text-[11px] leading-5 text-ink-700">
-            {/* 挖掘需求的描述是模板化文案，只保留第一句事实 */}
-            {(req.docName?.startsWith("代码挖掘")
-              ? req.description.split("。")[0] + "。"
-              : req.description.split("\n原始来源")[0])}
-          </pre>
-        </div>
-      )}
-
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-ink-100 pt-4">
         <div>
           <dt className="text-[11px] text-ink-500">优先级</dt>

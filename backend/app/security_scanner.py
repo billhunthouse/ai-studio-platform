@@ -167,8 +167,8 @@ def scan_mcp_service(endpoint: str, auth_type: str = "none") -> list[dict[str, A
 
     body_sample = ""
     try:
-        import httpx
-        resp = httpx.get(endpoint, timeout=5.0, follow_redirects=True, verify=False)
+        from .net_policy import checked_get
+        resp = checked_get(endpoint, timeout=5.0)
         body_sample = resp.text[:20000]
         if resp.status_code in (401, 403) and auth_type == "none":
             findings.append(_finding("info", "auth", "服务要求鉴权但未声明凭证类型",
@@ -219,6 +219,8 @@ def apply_exemptions(findings: list[dict[str, Any]], target_key: str) -> None:
 
 
 def verdict_of(findings: list[dict[str, Any]]) -> str:
+    if any(f["type"] == "reachability" for f in findings):
+        return "blocked"
     if any(f["level"] == "critical" and not f["exempted"] for f in findings):
         return "blocked"
     if any(f["exempted"] for f in findings):

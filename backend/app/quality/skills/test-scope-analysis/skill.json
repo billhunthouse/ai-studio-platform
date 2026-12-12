@@ -1,0 +1,16 @@
+{
+  "id": "test-scope-analysis",
+  "title": "测试范围分析",
+  "agent": "analysis",
+  "version": "1.0.0",
+  "tool": "test-scope-analysis",
+  "description": "将变更域与已覆盖功能求差集；缺口列入回归范围。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

@@ -5,7 +5,7 @@ import secrets
 from datetime import UTC, datetime, timedelta, date
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -20,10 +20,13 @@ from ..auth import (
     require_roles,
     verify_password,
 )
+from ..codex_quota import QuotaUnavailable, subscription_quota
 from ..config import settings
 from ..db import get_db
 from ..logic import now_label
 from ..models import Invite, Project, ProjectMember, RefreshToken, User
+from ..quality.engine import CATALOG, MARKET_SKILLS
+from ..quality.market import market_entry
 from ..response import ok
 from pydantic import BaseModel
 from ..schemas import (
@@ -73,6 +76,21 @@ def user_public(user: User, db: Session) -> dict[str, Any]:
 
 
 # ---------------- dashboard ----------------
+def can_read_subscription(user: User) -> bool:
+    return bool(settings.codex_quota_account_id and user.id == settings.codex_quota_viewer_id and user.role == ROLE_ADMIN)
+
+
+@router.get("/profile/codex-quota")
+async def codex_quota(response: Response, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "private, no-store"
+    if not can_read_subscription(user):
+        raise HTTPException(403, "当前账号未绑定此订阅")
+    try:
+        return ok(await subscription_quota())
+    except QuotaUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 @router.get("/dashboard")
 def dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     """工作台真实统计：全部从 store / 关系库现算，不再返回 seed 里的静态假数。
@@ -125,6 +143,8 @@ def dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_
         "projects": project_records,
         "recentTasks": list(reversed(tasks))[:5],
         "recentReports": list(reversed(reports))[:5],
+        # main 引入：按订阅状态决定是否可见 Codex 额度
+        "canReadCodexQuota": can_read_subscription(user),
     })
     return ok(data)
 
@@ -180,7 +200,10 @@ def delete_share(code: str, _: User = Depends(get_current_user)) -> dict[str, An
 # ---------------- skills ----------------
 @router.get("/skills")
 def list_skills(kind: str | None = None, _: User = Depends(get_current_user)) -> dict[str, Any]:
-    items = store.all("skills")
+    items = [item for item in store.all("skills")
+             if (item.get("id"), item.get("name")) != ("SK-2", "边界值分析")]
+    if kind in (None, "Skill"):
+        items.extend(market_entry(skill) for skill in MARKET_SKILLS)
     if kind:
         items = [item for item in items if item.get("kind") == kind]
     return ok(items)
@@ -188,11 +211,15 @@ def list_skills(kind: str | None = None, _: User = Depends(get_current_user)) ->
 
 @router.get("/skills/{skill_id}")
 def get_skill(skill_id: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
+    if skill_id in CATALOG:
+        return ok(market_entry(CATALOG[skill_id], details=True))
     return ok(must("skills", skill_id))
 
 
 @router.post("/skills/{skill_id}/use")
 def use_skill(skill_id: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
+    if skill_id in CATALOG:
+        return ok(market_entry(CATALOG[skill_id]))
     skill = must("skills", skill_id)
     skill["calls"] = int(skill.get("calls", 0)) + 1
     store.put("skills", skill_id, skill)
@@ -205,6 +232,8 @@ def update_skill(
     body: SkillUpdate,
     _: User = Depends(require_roles(ROLE_ADMIN, ROLE_DEVELOPER)),
 ) -> dict[str, Any]:
+    if skill_id in CATALOG:
+        raise HTTPException(409, "内置质量 Skill 由项目注册表维护")
     skill = must("skills", skill_id)
     skill.update({key: value for key, value in body.model_dump().items() if value is not None})
     store.put("skills", skill_id, skill)

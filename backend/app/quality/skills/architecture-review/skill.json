@@ -1,0 +1,35 @@
+{
+  "id": "architecture-review",
+  "title": "架构评审",
+  "agent": "architecture",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查边界、依赖与故障处理是否明确",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "边界",
+      "pattern": "边界|boundary",
+      "action": "明确模块所有权和边界",
+      "on_match": false
+    },
+    {
+      "id": "依赖",
+      "pattern": "依赖|dependency",
+      "action": "列明依赖和调用方向",
+      "on_match": false
+    },
+    {
+      "id": "故障",
+      "pattern": "故障|超时|failure",
+      "action": "说明超时、故障隔离与告警策略",
+      "on_match": false
+    }
+  ]
+}

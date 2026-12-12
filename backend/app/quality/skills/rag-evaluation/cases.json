@@ -1,0 +1,40 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "k": 2,
+      "samples": [
+        {
+          "relevant": [
+            "d1"
+          ],
+          "retrieved": [
+            "d1",
+            "d2"
+          ]
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "k": 1,
+      "samples": [
+        {
+          "relevant": [
+            "d1"
+          ],
+          "retrieved": [
+            "d2",
+            "d1"
+          ]
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

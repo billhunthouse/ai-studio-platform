@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    "sameQueuedTaskCompletedAfterRestart",
+    "originalCancelledJobPreserved"
+  ],
+  "completed": {
+    "id": "KI-a8f1bfdfcb9d48fa8a5880bd837c52fa",
+    "projectId": "ecommerce",
+    "kbId": "KB-K6H526",
+    "name": "索引：重启持久性-aceccd",
+    "type": "知识索引",
+    "kind": "knowledge-index",
+    "status": "已完成",
+    "progress": 100,
+    "trigger": "U-001",
+    "startedAt": "2026-12-06T06:32:17.593838+00:00",
+    "finishedAt": "2026-12-06T06:32:22.577299+00:00",
+    "logs": [
+      "2026-12-06T06:32:17.600164+00:00 已入队，共 1 个分块；完成前不发布新索引",
+      "2026-12-06T06:32:18.906713+00:00 独立Worker已领取",
+      "2026-12-06T06:32:22.562131+00:00 已建立 1/1 个分块，尚未发布",
+      "2026-12-06T06:32:22.577305+00:00 全部分块核验完成，已原子发布新索引"
+    ],
+    "result": "索引已发布",
+    "output": {
+      "model": "qwen3-embedding:0.6b",
+      "indexId": "KI-a8f1bfdfcb9d48fa8a5880bd837c52fa",
+      "indexed": 1,
+      "collection": "quality_knowledge_abfcff456d21",
+      "sourceHash": "00badfcd7b255889e72c09feabf39409dc3c8e76b747f3ac48f0d7436b5b1927"
+    },
+    "runtime": {
+      "status": "completed",
+      "statusLabel": "索引已发布",
+      "processed": 1,
+      "total": 1,
+      "sourceHash": "00badfcd7b255889e72c09feabf39409dc3c8e76b747f3ac48f0d7436b5b1927",
+      "model": "qwen3-embedding:0.6b",
+      "kbId": "KB-K6H526"
+    }
+  },
+  "otherJobs": [
+    {
+      "id": "KI-0e7572fe6761428f89324effeae955ad",
+      "projectId": "ecommerce",
+      "kbId": "KB-K6H526",
+      "name": "索引：重启持久性-aceccd",
+      "type": "知识索引",
+      "kind": "knowledge-index",
+      "status": "已暂停",
+      "progress": 0,
+      "trigger": "U-001",
+      "startedAt": "2026-12-06T06:32:17.549673+00:00",
+      "finishedAt": "2026-12-06T06:32:17.581356+00:00",
+      "logs": [
+        "2026-12-06T06:32:17.555986+00:00 已入队，共 1 个分块；完成前不发布新索引",
+        "2026-12-06T06:32:17.581366+00:00 已请求取消；正在执行的模型请求将在批次检查点停止"
+      ],
+      "result": "已取消索引",
+      "output": {},
+      "runtime": {
+        "status": "cancelled",
+        "statusLabel": "已取消索引",
+        "processed": 0,
+        "total": 1,
+        "sourceHash": "00badfcd7b255889e72c09feabf39409dc3c8e76b747f3ac48f0d7436b5b1927",
+        "model": "qwen3-embedding:0.6b",
+        "kbId": "KB-K6H526"
+      }
+    }
+  ],
+  "limitation": "first poll returned502; read-only recovery confirmed existing job, no resubmission"
+}

@@ -1,0 +1,11 @@
+{
+  "command": [
+    "pnpm",
+    "exec",
+    "tsc",
+    "--noEmit"
+  ],
+  "cwd": "/Users/imac/Desktop/AI_Studio/方案交互页面设计",
+  "exitCode": 0,
+  "seconds": 7.32
+}

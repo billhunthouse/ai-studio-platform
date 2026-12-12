@@ -1,0 +1,62 @@
+{
+  "runId": "QX-cfab20eec834402a8a1637bbcf323fff",
+  "scope": "Dedicated executor SIGKILL with production heartbeat/sandbox/reaper; not full graph or business validation",
+  "beforeKill": [
+    "91d571421e22",
+    "90a88d85d475"
+  ],
+  "exitCode": -9,
+  "resourcesSurvivedProcessKill": true,
+  "leaseExpiresAt": "2026-12-06T06:39:32.388047+00:00",
+  "status": "passed",
+  "waitSeconds": 44.62,
+  "removed": [
+    {
+      "runId": "QX-cfab20eec834402a8a1637bbcf323fff",
+      "kind": "container",
+      "resourceId": "91d571421e22"
+    },
+    {
+      "runId": "QX-cfab20eec834402a8a1637bbcf323fff",
+      "kind": "container",
+      "resourceId": "90a88d85d475"
+    },
+    {
+      "runId": "QX-cfab20eec834402a8a1637bbcf323fff",
+      "kind": "network",
+      "resourceId": "25c08c5d69de"
+    }
+  ],
+  "events": [
+    {
+      "kind": "worker_lost",
+      "detail": {
+        "worker": "recovery-acceptance"
+      }
+    },
+    {
+      "kind": "sandbox_reaped",
+      "detail": {
+        "resourceId": "91d571421e22",
+        "resourceKind": "container"
+      }
+    },
+    {
+      "kind": "sandbox_reaped",
+      "detail": {
+        "resourceId": "90a88d85d475",
+        "resourceKind": "container"
+      }
+    },
+    {
+      "kind": "sandbox_reaped",
+      "detail": {
+        "resourceId": "25c08c5d69de",
+        "resourceKind": "network"
+      }
+    }
+  ],
+  "runStatus": "failed",
+  "remainingContainers": [],
+  "remainingNetworks": []
+}

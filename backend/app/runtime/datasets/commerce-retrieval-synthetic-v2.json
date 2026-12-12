@@ -1,0 +1,205 @@
+{
+  "version": "commerce-retrieval-synthetic-v2",
+  "scope": "16条合成规则的固定检索评测；不代表商城源码或生产知识准确率",
+  "topK": 3,
+  "thresholds": {
+    "recallAtK": 0.875,
+    "mrrAtK": 0.75
+  },
+  "documents": [
+    {
+      "id": "cancel-unpaid",
+      "filename": "订单取消.md",
+      "content": "待付款订单允许用户取消。取消成功后状态变为CLOSED，不再允许支付。"
+    },
+    {
+      "id": "cancel-shipped",
+      "filename": "订单取消.md",
+      "content": "已经发货的订单不能直接取消。需要走售后退货申请，不能调用普通取消接口。"
+    },
+    {
+      "id": "reserve-stock",
+      "filename": "库存锁定.md",
+      "content": "提交订单时先锁定商品库存，可售数量等于实物库存减去锁定库存。确认支付后扣减实物库存并释放对应锁定量。"
+    },
+    {
+      "id": "release-stock",
+      "filename": "库存释放.md",
+      "content": "待付款订单超时关闭或用户取消时释放该订单锁定的库存。库存释放必须幂等，重复取消不能重复增加可售库存。"
+    },
+    {
+      "id": "refund-request",
+      "filename": "售后申请.md",
+      "content": "收到退货退款申请只创建售后记录，不立即退款。商家确认收货和审核通过后才允许进入退款处理。"
+    },
+    {
+      "id": "refund-failure",
+      "filename": "退款失败.md",
+      "content": "退款渠道处理失败时，售后单保留失败原因和渠道请求编号，订单不能标记为已退款。重试必须沿用同一退款业务幂等键。"
+    },
+    {
+      "id": "coupon-limit",
+      "filename": "优惠限制.md",
+      "content": "满减优惠券的使用门槛按商品金额计算，运费不计入门槛。每张优惠券只能绑定一个有效订单。"
+    },
+    {
+      "id": "coupon-stack",
+      "filename": "优惠叠加.md",
+      "content": "新人券与商品满减活动不能叠加。结算页必须明确提示冲突，让用户选择一种优惠，不可静默取消已选优惠。"
+    },
+    {
+      "id": "expired-login",
+      "filename": "登录失效.md",
+      "content": "访问受保护的订单接口时，过期登录令牌返回HTTP401和业务码40100。页面要求重新登录，不能返回其他用户数据或空成功结果。"
+    },
+    {
+      "id": "cart-owner",
+      "filename": "购物车隔离.md",
+      "content": "购物车查询、更新数量和删除操作必须按当前用户过滤。其他用户的购物车条目ID不得用于结算。"
+    },
+    {
+      "id": "address-owner",
+      "filename": "地址隔离.md",
+      "content": "订单提交时校验收货地址属于当前用户。跨用户地址不能用于下单，也不能被修改或删除。"
+    },
+    {
+      "id": "order-idempotency",
+      "filename": "下单幂等.md",
+      "content": "同一用户重复提交相同下单幂等键及相同商品和地址时，返回原订单。相同幂等键对应不同商品或地址时应拒绝冲突，不能创建第二单。"
+    },
+    {
+      "id": "price-snapshot",
+      "filename": "价格快照.md",
+      "content": "订单创建时保存商品成交价格快照。之后商品调价不应改变历史订单价格，退款计算以订单成交金额为准。"
+    },
+    {
+      "id": "delivery-fee",
+      "filename": "运费计算.md",
+      "content": "同一订单只计一次基础运费。偏远地区的附加运费需要在提交前展示，用户确认后的订单总额必须和结算页一致。"
+    },
+    {
+      "id": "product-visibility",
+      "filename": "商品上架.md",
+      "content": "商品下架后不能被公开搜索结果展示，也不能加入购物车。历史订单详情仍可以展示订单中保存的商品名称与图片快照。"
+    },
+    {
+      "id": "privacy-log",
+      "filename": "日志脱敏.md",
+      "content": "应用日志不记录明文登录令牌、密码和完整手机号码。诊断日志可记录请求编号、状态码以及脱敏后的用户标识。"
+    }
+  ],
+  "queries": [
+    {
+      "id": "q-cancel-unpaid",
+      "query": "没付款想撤销订单，最终应是什么状态？",
+      "expectedDocumentIds": [
+        "cancel-unpaid"
+      ]
+    },
+    {
+      "id": "q-cancel-shipped",
+      "query": "包裹已经寄出了，还能直接取消订单吗？",
+      "expectedDocumentIds": [
+        "cancel-shipped"
+      ]
+    },
+    {
+      "id": "q-reserve-stock",
+      "query": "下单但还未付款时，可卖的库存数量怎样计算？",
+      "expectedDocumentIds": [
+        "reserve-stock"
+      ]
+    },
+    {
+      "id": "q-release-stock",
+      "query": "一个订单重复取消两次，会不会多加库存？",
+      "expectedDocumentIds": [
+        "release-stock"
+      ]
+    },
+    {
+      "id": "q-refund-request",
+      "query": "刚申请退货系统就应该马上退钱吗？",
+      "expectedDocumentIds": [
+        "refund-request"
+      ]
+    },
+    {
+      "id": "q-refund-failure",
+      "query": "支付渠道退款失败后，售后单该如何记录和重试？",
+      "expectedDocumentIds": [
+        "refund-failure"
+      ]
+    },
+    {
+      "id": "q-coupon-limit",
+      "query": "商品价格不够但加上运费达标，可以用满减券吗？",
+      "expectedDocumentIds": [
+        "coupon-limit"
+      ]
+    },
+    {
+      "id": "q-coupon-stack",
+      "query": "新人券跟满减冲突时，结算页怎样让用户选择？",
+      "expectedDocumentIds": [
+        "coupon-stack"
+      ]
+    },
+    {
+      "id": "q-expired-login",
+      "query": "登录凭证过期后查订单，接口应返回哪个状态码？",
+      "expectedDocumentIds": [
+        "expired-login"
+      ]
+    },
+    {
+      "id": "q-cart-owner",
+      "query": "知道别人的购物车条目编号，能拿来结算吗？",
+      "expectedDocumentIds": [
+        "cart-owner"
+      ]
+    },
+    {
+      "id": "q-address-owner",
+      "query": "能否使用不属于自己的收货地址创建订单？",
+      "expectedDocumentIds": [
+        "address-owner"
+      ]
+    },
+    {
+      "id": "q-order-idempotency",
+      "query": "下单请求超时后用相同业务键重试，会不会生成两张订单？",
+      "expectedDocumentIds": [
+        "order-idempotency"
+      ]
+    },
+    {
+      "id": "q-price-snapshot",
+      "query": "商品后来降价了，历史订单的退款金额按什么价格算？",
+      "expectedDocumentIds": [
+        "price-snapshot"
+      ]
+    },
+    {
+      "id": "q-delivery-fee",
+      "query": "偏远地区要额外收运费时，应在哪个环节告知？",
+      "expectedDocumentIds": [
+        "delivery-fee"
+      ]
+    },
+    {
+      "id": "q-product-visibility",
+      "query": "下架商品在搜索和历史订单里分别应该怎样展示？",
+      "expectedDocumentIds": [
+        "product-visibility"
+      ]
+    },
+    {
+      "id": "q-privacy-log",
+      "query": "排查登录问题时，哪些信息不可以直接写进日志？",
+      "expectedDocumentIds": [
+        "privacy-log"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import hashlib
 from typing import Any
 
 from .logic import now_label, uid
@@ -56,8 +57,11 @@ def search(project_id: str, query: str, top_k: int = 5, kb_id: str | None = None
         if matches == 0:
             continue
         score = round(matches / (matches + 3), 2)
-        doc = store.get("kbDocs", chunk["docId"], project_id) or {}
+        doc = store.get("kbDocs", chunk["docId"], project_id)
+        if not doc: continue
         hits.append({
+            "id": chunk["id"], "docId": chunk["docId"],
+            "sourceSha256": hashlib.sha256(content.encode()).hexdigest(),
             "doc": doc.get("filename", chunk["docId"]),
             "chunkIndex": chunk.get("index", 0),
             "content": content[:800],

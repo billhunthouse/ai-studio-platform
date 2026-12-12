@@ -1,0 +1,35 @@
+{
+  "id": "business-rule-analysis",
+  "title": "业务规则分析",
+  "agent": "requirement",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "确认规则附有条件、后果及例外",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "条件",
+      "pattern": "条件|当|若",
+      "action": "定义前置条件",
+      "on_match": false
+    },
+    {
+      "id": "后果",
+      "pattern": "则|结果|返回",
+      "action": "明确状态和处理结果",
+      "on_match": false
+    },
+    {
+      "id": "例外",
+      "pattern": "否则|例外|失败|拒绝",
+      "action": "说明例外分支或不适用理由",
+      "on_match": false
+    }
+  ]
+}

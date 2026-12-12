@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "minimum_pass_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "minimum_execution_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "最低执行覆盖率（已执行/计划），默认 100：被跳过的用例不计入质量结论。"
+    }
+  },
+  "required": [
+    "minimum_pass_rate"
+  ],
+  "additionalProperties": false
+}

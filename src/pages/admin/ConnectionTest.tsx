@@ -13,20 +13,21 @@ export function ConnectionTest() {
 
   const testOne = async (id: string) => {
     setBusy(id);
-    setData(await adminApi.testProvider(id));
-    setBusy(null);
+    try { setData(await adminApi.testProvider(id)); }
+    catch (error) { toast(error instanceof Error ? error.message : "检测请求失败"); }
+    finally { setBusy(null); }
   };
 
   const testAll = async () => {
     setAllBusy(true);
-    for (const p of data) {
-      setBusy(p.id);
-      const updated = await adminApi.testProvider(p.id);
-      setData(updated);
-    }
-    setBusy(null);
-    setAllBusy(false);
-    toast("全部供应商连接测试完成");
+    try {
+      for (const p of data) {
+        setBusy(p.id);
+        setData(await adminApi.testProvider(p.id));
+      }
+      toast("供应商检测已结束，请查看各项实际结果");
+    } catch (error) { toast(error instanceof Error ? error.message : "检测请求失败"); }
+    finally { setBusy(null); setAllBusy(false); }
   };
 
   const normal = data.filter((p) => p.status === "正常").length;
@@ -57,10 +58,10 @@ export function ConnectionTest() {
         <div className="space-y-1 text-[11px] font-mono text-ink-600">
           {data.map((p) => (
             <div key={p.id} className="flex gap-2">
-              <span className="text-ink-500">{new Date().toLocaleTimeString("zh-CN", { hour12: false })}</span>
+              <span className="text-ink-500">{p.checkedAt ? new Date(p.checkedAt).toLocaleTimeString("zh-CN", { hour12: false }) : "未检测"}</span>
               <Tag t={p.status} />
               <span>{p.name}</span>
-              <span className="text-ink-500">{(p as ModelProvider & { lastTestDetail?: string }).lastTestDetail ?? "尚未测试"}</span>
+              <span className="text-ink-500">{p.checkedAt ? `${p.httpStatus ? `HTTP ${p.httpStatus}` : "未获得HTTP响应"} · ${p.lastError || "模型目录验证成功"}` : "尚未进行真实连接检测"}</span>
             </div>
           ))}
         </div>

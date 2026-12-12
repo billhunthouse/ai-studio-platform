@@ -1,0 +1,42 @@
+[
+  {
+    "name": "product",
+    "query": "SELECT service_sub_category_id,card_config_json,person_scope FROM public.yy_product LIMIT 0;",
+    "readOnlyTransaction": true,
+    "exitCode": 3,
+    "stderr": "ERROR:  42703: column \"service_sub_category_id\" does not exist\nLINE 1: SELECT service_sub_category_id,card_config_json,person_scope...\n               ^\nLOCATION:  errorMissingColumn, parse_relation.c:3722\n",
+    "stdout": ""
+  },
+  {
+    "name": "order",
+    "query": "SELECT card_instance_id FROM public.yy_order LIMIT 0;",
+    "readOnlyTransaction": true,
+    "exitCode": 3,
+    "stderr": "ERROR:  42703: column \"card_instance_id\" does not exist\nLINE 1: SELECT card_instance_id FROM public.yy_order LIMIT 0;\n               ^\nLOCATION:  errorMissingColumn, parse_relation.c:3722\n",
+    "stdout": ""
+  },
+  {
+    "name": "photo",
+    "query": "SELECT price_adjust_applied_cent FROM public.yy_photo_selection_round LIMIT 0;",
+    "readOnlyTransaction": true,
+    "exitCode": 3,
+    "stderr": "ERROR:  42703: column \"price_adjust_applied_cent\" does not exist\nLINE 1: SELECT price_adjust_applied_cent FROM public.yy_photo_select...\n               ^\nLOCATION:  errorMissingColumn, parse_relation.c:3722\n",
+    "stdout": ""
+  },
+  {
+    "name": "policy",
+    "query": "SELECT id FROM public.yy_booking_policy LIMIT 0;",
+    "readOnlyTransaction": true,
+    "exitCode": 3,
+    "stderr": "ERROR:  42P01: relation \"public.yy_booking_policy\" does not exist\nLINE 1: SELECT id FROM public.yy_booking_policy LIMIT 0;\n                       ^\nLOCATION:  parserOpenTable, parse_relation.c:1428\n",
+    "stdout": ""
+  },
+  {
+    "name": "inventory_control",
+    "query": "SELECT id,capacity,paid_count,held_count,conflict_count FROM public.yy_booking_slot_inventory LIMIT 0;",
+    "readOnlyTransaction": true,
+    "exitCode": 0,
+    "stderr": "",
+    "stdout": ""
+  }
+]

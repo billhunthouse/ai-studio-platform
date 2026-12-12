@@ -1,0 +1,16 @@
+{
+  "id": "equivalence-partitioning",
+  "title": "等价类划分",
+  "agent": "analysis",
+  "version": "1.0.0",
+  "tool": "equivalence-partitioning",
+  "description": "为有效类与无效类各抽取代表值，并保留分类归属。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

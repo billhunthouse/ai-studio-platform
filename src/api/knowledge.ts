@@ -1,5 +1,5 @@
 import { del, get, post, upload } from "./http";
-import type { KbDocument, KnowledgeBase, RecallHit } from "./types";
+import type { KbDocument, KnowledgeBase, RecallHit, Task } from "./types";
 
 export const knowledgeApi = {
   list: () => get<KnowledgeBase[]>("/knowledge"),
@@ -15,7 +15,8 @@ export const knowledgeApi = {
   reparse: (docId: string) => post<KbDocument>(`/knowledge/docs/${encodeURIComponent(docId)}/reparse`),
   removeDoc: (id: string) => del<null>(`/knowledge/docs/${encodeURIComponent(id)}`),
   chunks: (docId: string) => get<{ index: number; content: string }[]>(`/knowledge/docs/${encodeURIComponent(docId)}/chunks`),
-  recall: (query: string, topK = 5) => post<RecallHit[]>("/knowledge/recall", { query, topK }),
+  index: (id: string) => post<Task>(`/knowledge/${encodeURIComponent(id)}/index`),
+  recall: (query: string, topK = 5, mode: "keyword" | "hybrid" = "keyword", rerank = false, kbId?: string) => post<RecallHit[]>("/knowledge/recall", { query, topK, mode, rerank, kbId }),
 
   /** 评测集（批次 6） */
   evalsets: () => get<import("./types").EvalSet[]>("/knowledge/evalsets"),

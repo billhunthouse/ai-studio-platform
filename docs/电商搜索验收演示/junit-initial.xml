@@ -1,0 +1,90 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="5" time="7.342" timestamp="2026-12-04T20:45:45.456674+08:00"><testcase classname="docs.电商搜索验收演示.test_storefront_search" name="test_search_01_known_product" time="0.142" /><testcase classname="docs.电商搜索验收演示.test_storefront_search" name="test_search_02_no_match" time="0.020" /><testcase classname="docs.电商搜索验收演示.test_storefront_search" name="test_search_03_normal_paging" time="0.174" /><testcase classname="docs.电商搜索验收演示.test_storefront_search" name="test_search_ui[04_known_product]" time="4.936"><failure message="playwright._impl._errors.Error: Locator.fill: Error: strict mode violation: get_by_placeholder(&quot;搜索商品&quot;) resolved to 2 elements:&#10;    1) &lt;input placeholder=&quot;搜索商品名称 / 副标题&quot;/&gt; aka get_by_role(&quot;textbox&quot;, name=&quot;搜索商品名称 / 副标题&quot;)&#10;    2) &lt;input type=&quot;search&quot; placeholder=&quot;搜索商品&quot; id=&quot;van-search-1-input&quot; class=&quot;van-field__control&quot; data-allow-mismatch=&quot;attribute&quot;/&gt; aka get_by_role(&quot;searchbox&quot;, name=&quot;搜索商品&quot;)&#10;&#10;Call log:&#10;  - waiting for get_by_placeholder(&quot;搜索商品&quot;)">keyword = '双人帐篷 防雨款', known = True
+
+    @pytest.mark.parametrize("keyword,known", [(NAME, True), (NO_MATCH, False)],
+                             ids=["04_known_product", "05_no_match"])
+    def test_search_ui(keyword, known):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome")
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.goto(BASE + "/search")
+            box = page.get_by_placeholder("搜索商品")
+&gt;           box.fill(keyword)
+
+docs/电商搜索验收演示/test_storefront_search.py:72: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/.venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py:11664: in fill
+    self._sync(
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:352: in fill
+    return await self._frame.fill(
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:736: in fill
+    return await self._channel.fill(
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:387: in finish
+    raise e from None
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:352: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;playwright._impl.utils.zones.Zone object at 0x1075dc1a0&gt;
+func = &lt;function ChannelOwner._wrap_api_call.&lt;locals&gt;.finish.&lt;locals&gt;.&lt;lambda&gt; at 0x107585a80&gt;
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -&gt; R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+&gt;           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.Error: Locator.fill: Error: strict mode violation: get_by_placeholder("搜索商品") resolved to 2 elements:
+E               1) &lt;input placeholder="搜索商品名称 / 副标题"/&gt; aka get_by_role("textbox", name="搜索商品名称 / 副标题")
+E               2) &lt;input type="search" placeholder="搜索商品" id="van-search-1-input" class="van-field__control" data-allow-mismatch="attribute"/&gt; aka get_by_role("searchbox", name="搜索商品")
+E           
+E           Call log:
+E             - waiting for get_by_placeholder("搜索商品")
+
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: Error</failure></testcase><testcase classname="docs.电商搜索验收演示.test_storefront_search" name="test_search_ui[05_no_match]" time="1.749"><failure message="playwright._impl._errors.Error: Locator.fill: Error: strict mode violation: get_by_placeholder(&quot;搜索商品&quot;) resolved to 2 elements:&#10;    1) &lt;input placeholder=&quot;搜索商品名称 / 副标题&quot;/&gt; aka get_by_role(&quot;textbox&quot;, name=&quot;搜索商品名称 / 副标题&quot;)&#10;    2) &lt;input type=&quot;search&quot; placeholder=&quot;搜索商品&quot; id=&quot;van-search-1-input&quot; class=&quot;van-field__control&quot; data-allow-mismatch=&quot;attribute&quot;/&gt; aka get_by_role(&quot;searchbox&quot;, name=&quot;搜索商品&quot;)&#10;&#10;Call log:&#10;  - waiting for get_by_placeholder(&quot;搜索商品&quot;)">keyword = 'FDE-DEMO-20261204-NOMATCH-6C92', known = False
+
+    @pytest.mark.parametrize("keyword,known", [(NAME, True), (NO_MATCH, False)],
+                             ids=["04_known_product", "05_no_match"])
+    def test_search_ui(keyword, known):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome")
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.goto(BASE + "/search")
+            box = page.get_by_placeholder("搜索商品")
+&gt;           box.fill(keyword)
+
+docs/电商搜索验收演示/test_storefront_search.py:72: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/.venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py:11664: in fill
+    self._sync(
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/locator.py:352: in fill
+    return await self._frame.fill(
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py:736: in fill
+    return await self._channel.fill(
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:387: in finish
+    raise e from None
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:352: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;playwright._impl.utils.zones.Zone object at 0x107950f50&gt;
+func = &lt;function ChannelOwner._wrap_api_call.&lt;locals&gt;.finish.&lt;locals&gt;.&lt;lambda&gt; at 0x10794e0c0&gt;
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -&gt; R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+&gt;           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.Error: Locator.fill: Error: strict mode violation: get_by_placeholder("搜索商品") resolved to 2 elements:
+E               1) &lt;input placeholder="搜索商品名称 / 副标题"/&gt; aka get_by_role("textbox", name="搜索商品名称 / 副标题")
+E               2) &lt;input type="search" placeholder="搜索商品" id="van-search-1-input" class="van-field__control" data-allow-mismatch="attribute"/&gt; aka get_by_role("searchbox", name="搜索商品")
+E           
+E           Call log:
+E             - waiting for get_by_placeholder("搜索商品")
+
+backend/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: Error</failure></testcase></testsuite></testsuites>

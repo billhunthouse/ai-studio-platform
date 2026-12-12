@@ -1,0 +1,1 @@
+{"id": "case-1", "title": "租户列表获取", "kind": "api", "outcome": "failed", "assertions": 1, "httpStatus": 200, "error": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]", "durationMs": 12.38}

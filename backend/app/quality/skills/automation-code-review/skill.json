@@ -1,0 +1,29 @@
+{
+  "id": "automation-code-review",
+  "title": "自动化代码评审",
+  "agent": "automation",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查脚本断言、等待条件与固定延时",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "断言",
+      "pattern": "\\bassert\\b|\\bexpect\\(",
+      "action": "添加可观测断言",
+      "on_match": false
+    },
+    {
+      "id": "固定延时",
+      "pattern": "waitForTimeout|time\\.sleep|Thread\\.sleep",
+      "action": "使用有界等待和真实就绪信号",
+      "on_match": true
+    }
+  ]
+}

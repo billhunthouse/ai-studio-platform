@@ -1,0 +1,22 @@
+{
+  "id": "requirements-review",
+  "title": "需求与验收评审",
+  "agent": "requirement",
+  "version": "1.0.0",
+  "tool": "combined-review",
+  "description": "一次提交需求文本，逐项检查完整性、歧义、业务规则和验收判据，输出带来源的评审清单。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [],
+  "members": [
+    "requirement-completeness",
+    "requirement-ambiguity",
+    "business-rule-analysis",
+    "acceptance-criteria-check"
+  ]
+}

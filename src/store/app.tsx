@@ -138,9 +138,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       tasksApi
         .cancel(id)
-        .then(() => {
+        .then((task) => {
           void reloadTasks();
-          toast("已暂停任务");
+          toast(task.result ?? "已提交停止请求");
         })
         .catch((err) => toast(err instanceof Error ? err.message : "暂停失败"));
     },

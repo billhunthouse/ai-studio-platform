@@ -1,0 +1,20 @@
+{
+  "backend": {
+    "passed": 405,
+    "skipped": 1,
+    "warnings": 10,
+    "log": "backend-recovery-full.log"
+  },
+  "frontend": {
+    "passed": 45,
+    "log": "frontend-index-tests.log"
+  },
+  "typescript": "passed",
+  "productionBuild": "passed",
+  "scope": "durable knowledge index and runtime lease/resource recovery",
+  "limitations": [
+    "complete graph SIGKILL not tested",
+    "security/limits/network negative tests remain",
+    "larger golden datasets and CI remain"
+  ]
+}

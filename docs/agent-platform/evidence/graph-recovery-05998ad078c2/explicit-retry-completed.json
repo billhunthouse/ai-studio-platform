@@ -1,0 +1,1704 @@
+{
+  "id": "QX-bd4367db82834d67a407e85ecbfda213",
+  "taskId": "QT-ce005632937342ff8515a8e595646313",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "feedback",
+  "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "仅本地商城首页只读浏览器用例；核对脚本、镜像ID及目标，验收Worker强杀恢复",
+    "decision": "approved",
+    "reviewedAt": "2026-12-06T06:51:51.449372+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+    "manifestSha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5"
+  },
+  "output": {
+    "counts": {
+      "passed": 6
+    },
+    "source": "platform-executor",
+    "planned": 6,
+    "results": [
+      {
+        "id": "recovery-0",
+        "kind": "web",
+        "title": "首页只读恢复检查0",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 2317.47,
+        "screenshot": "recovery-0.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "recovery-1",
+        "kind": "web",
+        "title": "首页只读恢复检查1",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 2074.62,
+        "screenshot": "recovery-1.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "recovery-2",
+        "kind": "web",
+        "title": "首页只读恢复检查2",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 1970.41,
+        "screenshot": "recovery-2.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "recovery-3",
+        "kind": "web",
+        "title": "首页只读恢复检查3",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 2468.43,
+        "screenshot": "recovery-3.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "recovery-4",
+        "kind": "web",
+        "title": "首页只读恢复检查4",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 1808.78,
+        "screenshot": "recovery-4.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "recovery-5",
+        "kind": "web",
+        "title": "首页只读恢复检查5",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 1928.68,
+        "screenshot": "recovery-5.png",
+        "consoleErrors": []
+      }
+    ],
+    "verdict": "pass",
+    "executed": 6,
+    "passRate": 100.0,
+    "diagnosis": [],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "recovery-0",
+          "kind": "web"
+        },
+        {
+          "id": "recovery-1",
+          "kind": "web"
+        },
+        {
+          "id": "recovery-2",
+          "kind": "web"
+        },
+        {
+          "id": "recovery-3",
+          "kind": "web"
+        },
+        {
+          "id": "recovery-4",
+          "kind": "web"
+        },
+        {
+          "id": "recovery-5",
+          "kind": "web"
+        }
+      ]
+    },
+    "modelCalls": [],
+    "unverified": [],
+    "capabilities": [
+      "web"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+    "executionRate": 100.0,
+    "manifestSha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5",
+    "integrityIssues": []
+  },
+  "error": "",
+  "createdAt": "2026-12-06T06:51:50.541419+00:00",
+  "finishedAt": "2026-12-06T06:52:06.851304+00:00",
+  "steps": [
+    {
+      "id": "QS-0249d8f9a86a40dfb9b876b3096f0ec5",
+      "name": "intake",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "隔离商城首页显示尚品汇；验证真实Graph执行中Worker强杀后的失败和显式新运行恢复，不产生业务写入。",
+              "sha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+            }
+          ],
+          "requirementSha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+        }
+      },
+      "startedAt": "2026-12-06T06:51:50.947342+00:00",
+      "finishedAt": "2026-12-06T06:51:50.963268+00:00"
+    },
+    {
+      "id": "QS-3f0ff4290f31406cad20c19e7d388c48",
+      "name": "requirement",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "隔离商城首页显示尚品汇；验证真实Graph执行中Worker强杀后的失败和显式新运行恢复，不产生业务写入。"
+          ],
+          "summary": "依据提交材料建立规则清单，未执行模型语义推理。",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-06T06:51:50.968479+00:00",
+      "finishedAt": "2026-12-06T06:51:50.977057+00:00"
+    },
+    {
+      "id": "QS-3c0debe3c2e641a8b664940a8a172be6",
+      "name": "plan",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，1条环境错误",
+            "0条断言失败，0条环境错误",
+            "2条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误"
+          ],
+          "capabilities": [
+            "web"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-06T06:51:50.981857+00:00",
+      "finishedAt": "2026-12-06T06:51:50.993195+00:00"
+    },
+    {
+      "id": "QS-8cd6b8eb168449118d6cb786892496a2",
+      "name": "design",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [],
+          "webCases": [
+            {
+              "id": "recovery-0",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查0",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-1",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查1",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-2",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查2",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-3",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查3",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-4",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查4",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-5",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查5",
+              "browser": "chromium",
+              "viewport": "desktop"
+            }
+          ],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-06T06:51:50.997566+00:00",
+      "finishedAt": "2026-12-06T06:51:51.005477+00:00"
+    },
+    {
+      "id": "QS-bc02fe110048435eba8d4fe0552394ae",
+      "name": "review",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-06T06:51:51.010602+00:00",
+      "finishedAt": "2026-12-06T06:51:51.021554+00:00"
+    },
+    {
+      "id": "QS-44dbbf4fa8174a6ca0ed6087592c48a6",
+      "name": "script",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"recovery-0\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查0\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-1\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查1\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-2\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查2\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-3\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查3\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-4\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查4\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-5\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查5\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "scriptHash": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+        "manifestHash": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5",
+        "executionManifest": {
+          "tools": {},
+          "policy": {
+            "cpus": 1.5,
+            "user": "1000:1000",
+            "network": "internal-fixed-proxy",
+            "version": 1,
+            "readOnly": true,
+            "memoryMiB": 1536,
+            "pidsLimit": 256,
+            "timeoutSeconds": 180,
+            "outputLimitBytes": 33554432
+          },
+          "scripts": {
+            "test_generated.py": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128"
+          },
+          "executors": {
+            "pytest": {
+              "kind": "pytest",
+              "image": "ai-quality-runner:1",
+              "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+              "proxyImage": "nginx:1.28-alpine",
+              "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+            }
+          },
+          "allowWrites": false,
+          "environment": {
+            "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+            "name": "shang-pivot 本地只读验收",
+            "apiUrl": "http://127.0.0.1:8086",
+            "webUrl": "http://127.0.0.1:5274",
+            "approvedBy": "U-001"
+          },
+          "capabilities": [
+            "web"
+          ],
+          "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+          "schemaVersion": 1
+        },
+        "performanceScript": null
+      },
+      "startedAt": "2026-12-06T06:51:51.026365+00:00",
+      "finishedAt": "2026-12-06T06:51:51.129909+00:00"
+    },
+    {
+      "id": "QS-88be2e0ac6b7478b835963f54ca8bfc3",
+      "name": "execute",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "execution": {
+          "metrics": null,
+          "results": [
+            {
+              "id": "recovery-0",
+              "kind": "web",
+              "title": "首页只读恢复检查0",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2317.47,
+              "screenshot": "recovery-0.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-1",
+              "kind": "web",
+              "title": "首页只读恢复检查1",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2074.62,
+              "screenshot": "recovery-1.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-2",
+              "kind": "web",
+              "title": "首页只读恢复检查2",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1970.41,
+              "screenshot": "recovery-2.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-3",
+              "kind": "web",
+              "title": "首页只读恢复检查3",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2468.43,
+              "screenshot": "recovery-3.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-4",
+              "kind": "web",
+              "title": "首页只读恢复检查4",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1808.78,
+              "screenshot": "recovery-4.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-5",
+              "kind": "web",
+              "title": "首页只读恢复检查5",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1928.68,
+              "screenshot": "recovery-5.png",
+              "consoleErrors": []
+            }
+          ],
+          "executor": {
+            "cpus": 1.5,
+            "kind": "docker-pytest",
+            "image": "ai-quality-runner:1",
+            "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+            "network": "internal-fixed-proxy",
+            "memoryMiB": 1536,
+            "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+            "timeoutSeconds": 180
+          },
+          "exitCode": 0,
+          "durationSeconds": 13.84
+        }
+      },
+      "startedAt": "2026-12-06T06:51:52.221364+00:00",
+      "finishedAt": "2026-12-06T06:52:06.725914+00:00"
+    },
+    {
+      "id": "QS-fd7125a54d8b49d6bdac94b354cb0575",
+      "name": "tools",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "toolResults": []
+      },
+      "startedAt": "2026-12-06T06:52:06.737644+00:00",
+      "finishedAt": "2026-12-06T06:52:06.770475+00:00"
+    },
+    {
+      "id": "QS-5c63a58fedd04c95a2c2255c7bccd01b",
+      "name": "diagnose",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "diagnosis": []
+      },
+      "startedAt": "2026-12-06T06:52:06.799450+00:00",
+      "finishedAt": "2026-12-06T06:52:06.813591+00:00"
+    },
+    {
+      "id": "QS-59ef5377b15947359938b2fe3982692d",
+      "name": "report",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "report": {
+          "counts": {
+            "passed": 6
+          },
+          "source": "platform-executor",
+          "planned": 6,
+          "results": [
+            {
+              "id": "recovery-0",
+              "kind": "web",
+              "title": "首页只读恢复检查0",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2317.47,
+              "screenshot": "recovery-0.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-1",
+              "kind": "web",
+              "title": "首页只读恢复检查1",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2074.62,
+              "screenshot": "recovery-1.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-2",
+              "kind": "web",
+              "title": "首页只读恢复检查2",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1970.41,
+              "screenshot": "recovery-2.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-3",
+              "kind": "web",
+              "title": "首页只读恢复检查3",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2468.43,
+              "screenshot": "recovery-3.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-4",
+              "kind": "web",
+              "title": "首页只读恢复检查4",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1808.78,
+              "screenshot": "recovery-4.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "recovery-5",
+              "kind": "web",
+              "title": "首页只读恢复检查5",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1928.68,
+              "screenshot": "recovery-5.png",
+              "consoleErrors": []
+            }
+          ],
+          "verdict": "pass",
+          "executed": 6,
+          "passRate": 100.0,
+          "diagnosis": [],
+          "evaluation": {
+            "version": "evidence-contract-v1",
+            "expected": [
+              {
+                "id": "recovery-0",
+                "kind": "web"
+              },
+              {
+                "id": "recovery-1",
+                "kind": "web"
+              },
+              {
+                "id": "recovery-2",
+                "kind": "web"
+              },
+              {
+                "id": "recovery-3",
+                "kind": "web"
+              },
+              {
+                "id": "recovery-4",
+                "kind": "web"
+              },
+              {
+                "id": "recovery-5",
+                "kind": "web"
+              }
+            ]
+          },
+          "modelCalls": [],
+          "unverified": [],
+          "capabilities": [
+            "web"
+          ],
+          "designReview": {
+            "checks": [
+              "Schema",
+              "唯一ID",
+              "必要断言",
+              "写授权",
+              "能力输入完整性"
+            ],
+            "issues": [],
+            "status": "pass"
+          },
+          "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+          "executionRate": 100.0,
+          "manifestSha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5",
+          "integrityIssues": []
+        }
+      },
+      "startedAt": "2026-12-06T06:52:06.817510+00:00",
+      "finishedAt": "2026-12-06T06:52:06.826926+00:00"
+    },
+    {
+      "id": "QS-4988b68aacdf43e294113908b198fdc3",
+      "name": "feedback",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "feedback": {
+          "id": "QX-bd4367db82834d67a407e85ecbfda213",
+          "kind": "regression-priority",
+          "runId": "QX-bd4367db82834d67a407e85ecbfda213",
+          "status": "pending_review",
+          "summary": "0条断言失败，0条环境错误",
+          "projectId": "ecommerce",
+          "recommendations": [],
+          "automaticModification": false
+        }
+      },
+      "startedAt": "2026-12-06T06:52:06.829128+00:00",
+      "finishedAt": "2026-12-06T06:52:06.846580+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-04015f2de682453ab6be4187e6c2ddb5",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "b1ef1cb9065fc834a07a7c792041e90f0e5bfaaf8decb1f0ee90ff3fbf79a43d",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "隔离商城首页显示尚品汇；验证真实Graph执行中Worker强杀后的失败和显式新运行恢复，不产生业务写入。",
+            "sha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+          }
+        ],
+        "requirementSha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-015bebfec8ca40289531054ad0ddd646",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-7a345da67c7b4a22ae76fa6cd556cad3",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "995e2229de2b57d14b7173b0dab956efefd8a34e9fa1c2df6095cf89b9661334",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+        "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"recovery-0\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查0\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-1\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查1\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-2\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查2\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-3\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查3\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-4\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查4\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-5\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查5\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-9b97a7798adc496a9fada5a5c6092a17",
+      "name": "execution-manifest.json",
+      "kind": "execution-manifest",
+      "sha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "tools": {},
+        "policy": {
+          "cpus": 1.5,
+          "user": "1000:1000",
+          "network": "internal-fixed-proxy",
+          "version": 1,
+          "readOnly": true,
+          "memoryMiB": 1536,
+          "pidsLimit": 256,
+          "timeoutSeconds": 180,
+          "outputLimitBytes": 33554432
+        },
+        "scripts": {
+          "test_generated.py": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128"
+        },
+        "executors": {
+          "pytest": {
+            "kind": "pytest",
+            "image": "ai-quality-runner:1",
+            "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+            "proxyImage": "nginx:1.28-alpine",
+            "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+          }
+        },
+        "allowWrites": false,
+        "environment": {
+          "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+          "name": "shang-pivot 本地只读验收",
+          "apiUrl": "http://127.0.0.1:8086",
+          "webUrl": "http://127.0.0.1:5274",
+          "approvedBy": "U-001"
+        },
+        "capabilities": [
+          "web"
+        ],
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+        "schemaVersion": 1
+      },
+      "download": false
+    },
+    {
+      "id": "QA-adc56a3abf7b450ea7026caffc528fcf",
+      "name": ".exit-code",
+      "kind": "executor-evidence",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-7a63b3c19b8c4efe94096ce94eed358a",
+      "name": "junit.xml",
+      "kind": "executor-evidence",
+      "sha256": "8c410dd85f04c59b64391b12e2a9326923a42d1c49252843b7e3f5ac8294a8d8",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-cafe45200c9e475193c2907c11bdb25b",
+      "name": "recovery-5-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "7e99dc027c464d420689aecb849d8b9e2384d5650215e8dfa67c579e026e5bb3",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-c23b0954628841e097a5b4b3c278f2ff",
+      "name": "recovery-5.png",
+      "kind": "executor-evidence",
+      "sha256": "778bdb228821764291884e45d0ae6718259f84e7c7bd4c255957e92f7fd377c5",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-8081ee59c08347418616779d0a00c071",
+      "name": "recovery-4-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "12ecb260fdfee3f6fc6d487e73f55b58f2bc167cbbac6447637530651b3fd44f",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-3bca26cc4a8343bd8f91872c5481328d",
+      "name": "recovery-4.png",
+      "kind": "executor-evidence",
+      "sha256": "778bdb228821764291884e45d0ae6718259f84e7c7bd4c255957e92f7fd377c5",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-1a4724dc60a6479f84ac2ec7b1de4b12",
+      "name": "recovery-3-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "fc0c41ae4b3c3c4a1de2611b92f800fdad71eb50720153ca16b8abcf87a87877",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-fd70cd55ca674ecaa1aa9c122056312e",
+      "name": "recovery-3.png",
+      "kind": "executor-evidence",
+      "sha256": "778bdb228821764291884e45d0ae6718259f84e7c7bd4c255957e92f7fd377c5",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-9ad7ea3c2e744566a6e1fc77d9af5227",
+      "name": "recovery-2-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "571258e4b44289d1ef152075881563660e3265567761fd52e0c9fd51d8697fb3",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-3d1d5ecf0b9b46b0bf9ca3d1343cc1e7",
+      "name": "recovery-2.png",
+      "kind": "executor-evidence",
+      "sha256": "778bdb228821764291884e45d0ae6718259f84e7c7bd4c255957e92f7fd377c5",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-fb4a65a3a3814d8b811505dfafd01e82",
+      "name": "recovery-1-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "85afcf399419b49efe04ac6608cb471c16247f90a68795867917c7b936c0c0db",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-eb4473d520894f8bbbfac7a52b463f67",
+      "name": "recovery-1.png",
+      "kind": "executor-evidence",
+      "sha256": "778bdb228821764291884e45d0ae6718259f84e7c7bd4c255957e92f7fd377c5",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-8a199a0357c34191a1f4d44b86352a22",
+      "name": "results.jsonl",
+      "kind": "executor-evidence",
+      "sha256": "c24582c0ee8bbb4a044b1554a33b65c8dd9b356f52f1012fe3521569d9ff39c1",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-f638b0af7cfd40ab97beae3c806b786b",
+      "name": "recovery-0-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "b567d7104357c580e3c6b8515b172c1de917076600932f7f868b5b6f8cf75f73",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-cd1c3123d7ae49d79474aebf2eba56d3",
+      "name": "recovery-0.png",
+      "kind": "executor-evidence",
+      "sha256": "778bdb228821764291884e45d0ae6718259f84e7c7bd4c255957e92f7fd377c5",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-6dc70e1888e2455fa832589001ade787",
+      "name": "video/page@1acbdfb3eaa045d6095e8dae20f07fb0.webm",
+      "kind": "executor-evidence",
+      "sha256": "c4c7c0e0b283bd2a4690a3eecf6026be6281b0a84f176d9c20d22a7d43b03986",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-021e94eb7d5b41c19589ac4deb5d6aea",
+      "name": "video/page@4e695fbadfbd4c67d11feb7bd0ec6977.webm",
+      "kind": "executor-evidence",
+      "sha256": "eecb225ac080787a34cebae7accf249029985ac179495b5d64ea6fee1f6ce489",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-5deed78df337474e895cf04fdff28f71",
+      "name": "video/page@1b81fe935c3011d5b172d136f1f0ae6e.webm",
+      "kind": "executor-evidence",
+      "sha256": "4cf4476a1ca94307ef7f8674a2ed1c5c112cc52584e13d3c11bb2266256ff830",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-20da84b57d624d8e9ea734f6011011f5",
+      "name": "video/page@d1fe3a4f9f8eee9ecb5cf3e6651f5018.webm",
+      "kind": "executor-evidence",
+      "sha256": "e2d3bcc3eec60dd758167b7d6b598397beedad116c7c1eba8c33e6593e95ed90",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-1977a199788a4b4aaa19eede17c3368d",
+      "name": "video/page@c4bdf715abb0d8361053622158cbfc27.webm",
+      "kind": "executor-evidence",
+      "sha256": "b7bb16baf47193381a76666df6b65b8c8b1b064d3e307b9393a8d03dbb977fe0",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-5a023e730d3e4284b6ed80e9871b0159",
+      "name": "video/page@a64e84719e0a47b2cdd41a935c4315d4.webm",
+      "kind": "executor-evidence",
+      "sha256": "0d06bbeb10351a0377fee7dda9218e6141e87c02efe231d5641aef3513d08874",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-5efd1fab56944f049da020f40abf1e73",
+      "name": "runner.log",
+      "kind": "executor-evidence",
+      "sha256": "cdf54cb2d53001d65ae4afed879e18bd764a8d8b6694b672726b6cb9b43478c1",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-88c7a6b6fedc45d5aacc104d68da57b7",
+      "name": "execution.json",
+      "kind": "execution",
+      "sha256": "c4890f033fc89314b252602c6efc732310581cb7f2f394d87d7cc9f5458fed3d",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "recovery-0",
+            "kind": "web",
+            "title": "首页只读恢复检查0",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2317.47,
+            "screenshot": "recovery-0.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-1",
+            "kind": "web",
+            "title": "首页只读恢复检查1",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2074.62,
+            "screenshot": "recovery-1.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-2",
+            "kind": "web",
+            "title": "首页只读恢复检查2",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1970.41,
+            "screenshot": "recovery-2.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-3",
+            "kind": "web",
+            "title": "首页只读恢复检查3",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2468.43,
+            "screenshot": "recovery-3.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-4",
+            "kind": "web",
+            "title": "首页只读恢复检查4",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1808.78,
+            "screenshot": "recovery-4.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-5",
+            "kind": "web",
+            "title": "首页只读恢复检查5",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1928.68,
+            "screenshot": "recovery-5.png",
+            "consoleErrors": []
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "exitCode": 0,
+        "durationSeconds": 13.84
+      },
+      "download": false
+    },
+    {
+      "id": "QA-f4518b79e876426299f46e79216ba786",
+      "name": "quality-report.json",
+      "kind": "report",
+      "sha256": "e56f3333b2d4b17d9a5029c7fb271cc47ba6bdfb6bc306b27082347c9aa9b269",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "counts": {
+          "passed": 6
+        },
+        "source": "platform-executor",
+        "planned": 6,
+        "results": [
+          {
+            "id": "recovery-0",
+            "kind": "web",
+            "title": "首页只读恢复检查0",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2317.47,
+            "screenshot": "recovery-0.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-1",
+            "kind": "web",
+            "title": "首页只读恢复检查1",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2074.62,
+            "screenshot": "recovery-1.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-2",
+            "kind": "web",
+            "title": "首页只读恢复检查2",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1970.41,
+            "screenshot": "recovery-2.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-3",
+            "kind": "web",
+            "title": "首页只读恢复检查3",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2468.43,
+            "screenshot": "recovery-3.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-4",
+            "kind": "web",
+            "title": "首页只读恢复检查4",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1808.78,
+            "screenshot": "recovery-4.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "recovery-5",
+            "kind": "web",
+            "title": "首页只读恢复检查5",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1928.68,
+            "screenshot": "recovery-5.png",
+            "consoleErrors": []
+          }
+        ],
+        "verdict": "pass",
+        "executed": 6,
+        "passRate": 100.0,
+        "diagnosis": [],
+        "evaluation": {
+          "version": "evidence-contract-v1",
+          "expected": [
+            {
+              "id": "recovery-0",
+              "kind": "web"
+            },
+            {
+              "id": "recovery-1",
+              "kind": "web"
+            },
+            {
+              "id": "recovery-2",
+              "kind": "web"
+            },
+            {
+              "id": "recovery-3",
+              "kind": "web"
+            },
+            {
+              "id": "recovery-4",
+              "kind": "web"
+            },
+            {
+              "id": "recovery-5",
+              "kind": "web"
+            }
+          ]
+        },
+        "modelCalls": [],
+        "unverified": [],
+        "capabilities": [
+          "web"
+        ],
+        "designReview": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        },
+        "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+        "executionRate": 100.0,
+        "manifestSha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5",
+        "integrityIssues": []
+      },
+      "download": false
+    },
+    {
+      "id": "QA-ca9e81f620a343a9b8ca2187cf117832",
+      "name": "feedback-proposal.json",
+      "kind": "feedback",
+      "sha256": "f778271232f014674473d919b49dff42a1fc5d8d2f58e8b0e5a2ae0bb3dd02ef",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "id": "QX-bd4367db82834d67a407e85ecbfda213",
+        "kind": "regression-priority",
+        "runId": "QX-bd4367db82834d67a407e85ecbfda213",
+        "status": "pending_review",
+        "summary": "0条断言失败，0条环境错误",
+        "projectId": "ecommerce",
+        "recommendations": [],
+        "automaticModification": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 515,
+      "kind": "retry_created",
+      "detail": {
+        "actor": "U-001",
+        "previousRunId": "QX-6024f6c599f44a8c877c3a5f843b5af8"
+      },
+      "createdAt": "2026-12-06T06:51:50.541419+00:00"
+    },
+    {
+      "id": 516,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-30adbb711a5345b5"
+      },
+      "createdAt": "2026-12-06T06:51:50.851269+00:00"
+    },
+    {
+      "id": 517,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-06T06:51:50.947342+00:00"
+    },
+    {
+      "id": 518,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-06T06:51:50.961231+00:00"
+    },
+    {
+      "id": 519,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-06T06:51:50.968479+00:00"
+    },
+    {
+      "id": 520,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-06T06:51:50.974712+00:00"
+    },
+    {
+      "id": 521,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-06T06:51:50.981857+00:00"
+    },
+    {
+      "id": 522,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-06T06:51:50.991143+00:00"
+    },
+    {
+      "id": 523,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-06T06:51:50.997566+00:00"
+    },
+    {
+      "id": 524,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-06T06:51:51.003302+00:00"
+    },
+    {
+      "id": 525,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-06T06:51:51.010602+00:00"
+    },
+    {
+      "id": 526,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-06T06:51:51.019564+00:00"
+    },
+    {
+      "id": 527,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-06T06:51:51.026365+00:00"
+    },
+    {
+      "id": 528,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-06T06:51:51.128011+00:00"
+    },
+    {
+      "id": 529,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-06T06:51:51.134764+00:00"
+    },
+    {
+      "id": 530,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "仅本地商城首页只读浏览器用例；核对脚本、镜像ID及目标，验收Worker强杀恢复",
+        "decision": "approved",
+        "reviewedAt": "2026-12-06T06:51:51.449372+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+        "manifestSha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5"
+      },
+      "createdAt": "2026-12-06T06:51:51.432079+00:00"
+    },
+    {
+      "id": 531,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-30adbb711a5345b5"
+      },
+      "createdAt": "2026-12-06T06:51:52.151501+00:00"
+    },
+    {
+      "id": 532,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-06T06:51:52.221364+00:00"
+    },
+    {
+      "id": 533,
+      "kind": "node_completed",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-06T06:52:06.722066+00:00"
+    },
+    {
+      "id": 534,
+      "kind": "node_started",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-06T06:52:06.737644+00:00"
+    },
+    {
+      "id": 535,
+      "kind": "node_completed",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-06T06:52:06.767563+00:00"
+    },
+    {
+      "id": 536,
+      "kind": "node_started",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-06T06:52:06.799450+00:00"
+    },
+    {
+      "id": 537,
+      "kind": "node_completed",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-06T06:52:06.811167+00:00"
+    },
+    {
+      "id": 538,
+      "kind": "node_started",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-06T06:52:06.817510+00:00"
+    },
+    {
+      "id": 539,
+      "kind": "node_completed",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-06T06:52:06.824978+00:00"
+    },
+    {
+      "id": 540,
+      "kind": "node_started",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-06T06:52:06.829128+00:00"
+    },
+    {
+      "id": 541,
+      "kind": "node_completed",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-06T06:52:06.844596+00:00"
+    },
+    {
+      "id": 542,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-06T06:52:06.849229+00:00"
+    }
+  ]
+}

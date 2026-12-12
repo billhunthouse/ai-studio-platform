@@ -1,0 +1,67 @@
+{
+  "experiment": "configuration-driven-real-application-acceptance-v1",
+  "profile": "/Users/imac/Desktop/AI_Studio/方案交互页面设计/docs/agent-platform/acceptance-profiles/shang-pivot.json",
+  "repository": "/Users/imac/Downloads/E_commerce/shang-pivot",
+  "target": {
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "projectId": "ecommerce",
+    "apiCases": [
+      {
+        "id": "products",
+        "title": "商品列表业务成功",
+        "method": "GET",
+        "path": "/api/products",
+        "assertions": [
+          {
+            "path": "code",
+            "operator": "equals",
+            "expected": 0
+          }
+        ]
+      },
+      {
+        "id": "orders_unauthenticated",
+        "title": "未登录拒绝订单查询",
+        "method": "GET",
+        "path": "/api/orders",
+        "expectedStatus": 401,
+        "assertions": [
+          {
+            "path": "code",
+            "operator": "equals",
+            "expected": 40100
+          }
+        ]
+      }
+    ]
+  },
+  "startedAt": "2026-12-10T02:25:09.894074+00:00",
+  "checks": [
+    {
+      "name": "configured-pass",
+      "runId": "QX-22971237b97f4ec2a34d6b8143620dd6",
+      "status": "completed",
+      "expectedVerdict": "pass",
+      "actualVerdict": "pass",
+      "error": ""
+    },
+    {
+      "name": "configured-intentional-failure",
+      "runId": "QX-d886b347e67f4ce2ba001f3358f1f0d2",
+      "status": "completed",
+      "expectedVerdict": "block",
+      "actualVerdict": "block",
+      "error": ""
+    },
+    {
+      "name": "configured-tools",
+      "runId": "QX-fdbb78a686d448c5b2dc0835bb807d22",
+      "status": "completed",
+      "expectedVerdict": "pass",
+      "actualVerdict": "pass",
+      "error": ""
+    }
+  ],
+  "finishedAt": "2026-12-10T02:25:27.159306+00:00"
+}

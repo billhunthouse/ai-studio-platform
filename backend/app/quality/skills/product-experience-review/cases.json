@@ -1,0 +1,18 @@
+[
+  {
+    "name": "完整输入",
+    "input": {
+      "text": "主操作：新增。空态：显示说明。错误态：允许重试。\n入口：设置；取消回到列表；失败允许重试\n复用组件，遵守色彩 token，提供可见焦点"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "缺少复现条件或评审依据",
+    "input": {
+      "text": "需要尽快完成页面。"
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

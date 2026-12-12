@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import random
 import secrets
 import time
 import urllib.error
@@ -24,9 +23,13 @@ from ..schemas import (
     ProviderCreate,
     ProviderUpdate,
     RoutingSave,
+    TemplatePreview,
+    TemplateSave,
     UserCreate,
 )
 from ..store import store
+from ..crypto import encrypt_json
+from ..provider_health import probe, public_provider
 
 router = APIRouter(dependencies=[Depends(require_roles(ROLE_ADMIN))])
 
@@ -73,95 +76,45 @@ def _ensure_builtin_providers() -> None:
             store.put("providers", item["id"], dict(item))
 
 
-def _normalize_untested() -> None:
-    """把从未真实探测过的供应商改回「未检测」。
-
-    种子数据里 MP-1/MP-2/MP-3 写着「正常 320ms」、MP-4 写着「异常」，
-    这些都是演示数字。判定依据：没有 lastTestAt 就说明没走过 _probe_provider，
-    此时保留假状态会误导「支持连接测试」这项验收，故统一归零。
-    """
-    for item in store.all("providers"):
-        if item.get("lastTestAt"):
-            continue
-        if item.get("status") in {"正常", "异常"} or item.get("latencyMs"):
-            item["status"] = "未配置密钥" if "****" in str(item.get("apiKey") or "") or not item.get("apiKey") else "未检测"
-            item["latencyMs"] = 0
-            store.put("providers", str(item["id"]), item)
-
-
 @router.get("/admin/providers")
 def list_providers() -> dict[str, Any]:
+    # 合并口径：main 的 public_provider 已做「无 checkedAt 即未检测」归零 + apiKey 脱敏，
+    # 我们保留 _ensure_builtin_providers 幂等补齐 7 家内置供应商
     _ensure_builtin_providers()
-    _normalize_untested()
-    return ok(store.all("providers"))
+    return ok([public_provider(p) for p in store.all("providers")])
 
 
 @router.post("/admin/providers")
 def create_provider(body: ProviderCreate) -> dict[str, Any]:
-    provider = {"id": f"MP-{secrets.token_hex(5)}", **body.model_dump(), "status": "未检测", "latencyMs": 0}
+    values = body.model_dump()
+    key = values.pop("apiKey")
+    provider = {"id": f"MP-{secrets.token_hex(5)}", **values, "credentials": encrypt_json({"apiKey": key}),
+                "status": "未检测", "latencyMs": 0}
     store.put("providers", provider["id"], provider)
-    return ok(provider)
+    return ok(public_provider(provider))
 
 
 @router.put("/admin/providers/{provider_id}")
 def update_provider(provider_id: str, body: ProviderUpdate) -> dict[str, Any]:
     provider = must("providers", provider_id)
-    provider.update({key: value for key, value in body.model_dump().items() if value is not None})
+    values = body.model_dump(exclude_none=True)
+    if "apiKey" in values:
+        provider["credentials"] = encrypt_json({"apiKey": values.pop("apiKey")})
+    provider.pop("apiKey", None)
+    provider.update(values)
+    provider.update(status="未检测", latencyMs=0, httpStatus=None, checkedAt=None, lastError="")
     store.put("providers", provider_id, provider)
-    return ok(store.all("providers"))
+    return ok([public_provider(p) for p in store.all("providers")])
 
-
-def _probe_provider(provider: dict[str, Any]) -> tuple[str, int, str]:
-    """真实探测模型供应商可用性。
-
-    优先 GET {baseUrl}/models（OpenAI 兼容端点普遍支持），带 Bearer token。
-    未配置 baseUrl / apiKey 时返回明确原因，不伪造"正常"。
-    """
-    base_url = str(provider.get("baseUrl") or "").strip().rstrip("/")
-    api_key = str(provider.get("apiKey") or "").strip()
-    # 种子数据里 key 是掩码 sk-****a3f2，属未配置
-    masked = "****" in api_key or not api_key
-
-    if not base_url:
-        return "异常", 0, "未配置 Base URL"
-    if masked:
-        return "未配置密钥", 0, "尚未填写真实 API Key"
-
-    url = f"{base_url}/models"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Accept": "application/json",
-        },
-        method="GET",
-    )
-    started = time.monotonic()
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            body = resp.read(2048).decode("utf-8", "replace")
-        latency = int((time.monotonic() - started) * 1000)
-        if resp.status == 200:
-            return "正常", latency, f"HTTP 200 · {len(body)} bytes"
-        return "异常", latency, f"HTTP {resp.status}"
-    except urllib.error.HTTPError as exc:
-        latency = int((time.monotonic() - started) * 1000)
-        return "异常", latency, f"HTTP {exc.code}: {exc.read(160).decode('utf-8', 'replace')}"
-    except Exception as exc:  # noqa: BLE001 - 探测失败要回显具体原因
-        latency = int((time.monotonic() - started) * 1000)
-        return "异常", latency, f"{type(exc).__name__}: {str(exc)[:120]}"
 
 
 @router.post("/admin/providers/{provider_id}/test")
 def test_provider(provider_id: str) -> dict[str, Any]:
     provider = must("providers", provider_id)
-    status_text, latency, detail = _probe_provider(provider)
-    provider["status"] = status_text
-    provider["latencyMs"] = latency
-    provider["lastTestDetail"] = detail
-    provider["lastTestAt"] = datetime.now(UTC).isoformat()
+    # 用 main 的 provider_health.probe：真实 GET /models、解密 credentials、记录 httpStatus 与 lastError
+    provider.update(probe(provider))
     store.put("providers", provider_id, provider)
-    return ok(store.all("providers"))
+    return ok([public_provider(p) for p in store.all("providers")])
 
 
 @router.get("/admin/routing")
@@ -226,11 +179,25 @@ def list_health() -> dict[str, Any]:
 
 @router.post("/admin/health/check")
 def check_health() -> dict[str, Any]:
-    items = store.all("health")
-    for item in items:
-        if item.get("status") == "正常" and item.get("name") == "LLM 网关":
-            item["metric"] = f"{190 + random.randint(0, 60)}ms"
-            store.put("health", item["name"], item)
+    import time
+    from sqlalchemy import text
+    from ..db import SessionLocal
+    started = time.perf_counter()
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        database = {"name": "PostgreSQL", "status": "正常",
+                    "metric": f"{(time.perf_counter() - started) * 1000:.1f}ms", "detail": "SELECT 1 成功"}
+    except Exception as exc:
+        database = {"name": "PostgreSQL", "status": "异常", "metric": "-", "detail": type(exc).__name__}
+    items = [database]
+    for provider in store.all("providers"):
+        observed = probe(provider)
+        provider.update(observed)
+        store.put("providers", provider["id"], provider)
+        items.append({"name": provider["name"], "status": observed["status"],
+                      "metric": f"{observed['latencyMs']}ms", "detail": observed["lastError"] or "真实模型目录探测成功"})
+    store.replace("health", items, id_key="name")
     return ok(items)
 
 
@@ -310,6 +277,75 @@ def notification_retry(delivery_id: str) -> dict[str, Any]:
     if not record:
         raise HTTPException(404, "投递记录或渠道不存在")
     return ok(record)
+
+
+# ---------------- 消息模板（row39） ----------------
+@router.get("/admin/templates")
+def list_templates() -> dict[str, Any]:
+    """消息模板列表：内置模板 + 用户自定义模板。"""
+    return ok({
+        "templates": webhooks.list_templates(),
+        "events": webhooks.EVENTS,
+        "channelTypes": list(webhooks.CHANNEL_TYPES),
+        "vars": list(webhooks.TEMPLATE_VARS),
+    })
+
+
+@router.post("/admin/templates")
+def create_template(body: TemplateSave) -> dict[str, Any]:
+    try:
+        return ok(webhooks.save_template(body.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.put("/admin/templates/{template_id}")
+def update_template(template_id: str, body: TemplateSave) -> dict[str, Any]:
+    if not webhooks.get_template(template_id):
+        raise HTTPException(404, "模板不存在")
+    try:
+        return ok(webhooks.save_template(body.model_dump(), template_id))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.delete("/admin/templates/{template_id}")
+def remove_template(template_id: str) -> dict[str, Any]:
+    try:
+        removed = webhooks.delete_template(template_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not removed:
+        raise HTTPException(404, "模板不存在")
+    return ok({"deleted": template_id})
+
+
+@router.post("/admin/templates/{template_id}/preview")
+def preview_template(template_id: str, body: TemplatePreview) -> dict[str, Any]:
+    """渲染预览：不真发，只回标题与正文。"""
+    tpl = webhooks.get_template(template_id)
+    if not tpl:
+        raise HTTPException(404, "模板不存在")
+    title, text = webhooks.render_template(tpl, body.context)
+    return ok({"title": title, "body": text, "templateId": template_id})
+
+
+@router.post("/admin/templates/preview")
+def preview_unsaved_template(body: TemplateSave) -> dict[str, Any]:
+    """未保存的模板也能预览（编辑态实时预览）。"""
+    tpl = {"titleTpl": body.titleTpl, "bodyTpl": body.bodyTpl}
+    title, text = webhooks.render_template(tpl, body.context or {})
+    return ok({"title": title, "body": text})
+
+
+@router.post("/admin/templates/reset")
+def reset_templates() -> dict[str, Any]:
+    """把内置模板恢复成出厂文案（自定义模板不动）。"""
+    restored = []
+    for tpl in webhooks._DEFAULT_TEMPLATES:  # noqa: SLF001 - 同包内部常量
+        store.put(webhooks.TEMPLATES, tpl["id"], dict(tpl))
+        restored.append(tpl["id"])
+    return ok({"restored": restored})
 
 
 # ---------------- audit ----------------

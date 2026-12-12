@@ -82,6 +82,9 @@ class GenerateCasesRequest(BaseModel):
     # 追溯图谱增强（P2 检索出口）：把命中的接口契约/读写表/代码位置注入上下文，防臆造
     trace: bool = True
     traceTokens: int = Field(default=2000, ge=256, le=8000)
+    # 固定不可变需求版本；为空时保留未版本化普通草稿兼容路径
+    requirementVersionId: str | None = None
+    requirementScope: Literal["current", "descendants"] = "current"
 
 
 class AgentCaseGenerateRequest(BaseModel):
@@ -91,6 +94,8 @@ class AgentCaseGenerateRequest(BaseModel):
     overwrite: bool = False
     # 从 dry-run 预览里人工确认放行的「疑似重复」标题；默认仍按标题精确去重
     includeTitles: list[str] = Field(default_factory=list)
+    requirementVersionId: str | None = None
+    requirementScope: Literal["current", "descendants"] = "current"
 
 
 class ReviewSubmit(BaseModel):
@@ -216,6 +221,8 @@ class KbCreate(BaseModel):
 
 
 class RecallRequest(BaseModel):
+    mode: Literal["keyword", "hybrid"] = "keyword"
+    rerank: bool = False
     query: str
     topK: int = 5
     kbId: str | None = None
@@ -230,6 +237,8 @@ class RenameRequest(BaseModel):
 
 
 class ChatConfigModel(BaseModel):
+    retrievalMode: Literal["keyword", "hybrid"] = "keyword"
+    rerank: bool = False
     model: str = "GPT-4o"
     kbIds: list[str] = Field(default_factory=list)
     systemPrompt: str = ""
@@ -325,6 +334,21 @@ class ChannelCreate(BaseModel):
 
 class NotificationSettings(BaseModel):
     enabled: bool = True
+
+
+class TemplateSave(BaseModel):
+    """消息模板保存。event='*' 表示通配事件，channelType='*' 表示通配渠道。"""
+
+    event: str = "*"
+    channelType: str = "*"
+    titleTpl: str = ""
+    bodyTpl: str = ""
+    enabled: bool = True
+    context: dict[str, Any] = Field(default_factory=dict)
+
+
+class TemplatePreview(BaseModel):
+    context: dict[str, Any] = Field(default_factory=dict)
 
 
 class LoginRequest(BaseModel):

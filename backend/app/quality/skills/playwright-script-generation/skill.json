@@ -1,0 +1,16 @@
+{
+  "id": "playwright-script-generation",
+  "title": "Playwright 脚本生成",
+  "agent": "automation",
+  "version": "1.1.0",
+  "tool": "playwright-script-generation",
+  "description": "生成只读导航及可见性断言。制品下载后由用户在自己的测试环境运行。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

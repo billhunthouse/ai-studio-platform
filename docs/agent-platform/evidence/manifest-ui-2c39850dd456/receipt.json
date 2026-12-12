@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "runId": "QX-bc254b9e9850418aafe717d00933e5cd",
+  "manifestSha256": "1ccad637d508e55918c74353a6c98aaaca70f5682f740028d4167b2c25c611f1",
+  "checks": [
+    "readable scope and target summary",
+    "visible frozen manifest",
+    "browser submits exact reviewed hash",
+    "real execution passes"
+  ],
+  "pageErrors": []
+}

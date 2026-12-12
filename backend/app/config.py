@@ -25,7 +25,10 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
-    llm_timeout_seconds: int = 45
+    codex_quota_viewer_id: str = ""
+    codex_quota_account_id: str = ""
+    codex_quota_cli: str = "codex"
+    llm_timeout_seconds: int = 120
     oauth_providers_json: str = "{}"
     oauth_default_role: str = "只读"
     mcp_timeout_seconds: int = 20
@@ -55,6 +58,12 @@ class Settings(BaseSettings):
     zentao_ssh_user: str = ""
     zentao_ssh_password: str = ""
     zentao_ssh_container: str = "zentao-billnb666"
+    # 质量中枢（main 分支引入）：本地模型 + Qdrant 向量库
+    quality_model_url: str = "http://127.0.0.1:11434"
+    quality_model_name: str = "qwen3:1.7b"
+    quality_model_timeout_seconds: int = 180
+    quality_vector_url: str = "http://127.0.0.1:6333"
+    quality_embedding_model: str = "qwen3-embedding:0.6b"
 
     @property
     def oauth_providers(self) -> dict[str, dict[str, Any]]:

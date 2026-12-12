@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "properties": {
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "expected_tools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 50
+          },
+          "observed_tools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 50
+          },
+          "goal_met": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expected_tools",
+          "observed_tools",
+          "goal_met"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "samples"
+  ],
+  "additionalProperties": false
+}

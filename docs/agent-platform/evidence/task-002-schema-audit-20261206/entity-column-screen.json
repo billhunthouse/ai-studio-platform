@@ -1,0 +1,5048 @@
+{
+  "method": "Static direct-field screening only; ignores inherited fields, XML/custom projections and type/constraint semantics. TableField(exist=false) excluded. Verify candidates before claiming ORM coverage.",
+  "entities": [
+    {
+      "class": "YyAccessRoleProfile",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyAccessRoleProfile.java",
+      "table": "yy_access_role_profile",
+      "tableExists": true,
+      "directFieldCount": 9,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyBookingCommandRequest",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingCommandRequest.java",
+      "table": "yy_booking_command_request",
+      "tableExists": true,
+      "directFieldCount": 16,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyBookingInventoryCutover",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingInventoryCutover.java",
+      "table": "yy_booking_inventory_cutover",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyBookingPolicy",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingPolicy.java",
+      "table": "yy_booking_policy",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "channelType",
+          "column": "channel_type",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "scopeType",
+          "column": "scope_type",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "productId",
+          "column": "product_id",
+          "type": "Long",
+          "line": 27
+        },
+        {
+          "field": "draftConfigJson",
+          "column": "draft_config_json",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "publishedConfigJson",
+          "column": "published_config_json",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 30
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 32
+        },
+        {
+          "field": "publishedVersion",
+          "column": "published_version",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "publishedAt",
+          "column": "published_at",
+          "type": "Date",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "class": "YyBookingPolicyPublishRequest",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingPolicyPublishRequest.java",
+      "table": "yy_booking_policy_publish_request",
+      "tableExists": false,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 22
+        },
+        {
+          "field": "policyId",
+          "column": "policy_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "payloadDigest",
+          "column": "payload_digest",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "resultVersion",
+          "column": "result_version",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "errorCode",
+          "column": "error_code",
+          "type": "String",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "class": "YyBookingPolicyVersion",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingPolicyVersion.java",
+      "table": "yy_booking_policy_version",
+      "tableExists": false,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "policyId",
+          "column": "policy_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "publishedVersion",
+          "column": "published_version",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "configJson",
+          "column": "config_json",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "configDigest",
+          "column": "config_digest",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "publishedBy",
+          "column": "published_by",
+          "type": "Long",
+          "line": 27
+        },
+        {
+          "field": "publishedAt",
+          "column": "published_at",
+          "type": "Date",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "class": "YyBookingSlotHold",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingSlotHold.java",
+      "table": "yy_booking_slot_hold",
+      "tableExists": true,
+      "directFieldCount": 15,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyBookingSlotInventory",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingSlotInventory.java",
+      "table": "yy_booking_slot_inventory",
+      "tableExists": true,
+      "directFieldCount": 19,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyBrandProfile",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBrandProfile.java",
+      "table": "yy_brand_profile",
+      "tableExists": true,
+      "directFieldCount": 4,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyCardBalanceAccount",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCardBalanceAccount.java",
+      "table": "yy_card_balance_account",
+      "tableExists": false,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 17
+        },
+        {
+          "field": "cardInstanceId",
+          "column": "card_instance_id",
+          "type": "Long",
+          "line": 18
+        },
+        {
+          "field": "principalCent",
+          "column": "principal_cent",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "bonusCent",
+          "column": "bonus_cent",
+          "type": "Long",
+          "line": 20
+        },
+        {
+          "field": "lockedPrincipalCent",
+          "column": "locked_principal_cent",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "lockedBonusCent",
+          "column": "locked_bonus_cent",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "class": "YyCardEntitlement",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCardEntitlement.java",
+      "table": "yy_card_entitlement",
+      "tableExists": false,
+      "directFieldCount": 8,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 17
+        },
+        {
+          "field": "cardInstanceId",
+          "column": "card_instance_id",
+          "type": "Long",
+          "line": 18
+        },
+        {
+          "field": "productId",
+          "column": "product_id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "productName",
+          "column": "product_name",
+          "type": "String",
+          "line": 20
+        },
+        {
+          "field": "totalCount",
+          "column": "total_count",
+          "type": "Integer",
+          "line": 21
+        },
+        {
+          "field": "remainingCount",
+          "column": "remaining_count",
+          "type": "Integer",
+          "line": 22
+        },
+        {
+          "field": "lockedCount",
+          "column": "locked_count",
+          "type": "Integer",
+          "line": 23
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "class": "YyCardEvent",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCardEvent.java",
+      "table": "yy_card_event",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 17
+        },
+        {
+          "field": "cardInstanceId",
+          "column": "card_instance_id",
+          "type": "Long",
+          "line": 18
+        },
+        {
+          "field": "eventType",
+          "column": "event_type",
+          "type": "String",
+          "line": 19
+        },
+        {
+          "field": "fromStatus",
+          "column": "from_status",
+          "type": "String",
+          "line": 20
+        },
+        {
+          "field": "toStatus",
+          "column": "to_status",
+          "type": "String",
+          "line": 21
+        },
+        {
+          "field": "requestId",
+          "column": "request_id",
+          "type": "String",
+          "line": 22
+        },
+        {
+          "field": "actorType",
+          "column": "actor_type",
+          "type": "String",
+          "line": 23
+        },
+        {
+          "field": "operatorId",
+          "column": "operator_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "reasonCode",
+          "column": "reason_code",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "detailJson",
+          "column": "detail_json",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "occurredAt",
+          "column": "occurred_at",
+          "type": "Date",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "class": "YyCardInstance",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCardInstance.java",
+      "table": "yy_card_instance",
+      "tableExists": false,
+      "directFieldCount": 20,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "productId",
+          "column": "product_id",
+          "type": "Long",
+          "line": 20
+        },
+        {
+          "field": "productPublicationVersion",
+          "column": "product_publication_version",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "sourceOrderId",
+          "column": "source_order_id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "customerId",
+          "column": "customer_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "originalCustomerId",
+          "column": "original_customer_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "instanceCode",
+          "column": "instance_code",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "cardMode",
+          "column": "card_mode",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "activationMode",
+          "column": "activation_mode",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "activatedAt",
+          "column": "activated_at",
+          "type": "Date",
+          "line": 29
+        },
+        {
+          "field": "validFrom",
+          "column": "valid_from",
+          "type": "Date",
+          "line": 30
+        },
+        {
+          "field": "validTo",
+          "column": "valid_to",
+          "type": "Date",
+          "line": 31
+        },
+        {
+          "field": "transferredAt",
+          "column": "transferred_at",
+          "type": "Date",
+          "line": 32
+        },
+        {
+          "field": "transferredFromCustomerId",
+          "column": "transferred_from_customer_id",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 34
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "ruleSnapshotJson",
+          "column": "rule_snapshot_json",
+          "type": "String",
+          "line": 36
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "class": "YyCardIssueBatch",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCardIssueBatch.java",
+      "table": "yy_card_issue_batch",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 16
+        },
+        {
+          "field": "productId",
+          "column": "product_id",
+          "type": "Long",
+          "line": 17
+        },
+        {
+          "field": "batchNo",
+          "column": "batch_no",
+          "type": "String",
+          "line": 18
+        },
+        {
+          "field": "issueMode",
+          "column": "issue_mode",
+          "type": "String",
+          "line": 19
+        },
+        {
+          "field": "requestedCount",
+          "column": "requested_count",
+          "type": "Integer",
+          "line": 20
+        },
+        {
+          "field": "succeededCount",
+          "column": "succeeded_count",
+          "type": "Integer",
+          "line": 21
+        },
+        {
+          "field": "failedCount",
+          "column": "failed_count",
+          "type": "Integer",
+          "line": 22
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 23
+        },
+        {
+          "field": "requestId",
+          "column": "request_id",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "operatorId",
+          "column": "operator_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "resultJson",
+          "column": "result_json",
+          "type": "String",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "class": "YyCardLedger",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCardLedger.java",
+      "table": "yy_card_ledger",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 17
+        },
+        {
+          "field": "cardInstanceId",
+          "column": "card_instance_id",
+          "type": "Long",
+          "line": 18
+        },
+        {
+          "field": "orderId",
+          "column": "order_id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "bindingId",
+          "column": "binding_id",
+          "type": "Long",
+          "line": 20
+        },
+        {
+          "field": "entryType",
+          "column": "entry_type",
+          "type": "String",
+          "line": 21
+        },
+        {
+          "field": "countDelta",
+          "column": "count_delta",
+          "type": "Integer",
+          "line": 22
+        },
+        {
+          "field": "principalDeltaCent",
+          "column": "principal_delta_cent",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "bonusDeltaCent",
+          "column": "bonus_delta_cent",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "requestId",
+          "column": "request_id",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "detailJson",
+          "column": "detail_json",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "occurredAt",
+          "column": "occurred_at",
+          "type": "Date",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "class": "YyCardOrderBinding",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCardOrderBinding.java",
+      "table": "yy_card_order_binding",
+      "tableExists": false,
+      "directFieldCount": 15,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 18
+        },
+        {
+          "field": "cardInstanceId",
+          "column": "card_instance_id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "orderId",
+          "column": "order_id",
+          "type": "Long",
+          "line": 20
+        },
+        {
+          "field": "entitlementId",
+          "column": "entitlement_id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "bindingType",
+          "column": "binding_type",
+          "type": "String",
+          "line": 22
+        },
+        {
+          "field": "bindingStatus",
+          "column": "binding_status",
+          "type": "String",
+          "line": 23
+        },
+        {
+          "field": "quantity",
+          "column": "quantity",
+          "type": "Integer",
+          "line": 24
+        },
+        {
+          "field": "principalCent",
+          "column": "principal_cent",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "bonusCent",
+          "column": "bonus_cent",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "lockedAt",
+          "column": "locked_at",
+          "type": "Date",
+          "line": 28
+        },
+        {
+          "field": "usedAt",
+          "column": "used_at",
+          "type": "Date",
+          "line": 29
+        },
+        {
+          "field": "releasedAt",
+          "column": "released_at",
+          "type": "Date",
+          "line": 30
+        },
+        {
+          "field": "refundedAt",
+          "column": "refunded_at",
+          "type": "Date",
+          "line": 31
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "class": "YyChannelAccount",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyChannelAccount.java",
+      "table": "yy_channel_account",
+      "tableExists": true,
+      "directFieldCount": 20,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyChannelEventInbox",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyChannelEventInbox.java",
+      "table": "yy_channel_event_inbox",
+      "tableExists": true,
+      "directFieldCount": 15,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyChannelInventorySlot",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyChannelInventorySlot.java",
+      "table": "yy_channel_inventory_slot",
+      "tableExists": true,
+      "directFieldCount": 16,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyChannelOrderMapping",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyChannelOrderMapping.java",
+      "table": "yy_channel_order_mapping",
+      "tableExists": true,
+      "directFieldCount": 11,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyChannelPlugin",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyChannelPlugin.java",
+      "table": "yy_channel_plugin",
+      "tableExists": true,
+      "directFieldCount": 9,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyChannelProductMapping",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyChannelProductMapping.java",
+      "table": "yy_channel_product_mapping",
+      "tableExists": true,
+      "directFieldCount": 13,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyChannelSyncLog",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyChannelSyncLog.java",
+      "table": "yy_channel_sync_log",
+      "tableExists": true,
+      "directFieldCount": 11,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyCollaborationGeneralSetting",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCollaborationGeneralSetting.java",
+      "table": "yy_collaboration_general_setting",
+      "tableExists": true,
+      "directFieldCount": 3,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyCouponEvent",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCouponEvent.java",
+      "table": "yy_coupon_event",
+      "tableExists": false,
+      "directFieldCount": 16,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "couponInstanceId",
+          "column": "coupon_instance_id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "templateId",
+          "column": "template_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "orderId",
+          "column": "order_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "refundRecordId",
+          "column": "refund_record_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "eventType",
+          "column": "event_type",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "fromStatus",
+          "column": "from_status",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "toStatus",
+          "column": "to_status",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "requestId",
+          "column": "request_id",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "actorType",
+          "column": "actor_type",
+          "type": "String",
+          "line": 30
+        },
+        {
+          "field": "operatorId",
+          "column": "operator_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "reasonCode",
+          "column": "reason_code",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "detailJson",
+          "column": "detail_json",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "occurredAt",
+          "column": "occurred_at",
+          "type": "Date",
+          "line": 34
+        },
+        {
+          "field": "previousEventHash",
+          "column": "previous_event_hash",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "eventHash",
+          "column": "event_hash",
+          "type": "String",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "class": "YyCouponInstance",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCouponInstance.java",
+      "table": "yy_coupon_instance",
+      "tableExists": false,
+      "directFieldCount": 18,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "templateId",
+          "column": "template_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "templateVersionId",
+          "column": "template_version_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "customerId",
+          "column": "customer_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "instanceCode",
+          "column": "instance_code",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "validFrom",
+          "column": "valid_from",
+          "type": "Date",
+          "line": 29
+        },
+        {
+          "field": "validTo",
+          "column": "valid_to",
+          "type": "Date",
+          "line": 30
+        },
+        {
+          "field": "currentOrderId",
+          "column": "current_order_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "lockedAt",
+          "column": "locked_at",
+          "type": "Date",
+          "line": 32
+        },
+        {
+          "field": "lockExpiresAt",
+          "column": "lock_expires_at",
+          "type": "Date",
+          "line": 33
+        },
+        {
+          "field": "usedAt",
+          "column": "used_at",
+          "type": "Date",
+          "line": 34
+        },
+        {
+          "field": "returnedAt",
+          "column": "returned_at",
+          "type": "Date",
+          "line": 35
+        },
+        {
+          "field": "invalidatedAt",
+          "column": "invalidated_at",
+          "type": "Date",
+          "line": 36
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 38
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 41
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "class": "YyCouponTemplate",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCouponTemplate.java",
+      "table": "yy_coupon_template",
+      "tableExists": false,
+      "directFieldCount": 15,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "templateCode",
+          "column": "template_code",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "name",
+          "column": "name",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "draftRuleJson",
+          "column": "draft_rule_json",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "draftVersion",
+          "column": "draft_version",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "currentPublishedVersion",
+          "column": "current_published_version",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "totalIssueLimit",
+          "column": "total_issue_limit",
+          "type": "Integer",
+          "line": 30
+        },
+        {
+          "field": "issuedCount",
+          "column": "issued_count",
+          "type": "Integer",
+          "line": 31
+        },
+        {
+          "field": "perCustomerLimit",
+          "column": "per_customer_limit",
+          "type": "Integer",
+          "line": 32
+        },
+        {
+          "field": "claimStartAt",
+          "column": "claim_start_at",
+          "type": "Date",
+          "line": 33
+        },
+        {
+          "field": "claimEndAt",
+          "column": "claim_end_at",
+          "type": "Date",
+          "line": 34
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 36
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 38
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "class": "YyCouponTemplateVersion",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCouponTemplateVersion.java",
+      "table": "yy_coupon_template_version",
+      "tableExists": false,
+      "directFieldCount": 21,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "templateId",
+          "column": "template_id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "publicationVersion",
+          "column": "publication_version",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "discountType",
+          "column": "discount_type",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "thresholdAmountCent",
+          "column": "threshold_amount_cent",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "discountAmountCent",
+          "column": "discount_amount_cent",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "validityType",
+          "column": "validity_type",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "fixedValidFrom",
+          "column": "fixed_valid_from",
+          "type": "Date",
+          "line": 28
+        },
+        {
+          "field": "fixedValidTo",
+          "column": "fixed_valid_to",
+          "type": "Date",
+          "line": 29
+        },
+        {
+          "field": "activationDelayDays",
+          "column": "activation_delay_days",
+          "type": "Integer",
+          "line": 30
+        },
+        {
+          "field": "validDays",
+          "column": "valid_days",
+          "type": "Integer",
+          "line": 31
+        },
+        {
+          "field": "storeScopeJson",
+          "column": "store_scope_json",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "productScopeJson",
+          "column": "product_scope_json",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "serviceDateRuleJson",
+          "column": "service_date_rule_json",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "fullRefundCouponPolicy",
+          "column": "full_refund_coupon_policy",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "stackingPolicy",
+          "column": "stacking_policy",
+          "type": "String",
+          "line": 36
+        },
+        {
+          "field": "paymentModeScope",
+          "column": "payment_mode_scope",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "ruleSnapshotJson",
+          "column": "rule_snapshot_json",
+          "type": "String",
+          "line": 38
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "publishedAt",
+          "column": "published_at",
+          "type": "Date",
+          "line": 40
+        },
+        {
+          "field": "publishedBy",
+          "column": "published_by",
+          "type": "Long",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "class": "YyCustomer",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomer.java",
+      "table": "yy_customer",
+      "tableExists": true,
+      "directFieldCount": 21,
+      "missingDirectFields": [
+        {
+          "field": "avatarUrl",
+          "column": "avatar_url",
+          "type": "String",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "class": "YyCustomerNotificationSubscription",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerNotificationSubscription.java",
+      "table": "yy_customer_notification_subscription",
+      "tableExists": true,
+      "directFieldCount": 20,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyCustomerOfficialAccountBinding",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerOfficialAccountBinding.java",
+      "table": "yy_customer_official_account_binding",
+      "tableExists": false,
+      "directFieldCount": 12,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "customerId",
+          "column": "customer_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "orderId",
+          "column": "order_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "albumId",
+          "column": "album_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "appId",
+          "column": "app_id",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "openIdDigest",
+          "column": "open_id_digest",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "identityKeyVersion",
+          "column": "identity_key_version",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "openIdCiphertext",
+          "column": "open_id_ciphertext",
+          "type": "String",
+          "line": 30
+        },
+        {
+          "field": "sendKeyVersion",
+          "column": "send_key_version",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "boundAt",
+          "column": "bound_at",
+          "type": "Date",
+          "line": 32
+        },
+        {
+          "field": "active",
+          "column": "active",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 35
+        }
+      ]
+    },
+    {
+      "class": "YyCustomerPassword",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerPassword.java",
+      "table": "yy_customer_password",
+      "tableExists": false,
+      "directFieldCount": 6,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "tenantId",
+          "column": "tenant_id",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "customerId",
+          "column": "customer_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "passwordHash",
+          "column": "password_hash",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "createTime",
+          "column": "create_time",
+          "type": "Date",
+          "line": 30
+        },
+        {
+          "field": "updateTime",
+          "column": "update_time",
+          "type": "Date",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "class": "YyCustomerServiceReview",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerServiceReview.java",
+      "table": "yy_customer_service_review",
+      "tableExists": true,
+      "directFieldCount": 25,
+      "missingDirectFields": [
+        {
+          "field": "resultScore",
+          "column": "result_score",
+          "type": "Integer",
+          "line": 39
+        },
+        {
+          "field": "serviceScore",
+          "column": "service_score",
+          "type": "Integer",
+          "line": 42
+        },
+        {
+          "field": "environmentScore",
+          "column": "environment_score",
+          "type": "Integer",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "class": "YyCustomerStore",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerStore.java",
+      "table": "yy_customer_store",
+      "tableExists": true,
+      "directFieldCount": 6,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyCustomerTag",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerTag.java",
+      "table": "yy_customer_tag",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyCustomerTagAssignment",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerTagAssignment.java",
+      "table": "yy_customer_tag_assignment",
+      "tableExists": true,
+      "directFieldCount": 5,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyCustomerWishlist",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyCustomerWishlist.java",
+      "table": "yy_customer_wishlist",
+      "tableExists": true,
+      "directFieldCount": 5,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyEmailAccount",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyEmailAccount.java",
+      "table": "yy_email_account",
+      "tableExists": true,
+      "directFieldCount": 13,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyEmailStoreBinding",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyEmailStoreBinding.java",
+      "table": "yy_email_store_binding",
+      "tableExists": true,
+      "directFieldCount": 4,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyEmployee",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyEmployee.java",
+      "table": "yy_employee",
+      "tableExists": true,
+      "directFieldCount": 24,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyEmployeeStore",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyEmployeeStore.java",
+      "table": "yy_employee_store",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyMarketplaceApplication",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceApplication.java",
+      "table": "yy_marketplace_application",
+      "tableExists": true,
+      "directFieldCount": 13,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyMarketplaceCapabilityMapping",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceCapabilityMapping.java",
+      "table": "yy_marketplace_capability_mapping",
+      "tableExists": true,
+      "directFieldCount": 7,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyMarketplaceCapabilityRollout",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceCapabilityRollout.java",
+      "table": "yy_marketplace_capability_rollout",
+      "tableExists": false,
+      "directFieldCount": 9,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "itemCode",
+          "column": "item_code",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "state",
+          "column": "state",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "cutoffPublishedAt",
+          "column": "cutoff_published_at",
+          "type": "Date",
+          "line": 28
+        },
+        {
+          "field": "graceEndsAt",
+          "column": "grace_ends_at",
+          "type": "Date",
+          "line": 29
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 32
+        },
+        {
+          "field": "changedBy",
+          "column": "changed_by",
+          "type": "Long",
+          "line": 34
+        },
+        {
+          "field": "changedAt",
+          "column": "changed_at",
+          "type": "Date",
+          "line": 35
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "class": "YyMarketplaceEntitlement",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceEntitlement.java",
+      "table": "yy_marketplace_entitlement",
+      "tableExists": true,
+      "directFieldCount": 12,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyMarketplaceItem",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceItem.java",
+      "table": "yy_marketplace_item",
+      "tableExists": true,
+      "directFieldCount": 12,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyMarketplaceRedemptionCode",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceRedemptionCode.java",
+      "table": "yy_marketplace_redemption_code",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "codeDigest",
+          "column": "code_digest",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "itemCode",
+          "column": "item_code",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "skuCode",
+          "column": "sku_code",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "validDays",
+          "column": "valid_days",
+          "type": "Integer",
+          "line": 30
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "redeemedTenantId",
+          "column": "redeemed_tenant_id",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "purchaseNo",
+          "column": "purchase_no",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "issuedRequestId",
+          "column": "issued_request_id",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Integer",
+          "line": 37
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 40
+        }
+      ]
+    },
+    {
+      "class": "YyMarketplaceSku",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceSku.java",
+      "table": "yy_marketplace_sku",
+      "tableExists": true,
+      "directFieldCount": 12,
+      "missingDirectFields": [
+        {
+          "field": "quotaAmount",
+          "column": "quota_amount",
+          "type": "Long",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "class": "YyMarketplaceStoreGrant",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMarketplaceStoreGrant.java",
+      "table": "yy_marketplace_store_grant",
+      "tableExists": true,
+      "directFieldCount": 11,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyMerchantDecorationPublishRequest",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMerchantDecorationPublishRequest.java",
+      "table": "yy_merchant_decoration_publish_request",
+      "tableExists": true,
+      "directFieldCount": 7,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyMerchantOnboardingRequest",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMerchantOnboardingRequest.java",
+      "table": "yy_merchant_onboarding_request",
+      "tableExists": false,
+      "directFieldCount": 13,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 22
+        },
+        {
+          "field": "requestFingerprint",
+          "column": "request_fingerprint",
+          "type": "String",
+          "line": 23
+        },
+        {
+          "field": "phoneHmac",
+          "column": "phone_hmac",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "tenantId",
+          "column": "tenant_id",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "companyNameSnapshot",
+          "column": "company_name_snapshot",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "expireTimeSnapshot",
+          "column": "expire_time_snapshot",
+          "type": "Date",
+          "line": 28
+        },
+        {
+          "field": "errorCode",
+          "column": "error_code",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Integer",
+          "line": 31
+        },
+        {
+          "field": "completedTime",
+          "column": "completed_time",
+          "type": "Date",
+          "line": 32
+        },
+        {
+          "field": "createTime",
+          "column": "create_time",
+          "type": "Date",
+          "line": 33
+        },
+        {
+          "field": "updateTime",
+          "column": "update_time",
+          "type": "Date",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "class": "YyMobileChannelConfig",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyMobileChannelConfig.java",
+      "table": "yy_mobile_channel_config",
+      "tableExists": true,
+      "directFieldCount": 10,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyNotificationLog",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyNotificationLog.java",
+      "table": "yy_notification_log",
+      "tableExists": true,
+      "directFieldCount": 23,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyNotificationOutbox",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyNotificationOutbox.java",
+      "table": "yy_notification_outbox",
+      "tableExists": true,
+      "directFieldCount": 31,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyNotificationSetting",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyNotificationSetting.java",
+      "table": "yy_notification_setting",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": [
+        {
+          "field": "configJson",
+          "column": "config_json",
+          "type": "String",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "class": "YyNotificationTemplate",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyNotificationTemplate.java",
+      "table": "yy_notification_template",
+      "tableExists": true,
+      "directFieldCount": 12,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyOfficialSceneQr",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOfficialSceneQr.java",
+      "table": "yy_official_scene_qr",
+      "tableExists": false,
+      "directFieldCount": 13,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "productId",
+          "column": "product_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "sceneKey",
+          "column": "scene_key",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "qrType",
+          "column": "qr_type",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "ticket",
+          "column": "ticket",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "qrUrl",
+          "column": "qr_url",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "coverUrl",
+          "column": "cover_url",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "guideText",
+          "column": "guide_text",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "targetUrl",
+          "column": "target_url",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "expireTime",
+          "column": "expire_time",
+          "type": "Date",
+          "line": 41
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 45
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "class": "YyOrder",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+      "table": "yy_order",
+      "tableExists": true,
+      "directFieldCount": 59,
+      "missingDirectFields": [
+        {
+          "field": "placedWechatOpenDigest",
+          "column": "placed_wechat_open_digest",
+          "type": "String",
+          "line": 74
+        },
+        {
+          "field": "placedWechatKeyVersion",
+          "column": "placed_wechat_key_version",
+          "type": "String",
+          "line": 77
+        },
+        {
+          "field": "deliveryMethod",
+          "column": "delivery_method",
+          "type": "String",
+          "line": 108
+        },
+        {
+          "field": "receiverName",
+          "column": "receiver_name",
+          "type": "String",
+          "line": 111
+        },
+        {
+          "field": "receiverPhone",
+          "column": "receiver_phone",
+          "type": "String",
+          "line": 114
+        },
+        {
+          "field": "receiverAddress",
+          "column": "receiver_address",
+          "type": "String",
+          "line": 117
+        },
+        {
+          "field": "mailFeeCent",
+          "column": "mail_fee_cent",
+          "type": "Long",
+          "line": 120
+        },
+        {
+          "field": "printStage",
+          "column": "print_stage",
+          "type": "String",
+          "line": 123
+        },
+        {
+          "field": "cardInstanceId",
+          "column": "card_instance_id",
+          "type": "Long",
+          "line": 171
+        }
+      ]
+    },
+    {
+      "class": "YyOrderCouponBinding",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrderCouponBinding.java",
+      "table": "yy_order_coupon_binding",
+      "tableExists": false,
+      "directFieldCount": 18,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "orderId",
+          "column": "order_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "couponInstanceId",
+          "column": "coupon_instance_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "templateId",
+          "column": "template_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "templateVersionId",
+          "column": "template_version_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "bindingStatus",
+          "column": "binding_status",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "originalAmountCent",
+          "column": "original_amount_cent",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "discountAmountCent",
+          "column": "discount_amount_cent",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "payableAmountCent",
+          "column": "payable_amount_cent",
+          "type": "Long",
+          "line": 30
+        },
+        {
+          "field": "pricingVersion",
+          "column": "pricing_version",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "ruleSnapshotJson",
+          "column": "rule_snapshot_json",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "lockedAt",
+          "column": "locked_at",
+          "type": "Date",
+          "line": 33
+        },
+        {
+          "field": "usedAt",
+          "column": "used_at",
+          "type": "Date",
+          "line": 34
+        },
+        {
+          "field": "releasedAt",
+          "column": "released_at",
+          "type": "Date",
+          "line": 35
+        },
+        {
+          "field": "fullRefundProcessedAt",
+          "column": "full_refund_processed_at",
+          "type": "Date",
+          "line": 36
+        },
+        {
+          "field": "lastRefundRecordId",
+          "column": "last_refund_record_id",
+          "type": "Long",
+          "line": 37
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 39
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 40
+        }
+      ]
+    },
+    {
+      "class": "YyOrderItem",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrderItem.java",
+      "table": "yy_order_item",
+      "tableExists": true,
+      "directFieldCount": 14,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyOrderNumberConfig",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrderNumberConfig.java",
+      "table": "yy_order_number_config",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyOssDeleteOutbox",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOssDeleteOutbox.java",
+      "table": "yy_oss_delete_outbox",
+      "tableExists": true,
+      "directFieldCount": 13,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyOssResourceBinding",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOssResourceBinding.java",
+      "table": "yy_oss_resource_binding",
+      "tableExists": true,
+      "directFieldCount": 9,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyOssUploadClaim",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOssUploadClaim.java",
+      "table": "yy_oss_upload_claim",
+      "tableExists": true,
+      "directFieldCount": 21,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPaymentRecord",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPaymentRecord.java",
+      "table": "yy_payment_record",
+      "tableExists": true,
+      "directFieldCount": 25,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoAccessLog",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoAccessLog.java",
+      "table": "yy_photo_access_log",
+      "tableExists": true,
+      "directFieldCount": 15,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoAsset",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoAsset.java",
+      "table": "yy_photo_asset",
+      "tableExists": true,
+      "directFieldCount": 20,
+      "missingDirectFields": [
+        {
+          "field": "fileWidth",
+          "column": "file_width",
+          "type": "Integer",
+          "line": 79
+        },
+        {
+          "field": "fileHeight",
+          "column": "file_height",
+          "type": "Integer",
+          "line": 81
+        }
+      ]
+    },
+    {
+      "class": "YyPhotoAssetLike",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoAssetLike.java",
+      "table": "yy_photo_asset_like",
+      "tableExists": false,
+      "directFieldCount": 6,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 27
+        },
+        {
+          "field": "albumId",
+          "column": "album_id",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "assetId",
+          "column": "asset_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "customerPhoneHash",
+          "column": "customer_phone_hash",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "class": "YyPhotoAuthAttempt",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoAuthAttempt.java",
+      "table": "yy_photo_auth_attempt",
+      "tableExists": true,
+      "directFieldCount": 12,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoCapabilityRollout",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoCapabilityRollout.java",
+      "table": "yy_photo_capability_rollout",
+      "tableExists": true,
+      "directFieldCount": 13,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoDeliveryItem",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoDeliveryItem.java",
+      "table": "yy_photo_delivery_item",
+      "tableExists": true,
+      "directFieldCount": 9,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoDeliveryReceipt",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoDeliveryReceipt.java",
+      "table": "yy_photo_delivery_receipt",
+      "tableExists": true,
+      "directFieldCount": 11,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoFulfillmentEventDelivery",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoFulfillmentEventDelivery.java",
+      "table": "yy_photo_fulfillment_event_delivery",
+      "tableExists": true,
+      "directFieldCount": 10,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoReviewItem",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoReviewItem.java",
+      "table": "yy_photo_review_item",
+      "tableExists": true,
+      "directFieldCount": 14,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoReviewRound",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoReviewRound.java",
+      "table": "yy_photo_review_round",
+      "tableExists": true,
+      "directFieldCount": 20,
+      "missingDirectFields": [
+        {
+          "field": "deliveryBatchId",
+          "column": "delivery_batch_id",
+          "type": "Long",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "class": "YyPhotoSelectionDraftRequest",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionDraftRequest.java",
+      "table": "yy_photo_selection_draft_request",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoSelectionItem",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionItem.java",
+      "table": "yy_photo_selection_item",
+      "tableExists": true,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "customerRemark",
+          "column": "customer_remark",
+          "type": "String",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "class": "YyPhotoSelectionItemRemark",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionItemRemark.java",
+      "table": "yy_photo_selection_item_remark",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 30
+        },
+        {
+          "field": "albumId",
+          "column": "album_id",
+          "type": "Long",
+          "line": 32
+        },
+        {
+          "field": "selectionRoundId",
+          "column": "selection_round_id",
+          "type": "Long",
+          "line": 34
+        },
+        {
+          "field": "assetId",
+          "column": "asset_id",
+          "type": "Long",
+          "line": 36
+        },
+        {
+          "field": "revision",
+          "column": "revision",
+          "type": "Integer",
+          "line": 39
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 42
+        },
+        {
+          "field": "changedBy",
+          "column": "changed_by",
+          "type": "Long",
+          "line": 44
+        },
+        {
+          "field": "changedActorType",
+          "column": "changed_actor_type",
+          "type": "String",
+          "line": 47
+        },
+        {
+          "field": "changedAt",
+          "column": "changed_at",
+          "type": "Date",
+          "line": 49
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "class": "YyPhotoSelectionRound",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionRound.java",
+      "table": "yy_photo_selection_round",
+      "tableExists": true,
+      "directFieldCount": 21,
+      "missingDirectFields": [
+        {
+          "field": "priceAdjustAppliedCent",
+          "column": "price_adjust_applied_cent",
+          "type": "Long",
+          "line": 62
+        },
+        {
+          "field": "priceAdjustAppliedAt",
+          "column": "price_adjust_applied_at",
+          "type": "java.util.Date",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "class": "YyPhotoUploadSession",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoUploadSession.java",
+      "table": "yy_photo_upload_session",
+      "tableExists": true,
+      "directFieldCount": 17,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoUploadSessionFile",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoUploadSessionFile.java",
+      "table": "yy_photo_upload_session_file",
+      "tableExists": true,
+      "directFieldCount": 17,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPhotoVerifyCode",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoVerifyCode.java",
+      "table": "yy_photo_verify_code",
+      "tableExists": true,
+      "directFieldCount": 19,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPortfolioCategory",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPortfolioCategory.java",
+      "table": "yy_portfolio_category",
+      "tableExists": true,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "parentId",
+          "column": "parent_id",
+          "type": "Long",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "class": "YyPortfolioPhoto",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPortfolioPhoto.java",
+      "table": "yy_portfolio_photo",
+      "tableExists": true,
+      "directFieldCount": 6,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPortfolioSeries",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPortfolioSeries.java",
+      "table": "yy_portfolio_series",
+      "tableExists": false,
+      "directFieldCount": 6,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "seriesName",
+          "column": "series_name",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "sort",
+          "column": "sort",
+          "type": "Integer",
+          "line": 28
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 30
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "class": "YyPortfolioWork",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPortfolioWork.java",
+      "table": "yy_portfolio_work",
+      "tableExists": true,
+      "directFieldCount": 13,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPortfolioWorkSeries",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPortfolioWorkSeries.java",
+      "table": "yy_portfolio_work_series",
+      "tableExists": false,
+      "directFieldCount": 6,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "workId",
+          "column": "work_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "seriesId",
+          "column": "series_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "sort",
+          "column": "sort",
+          "type": "Integer",
+          "line": 30
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "class": "YyPrecisionDelivery",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPrecisionDelivery.java",
+      "table": "yy_precision_delivery",
+      "tableExists": false,
+      "directFieldCount": 10,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "deliveryKind",
+          "column": "delivery_kind",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "title",
+          "column": "title",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "sceneLabel",
+          "column": "scene_label",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "audienceCount",
+          "column": "audience_count",
+          "type": "Integer",
+          "line": 30
+        },
+        {
+          "field": "filterSnapshot",
+          "column": "filter_snapshot",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "unsupportedFilters",
+          "column": "unsupported_filters",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "sendStatus",
+          "column": "send_status",
+          "type": "String",
+          "line": 36
+        },
+        {
+          "field": "failureReason",
+          "column": "failure_reason",
+          "type": "String",
+          "line": 38
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "class": "YyPrintTemplate",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPrintTemplate.java",
+      "table": "yy_print_template",
+      "tableExists": true,
+      "directFieldCount": 5,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyProduct",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProduct.java",
+      "table": "yy_product",
+      "tableExists": true,
+      "directFieldCount": 48,
+      "missingDirectFields": [
+        {
+          "field": "serviceSubCategoryId",
+          "column": "service_sub_category_id",
+          "type": "Long",
+          "line": 52
+        },
+        {
+          "field": "cardConfigJson",
+          "column": "card_config_json",
+          "type": "String",
+          "line": 77
+        },
+        {
+          "field": "personScope",
+          "column": "person_scope",
+          "type": "String",
+          "line": 174
+        }
+      ]
+    },
+    {
+      "class": "YyProductCategory",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductCategory.java",
+      "table": "yy_product_category",
+      "tableExists": true,
+      "directFieldCount": 12,
+      "missingDirectFields": [
+        {
+          "field": "parentId",
+          "column": "parent_id",
+          "type": "Long",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "class": "YyProductMutexRule",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductMutexRule.java",
+      "table": "yy_product_mutex_rule",
+      "tableExists": true,
+      "directFieldCount": 7,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyProductRelated",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductRelated.java",
+      "table": "yy_product_related",
+      "tableExists": true,
+      "directFieldCount": 6,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyProductRelatedConfig",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductRelatedConfig.java",
+      "table": "yy_product_related_config",
+      "tableExists": true,
+      "directFieldCount": 4,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyProductSku",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductSku.java",
+      "table": "yy_product_sku",
+      "tableExists": true,
+      "directFieldCount": 23,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyProductStore",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductStore.java",
+      "table": "yy_product_store",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyPublicBrandRoute",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPublicBrandRoute.java",
+      "table": "yy_public_brand_route",
+      "tableExists": true,
+      "directFieldCount": 11,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyRcDispatchSkip",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcDispatchSkip.java",
+      "table": "yy_rc_dispatch_skip",
+      "tableExists": false,
+      "directFieldCount": 10,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "fromType",
+          "column": "from_type",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "fromNo",
+          "column": "from_no",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "orderNo",
+          "column": "order_no",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "reason",
+          "column": "reason",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "operatorId",
+          "column": "operator_id",
+          "type": "Long",
+          "line": 40
+        },
+        {
+          "field": "operatorName",
+          "column": "operator_name",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 46
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "class": "YyRcOrder",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcOrder.java",
+      "table": "yy_rc_order",
+      "tableExists": false,
+      "directFieldCount": 40,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "rcOrderNo",
+          "column": "rc_order_no",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "providerId",
+          "column": "provider_id",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "sourceWorkOrderId",
+          "column": "source_work_order_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "sourceAlbumId",
+          "column": "source_album_id",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "customerName",
+          "column": "customer_name",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "customerPhone",
+          "column": "customer_phone",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "productName",
+          "column": "product_name",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "itemCount",
+          "column": "item_count",
+          "type": "Integer",
+          "line": 41
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "Integer",
+          "line": 44
+        },
+        {
+          "field": "expectSendTime",
+          "column": "expect_send_time",
+          "type": "LocalDateTime",
+          "line": 46
+        },
+        {
+          "field": "sendTime",
+          "column": "send_time",
+          "type": "LocalDateTime",
+          "line": 48
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 50
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 52
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 54
+        },
+        {
+          "field": "fromType",
+          "column": "from_type",
+          "type": "String",
+          "line": 57
+        },
+        {
+          "field": "fromNo",
+          "column": "from_no",
+          "type": "String",
+          "line": 60
+        },
+        {
+          "field": "sourceOrderNo",
+          "column": "source_order_no",
+          "type": "String",
+          "line": 63
+        },
+        {
+          "field": "consumerTenantId",
+          "column": "consumer_tenant_id",
+          "type": "String",
+          "line": 66
+        },
+        {
+          "field": "consumerStoreId",
+          "column": "consumer_store_id",
+          "type": "Long",
+          "line": 69
+        },
+        {
+          "field": "consumerProductId",
+          "column": "consumer_product_id",
+          "type": "Long",
+          "line": 72
+        },
+        {
+          "field": "consumerSkuId",
+          "column": "consumer_sku_id",
+          "type": "String",
+          "line": 75
+        },
+        {
+          "field": "providerTenantId",
+          "column": "provider_tenant_id",
+          "type": "String",
+          "line": 78
+        },
+        {
+          "field": "providerStoreId",
+          "column": "provider_store_id",
+          "type": "Long",
+          "line": 81
+        },
+        {
+          "field": "providerProductId",
+          "column": "provider_product_id",
+          "type": "Long",
+          "line": 84
+        },
+        {
+          "field": "joinId",
+          "column": "join_id",
+          "type": "Long",
+          "line": 87
+        },
+        {
+          "field": "totalFeeCent",
+          "column": "total_fee_cent",
+          "type": "Long",
+          "line": 90
+        },
+        {
+          "field": "expectSendType",
+          "column": "expect_send_type",
+          "type": "String",
+          "line": 93
+        },
+        {
+          "field": "handleBy",
+          "column": "handle_by",
+          "type": "Long",
+          "line": 96
+        },
+        {
+          "field": "handleName",
+          "column": "handle_name",
+          "type": "String",
+          "line": 99
+        },
+        {
+          "field": "acceptTime",
+          "column": "accept_time",
+          "type": "LocalDateTime",
+          "line": 102
+        },
+        {
+          "field": "finishTime",
+          "column": "finish_time",
+          "type": "LocalDateTime",
+          "line": 105
+        },
+        {
+          "field": "confirmTime",
+          "column": "confirm_time",
+          "type": "LocalDateTime",
+          "line": 108
+        },
+        {
+          "field": "recallTime",
+          "column": "recall_time",
+          "type": "LocalDateTime",
+          "line": 111
+        },
+        {
+          "field": "refuseRemarks",
+          "column": "refuse_remarks",
+          "type": "String",
+          "line": 114
+        },
+        {
+          "field": "adjustRemark",
+          "column": "adjust_remark",
+          "type": "String",
+          "line": 117
+        },
+        {
+          "field": "reminderTime",
+          "column": "reminder_time",
+          "type": "LocalDateTime",
+          "line": 120
+        },
+        {
+          "field": "reminderCount",
+          "column": "reminder_count",
+          "type": "Integer",
+          "line": 123
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 126
+        }
+      ]
+    },
+    {
+      "class": "YyRcOrderItem",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcOrderItem.java",
+      "table": "yy_rc_order_item",
+      "tableExists": false,
+      "directFieldCount": 20,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "rcOrderId",
+          "column": "rc_order_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "assetId",
+          "column": "asset_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "rawObjectKey",
+          "column": "raw_object_key",
+          "type": "String",
+          "line": 30
+        },
+        {
+          "field": "bigObjectKey",
+          "column": "big_object_key",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "middleObjectKey",
+          "column": "middle_object_key",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "thumbnailObjectKey",
+          "column": "thumbnail_object_key",
+          "type": "String",
+          "line": 36
+        },
+        {
+          "field": "faceCount",
+          "column": "face_count",
+          "type": "Integer",
+          "line": 38
+        },
+        {
+          "field": "isRecommend",
+          "column": "is_recommend",
+          "type": "String",
+          "line": 40
+        },
+        {
+          "field": "isGift",
+          "column": "is_gift",
+          "type": "String",
+          "line": 42
+        },
+        {
+          "field": "originalSelectStatus",
+          "column": "original_select_status",
+          "type": "String",
+          "line": 45
+        },
+        {
+          "field": "picMessage",
+          "column": "pic_message",
+          "type": "String",
+          "line": 47
+        },
+        {
+          "field": "photoStatus",
+          "column": "photo_status",
+          "type": "Integer",
+          "line": 50
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 52
+        },
+        {
+          "field": "fileName",
+          "column": "file_name",
+          "type": "String",
+          "line": 55
+        },
+        {
+          "field": "itemRemark",
+          "column": "item_remark",
+          "type": "String",
+          "line": 58
+        },
+        {
+          "field": "sysFaceCount",
+          "column": "sys_face_count",
+          "type": "Integer",
+          "line": 61
+        },
+        {
+          "field": "beautifyParams",
+          "column": "beautify_params",
+          "type": "String",
+          "line": 64
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "class": "YyRcOrderLog",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcOrderLog.java",
+      "table": "yy_rc_order_log",
+      "tableExists": false,
+      "directFieldCount": 9,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "rcOrderId",
+          "column": "rc_order_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "action",
+          "column": "action",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "fromStatus",
+          "column": "from_status",
+          "type": "Integer",
+          "line": 29
+        },
+        {
+          "field": "toStatus",
+          "column": "to_status",
+          "type": "Integer",
+          "line": 31
+        },
+        {
+          "field": "operatorId",
+          "column": "operator_id",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "operatorName",
+          "column": "operator_name",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "content",
+          "column": "content",
+          "type": "String",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "class": "YyRcOrderPic",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcOrderPic.java",
+      "table": "yy_rc_order_pic",
+      "tableExists": false,
+      "directFieldCount": 15,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "rcOrderId",
+          "column": "rc_order_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "itemId",
+          "column": "item_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "fileName",
+          "column": "file_name",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "bigObjectKey",
+          "column": "big_object_key",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "middleObjectKey",
+          "column": "middle_object_key",
+          "type": "String",
+          "line": 40
+        },
+        {
+          "field": "thumbnailObjectKey",
+          "column": "thumbnail_object_key",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "cutoutObjectKey",
+          "column": "cutout_object_key",
+          "type": "String",
+          "line": 46
+        },
+        {
+          "field": "faceCount",
+          "column": "face_count",
+          "type": "Integer",
+          "line": 49
+        },
+        {
+          "field": "score",
+          "column": "score",
+          "type": "Integer",
+          "line": 52
+        },
+        {
+          "field": "photoStatus",
+          "column": "photo_status",
+          "type": "Integer",
+          "line": 55
+        },
+        {
+          "field": "picMessage",
+          "column": "pic_message",
+          "type": "String",
+          "line": 58
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 61
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "class": "YyRcOrderPicLog",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcOrderPicLog.java",
+      "table": "yy_rc_order_pic_log",
+      "tableExists": false,
+      "directFieldCount": 9,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "rcOrderId",
+          "column": "rc_order_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "rcOrderPicId",
+          "column": "rc_order_pic_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "logType",
+          "column": "log_type",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "fromType",
+          "column": "from_type",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "content",
+          "column": "content",
+          "type": "String",
+          "line": 40
+        },
+        {
+          "field": "handlerId",
+          "column": "handler_id",
+          "type": "Long",
+          "line": 43
+        },
+        {
+          "field": "handlerName",
+          "column": "handler_name",
+          "type": "String",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "class": "YyRcProductJoin",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcProductJoin.java",
+      "table": "yy_rc_product_join",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "consumerProductId",
+          "column": "consumer_product_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "consumerSkuId",
+          "column": "consumer_sku_id",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "consumerProductName",
+          "column": "consumer_product_name",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "providerId",
+          "column": "provider_id",
+          "type": "Long",
+          "line": 37
+        },
+        {
+          "field": "providerProductId",
+          "column": "provider_product_id",
+          "type": "Long",
+          "line": 40
+        },
+        {
+          "field": "isDefault",
+          "column": "is_default",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 46
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 49
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "class": "YyRcProvider",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcProvider.java",
+      "table": "yy_rc_provider",
+      "tableExists": false,
+      "directFieldCount": 12,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "providerName",
+          "column": "provider_name",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "contactEmail",
+          "column": "contact_email",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "contactPhone",
+          "column": "contact_phone",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 36
+        },
+        {
+          "field": "providerTenantId",
+          "column": "provider_tenant_id",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "providerStoreId",
+          "column": "provider_store_id",
+          "type": "Long",
+          "line": 42
+        },
+        {
+          "field": "providerCode",
+          "column": "provider_code",
+          "type": "String",
+          "line": 45
+        },
+        {
+          "field": "score",
+          "column": "score",
+          "type": "Integer",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "class": "YyRcProviderApply",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcProviderApply.java",
+      "table": "yy_rc_provider_apply",
+      "tableExists": false,
+      "directFieldCount": 14,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "providerId",
+          "column": "provider_id",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "applyType",
+          "column": "apply_type",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "content",
+          "column": "content",
+          "type": "String",
+          "line": 38
+        },
+        {
+          "field": "decideRemark",
+          "column": "decide_remark",
+          "type": "String",
+          "line": 41
+        },
+        {
+          "field": "applicantId",
+          "column": "applicant_id",
+          "type": "Long",
+          "line": 44
+        },
+        {
+          "field": "applicantName",
+          "column": "applicant_name",
+          "type": "String",
+          "line": 47
+        },
+        {
+          "field": "decidedBy",
+          "column": "decided_by",
+          "type": "Long",
+          "line": 50
+        },
+        {
+          "field": "decidedName",
+          "column": "decided_name",
+          "type": "String",
+          "line": 53
+        },
+        {
+          "field": "decideTime",
+          "column": "decide_time",
+          "type": "LocalDateTime",
+          "line": 56
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 59
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 62
+        }
+      ]
+    },
+    {
+      "class": "YyRcProviderProduct",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRcProviderProduct.java",
+      "table": "yy_rc_provider_product",
+      "tableExists": false,
+      "directFieldCount": 12,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "providerId",
+          "column": "provider_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "productName",
+          "column": "product_name",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "unitPriceCent",
+          "column": "unit_price_cent",
+          "type": "Long",
+          "line": 34
+        },
+        {
+          "field": "faceExtraCent",
+          "column": "face_extra_cent",
+          "type": "Long",
+          "line": 37
+        },
+        {
+          "field": "durationValue",
+          "column": "duration_value",
+          "type": "Integer",
+          "line": 40
+        },
+        {
+          "field": "durationUnit",
+          "column": "duration_unit",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 46
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 49
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 52
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "class": "YyRefundRecord",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRefundRecord.java",
+      "table": "yy_refund_record",
+      "tableExists": true,
+      "directFieldCount": 32,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyReportSnapshot",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyReportSnapshot.java",
+      "table": "yy_report_snapshot",
+      "tableExists": true,
+      "directFieldCount": 12,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyResourceTag",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyResourceTag.java",
+      "table": "yy_resource_tag",
+      "tableExists": false,
+      "directFieldCount": 8,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "tagName",
+          "column": "tag_name",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "colorKey",
+          "column": "color_key",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "sort",
+          "column": "sort",
+          "type": "Integer",
+          "line": 31
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 34
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "class": "YyResourceTagAssignment",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyResourceTagAssignment.java",
+      "table": "yy_resource_tag_assignment",
+      "tableExists": false,
+      "directFieldCount": 5,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "assetId",
+          "column": "asset_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "tagId",
+          "column": "tag_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "class": "YyRetouchNoteBinding",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRetouchNoteBinding.java",
+      "table": "yy_retouch_note_binding",
+      "tableExists": false,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 30
+        },
+        {
+          "field": "productId",
+          "column": "product_id",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "templateId",
+          "column": "template_id",
+          "type": "Long",
+          "line": 36
+        },
+        {
+          "field": "mode",
+          "column": "mode",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 41
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "class": "YyRetouchNoteOption",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRetouchNoteOption.java",
+      "table": "yy_retouch_note_option",
+      "tableExists": false,
+      "directFieldCount": 13,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "groupId",
+          "column": "group_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "optionValue",
+          "column": "option_value",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "optionLabel",
+          "column": "option_label",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "note",
+          "column": "note",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "noteTone",
+          "column": "note_tone",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "objectKey",
+          "column": "object_key",
+          "type": "String",
+          "line": 40
+        },
+        {
+          "field": "rowLabel",
+          "column": "row_label",
+          "type": "String",
+          "line": 46
+        },
+        {
+          "field": "sortNo",
+          "column": "sort_no",
+          "type": "Integer",
+          "line": 48
+        },
+        {
+          "field": "exclusiveFlag",
+          "column": "exclusive_flag",
+          "type": "String",
+          "line": 51
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 53
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "class": "YyRetouchNoteOptionAsset",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRetouchNoteOptionAsset.java",
+      "table": "yy_retouch_note_option_asset",
+      "tableExists": false,
+      "directFieldCount": 10,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "optionId",
+          "column": "option_id",
+          "type": "Long",
+          "line": 30
+        },
+        {
+          "field": "assetName",
+          "column": "asset_name",
+          "type": "String",
+          "line": 32
+        },
+        {
+          "field": "objectKey",
+          "column": "object_key",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "sortNo",
+          "column": "sort_no",
+          "type": "Integer",
+          "line": 36
+        },
+        {
+          "field": "defaultFlag",
+          "column": "default_flag",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 41
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 43
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "class": "YyRetouchNoteTemplate",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRetouchNoteTemplate.java",
+      "table": "yy_retouch_note_template",
+      "tableExists": false,
+      "directFieldCount": 10,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "productId",
+          "column": "product_id",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "skuId",
+          "column": "sku_id",
+          "type": "Long",
+          "line": 36
+        },
+        {
+          "field": "templateName",
+          "column": "template_name",
+          "type": "String",
+          "line": 38
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 41
+        },
+        {
+          "field": "effectiveTime",
+          "column": "effective_time",
+          "type": "LocalDateTime",
+          "line": 43
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 45
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 47
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 50
+        }
+      ]
+    },
+    {
+      "class": "YyReviewConfig",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyReviewConfig.java",
+      "table": "yy_review_config",
+      "tableExists": true,
+      "directFieldCount": 8,
+      "missingDirectFields": [
+        {
+          "field": "notificationRecipientsJson",
+          "column": "notification_recipients_json",
+          "type": "String",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "class": "YyRoleDelegationPolicy",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyRoleDelegationPolicy.java",
+      "table": "yy_role_delegation_policy",
+      "tableExists": true,
+      "directFieldCount": 9,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YySceneQr",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YySceneQr.java",
+      "table": "yy_scene_qr",
+      "tableExists": false,
+      "directFieldCount": 18,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "sceneKey",
+          "column": "scene_key",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "sceneName",
+          "column": "scene_name",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "qrType",
+          "column": "qr_type",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "pushMode",
+          "column": "push_mode",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "pushTab",
+          "column": "push_tab",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "pushText",
+          "column": "push_text",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "userTag",
+          "column": "user_tag",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "mpTag",
+          "column": "mp_tag",
+          "type": "String",
+          "line": 41
+        },
+        {
+          "field": "channelStats",
+          "column": "channel_stats",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "ticketDigest",
+          "column": "ticket_digest",
+          "type": "String",
+          "line": 45
+        },
+        {
+          "field": "showUrl",
+          "column": "show_url",
+          "type": "String",
+          "line": 47
+        },
+        {
+          "field": "expireAt",
+          "column": "expire_at",
+          "type": "LocalDateTime",
+          "line": 49
+        },
+        {
+          "field": "newFollowCount",
+          "column": "new_follow_count",
+          "type": "Integer",
+          "line": 51
+        },
+        {
+          "field": "unfollowCount",
+          "column": "unfollow_count",
+          "type": "Integer",
+          "line": 53
+        },
+        {
+          "field": "oldScanCount",
+          "column": "old_scan_count",
+          "type": "Integer",
+          "line": 55
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "class": "YySceneQrEvent",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YySceneQrEvent.java",
+      "table": "yy_scene_qr_event",
+      "tableExists": false,
+      "directFieldCount": 6,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 20
+        },
+        {
+          "field": "tenantId",
+          "column": "tenant_id",
+          "type": "String",
+          "line": 22
+        },
+        {
+          "field": "sceneId",
+          "column": "scene_id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "eventDigest",
+          "column": "event_digest",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "eventKind",
+          "column": "event_kind",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "eventTime",
+          "column": "event_time",
+          "type": "LocalDateTime",
+          "line": 30
+        }
+      ]
+    },
+    {
+      "class": "YyServiceGroup",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyServiceGroup.java",
+      "table": "yy_service_group",
+      "tableExists": true,
+      "directFieldCount": 16,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyStaffDaily",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffDaily.java",
+      "table": "yy_staff_daily",
+      "tableExists": false,
+      "directFieldCount": 9,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "userId",
+          "column": "user_id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "employeeId",
+          "column": "employee_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "employeeName",
+          "column": "employee_name",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "caption",
+          "column": "caption",
+          "type": "String",
+          "line": 30
+        },
+        {
+          "field": "mediaItemsJson",
+          "column": "media_items_json",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "createdAt",
+          "column": "created_at",
+          "type": "Date",
+          "line": 35
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "class": "YyStaffDailyBlessing",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffDailyBlessing.java",
+      "table": "yy_staff_daily_blessing",
+      "tableExists": false,
+      "directFieldCount": 8,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "dailyId",
+          "column": "daily_id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "fromUserId",
+          "column": "from_user_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "fromUserName",
+          "column": "from_user_name",
+          "type": "String",
+          "line": 25
+        },
+        {
+          "field": "emoji",
+          "column": "emoji",
+          "type": "String",
+          "line": 27
+        },
+        {
+          "field": "content",
+          "column": "content",
+          "type": "String",
+          "line": 29
+        },
+        {
+          "field": "createdAt",
+          "column": "created_at",
+          "type": "Date",
+          "line": 31
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "class": "YyStaffDailyLike",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffDailyLike.java",
+      "table": "yy_staff_daily_like",
+      "tableExists": false,
+      "directFieldCount": 5,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "dailyId",
+          "column": "daily_id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "userId",
+          "column": "user_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "createdAt",
+          "column": "created_at",
+          "type": "Date",
+          "line": 25
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "class": "YyStaffDailyPraise",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffDailyPraise.java",
+      "table": "yy_staff_daily_praise",
+      "tableExists": false,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 19
+        },
+        {
+          "field": "dailyId",
+          "column": "daily_id",
+          "type": "Long",
+          "line": 21
+        },
+        {
+          "field": "fromUserId",
+          "column": "from_user_id",
+          "type": "Long",
+          "line": 23
+        },
+        {
+          "field": "fromUserName",
+          "column": "from_user_name",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "content",
+          "column": "content",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "createdAt",
+          "column": "created_at",
+          "type": "Date",
+          "line": 30
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "class": "YyStaffFeedback",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffFeedback.java",
+      "table": "yy_staff_feedback",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 24
+        },
+        {
+          "field": "userId",
+          "column": "user_id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "employeeId",
+          "column": "employee_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 30
+        },
+        {
+          "field": "employeeName",
+          "column": "employee_name",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "category",
+          "column": "category",
+          "type": "String",
+          "line": 36
+        },
+        {
+          "field": "content",
+          "column": "content",
+          "type": "String",
+          "line": 38
+        },
+        {
+          "field": "contact",
+          "column": "contact",
+          "type": "String",
+          "line": 41
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 43
+        },
+        {
+          "field": "submittedAt",
+          "column": "submitted_at",
+          "type": "Date",
+          "line": 45
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "class": "YyStaffNotificationRead",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffNotificationRead.java",
+      "table": "yy_staff_notification_read",
+      "tableExists": false,
+      "directFieldCount": 4,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 27
+        },
+        {
+          "field": "userId",
+          "column": "user_id",
+          "type": "Long",
+          "line": 30
+        },
+        {
+          "field": "messageId",
+          "column": "message_id",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "readAt",
+          "column": "read_at",
+          "type": "LocalDateTime",
+          "line": 35
+        }
+      ]
+    },
+    {
+      "class": "YyStaffPresence",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffPresence.java",
+      "table": "yy_staff_presence",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 27
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "employeeId",
+          "column": "employee_id",
+          "type": "Long",
+          "line": 31
+        },
+        {
+          "field": "businessDate",
+          "column": "business_date",
+          "type": "LocalDate",
+          "line": 33
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 36
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 38
+        },
+        {
+          "field": "statusChangedAt",
+          "column": "status_changed_at",
+          "type": "Date",
+          "line": 45
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 47
+        },
+        {
+          "field": "createTime",
+          "column": "create_time",
+          "type": "LocalDateTime",
+          "line": 50
+        },
+        {
+          "field": "updateTime",
+          "column": "update_time",
+          "type": "LocalDateTime",
+          "line": 53
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "class": "YyStaffRoster",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStaffRoster.java",
+      "table": "yy_staff_roster",
+      "tableExists": false,
+      "directFieldCount": 11,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 26
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 28
+        },
+        {
+          "field": "employeeId",
+          "column": "employee_id",
+          "type": "Long",
+          "line": 30
+        },
+        {
+          "field": "businessDate",
+          "column": "business_date",
+          "type": "LocalDate",
+          "line": 32
+        },
+        {
+          "field": "startTime",
+          "column": "start_time",
+          "type": "String",
+          "line": 34
+        },
+        {
+          "field": "endTime",
+          "column": "end_time",
+          "type": "String",
+          "line": 36
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 38
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 40
+        },
+        {
+          "field": "createTime",
+          "column": "create_time",
+          "type": "LocalDateTime",
+          "line": 43
+        },
+        {
+          "field": "updateTime",
+          "column": "update_time",
+          "type": "LocalDateTime",
+          "line": 46
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "class": "YyStorageCleanupPlan",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStorageCleanupPlan.java",
+      "table": "yy_storage_cleanup_plan",
+      "tableExists": false,
+      "directFieldCount": 7,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 22
+        },
+        {
+          "field": "fileTypes",
+          "column": "file_types",
+          "type": "String",
+          "line": 24
+        },
+        {
+          "field": "retentionDaysJson",
+          "column": "retention_days_json",
+          "type": "String",
+          "line": 26
+        },
+        {
+          "field": "schedule",
+          "column": "schedule",
+          "type": "String",
+          "line": 28
+        },
+        {
+          "field": "enabled",
+          "column": "enabled",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "remark",
+          "column": "remark",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "class": "YyStore",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStore.java",
+      "table": "yy_store",
+      "tableExists": true,
+      "directFieldCount": 33,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyStoreConversation",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStoreConversation.java",
+      "table": "yy_store_conversation",
+      "tableExists": false,
+      "directFieldCount": 10,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 27
+        },
+        {
+          "field": "orderId",
+          "column": "order_id",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "subject",
+          "column": "subject",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "status",
+          "column": "status",
+          "type": "String",
+          "line": 33
+        },
+        {
+          "field": "lastMessageAt",
+          "column": "last_message_at",
+          "type": "Date",
+          "line": 35
+        },
+        {
+          "field": "lastMessagePreview",
+          "column": "last_message_preview",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "unreadCount",
+          "column": "unread_count",
+          "type": "Integer",
+          "line": 39
+        },
+        {
+          "field": "version",
+          "column": "version",
+          "type": "Long",
+          "line": 41
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "class": "YyStoreConversationMessage",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyStoreConversationMessage.java",
+      "table": "yy_store_conversation_message",
+      "tableExists": false,
+      "directFieldCount": 10,
+      "missingDirectFields": [
+        {
+          "field": "id",
+          "column": "id",
+          "type": "Long",
+          "line": 25
+        },
+        {
+          "field": "storeId",
+          "column": "store_id",
+          "type": "Long",
+          "line": 27
+        },
+        {
+          "field": "conversationId",
+          "column": "conversation_id",
+          "type": "Long",
+          "line": 29
+        },
+        {
+          "field": "senderType",
+          "column": "sender_type",
+          "type": "String",
+          "line": 31
+        },
+        {
+          "field": "senderId",
+          "column": "sender_id",
+          "type": "Long",
+          "line": 33
+        },
+        {
+          "field": "senderName",
+          "column": "sender_name",
+          "type": "String",
+          "line": 35
+        },
+        {
+          "field": "content",
+          "column": "content",
+          "type": "String",
+          "line": 37
+        },
+        {
+          "field": "clientRequestId",
+          "column": "client_request_id",
+          "type": "String",
+          "line": 39
+        },
+        {
+          "field": "readAt",
+          "column": "read_at",
+          "type": "Date",
+          "line": 41
+        },
+        {
+          "field": "delFlag",
+          "column": "del_flag",
+          "type": "String",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "class": "YyWorkOrderEvent",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyWorkOrderEvent.java",
+      "table": "yy_work_order_event",
+      "tableExists": true,
+      "directFieldCount": 19,
+      "missingDirectFields": []
+    },
+    {
+      "class": "YyWorkOrderStep",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyWorkOrderStep.java",
+      "table": "yy_work_order_step",
+      "tableExists": true,
+      "directFieldCount": 15,
+      "missingDirectFields": [
+        {
+          "field": "rollupOnly",
+          "column": "rollup_only",
+          "type": "String",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "class": "YyWorkerRunState",
+      "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyWorkerRunState.java",
+      "table": "yy_worker_run_state",
+      "tableExists": true,
+      "directFieldCount": 9,
+      "missingDirectFields": []
+    }
+  ]
+}

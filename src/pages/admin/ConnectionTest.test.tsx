@@ -4,9 +4,13 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { useEffect, useState } from "react";
 
 /**
- * 文炫 17 项 · row05 多模型配置：连接测试页真实交互。
- * 断言页面渲染真实 lastTestDetail（而非假的「正常/异常」），
- * 单测与全测都调真实 testProvider 接口，统计卡按真实状态现算。
+ * 文炫 24 项 · row05 多模型配置：连接测试页真实交互。
+ *
+ * 合并 main 后的口径变化（本文件已对齐）：
+ * - 日志文案由 `lastTestDetail` 改为 `checkedAt` + `httpStatus` + `lastError` 三件套；
+ * - 未探测过显示「尚未进行真实连接检测」（不是「尚未测试」）；
+ * - 全部检测完成的 toast 改为「供应商检测已结束，请查看各项实际结果」；
+ * - 统计卡口径不变：总数 / 连通正常 / 平均延迟。
  */
 
 const providersMock = vi.fn();
@@ -44,18 +48,20 @@ const { ConnectionTest } = await import("@/pages/admin/ConnectionTest");
 const providers = [
   {
     id: "MP-5", name: "通义千问", models: "qwen-plus, qwen-turbo",
-    apiKey: "", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    status: "未配置密钥", latencyMs: 0, lastTestDetail: "尚未填写真实 API Key",
+    apiKey: "", hasApiKey: false, baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    status: "未配置密钥", latencyMs: 0, httpStatus: null, lastError: "",
   },
   {
     id: "MP-3", name: "DeepSeek", models: "deepseek-v3",
-    apiKey: "sk-live", baseUrl: "https://api.deepseek.com",
-    status: "正常", latencyMs: 280, lastTestDetail: "HTTP 200 · 512 bytes",
+    apiKey: "", hasApiKey: true, baseUrl: "https://api.deepseek.com",
+    status: "正常", latencyMs: 280, httpStatus: 200, lastError: "",
+    checkedAt: "2026-12-12T02:00:00+00:00",
   },
   {
     id: "MP-4", name: "Azure OpenAI", models: "gpt-4o (东亚)",
-    apiKey: "****e21b", baseUrl: "https://demo.openai.azure.com",
-    status: "异常", latencyMs: 0, lastTestDetail: "HTTP 401: Unauthorized",
+    apiKey: "", hasApiKey: true, baseUrl: "https://demo.openai.azure.com",
+    status: "异常", latencyMs: 0, httpStatus: 401, lastError: "模型目录返回 HTTP 401",
+    checkedAt: "2026-12-12T02:01:00+00:00",
   },
 ];
 
@@ -84,26 +90,30 @@ describe("ConnectionTest 页面", () => {
     expect(container.textContent).toContain("280ms");
   });
 
-  it("检测日志显示真实 lastTestDetail，而不是笼统状态", async () => {
+  it("检测日志显示真实 httpStatus 与 lastError，而不是笼统状态", async () => {
     providersMock.mockResolvedValue(providers);
     const { container } = render(<ConnectionTest />);
-    await waitFor(() => expect(container.textContent).toContain("HTTP 200 · 512 bytes"));
-    expect(container.textContent).toContain("尚未填写真实 API Key");
-    expect(container.textContent).toContain("HTTP 401: Unauthorized");
+    await waitFor(() => expect(container.textContent).toContain("HTTP 200"));
+    // 成功的显示「模型目录验证成功」，失败的显示具体错误
+    expect(container.textContent).toContain("模型目录验证成功");
+    expect(container.textContent).toContain("HTTP 401");
+    expect(container.textContent).toContain("模型目录返回 HTTP 401");
   });
 
-  it("没有 lastTestDetail 时显示「尚未测试」", async () => {
+  it("没探测过的供应商显示「尚未进行真实连接检测」", async () => {
     providersMock.mockResolvedValue([
-      { id: "MP-9", name: "新供应商", models: "x", apiKey: "", baseUrl: "https://x/v1", status: "未检测", latencyMs: 0 },
+      { id: "MP-9", name: "新供应商", models: "x", apiKey: "", hasApiKey: false,
+        baseUrl: "https://x/v1", status: "未检测", latencyMs: 0, httpStatus: null, lastError: "" },
     ]);
     const { container } = render(<ConnectionTest />);
-    await waitFor(() => expect(container.textContent).toContain("尚未测试"));
+    await waitFor(() => expect(container.textContent).toContain("尚未进行真实连接检测"));
   });
 
   it("单测某一家时调 testProvider 并刷新列表", async () => {
     providersMock.mockResolvedValue(providers);
     testProviderMock.mockResolvedValue([
-      { ...providers[1], status: "正常", latencyMs: 120, lastTestDetail: "HTTP 200 · 128 bytes" },
+      { ...providers[1], status: "正常", latencyMs: 120, httpStatus: 200,
+        checkedAt: "2026-12-12T02:05:00+00:00" },
       ...providers.filter((p) => p.id !== "MP-3"),
     ]);
     const { container } = render(<ConnectionTest />);
@@ -112,7 +122,7 @@ describe("ConnectionTest 页面", () => {
     const buttons = screen.getAllByText("测试");
     fireEvent.click(buttons[1]);
     await waitFor(() => expect(testProviderMock).toHaveBeenCalledWith("MP-3"));
-    await waitFor(() => expect(container.textContent).toContain("HTTP 200 · 128 bytes"));
+    await waitFor(() => expect(container.textContent).toContain("120ms"));
   });
 
   it("全部检测逐个调用并提示完成", async () => {
@@ -124,7 +134,7 @@ describe("ConnectionTest 页面", () => {
     fireEvent.click(screen.getByText("全部检测"));
     await waitFor(() => expect(testProviderMock).toHaveBeenCalledTimes(3));
     expect(testProviderMock.mock.calls.map((c) => c[0])).toEqual(["MP-5", "MP-3", "MP-4"]);
-    await waitFor(() => expect(toastMock).toHaveBeenCalledWith("全部供应商连接测试完成"));
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith("供应商检测已结束，请查看各项实际结果"));
   });
 
   it("延迟为 0 时该行延迟列显示占位符，不渲染进度条", async () => {
@@ -140,5 +150,17 @@ describe("ConnectionTest 页面", () => {
     // 列顺序：供应商 / Base URL / 状态 / 延迟 / 可用模型
     expect(cells[3]).toBe("-");
     expect(row.textContent).not.toContain("0ms");
+  });
+
+  it("平均延迟只按延迟大于 0 的项计算，不受未检测项影响", async () => {
+    providersMock.mockResolvedValue([
+      { ...providers[0] },
+      { ...providers[1], latencyMs: 400, status: "正常" },
+      { ...providers[2], latencyMs: 0, status: "正常" },
+    ]);
+    const { container } = render(<ConnectionTest />);
+    await waitFor(() => expect(container.textContent).toContain("通义千问"));
+    // normal=2，延迟和=400，平均 200ms
+    expect(container.textContent).toContain("200ms");
   });
 });

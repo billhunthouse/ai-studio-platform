@@ -1,0 +1,16 @@
+{
+  "id": "defect-risk-analysis",
+  "title": "缺陷发布风险",
+  "agent": "governance",
+  "version": "1.0.0",
+  "tool": "defect-risk-analysis",
+  "description": "按严重度汇总未解决缺陷，关键缺陷阻断。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

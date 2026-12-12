@@ -30,13 +30,20 @@ export function TaskDock() {
               <div className="flex justify-between gap-2">
                 <span className="truncate text-ink-700">{t.name}</span>
                 <span className={cx("shrink-0 text-[11px]", t.status === "已完成" ? "text-emerald-600" : t.status === "失败" ? "text-rose-600" : t.status === "已暂停" ? "text-amber-600" : "text-brand-600")}>
-                  {t.status === "进行中" ? (t.type === "待人工确认" ? "待处理" : `${t.progress}%`) : t.status}
+                  {["quality-runtime", "agent-capability", "repository-profile", "repository-design"].includes(t.kind ?? "")
+                    ? t.runtime?.statusLabel
+                    : t.status === "进行中"
+                      ? (t.type === "待人工确认" ? "待处理" : `${t.progress}%`)
+                      : t.status}
                 </span>
               </div>
-              <div className="mt-2 h-1 rounded-full bg-ink-100">
+              {!["quality-runtime", "agent-capability", "repository-profile", "repository-design"].includes(t.kind ?? "") && <div className="mt-2 h-1 rounded-full bg-ink-100">
                 <div className={cx("h-1 rounded-full transition-all", t.status === "已完成" ? "bg-emerald-500" : t.status === "失败" ? "bg-rose-500" : t.status === "已暂停" ? "bg-amber-500" : "bg-brand-500")} style={{ width: `${t.progress}%` }} />
-              </div>
-              {t.status === "进行中" && (
+              </div>}
+              {["repository-profile", "repository-design"].includes(t.kind ?? "") && <button onClick={() => navigate(`/project/${projectId}/quality/repository?run=${encodeURIComponent(t.id)}`)} className="mt-2 text-brand-600">查看仓库测试</button>}
+              {t.kind === "agent-capability" && <button onClick={() => navigate(`/project/${projectId}/quality/capabilities?run=${encodeURIComponent(t.id)}`)} className="mt-2 text-brand-600">查看产物与审核</button>}
+              {t.kind === "quality-runtime" && <button onClick={() => navigate(`/project/${projectId}/quality/runtime?run=${encodeURIComponent(t.id)}`)} className="mt-2 text-brand-600">查看阶段与证据</button>}
+              {!["quality-runtime", "agent-capability", "repository-profile", "repository-design"].includes(t.kind ?? "") && t.status === "进行中" && (
                 <div className="mt-2 flex justify-end">
                   <button
                     onClick={() => pauseTask(t.id)}

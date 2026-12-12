@@ -74,11 +74,11 @@ export function Agents() {
   return (
     <div>
       <Card className="mb-6">
-        <div className="font-medium text-sm mb-1">主控 Agent 编排试运行</div>
-        <div className="text-xs text-ink-500 mb-3">输入任务，主控 Agent 会按需加载并组合编排专业 Skill（规则流水线零 token，未命中走 LLM 路由）。</div>
+        <div className="font-medium text-sm mb-1">主控 Agent 能力规划</div>
+        <div className="text-xs text-ink-500 mb-3">输入任务生成能力计划。真实执行请进入项目质量工作台的“闭环运行”，完成脚本审批后由独立 Worker 执行。</div>
         <div className="flex gap-2">
           <Input className="flex-1" value={task} onChange={(e) => setTask(e.target.value)} placeholder="例如：帮我生成一批登录模块的测试用例" onKeyDown={(e) => { if (e.key === "Enter") void runOrchestrate(); }} />
-          <Btn onClick={() => void runOrchestrate()} disabled={orchestrating}>{orchestrating ? "编排中…" : "试运行"}</Btn>
+          <Btn onClick={() => void runOrchestrate()} disabled={orchestrating}>{orchestrating ? "规划中…" : "生成计划"}</Btn>
         </div>
         <div className="flex flex-wrap gap-2 mt-2">
           {PRESET_TASKS.map((p) => (
@@ -108,7 +108,7 @@ export function Agents() {
             )}
             {result.executionBriefs.length > 0 && (
               <div className="mt-3 text-[11px] text-ink-500 bg-ink-50 rounded p-2">
-                执行阶段已按需加载 {result.executionBriefs.length} 个 Skill 的完整定义（SKILL.md + 规则），其余 30 个未加载，节省上下文 token。
+                已加载 {result.executionBriefs.length} 个 Skill 定义供规划参考；尚未执行这些 Skill。
               </div>
             )}
           </div>
@@ -197,7 +197,7 @@ export function Agents() {
                 <tr key={r.id} className="border-t border-ink-100">
                   <td className="px-2 py-1.5 text-ink-500 whitespace-nowrap">{(r.startedAt ?? "").replace("T", " ").slice(0, 19)}</td>
                   <td className="px-2 py-1.5 text-ink-700">{r.inputSummary ?? "-"}</td>
-                  <td className="px-2 py-1.5"><Tag t={r.status === "ok" ? "成功" : r.status === "failed" ? "失败" : "进行中"} c={r.status === "ok" ? "green" : r.status === "failed" ? "red" : "amber"} /></td>
+                  <td className="px-2 py-1.5"><Tag t={r.status === "planned" ? "计划已生成" : r.status === "ok" ? "成功" : r.status === "failed" ? "失败" : "进行中"} c={r.status === "ok" ? "green" : r.status === "failed" ? "red" : "amber"} /></td>
                   <td className="px-2 py-1.5">{r.humanReviewStatus === "approved" ? <Tag t="已通过" c="green" /> : r.humanReviewStatus === "rejected" ? <Tag t="已驳回" c="red" /> : <Tag t="待审核" c="gray" />}</td>
                 </tr>
               ))}
