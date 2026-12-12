@@ -2548,6 +2548,119 @@ def list_reports(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(store.all("reports", pid))
 
 
+# ---------------- row33 Allure 报告产物 ----------------
+@router.post("/api-reports/{report_id}/allure")
+def build_allure_report(
+    report_id: str,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    """把一条执行报告转成 Allure 产物（结果目录 + HTML 站点 + zip）。
+
+    CLI 缺失时返回 ``cliMissing=True`` 与安装指引，结果目录仍会生成，
+    可用 ``allure serve <resultsDir>`` 本地查看 —— 不伪造成功。
+    """
+    from .. import allure_report
+    from ..config import settings
+
+    report = store.get("reports", report_id, pid)
+    if not report:
+        raise HTTPException(404, "报告不存在")
+    root = Path(settings.upload_dir).resolve() / "allure-reports"
+    try:
+        result = allure_report.build_from_report(report, root)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, f"Allure 产物生成失败：{exc}") from exc
+    # 产物路径回写到报告，前端可直接引用
+    store.put("reports", report_id, {
+        **report,
+        "projectId": report.get("projectId") or pid,
+        "allure": {
+            "resultsDir": result.get("resultsDir"),
+            "reportDir": result.get("reportDir"),
+            "ok": bool(result.get("ok")),
+            "cliMissing": bool(result.get("cliMissing")),
+            "zipPath": result.get("zipPath"),
+            "generatedAt": now_label(),
+        },
+    })
+    return ok(result)
+
+
+@router.get("/api-reports/{report_id}/allure/status")
+def allure_report_status(
+    report_id: str,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """查 Allure 产物是否已生成、CLI 是否可用。"""
+    from .. import allure_report
+    from ..config import settings
+
+    report = store.get("reports", report_id, pid)
+    if not report:
+        raise HTTPException(404, "报告不存在")
+    info = report.get("allure") or {}
+    root = Path(settings.upload_dir).resolve() / "allure-reports" / report_id
+    report_dir = Path(info.get("reportDir") or (root / "allure-report"))
+    return ok({
+        "reportId": report_id,
+        "generated": bool(info.get("ok")) and (report_dir / "index.html").is_file(),
+        "cliAvailable": bool(allure_report.find_cli()),
+        "cliPath": allure_report.find_cli(),
+        "resultsDir": info.get("resultsDir") or str(root / "allure-results"),
+        "reportDir": str(report_dir),
+        "zipPath": info.get("zipPath"),
+        "generatedAt": info.get("generatedAt"),
+        "cliMissing": bool(info.get("cliMissing")),
+    })
+
+
+@router.get("/api-reports/{report_id}/allure/file/{path:path}")
+def allure_report_file(
+    report_id: str,
+    path: str,
+    pid: str = Depends(project_scope),
+):
+    """从 Allure 静态站点读文件（含路径穿越校验）。"""
+    from fastapi.responses import FileResponse
+
+    from ..config import settings
+
+    report = store.get("reports", report_id, pid)
+    if not report:
+        raise HTTPException(404, "报告不存在")
+    info = report.get("allure") or {}
+    base = Path(info.get("reportDir") or
+                (Path(settings.upload_dir).resolve() / "allure-reports" / report_id / "allure-report"))
+    base = base.resolve()
+    if not base.is_dir():
+        raise HTTPException(404, "Allure 产物尚未生成")
+    target = (base / path).resolve()
+    # 越界校验：必须仍在 base 之内
+    if base != target and base not in target.parents:
+        raise HTTPException(400, "非法路径")
+    if not target.is_file():
+        raise HTTPException(404, "文件不存在")
+    return FileResponse(target)
+
+
+@router.get("/api-reports/{report_id}/allure/download")
+def allure_report_download(
+    report_id: str,
+    pid: str = Depends(project_scope),
+):
+    """下载 Allure 报告 zip。"""
+    from fastapi.responses import FileResponse
+
+    report = store.get("reports", report_id, pid)
+    if not report:
+        raise HTTPException(404, "报告不存在")
+    zip_path = (report.get("allure") or {}).get("zipPath")
+    if not zip_path or not Path(zip_path).is_file():
+        raise HTTPException(404, "Allure 报告包尚未生成")
+    return FileResponse(zip_path, filename=f"{report_id}-allure.zip",
+                        media_type="application/zip")
+
+
 class TriageBody(BaseModel):
     index: int  # 失败项下标（报告 failures 数组）
     triage: str
