@@ -391,6 +391,22 @@ def execute(task: dict[str, Any], report) -> str:
                 if latest:
                     latest["live"] = snapshot
                     store.put(m.EXECUTIONS, execution_id, latest)
+                # row36：把实时快照推到 InfluxDB 持久化（失败不影响主流程）
+                try:
+                    from . import influx as influx_mod
+
+                    if influx_mod.enabled():
+                        status_code = int(str(snapshot.get("status") or "200").split()[0]) \
+                            if str(snapshot.get("status") or "")[:1].isdigit() else 200
+                        influx_mod.write_metrics([{
+                            "route": str(scenario.get("name") or execution_id),
+                            "method": "GET",
+                            "status": status_code,
+                            "duration_ms": float(snapshot.get("p95") or 0),
+                            "error": bool(snapshot.get("errorRate") or 0),
+                        }], scenario=str(scenario.get("name") or ""), run_id=str(execution_id))
+                except Exception:  # noqa: BLE001 - 采集失败不能中断压测
+                    pass
             if now > deadline:
                 running.kill()
                 stop_reason.append("执行超时被强制结束")

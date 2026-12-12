@@ -336,6 +336,21 @@ class NotificationSettings(BaseModel):
     enabled: bool = True
 
 
+class TemplateSave(BaseModel):
+    """消息模板保存。event='*' 表示通配事件，channelType='*' 表示通配渠道。"""
+
+    event: str = "*"
+    channelType: str = "*"
+    titleTpl: str = ""
+    bodyTpl: str = ""
+    enabled: bool = True
+    context: dict[str, Any] = Field(default_factory=dict)
+
+
+class TemplatePreview(BaseModel):
+    context: dict[str, Any] = Field(default_factory=dict)
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=1)
     password: str = Field(min_length=1)

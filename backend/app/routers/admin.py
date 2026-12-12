@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import secrets
+import time
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,6 +23,8 @@ from ..schemas import (
     ProviderCreate,
     ProviderUpdate,
     RoutingSave,
+    TemplatePreview,
+    TemplateSave,
     UserCreate,
 )
 from ..store import store
@@ -53,8 +58,29 @@ def user_public(user: User, db: Session) -> dict[str, Any]:
 
 
 # ---------------- model providers ----------------
+# 平台必须支持的模型供应商；旧库首次升级时幂等补齐，不覆盖用户已修改的记录。
+BUILTIN_PROVIDERS = [
+    {"id": "MP-5", "name": "通义千问", "models": "qwen-plus, qwen-turbo, qwen3-235b",
+     "apiKey": "", "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+     "status": "未配置密钥", "latencyMs": 0},
+    {"id": "MP-6", "name": "硅基流动", "models": "Qwen/Qwen3-8B, BAAI/bge-m3",
+     "apiKey": "", "baseUrl": "https://api.siliconflow.cn/v1",
+     "status": "未配置密钥", "latencyMs": 0},
+]
+
+
+def _ensure_builtin_providers() -> None:
+    existing = {p.get("id") for p in store.all("providers")}
+    for item in BUILTIN_PROVIDERS:
+        if item["id"] not in existing:
+            store.put("providers", item["id"], dict(item))
+
+
 @router.get("/admin/providers")
 def list_providers() -> dict[str, Any]:
+    # 合并口径：main 的 public_provider 已做「无 checkedAt 即未检测」归零 + apiKey 脱敏，
+    # 我们保留 _ensure_builtin_providers 幂等补齐 7 家内置供应商
+    _ensure_builtin_providers()
     return ok([public_provider(p) for p in store.all("providers")])
 
 
@@ -81,9 +107,11 @@ def update_provider(provider_id: str, body: ProviderUpdate) -> dict[str, Any]:
     return ok([public_provider(p) for p in store.all("providers")])
 
 
+
 @router.post("/admin/providers/{provider_id}/test")
 def test_provider(provider_id: str) -> dict[str, Any]:
     provider = must("providers", provider_id)
+    # 用 main 的 provider_health.probe：真实 GET /models、解密 credentials、记录 httpStatus 与 lastError
     provider.update(probe(provider))
     store.put("providers", provider_id, provider)
     return ok([public_provider(p) for p in store.all("providers")])
@@ -249,6 +277,75 @@ def notification_retry(delivery_id: str) -> dict[str, Any]:
     if not record:
         raise HTTPException(404, "投递记录或渠道不存在")
     return ok(record)
+
+
+# ---------------- 消息模板（row39） ----------------
+@router.get("/admin/templates")
+def list_templates() -> dict[str, Any]:
+    """消息模板列表：内置模板 + 用户自定义模板。"""
+    return ok({
+        "templates": webhooks.list_templates(),
+        "events": webhooks.EVENTS,
+        "channelTypes": list(webhooks.CHANNEL_TYPES),
+        "vars": list(webhooks.TEMPLATE_VARS),
+    })
+
+
+@router.post("/admin/templates")
+def create_template(body: TemplateSave) -> dict[str, Any]:
+    try:
+        return ok(webhooks.save_template(body.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.put("/admin/templates/{template_id}")
+def update_template(template_id: str, body: TemplateSave) -> dict[str, Any]:
+    if not webhooks.get_template(template_id):
+        raise HTTPException(404, "模板不存在")
+    try:
+        return ok(webhooks.save_template(body.model_dump(), template_id))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.delete("/admin/templates/{template_id}")
+def remove_template(template_id: str) -> dict[str, Any]:
+    try:
+        removed = webhooks.delete_template(template_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not removed:
+        raise HTTPException(404, "模板不存在")
+    return ok({"deleted": template_id})
+
+
+@router.post("/admin/templates/{template_id}/preview")
+def preview_template(template_id: str, body: TemplatePreview) -> dict[str, Any]:
+    """渲染预览：不真发，只回标题与正文。"""
+    tpl = webhooks.get_template(template_id)
+    if not tpl:
+        raise HTTPException(404, "模板不存在")
+    title, text = webhooks.render_template(tpl, body.context)
+    return ok({"title": title, "body": text, "templateId": template_id})
+
+
+@router.post("/admin/templates/preview")
+def preview_unsaved_template(body: TemplateSave) -> dict[str, Any]:
+    """未保存的模板也能预览（编辑态实时预览）。"""
+    tpl = {"titleTpl": body.titleTpl, "bodyTpl": body.bodyTpl}
+    title, text = webhooks.render_template(tpl, body.context or {})
+    return ok({"title": title, "body": text})
+
+
+@router.post("/admin/templates/reset")
+def reset_templates() -> dict[str, Any]:
+    """把内置模板恢复成出厂文案（自定义模板不动）。"""
+    restored = []
+    for tpl in webhooks._DEFAULT_TEMPLATES:  # noqa: SLF001 - 同包内部常量
+        store.put(webhooks.TEMPLATES, tpl["id"], dict(tpl))
+        restored.append(tpl["id"])
+    return ok({"restored": restored})
 
 
 # ---------------- audit ----------------

@@ -141,3 +141,68 @@ def cancel_draft(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     return ok(defect_service.cancel_draft(pid, draft_id, reviewer=user.name))
+
+
+# ---------------- 禅道集成（row46/47/48 G 列要求） ----------------
+# 「在测试平台中，增加和禅道的关联，缺陷管理模块，只展示概览信息，
+#   点击 bug 详情，跳转到禅道系统中」
+class ZentaoSync(BaseModel):
+    productId: str = ""
+
+
+@router.get("/zentao/status")
+def zentao_status(_: User = Depends(get_current_user)) -> dict[str, Any]:
+    """禅道连接探测：先看实例健康，再用账号密码换 token。"""
+    from .. import zentao
+
+    return ok(zentao.status())
+
+
+@router.get("/zentao/browse-url")
+def zentao_browse_url(_: User = Depends(get_current_user)) -> dict[str, Any]:
+    """缺陷列表页跳转地址（概览拿不到时的兜底入口）。"""
+    from .. import zentao
+
+    return ok({"url": zentao.browse_url()})
+
+
+@router.get("/zentao/overview")
+def zentao_overview(
+    productId: str = "",
+    _: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """缺陷概览：按状态 / 严重级别 / 指派人聚合，每条带跳转 URL。
+
+    这是 row46「按状态和维度查看缺陷总体情况」的数据源。
+    只返回概览字段，不返回缺陷正文。
+    """
+    from .. import zentao
+
+    return ok(zentao.overview(productId))
+
+
+@router.get("/zentao/bugs")
+def zentao_bugs(
+    productId: str = "",
+    limit: int = 200,
+    _: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """禅道缺陷列表（概览字段 + zentaoUrl）。"""
+    from .. import zentao
+
+    try:
+        return ok(zentao.list_bugs(productId, limit))
+    except zentao.ZentaoError as exc:
+        return ok({"bugs": [], "error": str(exc)})
+
+
+@router.post("/zentao/sync")
+def zentao_sync(
+    body: ZentaoSync,
+    pid: str = Depends(project_scope),
+    _: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """把禅道缺陷概览同步进本平台，供看板离线展示（只存概览 + 跳转坐标）。"""
+    from .. import zentao
+
+    return ok(zentao.sync_into_platform(pid, body.productId))

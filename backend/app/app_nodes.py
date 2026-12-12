@@ -183,8 +183,9 @@ def claim_command(node_id: str) -> dict[str, Any] | None:
         store.put("appNodeCommands", command["id"], command)
         return command
 
-    mine = [c for c in store.all("appNodeCommands")
-            if c.get("nodeId") == node_id and c.get("status") == "排队中"]
+    # 只查自己名下的排队命令：面板抓帧时每秒数次轮询，扫全表会成为瓶颈
+    mine = store.all("appNodeCommands")
+    mine = [c for c in mine if c.get("nodeId") == node_id and c.get("status") == "排队中"]
     if mine:
         return _claim(mine[0])
 
@@ -226,15 +227,22 @@ def finish_command(node_id: str, command_id: str, result: dict[str, Any], error:
     return command
 
 
-def wait_command(command_id: str, timeout: int = COMMAND_TIMEOUT) -> dict[str, Any]:
+def wait_command(command_id: str, timeout: int = COMMAND_TIMEOUT, poll: float = 0.5) -> dict[str, Any]:
+    """等节点回结果。
+
+    ``poll`` 默认 0.5s；设备面板实时画面需要更低延迟，调用方传 0.1。
+    注意节点侧还有一个轮询周期（助手默认 sleep 2s），这里只能减少平台侧等待，
+    真正决定端到端延迟的是节点轮询间隔 —— 面板命令在节点侧也走快速通道。
+    """
     deadline = time.time() + max(1, timeout)
+    interval = max(0.02, min(float(poll), 1.0))
     while time.time() < deadline:
         command = store.get("appNodeCommands", command_id)
         if not command:
             raise ValueError("命令不存在")
         if command.get("status") == "已完成":
             return command
-        time.sleep(0.5)
+        time.sleep(interval)
     command = store.get("appNodeCommands", command_id) or {}
     if command.get("status") != "已完成":
         command["status"] = "超时"
@@ -243,5 +251,6 @@ def wait_command(command_id: str, timeout: int = COMMAND_TIMEOUT) -> dict[str, A
     return command
 
 
-def execute(node_id: str, command_type: str, payload: dict[str, Any], timeout: int = COMMAND_TIMEOUT) -> dict[str, Any]:
-    return wait_command(create_command(node_id, command_type, payload)["id"], timeout=timeout)
+def execute(node_id: str, command_type: str, payload: dict[str, Any], timeout: int = COMMAND_TIMEOUT,
+            poll: float = 0.5) -> dict[str, Any]:
+    return wait_command(create_command(node_id, command_type, payload)["id"], timeout=timeout, poll=poll)

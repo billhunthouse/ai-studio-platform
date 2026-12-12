@@ -37,11 +37,38 @@ class Settings(BaseSettings):
     agent_service_timeout_seconds: int = 60
     allow_private_targets: bool = True
     appium_server_url: str = ""
+    # WeKnora 外部知识源（AI 智能浏览器 / 外部 RAG）
+    weknora_base_url: str = "http://weknora.test.internal"
+    weknora_email: str = "weknora-test@example.com"
+    weknora_password: str = ""
+    weknora_api_key: str = ""
+    # 禅道缺陷系统集成（row46/47/48：只展示概览，点击跳转禅道）
+    # 地址与账号走 .env 的 ZENTAO_* 注入，代码里不写死
+    zentao_base_url: str = ""
+    zentao_account: str = ""
+    zentao_password: str = ""
+    zentao_product: str = ""
+    # MySQL 直读通道（开源版 REST API 未开放时的兜底）
+    zentao_db_host: str = ""
+    zentao_db_port: str = "3306"
+    zentao_db_name: str = "zentao"
+    zentao_db_user: str = "root"
+    zentao_db_password: str = ""
+    zentao_ssh_host: str = ""
+    zentao_ssh_user: str = ""
+    zentao_ssh_password: str = ""
+    zentao_ssh_container: str = "zentao-billnb666"
+    # 质量中枢（main 分支引入）：本地模型 + Qdrant 向量库
     quality_model_url: str = "http://127.0.0.1:11434"
     quality_model_name: str = "qwen3:1.7b"
     quality_model_timeout_seconds: int = 180
     quality_vector_url: str = "http://127.0.0.1:6333"
     quality_embedding_model: str = "qwen3-embedding:0.6b"
+    # InfluxDB 2.x（row36 实时性能报告持久化，环境变量优先）
+    influxdb_url: str = "http://127.0.0.1:8086"
+    influxdb_token: str = ""
+    influxdb_org: str = "ai-studio"
+    influxdb_bucket: str = "perf-metrics"
 
     @property
     def oauth_providers(self) -> dict[str, dict[str, Any]]:

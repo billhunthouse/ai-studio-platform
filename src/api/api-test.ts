@@ -1,5 +1,5 @@
 import { del, get, patch, post } from "./http";
-import type { AiAnalysis, ApiDefinitionInput, ApiEndpoint, ApiReport, ApiResponse, ApiSuite, Assertion, AssertionResult, HttpMethod, Task } from "./types";
+import type { AiAnalysis, AllureBuildResult, AllureStatus, ApiDefinitionInput, ApiEndpoint, ApiReport, ApiResponse, ApiSuite, Assertion, AssertionResult, HttpMethod, Task } from "./types";
 
 /** 接口用例生成结果（含自检执行） */
 export interface ApiCaseGenResult {
@@ -60,4 +60,16 @@ export const apiTestApi = {
   /** AI 失败归因（可选增强）：模型不可用时返回 unavailable，规则聚类不受影响 */
   aiAnalysis: (reportId: string, refresh = false) =>
     post<AiAnalysis>(`/api-reports/${encodeURIComponent(reportId)}/ai-analysis${refresh ? "?refresh=true" : ""}`),
+
+  /* ---- row33 Allure 报告产物 ---- */
+  /** 生成 Allure 产物（结果目录 + HTML 站点 + zip）；CLI 缺失时 cliMissing=true */
+  buildAllure: (reportId: string) =>
+    post<AllureBuildResult>(`/api-reports/${encodeURIComponent(reportId)}/allure`),
+  allureStatus: (reportId: string) =>
+    get<AllureStatus>(`/api-reports/${encodeURIComponent(reportId)}/allure/status`),
+  /** Allure 静态站点入口 URL（浏览器直接打开） */
+  allureUrl: (reportId: string) =>
+    `/api/v1/api-reports/${encodeURIComponent(reportId)}/allure/file/index.html`,
+  allureDownloadUrl: (reportId: string) =>
+    `/api/v1/api-reports/${encodeURIComponent(reportId)}/allure/download`,
 };

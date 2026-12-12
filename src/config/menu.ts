@@ -8,7 +8,7 @@ export const MENUS: Record<Layer, MenuItem[]> = {
   global: [
     { key: "dashboard", label: "工作台", tabs: [{ label: "概览", path: "dashboard" }] },
     { key: "skills", label: "技能市场", tabs: [{ label: "技能市场", path: "skills/market" }, { label: "MCP 市场", path: "skills/mcp-market" }, { label: "技能列表", path: "skills/list" }, { label: "MCP 工具", path: "skills/mcp" }, { label: "Agent 管理", path: "skills/agents" }, { label: "内置 Skills", path: "skills/builtin" }] },
-    { key: "security", label: "安全扫描", tabs: [{ label: "扫描报告", path: "security/scans" }] },
+    { key: "security", label: "安全扫描", tabs: [{ label: "扫描报告", path: "security/scans" }, { label: "WeKnora 知识源", path: "weknora" }, { label: "内网文件传输", path: "fileshare" }] },
     { key: "mcp", label: "MCP 服务", tabs: [{ label: "服务列表", path: "mcp" }] },
     { key: "team", label: "团队管理", tabs: [{ label: "成员列表", path: "team/members" }, { label: "角色权限", path: "team/roles" }, { label: "项目分配", path: "team/assignments" }] },
     { key: "profile", label: "个人中心", tabs: [{ label: "个人信息", path: "profile/info" }, { label: "模型配置", path: "profile/llm" }, { label: "安全设置", path: "profile/security" }, { label: "我的资产", path: "profile/assets" }, { label: "API Key", path: "profile/keys" }] },
@@ -42,13 +42,13 @@ export const MENUS: Record<Layer, MenuItem[]> = {
     ] },
     // 执行记录已合并进「自动化用例」单页联动；保留 hidden 页签让旧的 /app/runs 链接仍能正确解析面包屑并重定向。
     { key: "app", label: "App 自动化", tabs: [{ label: "设备管理", path: "app" }, { label: "UI Flow 编排", path: "app/flow" }, { label: "自动化用例", path: "app/cases" }, { label: "执行记录", path: "app/runs", hidden: true }, { label: "治理看板", path: "app/governance" }] },
-    { key: "perf", label: "性能测试", tabs: [{ label: "压测概览", path: "perf" }, { label: "压测场景", path: "perf/scenarios" }, { label: "执行记录", path: "perf/runs" }, { label: "压测场景编辑", path: "perf/scenarios/:sid", hidden: true }, { label: "执行详情", path: "perf/runs/:runId", hidden: true }] },
+    { key: "perf", label: "性能测试", tabs: [{ label: "压测概览", path: "perf" }, { label: "压测场景", path: "perf/scenarios" }, { label: "执行记录", path: "perf/runs" }, { label: "压测节点", path: "perf/nodes" }, { label: "请求性能监控", path: "perf/requests" }, { label: "压测场景编辑", path: "perf/scenarios/:sid", hidden: true }, { label: "执行详情", path: "perf/runs/:runId", hidden: true }] },
     { key: "ai", label: "助手", tabs: [{ label: "对话助手", path: "ai/chat" }, { label: "工作流编排器", path: "ai/workflow" }] },
     { key: "flow", label: "流程规范", tabs: [{ label: "流程模板", path: "flow/templates" }, { label: "运行记录", path: "flow/runs" }, { label: "体系看板", path: "flow/dashboard" }] },
     { key: "knowledge", label: "知识库", tabs: [{ label: "知识库列表", path: "knowledge" }, { label: "文档管理", path: "knowledge/documents" }, { label: "召回与评测", path: "knowledge/recall" }, { label: "矛盾检测", path: "knowledge/contradictions" }, { label: "学习中心", path: "knowledge/learning" }] },
     { key: "repos", label: "仓库接入", tabs: [{ label: "仓库列表", path: "repos" }, { label: "导入流水线", path: "repos/import" }] },
     { key: "data", label: "数据工厂", tabs: [{ label: "环境台账", path: "data-factory/envs" }, { label: "造数模板", path: "data-factory/templates" }, { label: "造数任务", path: "data-factory/tasks" }, { label: "数据产出", path: "data-factory/datasets" }] },
-    { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "缺陷管理", path: "tasks/defects" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }, { label: "质量门禁", path: "tasks/gate" }, { label: "待审批", path: "tasks/approvals" }] },
+    { key: "tasks", label: "任务与报告", tabs: [{ label: "任务列表", path: "tasks" }, { label: "缺陷管理", path: "tasks/defects" }, { label: "禅道缺陷看板", path: "tasks/zentao-defects" }, { label: "Agent 评测", path: "tasks/agent-eval" }, { label: "版本对比", path: "tasks/compare" }, { label: "质量门禁", path: "tasks/gate" }, { label: "待审批", path: "tasks/approvals" }] },
     { key: "quality", label: "质量工作台", tabs: [
       { label: "仓库测试", path: "quality/repository" },
       { label: "独立能力", path: "quality/capabilities" },

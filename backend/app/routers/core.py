@@ -5,7 +5,8 @@ import secrets
 from datetime import UTC, datetime, timedelta, date
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -92,13 +93,108 @@ async def codex_quota(response: Response, user: User = Depends(get_current_user)
 
 @router.get("/dashboard")
 def dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
-    data = store.single("dashboard", {}) or {}
+    """工作台真实统计：全部从 store / 关系库现算，不再返回 seed 里的静态假数。
+
+    保留 seed 中的版式字段（如提示文案），但所有数字指标按真实数据覆盖。
+    """
+    data = dict(store.single("dashboard", {}) or {})
     projects = project_ids_for(user, db)
-    return ok({
-        **data,
+    project_records = [project_public(project, db) for project in projects]
+    project_keys = {str(p.get("id")) for p in project_records}
+
+    def in_user_projects(item: dict[str, Any]) -> bool:
+        pid = str(item.get("projectId") or item.get("project_id") or "")
+        return not pid or pid in project_keys
+
+    requirements = [r for r in store.all("requirements") if in_user_projects(r)]
+    cases = [c for c in store.all("testCases") if in_user_projects(c)]
+    tasks = [t for t in store.all("taskHistory") if in_user_projects(t)]
+    reports = [r for r in store.all("reports") if in_user_projects(r)]
+    api_defs = [a for a in store.all("apiDefs") if in_user_projects(a)]
+
+    # 状态值可能是中文或英文，统一归一
+    passed = sum(1 for c in cases if str(c.get("status", "")).lower() in {"passed", "通过", "approved"})
+    failed = sum(1 for c in cases if str(c.get("status", "")).lower() in {"failed", "失败", "rejected"})
+    executed = passed + failed
+    pass_rate = round(passed * 100 / executed, 1) if executed else 0.0
+
+    running = [t for t in tasks if str(t.get("status", "")).lower() in {"running", "进行中", "处理中"}]
+    pending = [t for t in tasks if str(t.get("status", "")).lower() in {"pending", "待处理", "待评审"}]
+
+    # 前端汇总卡读 data.stats，按同一口径覆盖成真实值
+    stats = [
+        {"label": "我的项目", "value": len(project_records)},
+        {"label": "本周生成用例", "value": len(cases)},
+        {"label": "测试通过率", "value": f"{pass_rate}%"},
+        {"label": "本月 Token 消耗", "value": "-"},
+    ]
+
+    data.update({
+        "projectCount": len(project_records),
+        "requirementCount": len(requirements),
+        "caseCount": len(cases),
+        "apiCount": len(api_defs),
+        "taskCount": len(tasks),
+        "runningTaskCount": len(running),
+        "pendingCount": len(pending),
+        "reportCount": len(reports),
+        "passRate": pass_rate,
+        "stats": stats,
+        "projects": project_records,
+        "recentTasks": list(reversed(tasks))[:5],
+        "recentReports": list(reversed(reports))[:5],
+        # main 引入：按订阅状态决定是否可见 Codex 额度
         "canReadCodexQuota": can_read_subscription(user),
-        "projects": [project_public(project, db) for project in projects],
     })
+    return ok(data)
+
+
+# ---------------- 内网文件传输 ----------------
+@router.get("/fileshare")
+def list_shares(
+    project_id: str = "",
+    _: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    from .. import fileshare
+
+    return ok(fileshare.list_files(project_id))
+
+
+@router.post("/fileshare")
+async def upload_share(
+    file: UploadFile = File(...),
+    ttlHours: int = Form(24),
+    note: str = Form(""),
+    projectId: str = Form(""),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    from .. import fileshare
+
+    content = await file.read()
+    if len(content) > settings.max_upload_mb * 1024 * 1024:
+        raise HTTPException(413, f"文件超过 {settings.max_upload_mb}MB")
+    return ok(fileshare.upload(
+        file.filename or "file", content,
+        ttl_hours=ttlHours, uploaded_by=user.name, note=note, project_id=projectId,
+    ))
+
+
+@router.get("/fileshare/{code}/download")
+def download_share(code: str, _: User = Depends(get_current_user)):
+    from .. import fileshare
+
+    found = fileshare.get_file(code)
+    if not found:
+        raise HTTPException(404, "文件不存在或已过期")
+    item, path = found
+    return FileResponse(path, filename=item.get("fileName") or "file")
+
+
+@router.delete("/fileshare/{code}")
+def delete_share(code: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
+    from .. import fileshare
+
+    return ok(fileshare.remove(code))
 
 
 # ---------------- skills ----------------

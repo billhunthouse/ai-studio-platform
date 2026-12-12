@@ -527,14 +527,51 @@ def changed_methods(repo: Path, base_ref: str, head_ref: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- 任务执行器
+# 扫描时要排除的目录：测试临时产物、依赖、构建输出。
+# 不排除会被里面的 java 夹具文件带偏语言判定（实测 .pytest_appfinal 里有 235 个 .java）。
+_SCAN_EXCLUDE_DIRS = {
+    ".pytest_appfinal", ".pytest_tmp", ".pytest_final", ".pytest_final2", ".pytest_final3",
+    ".pytest_fix1", ".git", "node_modules", ".venv", "venv", "__pycache__",
+    "dist", "build", "target", ".next", ".cache", "coverage", ".mypy_cache",
+    ".ruff_cache", ".idea", ".vscode", "site-packages",
+}
+
+
+def _iter_sources(root, pattern: str):
+    """遍历源码文件，跳过排除目录。"""
+    for path in root.rglob(pattern):
+        if any(part in _SCAN_EXCLUDE_DIRS for part in path.parts):
+            continue
+        yield path
+
+
+def _count_sources(root) -> dict[str, int]:
+    return {
+        "java": sum(1 for _ in _iter_sources(root, "*.java")),
+        "python": sum(1 for _ in _iter_sources(root, "*.py")),
+    }
+
+
 def _scan_language(root) -> tuple[dict[str, Any], str]:
-    """按仓库源码选择解析器：有 Java 用 Java 解析，否则 Python（AST）。"""
+    """按主源码量选择解析器。
+
+    旧逻辑「有 java 就用 java」在 monorepo / 带测试夹具的仓库上会误判：
+    仓库主体是 Python（513 个 .py），但测试临时目录里有 235 个 .java，
+    结果整仓被当 Java 解析，只出 19 个方法。
+
+    新逻辑：统计两边源码量（排除临时/依赖目录），取多的那个；
+    相等或都为 0 时保持原行为（优先 java）以兼容既有项目。
+    """
     from . import py_graph
 
-    has_java = any(root.rglob("*.java"))
-    if has_java:
+    counts = _count_sources(root)
+    java_n, py_n = counts["java"], counts["python"]
+
+    if py_n > java_n:
+        return py_graph.scan_repo(root), "python"
+    if java_n > 0:
         return scan_repo(root), "java"
-    if any(root.rglob("*.py")):
+    if py_n > 0:
         return py_graph.scan_repo(root), "python"
     return scan_repo(root), "java"
 

@@ -6,7 +6,7 @@ import { AppRunError } from "./AppRunDetailDrawer";
 import { KIND_OPTIONS, RESULT_OPTIONS, displayDuration, resultTone, runStats, runsOfCase } from "./runUtils";
 
 /** 页面下方的全量执行记录区；focusCase 非空时联动只显示该用例的历史。 */
-export function AppRunHistory({ runs, loading, error, reload, focusCase, onClearFocus, onOpenRun, onRerun, onLive, busy }: {
+export function AppRunHistory({ runs, loading, error, reload, focusCase, onClearFocus, onOpenRun, onRerun, onLive, onRegression, regressionHint, busy }: {
   runs: AppRun[];
   loading: boolean;
   error?: string | null;
@@ -16,6 +16,10 @@ export function AppRunHistory({ runs, loading, error, reload, focusCase, onClear
   onOpenRun: (run: AppRun) => void;
   onRerun: (run: AppRun) => void;
   onLive: (runId: string) => void;
+  /** 全量回归：把当前列表里所有可重跑的执行记录重新提交真机执行 */
+  onRegression?: () => void;
+  /** 回归按钮不可用时的原因（如未选设备），用于 title 提示而不是静默禁用 */
+  regressionHint?: string;
   busy?: boolean;
 }) {
   const { toast } = useApp();
@@ -56,7 +60,15 @@ export function AppRunHistory({ runs, loading, error, reload, focusCase, onClear
                 <button className="ml-1.5 text-brand-600 hover:underline" onClick={onClearFocus}>查看全部</button>
               </span>
             )}
-            <Btn v="ghost" onClick={() => toast("全量回归执行器尚未接入，请在 UI 自动化模块执行用例")}>触发回归</Btn>
+            <Btn
+              v="ghost"
+              loading={busy}
+              disabled={!onRegression}
+              title={regressionHint || "把当前列表里的执行记录重新提交到真机跑一遍"}
+              onClick={() => (onRegression ? void onRegression() : toast("请先在用例库选择在线空闲设备"))}
+            >
+              触发回归
+            </Btn>
           </div>
         }
         className="[&>div]:p-4"

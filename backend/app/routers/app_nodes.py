@@ -1,12 +1,19 @@
 """Maestro 本地节点与设备面板 API。"""
 from __future__ import annotations
 
+from __future__ import annotations
+
+import asyncio
+import json
+import threading
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import app_nodes
+from .. import app_nodes, app_scrcpy, app_screen
 from ..auth import project_editor_scope, project_scope
 from ..response import ok
 from ..store import store
@@ -39,6 +46,30 @@ class HeartbeatBody(BaseModel):
 class CommandBody(BaseModel):
     type: str
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class TouchBody(BaseModel):
+    # 坐标是**原图像素**（设备真实分辨率），前端按显示尺寸反算后再传
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+
+
+class InputBody(BaseModel):
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+    text: str = Field(min_length=1, max_length=500)
+
+
+class SwipeBody(BaseModel):
+    fromX: int = Field(ge=0, le=20000)
+    fromY: int = Field(ge=0, le=20000)
+    toX: int = Field(ge=0, le=20000)
+    toY: int = Field(ge=0, le=20000)
+    durationMs: int = Field(default=300, ge=50, le=5000)
+
+
+class KeyBody(BaseModel):
+    code: str = Field(min_length=1, max_length=24)
 
 
 class CommandResultBody(BaseModel):
@@ -116,9 +147,23 @@ def heartbeat(node_id: str, body: HeartbeatBody, node: dict[str, Any] = Depends(
 
 
 @router.get("/nodes/{node_id}/commands")
-def next_command(node: dict[str, Any] = Depends(_node)) -> dict[str, Any]:
+def next_command(node: dict[str, Any] = Depends(_node), wait: int = 0) -> dict[str, Any]:
+    """领取命令。
+
+    ``wait`` 秒内长轮询：没有命令时挂着等，一有就立刻返回。
+    设备面板抓帧时用 wait=2，把「创建命令 / 领命令 / 交结果」三次往返
+    压成一次等待，实测帧率从 0.65 fps 提到接近 adb 上限（约 2 fps）。
+    """
     command = app_nodes.claim_command(node["id"])
-    return ok(command)
+    if command or wait <= 0:
+        return ok(command)
+    deadline = time.time() + min(max(wait, 0), 10)
+    while time.time() < deadline:
+        time.sleep(0.05)
+        command = app_nodes.claim_command(node["id"])
+        if command:
+            return ok(command)
+    return ok(None)
 
 
 @router.post("/nodes/{node_id}/commands/{command_id}/result")
@@ -154,3 +199,156 @@ def panel_command_result(device_id: str, command_id: str, pid: str = Depends(pro
     if not command or command.get("deviceId") != device_id:
         raise HTTPException(404, "设备面板命令不存在")
     return ok(command)
+
+
+# ---------------- 实时画面（fMP4 + MSE）与触控转发 ----------------
+@router.get("/devices/{device_id}/panel/live")
+async def panel_live(device_id: str, pid: str = Depends(project_scope)) -> StreamingResponse:
+    """fMP4 实时画面（浏览器 MediaSource 播放）。
+
+    走 scrcpy-server 的 MediaCodec 硬编码 H.264，实测 30fps 编码、
+    浏览器端 readyState=4 正常播放。相比逐帧 screencap（2.59fps）快一个数量级。
+
+    响应体是连续 fMP4 分片（先 init segment，再 media segment），
+    前端用 MediaSource.isTypeSupported 判断 codec 后 appendBuffer。
+    """
+    device = _device_for_project(device_id, pid)
+    if device.get("status") != "在线":
+        raise HTTPException(409, "设备离线，请先检查本地助手与 USB 连接")
+
+    udid = str(device.get("udid") or "")
+
+    async def generate():
+        import queue
+
+        session = app_scrcpy.ScrcpySession(udid=udid)
+        ok = await asyncio.to_thread(session.start)
+        if not ok:
+            note = json.dumps({"error": session.error}, ensure_ascii=False).encode("utf-8")
+            yield note
+            return
+
+        # 元信息帧：ASTMETA(7) + 长度(4) + JSON
+        # 前端按 offset 7 读长度、offset 11 读 JSON。
+        meta = json.dumps(session.header, ensure_ascii=False).encode("utf-8")
+        yield b"ASTMETA" + len(meta).to_bytes(4, "big") + meta
+
+        # 生成器在独立线程里跑，主协程从队列取分片。
+        # 直接 asyncio.to_thread(next, gen) 每次都会新起线程，且生成器状态
+        # 在跨线程 next 时不安全，实测会漏帧。
+        chunks: queue.Queue[bytes | None] = queue.Queue(maxsize=32)
+        stop = threading.Event()
+
+        def worker() -> None:
+            try:
+                for chunk in app_scrcpy.live_fmp4(session, stop):
+                    if stop.is_set():
+                        break
+                    while True:
+                        try:
+                            chunks.put(chunk, timeout=0.5)
+                            break
+                        except queue.Full:
+                            if stop.is_set():
+                                return
+            finally:
+                try:
+                    chunks.put_nowait(None)
+                except queue.Full:
+                    pass
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+        try:
+            while True:
+                try:
+                    chunk = await asyncio.to_thread(chunks.get, True, 1.0)
+                except queue.Empty:
+                    if not thread.is_alive():
+                        break
+                    continue
+                if chunk is None:
+                    break
+                yield chunk
+        finally:
+            stop.set()
+            session.stop()
+            thread.join(timeout=3)
+
+    return StreamingResponse(
+        generate(),
+        media_type="application/octet-stream",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
+
+
+@router.get("/devices/{device_id}/panel/stream")
+async def panel_stream(device_id: str, pid: str = Depends(project_scope)) -> StreamingResponse:
+    """MJPEG 实时画面（逐帧 screencap，兜底通道）。
+
+    保留原因：fMP4 需要浏览器支持 MSE + H.264（Chrome/Firefox/Edge 都行，
+    但部分内嵌 WebView 不行）。MJPEG 兼容性更好，代价是只有约 1fps。
+    """
+    device = _device_for_project(device_id, pid)
+    if device.get("status") != "在线":
+        raise HTTPException(409, "设备离线，请先检查本地助手与 USB 连接")
+    node_id = str(device.get("nodeId") or "")
+    return StreamingResponse(
+        app_screen.mjpeg_stream(node_id),
+        media_type=f"multipart/x-mixed-replace; boundary={app_screen.BOUNDARY}",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "Pragma": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
+
+
+@router.post("/devices/{device_id}/panel/touch")
+def panel_touch(device_id: str, body: TouchBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.touch(str(device["nodeId"]), body.x, body.y)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+@router.post("/devices/{device_id}/panel/input")
+def panel_input(device_id: str, body: InputBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.input_text(str(device["nodeId"]), body.x, body.y, body.text)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+@router.post("/devices/{device_id}/panel/swipe")
+def panel_swipe(device_id: str, body: SwipeBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.swipe(str(device["nodeId"]), body.fromX, body.fromY,
+                               body.toX, body.toY, body.durationMs)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+@router.post("/devices/{device_id}/panel/key")
+def panel_key(device_id: str, body: KeyBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = _device_for_project(device_id, pid)
+    _assert_panel_idle(device)
+    command = app_screen.key(str(device["nodeId"]), body.code)
+    return ok({"commandId": command.get("id"), "status": command.get("status"),
+               "error": command.get("error") or ""})
+
+
+def _assert_panel_idle(device: dict[str, Any]) -> None:
+    """设备正在跑用例时拒绝面板操作，避免人和自动化同时抢设备。"""
+    if device.get("status") != "在线":
+        raise HTTPException(409, "设备离线，请先检查本地助手与 USB 连接")
+    if device.get("occupancy") == "执行中":
+        raise HTTPException(409, "设备正在执行用例，请等待执行结束再手动操作")

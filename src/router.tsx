@@ -20,6 +20,8 @@ const McpMarket = page(() => import("@/pages/global/McpMarket"), "McpMarket");
 const Agents = page(() => import("@/pages/global/Agents"), "Agents");
 const BuiltinSkills = page(() => import("@/pages/global/BuiltinSkills"), "BuiltinSkills");
 const SecurityCenter = page(() => import("@/pages/global/SecurityCenter"), "SecurityCenter");
+const WeKnora = page(() => import("@/pages/global/WeKnora"), "WeKnora");
+const FileShare = page(() => import("@/pages/global/FileShare"), "FileSharePage");
 const McpServers = page(() => import("@/pages/global/McpServers"), "McpServers");
 const TeamMembers = page(() => import("@/pages/global/TeamMembers"), "TeamMembers");
 const TeamRoles = page(() => import("@/pages/global/TeamRoles"), "TeamRoles");
@@ -80,6 +82,8 @@ const PerfScenarios = page(() => import("@/pages/project/performance/ScenarioLis
 const PerfScenarioEditor = page(() => import("@/pages/project/performance/ScenarioEditor"), "ScenarioEditor");
 const PerfExecutions = page(() => import("@/pages/project/performance/ExecutionList"), "ExecutionList");
 const PerfExecutionReport = page(() => import("@/pages/project/performance/ExecutionReport"), "ExecutionReport");
+const RequestMonitor = page(() => import("@/pages/project/performance/RequestMonitor"), "RequestMonitor");
+const PerfNodes = page(() => import("@/pages/project/performance/PerfNodes"), "PerfNodes");
 const Chat = page(() => import("@/pages/project/Chat"), "Chat");
 const Workflow = page(() => import("@/pages/project/Workflow"), "Workflow");
 const FlowTemplates = page(() => import("@/pages/project/FlowTemplates"), "FlowTemplates");
@@ -92,6 +96,7 @@ const LearningCenter = page(() => import("@/pages/project/LearningCenter"), "Lea
 const Contradictions = page(() => import("@/pages/project/Contradictions"), "Contradictions");
 const TaskList = page(() => import("@/pages/project/TaskList"), "TaskList");
 const Defects = page(() => import("@/pages/project/Defects"), "Defects");
+const ZentaoDefects = page(() => import("@/pages/project/ZentaoDefects"), "ZentaoDefectBoard");
 const DataFactory = page(() => import("@/pages/project/DataFactory"), "DataFactory");
 const AgentEval = page(() => import("@/pages/project/AgentEval"), "AgentEval");
 const QualityGate = page(() => import("@/pages/project/QualityGate"), "QualityGate");
@@ -131,6 +136,8 @@ export function AppRouter() {
           <Route path="skills/agents" element={<Agents />} />
           <Route path="skills/builtin" element={<BuiltinSkills />} />
           <Route path="security/scans" element={<SecurityCenter />} />
+          <Route path="weknora" element={<WeKnora />} />
+          <Route path="fileshare" element={<FileShare />} />
           <Route path="mcp" element={<Admin><McpServers /></Admin>} />
           <Route path="team/members" element={<Admin><TeamMembers /></Admin>} />
           <Route path="team/roles" element={<Admin><TeamRoles /></Admin>} />
@@ -193,6 +200,8 @@ export function AppRouter() {
           <Route path="perf/scenarios/:sid" element={<PerfScenarioEditor />} />
           <Route path="perf/runs" element={<PerfExecutions />} />
           <Route path="perf/runs/:runId" element={<PerfExecutionReport />} />
+          <Route path="perf/requests" element={<RequestMonitor />} />
+          <Route path="perf/nodes" element={<PerfNodes />} />
           <Route path="ai/chat" element={<Chat />} />
           <Route path="ai/workflow" element={<Workflow />} />
           <Route path="flow/templates" element={<FlowTemplates />} />
@@ -205,6 +214,7 @@ export function AppRouter() {
           <Route path="knowledge/learning" element={<LearningCenter />} />
           <Route path="tasks" element={<TaskList />} />
           <Route path="tasks/defects" element={<Defects />} />
+          <Route path="tasks/zentao-defects" element={<ZentaoDefects />} />
           <Route path="repos" element={<Repos />} />
           <Route path="repos/import" element={<ImportPipeline />} />
           <Route path="data-factory" element={<DataFactory />} />

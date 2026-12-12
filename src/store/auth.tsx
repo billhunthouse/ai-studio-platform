@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { authApi, type AuthUser } from "@/api/auth";
 import { setAccessToken } from "@/api/http";
@@ -26,7 +26,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
+  // StrictMode 下 effect 会执行两次，用 ref 去重，避免并发 /auth/refresh 互相作废 token
+  const bootstrapped = useRef(false);
   useEffect(() => {
+    if (bootstrapped.current) return;
+    bootstrapped.current = true;
     void refresh();
     const onExpired = () => {
       setAccessToken(null);

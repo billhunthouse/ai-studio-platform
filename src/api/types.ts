@@ -489,6 +489,15 @@ export interface ApiReport {
   details?: ApiReportDetail[];
   /** AI 归因结果（缓存于报告上） */
   aiAnalysis?: AiAnalysis;
+  /** row33 Allure 产物（生成后回写） */
+  allure?: {
+    resultsDir?: string;
+    reportDir?: string;
+    ok?: boolean;
+    cliMissing?: boolean;
+    zipPath?: string;
+    generatedAt?: string;
+  };
 }
 
 export interface ApiResponse {
@@ -866,6 +875,29 @@ export interface NotificationDelivery {
   at: string;
   test?: boolean;
   retryOf?: string;
+}
+
+/** 消息模板：event / channelType 为 "*" 表示通配。 */
+export interface MessageTemplate {
+  id: string;
+  event: string;
+  channelType: string;
+  titleTpl: string;
+  bodyTpl: string;
+  enabled: boolean;
+  builtin: boolean;
+  updatedAt?: string;
+}
+
+export interface TemplateMeta {
+  events: string[];
+  channelTypes: string[];
+  vars: string[];
+}
+
+export interface TemplateList {
+  templates: MessageTemplate[];
+  meta: TemplateMeta;
 }
 
 export interface AuditLog {
@@ -2329,6 +2361,139 @@ export interface PerfDashboard {
   executions: number;
   running: number;
   recent: PerfExecution[];
+}
+
+/* ---------- row37 请求性能监控：平台自身接口耗时 ---------- */
+
+export interface RequestRouteStat {
+  route: string;
+  method: string;
+  count: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  avg: number;
+  max: number;
+  errorRate: number;
+  slowCount: number;
+}
+
+export interface RequestOverall {
+  p50: number;
+  p95: number;
+  p99: number;
+  avg: number;
+  errorRate: number;
+  slowCount: number;
+  slowThresholdMs: number;
+}
+
+export interface RequestSummary {
+  window: string;
+  windowSeconds: number;
+  total: number;
+  routes: RequestRouteStat[];
+  overall: RequestOverall;
+}
+
+export interface RequestSlowItem {
+  id: string;
+  route: string;
+  rawPath: string;
+  method: string;
+  status: number;
+  ms: number;
+  at: string;
+  slow: boolean;
+  error: boolean;
+}
+
+/* ---------- row35 压测节点 ---------- */
+
+export interface PerfNode {
+  id: string;
+  projectId?: string;
+  name: string;
+  status: "在线" | "离线";
+  maxVus: number;
+  engines: string[];
+  k6Version?: string;
+  host?: string;
+  os?: string;
+  arch?: string;
+  busy?: boolean;
+  totalCommands: number;
+  failedCommands: number;
+  idleSeconds?: number;
+  lastHeartbeat?: string;
+  pairedAt?: string;
+}
+
+export interface PerfNodeStats {
+  total: number;
+  online: number;
+  offline: number;
+  busy: number;
+  totalMaxVus: number;
+  engines: Record<string, number>;
+}
+
+export interface PerfShard {
+  id: string;
+  runId: string;
+  nodeId: string;
+  nodeName?: string;
+  vus: number;
+  engine: string;
+  commandId?: string;
+  status: string;
+  summary?: {
+    samples?: number;
+    http_reqs?: number;
+    iterations?: number;
+    tps?: number;
+    errorRate?: number;
+    p90?: number;
+    p95?: number;
+    p99?: number;
+  } | null;
+  createdAt?: string;
+  finishedAt?: string;
+}
+
+export interface ShardPlan {
+  vus: number;
+  engine: string;
+  grantedVus: number;
+  feasible: boolean;
+  shards: { nodeId: string; nodeName: string; vus: number; maxVus: number; capped?: boolean }[];
+}
+
+/** row33 Allure 产物生成结果 */
+export interface AllureBuildResult {
+  reportId: string;
+  written: number;
+  resultsDir: string;
+  ok: boolean;
+  cliMissing: boolean;
+  message?: string;
+  reportDir?: string;
+  sizeBytes?: number;
+  zipPath?: string;
+  zipBytes?: number;
+  indexExists?: boolean;
+}
+
+export interface AllureStatus {
+  reportId: string;
+  generated: boolean;
+  cliAvailable: boolean;
+  cliPath: string;
+  resultsDir: string;
+  reportDir: string;
+  zipPath?: string;
+  generatedAt?: string;
+  cliMissing: boolean;
 }
 
 export interface RepositoryRule { id: string; statement: string; question: string; sourceIds: string[]; status: string }
