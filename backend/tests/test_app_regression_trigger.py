@@ -131,14 +131,23 @@ def test_run_step_passes_no_reinstall_driver():
 
 
 def test_run_cmd_decodes_utf8_not_text_mode():
-    """run_cmd 必须按字节捕获再解码：Maestro/adb 输出含中文，text=True 会 GBK 崩。"""
+    """run_cmd 必须按字节捕获再解码：Maestro/adb 输出含中文，text=True 会 GBK 崩。
+
+    实测 Maestro CLI 在 Windows 输出的是 GBK（hierarchy JSON 里出现 0xc0），
+    所以 _decode 是 UTF-8 → GBK → 宽松兜底三级，不能只用 utf-8。
+    """
     from pathlib import Path
 
     node_py = Path(__file__).resolve().parents[1] / "tools" / "maestro_node.py"
     source = node_py.read_text(encoding="utf-8")
     body = source.split("def run_cmd(", 1)[1].split("\ndef ", 1)[0]
-    # 去掉 docstring，只检查可执行代码（说明文字里会提到 text=True 这个坑）
     code = body.split('"""')[2] if body.count('"""') >= 2 else body
     assert "text=True" not in code
-    assert 'decode("utf-8", "replace")' in code
     assert "capture_output=True" in code
+    assert "_decode(" in code
+
+    # _decode 必须是三级降级
+    decode_body = source.split("def _decode(", 1)[1].split("\ndef ", 1)[0]
+    assert 'decode("utf-8")' in decode_body
+    assert 'decode("gbk")' in decode_body
+    assert 'decode("utf-8", "replace")' in decode_body
