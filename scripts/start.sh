@@ -214,6 +214,7 @@ ensure_backend() {
     reload_arg="--reload"
     info "开发模式：后端启用 --reload（日志重定向到 $LOG_DIR/backend.log）"
   fi
+  (cd "$BACKEND" && .venv/bin/python -m app.requirement_schema) || { fail "需求模块数据库未就绪，停止启动（只读检查，不自动建表）"; return 1; }
   info "启动后端（日志写入 $LOG_DIR/backend.log）..."
   _collect_broker_env_args
   clean_runtime_path

@@ -1,0 +1,964 @@
+{
+  "date": "2026-12-12",
+  "scope": "isolated real order query/detail MVP, not full-platform acceptance",
+  "head": "f1b3c3082f766ec216c5d1cff3f94b912b218369",
+  "runs": [
+    {
+      "runId": "QX-71495fc5d6ef48a098314bf537a5302c",
+      "status": "completed",
+      "finalStatus": "INCONCLUSIVE",
+      "counts": {
+        "fail": 0,
+        "pass": 0,
+        "blocked": 0,
+        "planned": 12,
+        "observed": 0,
+        "required": 12,
+        "inconclusive": 12
+      },
+      "graphVersion": "e023566ff549e6ef84e4e18565fdd5bdc146c93ff00dbb88af7e63c77e3c80b2",
+      "usageAttribution": {
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "evidenceChecks": [
+        {
+          "name": "test-ir.json",
+          "sha256": "92c6128f8cdda86c9fb529a8900f6c95bb738c5ba273e72e38409ecc91a22db3",
+          "verified": true
+        },
+        {
+          "name": "oracle.json",
+          "sha256": "74afdbfdfa9d10f9baf2e16f8ef60ef29aae70af774f9ffb02542c9c26714fab",
+          "verified": true
+        },
+        {
+          "name": "asset-package.json",
+          "sha256": "c4f62a0c09c73f212f87cad5666f9398d0d46fd65be4128ed2cb5144fbb58797",
+          "verified": true
+        },
+        {
+          "name": "test_generated.py",
+          "sha256": "ec9205a043d57f144ca386a21bfebca400eedd74721884a4e68c6fc0990093a7",
+          "verified": true
+        },
+        {
+          "name": "execution-manifest.json",
+          "sha256": "eaf52c03d312afd16cadecb30f6161bb1209e340a553e8a8a6eb14da3a1904a7",
+          "verified": true
+        },
+        {
+          "name": ".exit-code",
+          "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "verified": true
+        },
+        {
+          "name": "junit.xml",
+          "sha256": "a55962c8c690669e3952df9f1da514fcc7be50e9204fca9f6336097367abe8d1",
+          "verified": true
+        },
+        {
+          "name": "results.jsonl",
+          "sha256": "e65baa0a941a9acc9e40737869f631ee1a58f03b45f8a2c62588a7595c471798",
+          "verified": true
+        },
+        {
+          "name": "observations.json",
+          "sha256": "1c968973b8b4a497d56204929575975b993b924408860a459ea8f020e83821ba",
+          "verified": true
+        },
+        {
+          "name": "network.json",
+          "sha256": "72da4edbe44c82df7b3b8062f677e8c917dc6e7baa1ae19f6844ae89805721af",
+          "verified": true
+        },
+        {
+          "name": "console.json",
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "verified": true
+        },
+        {
+          "name": "page.png",
+          "sha256": "92639352e234fab6eb52f938a1d81777501db08c25d2537a211d7143becd02bf",
+          "verified": true
+        },
+        {
+          "name": "dom.html",
+          "sha256": "d374bf16893eae8204bfb013aa2d1253fe6c9558d6c1f67d620cf30172ed60ee",
+          "verified": true
+        },
+        {
+          "name": "page-url.json",
+          "sha256": "dc122f9a668b2d7cf9b1bce3ac06f96636a2f1eb9cfe99b4a29bf5b282621113",
+          "verified": true
+        },
+        {
+          "name": "runner.log",
+          "sha256": "e800306664300f72e1ead21ce288c7cee7d0d9cd106f58710e5e62cb912034bd",
+          "verified": true
+        },
+        {
+          "name": "automation-report.json",
+          "sha256": "533452c0f0733fe8809d1055ba525beab8f036f33969e997f22f7d4216cb8da2",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "runId": "QX-b1579885ff5a4d4fa917567f022ad5f7",
+      "status": "completed",
+      "finalStatus": "FAIL",
+      "counts": {
+        "fail": 3,
+        "pass": 10,
+        "blocked": 0,
+        "planned": 13,
+        "observed": 13,
+        "required": 13,
+        "inconclusive": 0
+      },
+      "graphVersion": "d41169b98477a9161616b7e9974bede765019da71aebe56bf1090004b6fef8ee",
+      "usageAttribution": {
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "evidenceChecks": [
+        {
+          "name": "test-ir.json",
+          "sha256": "0cf5be2ca0073bf38629743cd096f90951a045a0631486de31d5f0248cb01e54",
+          "verified": true
+        },
+        {
+          "name": "oracle.json",
+          "sha256": "0132244f638f5aecad5f75b9616025c1583ac7583e865731226112f9866208e4",
+          "verified": true
+        },
+        {
+          "name": "asset-package.json",
+          "sha256": "c4f62a0c09c73f212f87cad5666f9398d0d46fd65be4128ed2cb5144fbb58797",
+          "verified": true
+        },
+        {
+          "name": "test_generated.py",
+          "sha256": "beaf34dfad47fd99cc8047f412ff8ad281dd4ccaa137f1390d2f5bab2dfcfd4a",
+          "verified": true
+        },
+        {
+          "name": "execution-manifest.json",
+          "sha256": "ecbff332d6b3441e71f08dc03d70aa845ac8d6b16865dc919338fc82b5da5b6b",
+          "verified": true
+        },
+        {
+          "name": ".exit-code",
+          "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "verified": true
+        },
+        {
+          "name": "junit.xml",
+          "sha256": "3f40685f33062698b368d5003dd892839be6f213737172361a4b45723e61ca2d",
+          "verified": true
+        },
+        {
+          "name": "results.jsonl",
+          "sha256": "38d3dcf3bf7b20c0230ea9552862934dbe2440cf0fae214482704e4575469c01",
+          "verified": true
+        },
+        {
+          "name": "observations.json",
+          "sha256": "76cce59e79bb8b228363710b6164dd5b460fc639a1a7fed17d5d82a2df369838",
+          "verified": true
+        },
+        {
+          "name": "console.json",
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "verified": true
+        },
+        {
+          "name": "page.png",
+          "sha256": "11b2d430aa4955b6ae8a47820349eb1f1f328f941a5792bb66636e8a6a7d43d0",
+          "verified": true
+        },
+        {
+          "name": "dom.html",
+          "sha256": "c9f4acbe67e86b563e06d37085c9166e47625dec495936047c1d0f134d5bc914",
+          "verified": true
+        },
+        {
+          "name": "api-detail-customer-id.json",
+          "sha256": "2512dac3c6fac1d2b991c2397e02daf0485e03e60a63594d6b5d608ff853aa5f",
+          "verified": true
+        },
+        {
+          "name": "api-detail-status.json",
+          "sha256": "e008765d52c1d667b09a9d19f5da0ba81f5e843f044999952287a23aa980fb28",
+          "verified": true
+        },
+        {
+          "name": "api-detail-http-200.json",
+          "sha256": "f67f468de92ca546782a44f59215f80834b478916804a103edf086df4cec3500",
+          "verified": true
+        },
+        {
+          "name": "api-list-total.json",
+          "sha256": "d518b5b90a57310f3ed09039666b7e47d15d06130dad0b35f81ba043be8957f6",
+          "verified": true
+        },
+        {
+          "name": "network.json",
+          "sha256": "1ef28c5889784e470bd23fbdf3378ab5024d2a5d97a2a2a20486299ad51df621",
+          "verified": true
+        },
+        {
+          "name": "trace.zip",
+          "sha256": "029172e77c09ef45e8e21548f5adb853d909725a903b68556352e78130874ec7",
+          "verified": true
+        },
+        {
+          "name": "page-url.json",
+          "sha256": "72e6c508d3e9756b9beac5fd2df52d402c1159a31cf6807fb1081518af3ec9f6",
+          "verified": true
+        },
+        {
+          "name": "api-anonymous-list-unauthorized.json",
+          "sha256": "71bd9631a7ebd761507a034533dba824781be37f4029e43145b734c6a38ee9f6",
+          "verified": true
+        },
+        {
+          "name": "api-detail-amount.json",
+          "sha256": "105afc70d7350d05f32b826bd6cff0b2c420ad898ff480f4c9dd375612f35051",
+          "verified": true
+        },
+        {
+          "name": "api-detail-order-number.json",
+          "sha256": "dc56bd86bcb2f1e6d9712056361945f87be97e87d023c6d97be34d001fb63a2c",
+          "verified": true
+        },
+        {
+          "name": "api-list-http-200.json",
+          "sha256": "2698560148a8fc76185bc5ebfa973b0027e80bb2b5bc47e51a40b8c2f9ee8ee1",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-status.json",
+          "sha256": "b582fcb5d588967898dbcc8d85811a207ce846ab017eff124239f41f25a261da",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-id.json",
+          "sha256": "3996b1dc731a4636da88b598d44898e330522e72721302dce4705587d4681edf",
+          "verified": true
+        },
+        {
+          "name": "login-result.json",
+          "sha256": "6c2befad4695cab6dad387fb54846fde41191db36288169a6f62952916266bb1",
+          "verified": true
+        },
+        {
+          "name": "login-state.json",
+          "sha256": "e0d0df59bff72365b19734e412cd42829a021d4fb63c33dd2eaa4becb0e632eb",
+          "verified": true
+        },
+        {
+          "name": "runner.log",
+          "sha256": "767d75a7119a9fee0f1e741a6ec0f76ec858375b75484c3891c49c0bd0fdcee6",
+          "verified": true
+        },
+        {
+          "name": "automation-report.json",
+          "sha256": "f3bf6c5c466bd837470aa6fdbb03d147bad7585cc45cf55ccd212a2ab49b912d",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "runId": "QX-abf8664f5ee645b19eb7add4f1d06080",
+      "status": "completed",
+      "finalStatus": "PASS",
+      "counts": {
+        "fail": 0,
+        "pass": 13,
+        "blocked": 0,
+        "planned": 13,
+        "observed": 13,
+        "required": 13,
+        "inconclusive": 0
+      },
+      "graphVersion": "d41169b98477a9161616b7e9974bede765019da71aebe56bf1090004b6fef8ee",
+      "usageAttribution": {
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "evidenceChecks": [
+        {
+          "name": "test-ir.json",
+          "sha256": "2c3a2fa85a16ccf7126756cabfcd26d1d00bad93ba74a59ef4fa627f648f077f",
+          "verified": true
+        },
+        {
+          "name": "oracle.json",
+          "sha256": "6080fa9b5cbc28ffaf233658cf0323a0548fa35a395077734f49d1040253330f",
+          "verified": true
+        },
+        {
+          "name": "asset-package.json",
+          "sha256": "c4f62a0c09c73f212f87cad5666f9398d0d46fd65be4128ed2cb5144fbb58797",
+          "verified": true
+        },
+        {
+          "name": "test_generated.py",
+          "sha256": "50567e0aa9d2f1f8c9bdb58980d04222dc7875969fdc123aeff0550a19d45564",
+          "verified": true
+        },
+        {
+          "name": "execution-manifest.json",
+          "sha256": "16855b1742e446b77acc4f99bd02444e75dceed0db2494462c5753f272c5d61a",
+          "verified": true
+        },
+        {
+          "name": ".exit-code",
+          "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "verified": true
+        },
+        {
+          "name": "junit.xml",
+          "sha256": "c86cc0762ae2233ddabf68c3288e63ab23e62a214d41803aa7e31c1485d3a544",
+          "verified": true
+        },
+        {
+          "name": "results.jsonl",
+          "sha256": "4f40fcb79180612268d9ffd8b36b070746ca6346cec7d8e28847e90ae9e081ef",
+          "verified": true
+        },
+        {
+          "name": "observations.json",
+          "sha256": "60b073f663f10005b267a94a41e0a46c180bcfc70c16a5280555a1252341fab5",
+          "verified": true
+        },
+        {
+          "name": "console.json",
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "verified": true
+        },
+        {
+          "name": "page.png",
+          "sha256": "11b2d430aa4955b6ae8a47820349eb1f1f328f941a5792bb66636e8a6a7d43d0",
+          "verified": true
+        },
+        {
+          "name": "dom.html",
+          "sha256": "c9f4acbe67e86b563e06d37085c9166e47625dec495936047c1d0f134d5bc914",
+          "verified": true
+        },
+        {
+          "name": "api-detail-customer-id.json",
+          "sha256": "575561f375f6987dc2031f27fb8fc872f71b56cfc208a43a1561b65cf3a067a5",
+          "verified": true
+        },
+        {
+          "name": "api-detail-status.json",
+          "sha256": "8392f2c54736e364587ecc92d33cdc8de957579315c1f38ceed5a0531f3eb601",
+          "verified": true
+        },
+        {
+          "name": "api-detail-http-200.json",
+          "sha256": "89177e8f346ea31a1aa3c42ed658bfe716ecfc1a11d09160eb4a6d94b9d25664",
+          "verified": true
+        },
+        {
+          "name": "api-list-total.json",
+          "sha256": "975b4b23ba93517f34db1a7c0d5c53ee203d92676f9340ac4b72a79e0579cb6f",
+          "verified": true
+        },
+        {
+          "name": "network.json",
+          "sha256": "328794b98bc94919a84651063a5961f7b37ad3f4f7d69cff62608e92c423ded7",
+          "verified": true
+        },
+        {
+          "name": "trace.zip",
+          "sha256": "c9362195d37c5423cd9190ed9795673c213ac6180da5a24667ae663abe143915",
+          "verified": true
+        },
+        {
+          "name": "page-url.json",
+          "sha256": "72e6c508d3e9756b9beac5fd2df52d402c1159a31cf6807fb1081518af3ec9f6",
+          "verified": true
+        },
+        {
+          "name": "api-anonymous-list-unauthorized.json",
+          "sha256": "04664ba06888eacbaadc05c03913d1a198d4a8c6276bdb3a28bdee15af787414",
+          "verified": true
+        },
+        {
+          "name": "api-detail-amount.json",
+          "sha256": "0559dc1874b6013e543ece293522e54aabaf7ec0a2c012987425841062c515cb",
+          "verified": true
+        },
+        {
+          "name": "api-detail-order-number.json",
+          "sha256": "8291247e7d082e7208bb4a7035c532f6f99c86e9c3acc91e2bb10250c1948063",
+          "verified": true
+        },
+        {
+          "name": "api-list-http-200.json",
+          "sha256": "7b56b69bac6fdac320fb8a0d7734c843991a72be42ef3f6bb5bba3fadd6b3696",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-status.json",
+          "sha256": "f0b88862b54e78bb4dd9b789c6e65020be9aba97604e303db1049e12a5411522",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-id.json",
+          "sha256": "2ec34fe008c6f4bc494f2c02b6eb0989b3cd5edf4ac34e542a4a1e202e672512",
+          "verified": true
+        },
+        {
+          "name": "login-result.json",
+          "sha256": "6c2befad4695cab6dad387fb54846fde41191db36288169a6f62952916266bb1",
+          "verified": true
+        },
+        {
+          "name": "login-state.json",
+          "sha256": "e0d0df59bff72365b19734e412cd42829a021d4fb63c33dd2eaa4becb0e632eb",
+          "verified": true
+        },
+        {
+          "name": "runner.log",
+          "sha256": "e508b40fd21f909dfec5d1f7637e34cf28a8667532e7d1c15fb10fe39d82b76e",
+          "verified": true
+        },
+        {
+          "name": "automation-report.json",
+          "sha256": "f223d8895d7fac99e48c8c60c46ee311a8358b0389380866679648320acb688a",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "runId": "QX-80bac3042ab94c1db77740ba6dcb548c",
+      "status": "completed",
+      "finalStatus": "PASS",
+      "counts": {
+        "fail": 0,
+        "pass": 13,
+        "blocked": 0,
+        "planned": 13,
+        "observed": 13,
+        "required": 13,
+        "inconclusive": 0
+      },
+      "graphVersion": "0a041e257af5b8c8078f750f4c11f2eead6654a91f7c14c1e80b2e6865dc2de4",
+      "usageAttribution": {
+        "calls": 1,
+        "cacheHit": false,
+        "inputTokens": 1144,
+        "outputTokens": 53
+      },
+      "evidenceChecks": [
+        {
+          "name": "test-ir.json",
+          "sha256": "8ef2d6673897d91151ad0f673b0f1d1ac22018a3462c6161dfb7bee57f87c595",
+          "verified": true
+        },
+        {
+          "name": "oracle.json",
+          "sha256": "36efdca4928a9b50036edf15ef7c4a8c0a975617f02382f9ed62cf6ac28fe074",
+          "verified": true
+        },
+        {
+          "name": "asset-package.json",
+          "sha256": "b693fd36eaae1936f772de0524e62aefc9b840c3acf9731ed47985d0fe3cd0ee",
+          "verified": true
+        },
+        {
+          "name": "test_generated.py",
+          "sha256": "39c6a53efb5bf3040a0e4e05213aef726eee1db7c509fff0b5b3c2689684f331",
+          "verified": true
+        },
+        {
+          "name": "execution-manifest.json",
+          "sha256": "ad00474355863a880bdab626e87161248c9f70fc78afd9c44dbde408dcb883ed",
+          "verified": true
+        },
+        {
+          "name": ".exit-code",
+          "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "verified": true
+        },
+        {
+          "name": "junit.xml",
+          "sha256": "8a745a94418c051cf7c846942b28dbcc220c517785516b3cb30f63642304afff",
+          "verified": true
+        },
+        {
+          "name": "results.jsonl",
+          "sha256": "02c3bbe06792b027c119b6ba4d5a02b6b32fe8ad620d8541fd62532d59615f92",
+          "verified": true
+        },
+        {
+          "name": "observations.json",
+          "sha256": "77f0c0c5f0fae999855b54b6c4284482fea8513bd1ba498eda97df7c1cb9978e",
+          "verified": true
+        },
+        {
+          "name": "console.json",
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "verified": true
+        },
+        {
+          "name": "page.png",
+          "sha256": "11b2d430aa4955b6ae8a47820349eb1f1f328f941a5792bb66636e8a6a7d43d0",
+          "verified": true
+        },
+        {
+          "name": "dom.html",
+          "sha256": "ad8538a55e242b885e5a31dbf2c9158e4c4aa6d3d14fa4d9eb3f6fca6f1fff7a",
+          "verified": true
+        },
+        {
+          "name": "api-detail-customer-id.json",
+          "sha256": "5e2fed7714aa799b18669dff8c509130e45efb943ac3e4aa9e747c6164f7d65d",
+          "verified": true
+        },
+        {
+          "name": "api-detail-status.json",
+          "sha256": "a217f52c532bc7834c66678b025662ed66d7ee58cd7f9ae76bf894d3d6d6320c",
+          "verified": true
+        },
+        {
+          "name": "api-detail-http-200.json",
+          "sha256": "4312aa2fd044562af9699956145b0b33a7234f41198e17033e415c71467b8b09",
+          "verified": true
+        },
+        {
+          "name": "api-list-total.json",
+          "sha256": "30de8e8a3f9207f7e6c39bf9e54ff93b35161e4d0a2cee0a3479b95a3c0ae71a",
+          "verified": true
+        },
+        {
+          "name": "network.json",
+          "sha256": "ed3f9313ec984e5b5876a52b6985a32593c037c38cda8090f6e3f9ff09b872ac",
+          "verified": true
+        },
+        {
+          "name": "trace.zip",
+          "sha256": "68c3c90bbfdb660432fdb91083e905a162d0c6628cdef45f764bf3d3b3cfd4bc",
+          "verified": true
+        },
+        {
+          "name": "page-url.json",
+          "sha256": "72e6c508d3e9756b9beac5fd2df52d402c1159a31cf6807fb1081518af3ec9f6",
+          "verified": true
+        },
+        {
+          "name": "api-anonymous-list-unauthorized.json",
+          "sha256": "5b1b9bd7075271ad736d97cc1f60bcdfc1cbbb33e138894cdfdf604481565131",
+          "verified": true
+        },
+        {
+          "name": "api-detail-amount.json",
+          "sha256": "84e29dd9467ade498c4b93af043c25d723d0d36530aae0c0bc163924f4f511a7",
+          "verified": true
+        },
+        {
+          "name": "api-detail-order-number.json",
+          "sha256": "e83b4561f6e81a9c0d6496d04f08671db008eb9482644a5438af8ee1cd572a7e",
+          "verified": true
+        },
+        {
+          "name": "api-list-http-200.json",
+          "sha256": "f324ce6ec3b775e5c1eba2d622c9b623dfd0b373aefe010ee53265eb71fb8277",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-status.json",
+          "sha256": "01cd0079f993fdae74d7e62a959943c676f7fc38dc6eff8befd05435025a2014",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-id.json",
+          "sha256": "ce50a571b88b884f374221f8a5af5acbcda82df24a60688bc048e8bc0ead4e69",
+          "verified": true
+        },
+        {
+          "name": "login-result.json",
+          "sha256": "6c2befad4695cab6dad387fb54846fde41191db36288169a6f62952916266bb1",
+          "verified": true
+        },
+        {
+          "name": "login-state.json",
+          "sha256": "e0d0df59bff72365b19734e412cd42829a021d4fb63c33dd2eaa4becb0e632eb",
+          "verified": true
+        },
+        {
+          "name": "runner.log",
+          "sha256": "be30aa4202c14b1d82ce5378f811df335493815b88625313d48e3c27cdc1abdc",
+          "verified": true
+        },
+        {
+          "name": "automation-report.json",
+          "sha256": "5ca5c32a11721e1237b13c10971f301fc1d7a2bf5d008c424c335a10c5168636",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "runId": "QX-de083c78863d491ea1b411e8479da0e6",
+      "status": "completed",
+      "finalStatus": "BLOCKED",
+      "counts": {
+        "fail": 0,
+        "pass": 0,
+        "blocked": 13,
+        "planned": 13,
+        "observed": 0,
+        "required": 13,
+        "inconclusive": 0
+      },
+      "graphVersion": "0a041e257af5b8c8078f750f4c11f2eead6654a91f7c14c1e80b2e6865dc2de4",
+      "usageAttribution": {
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "evidenceChecks": [
+        {
+          "name": "test-ir.json",
+          "sha256": "2c3a2fa85a16ccf7126756cabfcd26d1d00bad93ba74a59ef4fa627f648f077f",
+          "verified": true
+        },
+        {
+          "name": "oracle.json",
+          "sha256": "6080fa9b5cbc28ffaf233658cf0323a0548fa35a395077734f49d1040253330f",
+          "verified": true
+        },
+        {
+          "name": "asset-package.json",
+          "sha256": "bd856741d09a51181b8da180bce08542015bfc24fb7c7da3c38ee5b5110aac6e",
+          "verified": true
+        },
+        {
+          "name": "test_generated.py",
+          "sha256": "50567e0aa9d2f1f8c9bdb58980d04222dc7875969fdc123aeff0550a19d45564",
+          "verified": true
+        },
+        {
+          "name": "execution-manifest.json",
+          "sha256": "88c3cc8983f89d427b029b649af9ad16d7700dbf5bded8fcfa08baf639833d85",
+          "verified": true
+        },
+        {
+          "name": ".exit-code",
+          "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "verified": true
+        },
+        {
+          "name": "junit.xml",
+          "sha256": "964bba9894362e04500aabf025680b4355c6076e3848040df126ca64f15407ae",
+          "verified": true
+        },
+        {
+          "name": "results.jsonl",
+          "sha256": "0cca39f214b4962dc33edc9c7ef29bbe85f2356cf119327559af5e43371ec6dc",
+          "verified": true
+        },
+        {
+          "name": "observations.json",
+          "sha256": "b24957fdf037ed681bbfb8f81b8d44892a2fa4d1087d74f1ad9fffe1085ad032",
+          "verified": true
+        },
+        {
+          "name": "console.json",
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "verified": true
+        },
+        {
+          "name": "page-url.json",
+          "sha256": "59e143573752640143c12030cd0da90a47ebf1b0f95efa3af5d404794f2accd3",
+          "verified": true
+        },
+        {
+          "name": "runner.log",
+          "sha256": "748219afd34c6623b741397d1ffd4d08869339fc076e074e29218feee087a5a0",
+          "verified": true
+        },
+        {
+          "name": "automation-report.json",
+          "sha256": "1fa13aaf4b7de7336c666702db76519cc955e3903e5ebab9321b4aa7d0697349",
+          "verified": true
+        },
+        {
+          "name": "network.json",
+          "sha256": "f96b94ebfdddfb891cbe57e8d7d679ba728fb38bc157ff87930689612bfbf43c",
+          "verified": true
+        },
+        {
+          "name": "page.png",
+          "sha256": "4751357b73e31556da40fdc27d5028f15c22832cf1661621f32631064ace229d",
+          "verified": true
+        },
+        {
+          "name": "dom.html",
+          "sha256": "b3086750fa0ee8c1b39b0d0021ecc53a95175ef1aaa656f06b950452c7919726",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "runId": "QX-b72902c42d334a1bbd2a6cc315600a74",
+      "status": "completed",
+      "finalStatus": "PASS",
+      "counts": {
+        "fail": 0,
+        "pass": 13,
+        "blocked": 0,
+        "planned": 13,
+        "observed": 13,
+        "required": 13,
+        "inconclusive": 0
+      },
+      "graphVersion": "0997dbdde1650ecfc21e840166fe4b9d28b95f525aaacc3f8260222bd152aa99",
+      "usageAttribution": {
+        "calls": 1,
+        "cacheHit": false,
+        "inputTokens": 1144,
+        "outputTokens": 53
+      },
+      "evidenceChecks": [
+        {
+          "name": "test-ir.json",
+          "sha256": "8ef2d6673897d91151ad0f673b0f1d1ac22018a3462c6161dfb7bee57f87c595",
+          "verified": true
+        },
+        {
+          "name": "oracle.json",
+          "sha256": "36efdca4928a9b50036edf15ef7c4a8c0a975617f02382f9ed62cf6ac28fe074",
+          "verified": true
+        },
+        {
+          "name": "asset-package.json",
+          "sha256": "bd856741d09a51181b8da180bce08542015bfc24fb7c7da3c38ee5b5110aac6e",
+          "verified": true
+        },
+        {
+          "name": "test_generated.py",
+          "sha256": "39c6a53efb5bf3040a0e4e05213aef726eee1db7c509fff0b5b3c2689684f331",
+          "verified": true
+        },
+        {
+          "name": "execution-manifest.json",
+          "sha256": "6f8b98af9d8b6c2d484bd1d4f7f2817f0def8cb5bd2028a83482f3e63ada5d11",
+          "verified": true
+        },
+        {
+          "name": ".exit-code",
+          "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "verified": true
+        },
+        {
+          "name": "junit.xml",
+          "sha256": "4b05182f3fbc7637618ab26933be95dd53bd19ba5f6b8454a2e41324eda6b603",
+          "verified": true
+        },
+        {
+          "name": "results.jsonl",
+          "sha256": "02c3bbe06792b027c119b6ba4d5a02b6b32fe8ad620d8541fd62532d59615f92",
+          "verified": true
+        },
+        {
+          "name": "observations.json",
+          "sha256": "77f0c0c5f0fae999855b54b6c4284482fea8513bd1ba498eda97df7c1cb9978e",
+          "verified": true
+        },
+        {
+          "name": "console.json",
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "verified": true
+        },
+        {
+          "name": "page.png",
+          "sha256": "11b2d430aa4955b6ae8a47820349eb1f1f328f941a5792bb66636e8a6a7d43d0",
+          "verified": true
+        },
+        {
+          "name": "dom.html",
+          "sha256": "c9f4acbe67e86b563e06d37085c9166e47625dec495936047c1d0f134d5bc914",
+          "verified": true
+        },
+        {
+          "name": "api-detail-customer-id.json",
+          "sha256": "22b7d38c740bec3fd29b95fa90223d0e632890b7842b999169732e6b2aca3120",
+          "verified": true
+        },
+        {
+          "name": "api-detail-status.json",
+          "sha256": "ddfba8fd0c69d1bf20996d7736a6806b139a737e708a5c73573928f1fe457adb",
+          "verified": true
+        },
+        {
+          "name": "api-detail-http-200.json",
+          "sha256": "9fc47ca89f9c99b882124d6a94ddd3e78bb7e49922df1c4177fa4365382c0511",
+          "verified": true
+        },
+        {
+          "name": "api-list-total.json",
+          "sha256": "d8d1bce6bce520f8e7b5dd9edb5c926e329ea04deff469e0b130e14f718fc3aa",
+          "verified": true
+        },
+        {
+          "name": "network.json",
+          "sha256": "128af08f3f80309a65b513e8a30dad5c4ba9cbaad5cc30244a9cc245ba12f668",
+          "verified": true
+        },
+        {
+          "name": "trace.zip",
+          "sha256": "d24cd83e6162527fbd5fd5b4da4d1e7b1b8f3a39e6cfd72915740ea09aec52fb",
+          "verified": true
+        },
+        {
+          "name": "page-url.json",
+          "sha256": "72e6c508d3e9756b9beac5fd2df52d402c1159a31cf6807fb1081518af3ec9f6",
+          "verified": true
+        },
+        {
+          "name": "api-anonymous-list-unauthorized.json",
+          "sha256": "d033fc985322b9064b5cebf797d0e49b7e8acded9e1e0c8f18b38417147d850a",
+          "verified": true
+        },
+        {
+          "name": "api-detail-amount.json",
+          "sha256": "96140d3ccc520653128a476746efe734ff2eb1221a8d1209f7e49c830779cd9f",
+          "verified": true
+        },
+        {
+          "name": "api-detail-order-number.json",
+          "sha256": "d0064b5fae3b7e3f67fcca517aa33042e9cdf6679a6c15aa8f92047b13af1919",
+          "verified": true
+        },
+        {
+          "name": "api-list-http-200.json",
+          "sha256": "5334a006e1d5f72c575222f5a6d3fee631ce782fa5dc42b7a564ba930d65e6f4",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-status.json",
+          "sha256": "cbdc4e5ef5127fb1798d2c851cfc6f9ee9400903e1a479ce27ba240fcafdbad6",
+          "verified": true
+        },
+        {
+          "name": "api-list-order-id.json",
+          "sha256": "2bac327c4449573961d995a17e91c0f0ced650a9f63e2058282f17282ee2d586",
+          "verified": true
+        },
+        {
+          "name": "login-result.json",
+          "sha256": "6c2befad4695cab6dad387fb54846fde41191db36288169a6f62952916266bb1",
+          "verified": true
+        },
+        {
+          "name": "login-state.json",
+          "sha256": "e0d0df59bff72365b19734e412cd42829a021d4fb63c33dd2eaa4becb0e632eb",
+          "verified": true
+        },
+        {
+          "name": "runner.log",
+          "sha256": "df4f549f112b5547faf9650e2ffcac35d06b58e57f6f032874a8a12ca0039d07",
+          "verified": true
+        },
+        {
+          "name": "automation-report.json",
+          "sha256": "2332ec1829d7b29ce2c80e56d2f010a5ce8dfd0f4d5898d5901fed1a3bff0a30",
+          "verified": true
+        }
+      ]
+    }
+  ],
+  "assetStates": [
+    {
+      "assetId": "api.orders",
+      "status": "VERIFIED",
+      "verifiedRunId": "QX-b72902c42d334a1bbd2a6cc315600a74"
+    },
+    {
+      "assetId": "business.login",
+      "status": "VERIFIED",
+      "verifiedRunId": "QX-b72902c42d334a1bbd2a6cc315600a74"
+    },
+    {
+      "assetId": "business.orders",
+      "status": "VERIFIED",
+      "verifiedRunId": "QX-b72902c42d334a1bbd2a6cc315600a74"
+    },
+    {
+      "assetId": "page.login",
+      "status": "VERIFIED",
+      "verifiedRunId": "QX-b72902c42d334a1bbd2a6cc315600a74"
+    },
+    {
+      "assetId": "page.order_detail",
+      "status": "VERIFIED",
+      "verifiedRunId": "QX-b72902c42d334a1bbd2a6cc315600a74"
+    },
+    {
+      "assetId": "page.orders",
+      "status": "VERIFIED",
+      "verifiedRunId": "QX-b72902c42d334a1bbd2a6cc315600a74"
+    }
+  ],
+  "modelAttempts": [
+    {
+      "id": "AMU-b5969891de5748f2bc3d08fee1ea7d15",
+      "status": "failed",
+      "inputTokens": 756,
+      "outputTokens": 336,
+      "calls": 1
+    },
+    {
+      "id": "AMU-00c004df290e4952831678204ed58163",
+      "status": "failed",
+      "inputTokens": 1134,
+      "outputTokens": 176,
+      "calls": 1
+    },
+    {
+      "id": "AMU-b0de801a9f44480584ea5c06403f1e26",
+      "status": "validated",
+      "inputTokens": 1144,
+      "outputTokens": 53,
+      "calls": 1
+    }
+  ],
+  "sourceHashes": {
+    "backend/app/automation/service.py": "881671bca08b79da646b397f19780f3de883a0b6c9cf96a67c5230933158f058",
+    "backend/app/automation/scanner.py": "1a5b2e742cb21feef70ebb75cf92bf2a1b62fad69f18df6f45d11e06da282dde",
+    "backend/app/automation/compiler.py": "a90b041ad943f0a159caea27636384bb93cdeab88a660a5bed3b502d9d78e3ab",
+    "backend/app/automation/mapper.py": "763989396d30dd1c963c1c222aa6d000e7d051ce031821270ad790d4359bcc80",
+    "backend/app/automation/model_mapper.py": "dabb748535bf09e0d9f3512a3c6640522ce1154cd77fef87a47726d96224accb",
+    "backend/app/automation/__init__.py": "f88f7c2d7324ac2b49345fa777d03512fa509bf66a5e3eb1fa076f7a5feaee6c",
+    "backend/app/automation/mapping_cache.py": "d192e232207ed856a74e221051425fe9ffcf96f44dbe1cd5f84f0a22353c26ff",
+    "backend/app/automation/assets.py": "8fcf6ceffb0e80684576b37f2c129fe23d74956e236829db8ca169039ee2749c",
+    "backend/app/automation/contracts.py": "404302f7283f529148800caa17501b871f037f427a1f30cbdc4dc165e7a3f2cc",
+    "backend/app/automation/evaluator.py": "a1f4fbf2263adca9eefe9a891434d16dddbad944e38f0d765ab4e699818637fd",
+    "deploy/runner/harness.py": "5415d0023c2e97838c8be155776bcf39bf578e45b0c1c7a1095c0c37118c5cc8",
+    "deploy/runner/automation_harness.py": "d22b1f51fe200262bab0149aba7767a79ab0ca8482e8444522623f7ae24f862d",
+    "backend/app/runtime/automation.py": "2ea145ae1f1daa3e9af07b7c37b5d06da3e24bc2cb17d3f5a22e3ef3de38fed5",
+    "backend/app/runtime/worker.py": "181c499dcdbefdae3575d59a5db13b6bfc29015a6d2f70f9ed7c0b0aa6ae5a15",
+    "backend/app/runtime/service.py": "28c01f3f3c7faf22eb6632455cb4d90e6de3e7ea58b3cca78a3bc1bb19327fcc",
+    "backend/app/runtime/sandbox.py": "0c962ea97f909b9af4a8ba49d989a57c03e9339105b89d6a400cee63b56c7821",
+    "backend/app/routers/automation.py": "a05bde255814bb3dbf7f3c7117853076c2238b5cdff549399184ffe227f1d567",
+    "scripts/automation_source_scan.cjs": "cc75f640c91f731a63c07d4b7a9e9bd406840759b6c733d5c56f3562a186c90a"
+  },
+  "developerAssistantTokens": null,
+  "notVerified": [
+    "all-languages asset inference",
+    "production deployment",
+    "full GUI create/approval/download flow",
+    "runtime execution of modified locator source"
+  ],
+  "noProductionWrites": true
+}
