@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from .. import app_media, case_sections, defect_service, environments, git_context, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service, api_report
+from .. import app_media, case_evidence, case_sections, defect_service, environments, git_context, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service, api_report, automation_reports, poc_minimal
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -42,7 +42,7 @@ from ..models import (
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
 from ..schemas import (
-    AgentCaseGenerateRequest, ApiBatchRunRequest, ApiDefCreate, ApiSampleRequest, ApiSend, AppRunRequest, CaseRunRequest, ElementCreate, FlowSave, GenerateCasesRequest, GenerateRequest,
+    AgentCaseGenerateRequest, ApiBatchRunRequest, PocMinimalRequest, ApiDefCreate, ApiSampleRequest, ApiSend, AppRunRequest, CaseRunRequest, ElementCreate, FlowSave, GenerateCasesRequest, GenerateRequest,
     ImportYaml, RecorderStepIn, ReviewDecision, ReviewSubmit, RunRequest, ScriptCreate, ScriptUpdate, SplitConfirm,
     SuiteCreate, TestCaseCreate, TestCaseUpdate,     ToolRun, YamlSave, RequirementCreate, RequirementUpdate,     UiBatchRequest, UiCompileRequest, UiRunOneRequest, UiRunRequest, UiRunStartRequest,
 )
@@ -1405,20 +1405,7 @@ def delete_testcase(case_id: str, pid: str = Depends(project_editor_scope)) -> d
 
 def _case_last_run(outcome: dict[str, Any]) -> dict[str, Any]:
     """统一单次/批量/suite 的 lastRun 证据形状，避免批量执行丢失断言与响应。"""
-    return {
-        "at": now_label(), "mode": outcome.get("mode") or "api", "verdict": outcome.get("verdict", ""),
-        "detail": outcome.get("detail", ""),
-        "http": (outcome.get("actual") or {}).get("http") or (outcome.get("response") or {}).get("http"),
-        "assertions": outcome.get("assertionResults") or [],
-        "execLog": outcome.get("execLog") or [],
-        "traceId": outcome.get("traceId", ""),
-        "elapsedMs": outcome.get("elapsedMs", 0),
-        "actual": outcome.get("actual"),
-        "request": outcome.get("request"),
-        "response": outcome.get("response"),
-        "dbResult": outcome.get("dbResult"),
-        "review": outcome.get("review"),
-    }
+    return case_evidence.last_run(outcome)
 
 
 def _execute_case(case: dict[str, Any], *, env, schema_lookup, force: bool = False) -> dict[str, Any]:
@@ -2457,6 +2444,16 @@ def sample_api_request(body: ApiSampleRequest, pid: str = Depends(project_scope)
     return ok(sample)
 
 
+@router.post("/poc/minimal")
+def run_minimal_poc(body: PocMinimalRequest, pid: str = Depends(project_editor_scope),
+                    user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """最小需求 POC：需求→接口关联→用例→pytest 脚本→执行→报告，全过程确定性。"""
+    try:
+        return ok(poc_minimal.run(db, pid, user, body))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
 @router.post("/api-cases/run-batch")
 def run_api_cases_batch(
     body: ApiBatchRunRequest,
@@ -2671,10 +2668,57 @@ def run_suite(
     return ok(task)
 
 
+@router.get("/automation-reports")
+def list_automation_reports(source: str = "", result: str = "", trigger: str = "",
+                            keyword: str = "", limit: int = 100,
+                            pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """统一自动化报告：API/回归执行报告 + WebUI 单条/批量执行记录。"""
+    return ok(automation_reports.list_reports(
+        pid, source=source, result=result, trigger=trigger, keyword=keyword, limit=limit))
+
+
+@router.get("/automation-reports/{report_id}")
+def automation_report_detail(report_id: str, source: str = "api",
+                             pid: str = Depends(project_scope)) -> dict[str, Any]:
+    try:
+        return ok(automation_reports.detail(pid, report_id, source))
+    except KeyError:
+        raise HTTPException(404, "报告不存在") from None
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
 @router.get("/api-reports")
 def list_reports(pid: str = Depends(project_scope)) -> dict[str, Any]:
     """报告列表只返回统计与紧凑明细；逐条证据走详情接口，避免列表过大。"""
     return ok([api_report.report_summary(doc) for doc in store.all("reports", pid)])
+
+
+class ReportMergeRequest(BaseModel):
+    reportIds: list[str]
+    name: str | None = None
+
+
+@router.post("/api-reports/merge")
+def merge_api_reports(body: ReportMergeRequest, pid: str = Depends(project_editor_scope),
+                      user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """把一批单用例报告合并成一份批次报告，供批量执行后跳转查看。"""
+    if not body.reportIds:
+        raise HTTPException(400, "reportIds 不能为空")
+    docs = [must_doc("reports", report_id, pid) for report_id in body.reportIds]
+    results = []
+    for doc in docs:
+        results.extend(doc.get("results") or [])
+    if not results:
+        raise HTTPException(400, "所选报告没有可合并的执行证据")
+    case_ids = [str(r.get("caseId")) for r in results if r.get("caseId")]
+    report = api_report.create_report(
+        pid, name=body.name or f"批量用例执行 · {len(case_ids)} 条", trigger="batch",
+        operator=user.name, environment=docs[-1].get("environment") or {},
+        filter_spec={"mergedFrom": body.reportIds, "caseIds": case_ids},
+        results=results, planned=len(results))
+    return ok({"reportId": report["id"], "total": report["total"], "passed": report["passed"],
+               "failed": report["failed"], "skipped": report["skipped"]})
 
 
 @router.get("/api-reports/{report_id}")

@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..auth import project_editor_scope, project_scope
+from ..auth import get_current_user, project_editor_scope, project_scope
 from ..db import get_db
 from ..response import ok
 
@@ -235,13 +235,20 @@ def regression_plan(pid: str = Depends(project_scope)) -> dict[str, Any]:
 def regression_plan_cases(
     batchId: str,
     limit: int = 60,
+    priority: str = "",
+    type: str = "",
+    verdict: str = "",
+    keyword: str = "",
+    requirementId: str = "",
     pid: str = Depends(project_scope),
 ) -> dict[str, Any]:
-    """批次内用例明细（前端展开批次时按需拉取，避免计划接口返回上万字）。"""
+    """批次内用例明细（支持用例级筛选）。"""
     from ..regression_plan import batch_case_preview
 
     try:
-        return ok(batch_case_preview(pid, batchId, limit=min(max(limit, 1), 200)))
+        return ok(batch_case_preview(
+            pid, batchId, limit=min(max(limit, 1), 500), priority=priority, type=type,
+            verdict=verdict, keyword=keyword, requirement_id=requirementId))
     except KeyError:
         raise HTTPException(404, "批次不存在")
 
@@ -251,20 +258,50 @@ class PlanRunRequest(BaseModel):
     limit: int = 0          # 0 表示跑整批
     force: bool = False     # DELETE 类写操作默认跳过，勾选后强制执行
     delayMs: int = 50       # 单条间隔，给被测服务留喘息时间
+    caseIds: list[str] | None = None
+    filters: dict[str, Any] | None = None
+
+
+class PlanRunBatchesRequest(BaseModel):
+    batchIds: list[str] | None = None
+    force: bool = False
+    delayMs: int = 50
+    caseIds: list[str] | None = None
+    filters: dict[str, Any] | None = None
 
 
 @router.post("/regression-plan/run")
 def regression_plan_run(
-    body: PlanRunRequest, pid: str = Depends(project_editor_scope)
+    body: PlanRunRequest, pid: str = Depends(project_editor_scope),
+    user=Depends(get_current_user),
 ) -> dict[str, Any]:
-    """执行一个批次里的接口用例（后台线程，前端轮询进度）。"""
+    """执行一个批次里的接口用例（支持筛选/勾选），并生成持久化回归报告。"""
     from ..regression_plan import start_batch
 
     try:
         return ok(start_batch(pid, body.batchId, limit=body.limit, force=body.force,
-                              delay_ms=max(0, min(body.delayMs, 2000))))
+                              delay_ms=max(0, min(body.delayMs, 2000)),
+                              case_ids=body.caseIds, filters=body.filters, operator=user.name))
     except KeyError:
         raise HTTPException(404, "批次不存在")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/regression-plan/run-batches")
+def regression_plan_run_batches(
+    body: PlanRunBatchesRequest, pid: str = Depends(project_editor_scope),
+    user=Depends(get_current_user),
+) -> dict[str, Any]:
+    """一键执行多个批次（串行），每批生成独立报告。"""
+    from ..regression_plan import start_batches
+
+    try:
+        return ok(start_batches(pid, batch_ids=body.batchIds, force=body.force,
+                                delay_ms=max(0, min(body.delayMs, 2000)),
+                                case_ids=body.caseIds, filters=body.filters, operator=user.name))
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except RuntimeError as exc:

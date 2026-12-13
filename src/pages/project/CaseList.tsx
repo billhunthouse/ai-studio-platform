@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { testcasesApi, webuiApi } from "@/api";
+import { apiTestApi, testcasesApi, webuiApi } from "@/api";
 import type { UiCaseIndexItem } from "@/api/webui";
 import type { CaseRunReport, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -8,7 +8,7 @@ import { useApp } from "@/store/app";
 import { useAuth } from "@/store/auth";
 import { confirmDelete } from "@/lib/confirm";
 import { downloadBlob } from "@/lib/download";
-import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
+import { Btn, Card, Field, Input, Modal, Progress, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
 import { CaseBindingModal } from "./CaseBindingModal";
 import { CaseListUiRunModal } from "./CaseListUiRunModal";
 
@@ -217,6 +217,14 @@ export function CaseList() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("全部状态");
   const [typeFilter, setTypeFilter] = useState("全部测试类型");
+  const [moduleFilter, setModuleFilter] = useState("全部模块");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchRunning, setBatchRunning] = useState(false);
+  const [batchCurrent, setBatchCurrent] = useState("");
+  const [batchResults, setBatchResults] = useState<Array<{ id: string; title: string; verdict: string; detail: string }>>([]);
+  const [batchTotal, setBatchTotal] = useState(0);
+  const [batchReportId, setBatchReportId] = useState("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<TestCase | null>(null);
   const [runTarget, setRunTarget] = useState<TestCase | null>(null);
@@ -226,10 +234,17 @@ export function CaseList() {
   const fileRef = useRef<HTMLInputElement>(null);
   const { toast } = useApp();
 
+  const modules = useMemo(
+    () => Array.from(new Set(data.map((c) => c.module).filter(Boolean))).sort(),
+    [data],
+  );
   const list = data.filter((c) =>
     (status === "全部状态" || c.status === status)
     && (typeFilter === "全部测试类型" || caseTypeOf(c) === (typeFilter === "API 测试" ? "api" : "functional"))
+    && (moduleFilter === "全部模块" || c.module === moduleFilter)
     && (!query || c.title.includes(query) || c.id.includes(query)));
+  const allVisiblePicked = list.length > 0 && list.every((c) => selected.has(c.id));
+  const selectedVisible = list.filter((c) => selected.has(c.id)).length;
 
   const openCreate = () => { setEditing(null); setForm(EMPTY); setOpen(true); };
   const openEdit = (c: TestCase) => {
@@ -266,6 +281,71 @@ export function CaseList() {
     toast("用例已删除");
   };
 
+  const toggleSelect = (id: string) => setSelected((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const toggleAll = () => setSelected(
+    allVisiblePicked ? new Set() : new Set(list.map((c) => c.id)),
+  );
+
+  /** 批量执行：逐条调用同一运行入口；未自动化的功能用例明确跳过。 */
+  const runSelected = async () => {
+    const targets = list.filter((c) => selected.has(c.id));
+    if (targets.length === 0) return;
+    setBatchOpen(true);
+    setBatchRunning(true);
+    setBatchResults([]);
+    setBatchTotal(targets.length);
+    setBatchReportId("");
+    const reportIds: string[] = [];
+    const collected: Array<{ id: string; title: string; verdict: string; detail: string }> = [];
+    try {
+      for (const target of targets) {
+        const runnable = caseTypeOf(target) === "api" || target.automationImplementation === "executable";
+        if (!runnable) {
+          collected.push({ id: target.id, title: target.title, verdict: "未自动化",
+            detail: "尚未转换为可执行脚本，批跑跳过" });
+          setBatchResults([...collected]);
+          continue;
+        }
+        setBatchCurrent(`${target.id} ${target.title}`);
+        try {
+          const report = await testcasesApi.run(target.id, { force: false });
+          if (report.reportId) reportIds.push(report.reportId);
+          const verdict = report.verdict ?? report.lastRun?.verdict ?? "—";
+          collected.push({ id: target.id, title: target.title, verdict,
+            detail: report.detail ?? report.message ?? "" });
+          const lastRun = report.lastRun;
+          if (lastRun) {
+            setData((current) => current.map((c) => (c.id === target.id ? { ...c, lastRun } : c)));
+          }
+        } catch (e) {
+          collected.push({ id: target.id, title: target.title, verdict: "无法执行",
+            detail: e instanceof Error ? e.message : "运行失败" });
+        }
+        setBatchResults([...collected]);
+      }
+      if (reportIds.length === 1) {
+        setBatchReportId(reportIds[0]);
+      } else if (reportIds.length > 1) {
+        try {
+          const merged = await apiTestApi.mergeReports(reportIds, `批量用例执行 · ${collected.length} 条`);
+          setBatchReportId(merged.reportId);
+        } catch {
+          setBatchReportId(reportIds[0]);
+        }
+      }
+      const failed = collected.filter((r) => !["通过", "已执行"].includes(r.verdict)).length;
+      toast(`批量执行完成：${collected.length} 条，异常/未判定 ${failed} 条`);
+    } finally {
+      setBatchRunning(false);
+      setBatchCurrent("");
+    }
+  };
+
   const exportExcel = async () => {
     try {
       downloadBlob("testcases.xlsx", await testcasesApi.exportXlsx());
@@ -290,6 +370,11 @@ export function CaseList() {
       <Card>
         <Toolbar placeholder="搜索用例标题/编号" onSearch={setQuery} onStatusChange={setStatus} statusOptions={["全部状态", "通过", "待评审", "草稿"]}>
           <Select opts={["全部测试类型", "API 测试", "功能测试"]} className="w-36" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} />
+          <Select aria-label="按模块筛选" opts={["全部模块", ...modules]} className="w-32"
+            value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} />
+          <Btn v="ghost" size="sm" onClick={toggleAll}>{allVisiblePicked ? "取消全选" : "全选筛选"}</Btn>
+          <Btn v="secondary" size="sm" disabled={batchRunning || selectedVisible === 0}
+            onClick={() => void runSelected()}>运行选中（{selectedVisible}）</Btn>
           {reqFilter && (
             <span className="mr-1 rounded-md bg-brand-50 px-2 py-1 font-mono text-[10px] text-brand-700 ring-1 ring-brand-100"
               title="按需求过滤中">
@@ -325,7 +410,7 @@ export function CaseList() {
           </div>
         )}
         <Table
-          cols={["ID", "标题", "模块", "测试类型", "自动化", "绑定页面", "类型", "优先级", "关联需求", "来源章节", "状态", "最近运行"]}
+          cols={["选择", "ID", "标题", "模块", "测试类型", "自动化", "绑定页面", "类型", "优先级", "关联需求", "来源章节", "状态", "最近运行"]}
           rows={list.map((c) => {
             const ct = caseTypeOf(c);
             const run = c.lastRun;
@@ -340,6 +425,9 @@ export function CaseList() {
             };
             const bindText = ct === "api" ? "接口" : (b?.pageName || (b?.kind === "api" ? "非 UI" : "未绑定"));
             return [
+              <input key="sel" type="checkbox" aria-label={`选择用例 ${c.id}`}
+                checked={selected.has(c.id)} onClick={(e) => e.stopPropagation()}
+                onChange={() => toggleSelect(c.id)} />,
               c.id,
               <span className="block max-w-[180px] truncate" title={c.title}>{c.title}</span>,
               <span className="block max-w-[72px] truncate text-[12px]" title={c.module}>{c.module}</span>,
@@ -440,6 +528,37 @@ export function CaseList() {
 
       <RunModal target={runTarget} onClose={() => setRunTarget(null)}
         onDone={(updated) => setData(data.map((c) => (c.id === updated.id ? { ...c, lastRun: updated.lastRun } : c)))} />
+
+      <Modal open={batchOpen} title="批量执行用例" width="max-w-3xl"
+        onClose={() => { if (!batchRunning) setBatchOpen(false); }}
+        footer={<div className="flex items-center gap-2">
+          {batchReportId && !batchRunning && (
+            <Btn onClick={() => navigate(`/project/${pid}/tasks/automation-reports?report=${batchReportId}&source=api`)}>
+              查看批次报告
+            </Btn>
+          )}
+          <Btn v="ghost" disabled={batchRunning} onClick={() => setBatchOpen(false)}>{batchRunning ? "执行中…" : "关闭"}</Btn>
+        </div>}>
+        <div className="space-y-3">
+          <Progress value={batchTotal ? Math.round(batchResults.length / batchTotal * 100) : 0} />
+          <div className="flex items-center justify-between text-[11px] text-ink-500">
+            <span className="truncate">{batchCurrent ? `正在执行：${batchCurrent}` : batchRunning ? "准备中…" : "执行结束"}</span>
+            <span className="tabular-nums">{batchResults.length} / {batchTotal}</span>
+          </div>
+          <Table
+            cols={["用例", "结果", "说明"]}
+            rows={batchResults.map((r) => [
+              <div key="c" className="min-w-0">
+                <div className="font-mono text-[10px] text-ink-400">{r.id}</div>
+                <div className="truncate text-[12px] text-ink-800" title={r.title}>{r.title}</div>
+              </div>,
+              <Tag key="v" t={r.verdict} c={r.verdict === "通过" || r.verdict === "已执行" ? "green" : r.verdict === "未自动化" ? "gray" : "red"} dot={false} />,
+              <span key="d" className="block max-w-[420px] truncate text-[11px] text-ink-500" title={r.detail}>{r.detail || "—"}</span>,
+            ])}
+            empty={batchRunning ? "正在执行第一条…" : "没有执行结果"}
+          />
+        </div>
+      </Modal>
 
       <CaseListUiRunModal target={uiTarget} writeFlow={!!(uiTarget && autoMap.get(uiTarget.id)?.writeFlow)}
         onClose={() => setUiTarget(null)}

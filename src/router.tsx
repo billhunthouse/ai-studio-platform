@@ -54,6 +54,8 @@ const CaseList = page(() => import("@/pages/project/CaseList"), "CaseList");
 const CaseDetail = page(() => import("@/pages/project/CaseDetail"), "CaseDetail");
 const CaseGenerate = page(() => import("@/pages/project/CaseGenerate"), "CaseGenerate");
 const CaseReview = page(() => import("@/pages/project/CaseReview"), "CaseReview");
+const MinimalPoc = page(() => import("@/pages/project/MinimalPoc"), "MinimalPoc");
+const AutomationReports = page(() => import("@/pages/project/AutomationReports"), "AutomationReports");
 const ApiManage = page(() => import("@/pages/project/ApiManage"), "ApiManage");
 const ApiDebug = page(() => import("@/pages/project/ApiDebug"), "ApiDebug");
 const ApiSuites = page(() => import("@/pages/project/ApiSuites"), "ApiSuites");
@@ -167,6 +169,7 @@ export function AppRouter() {
           <Route path="testcases/:caseId" element={<CaseDetail />} />
           <Route path="testcases/generate" element={<CaseGenerate />} />
           <Route path="testcases/review" element={<CaseReview />} />
+          <Route path="testcases/poc" element={<MinimalPoc />} />
           <Route path="api" element={<ApiManage />} />
           <Route path="api/cases" element={<ApiCases />} />
           <Route path="api/debug" element={<ApiDebug />} />
@@ -213,6 +216,7 @@ export function AppRouter() {
           <Route path="data-factory/tasks" element={<DataFactory />} />
           <Route path="data-factory/datasets" element={<DataFactory />} />
           <Route path="tasks/agent-eval" element={<AgentEval />} />
+          <Route path="tasks/automation-reports" element={<AutomationReports />} />
           <Route path="tasks/gate" element={<QualityGate />} />
           <Route path="tasks/approvals" element={<Approvals />} />
           <Route path="tasks/compare" element={<VersionCompare />} />

@@ -401,6 +401,8 @@ export interface AssertionResult {
 
 export interface CaseRunReport {
   mode: "api" | "manual";
+  /** 单次执行写入的持久化报告 ID。 */
+  reportId?: string;
   verdict?: string;
   detail?: string;
   request?: { method: string; path: string; body?: unknown };

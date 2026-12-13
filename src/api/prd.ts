@@ -246,11 +246,21 @@ export interface PlanCase {
   verdict: string; at: string;
 }
 
+export interface PlanCaseFilters {
+  priority?: string; type?: string; verdict?: string; keyword?: string; requirementId?: string;
+}
+
+export interface PlanBatchJob {
+  batchId: string; name: string; total: number; done: number; passed: number;
+  failed: number; skipped: number; reportId: string; status: string; error?: string;
+}
+
 export interface PlanJob {
-  jobId: string; batchId: string; status: "running" | "done" | "failed";
+  jobId: string; batchId?: string; status: "running" | "done" | "failed";
   total: number; done: number; passed: number; failed: number; skipped: number;
   current: { caseId: string; title: string } | null;
-  startedAt: string; finishedAt: string; rate: number; error?: string;
+  startedAt: string; finishedAt: string; rate: number; error?: string; reportId?: string;
+  batches?: PlanBatchJob[]; reportIds?: string[]; currentBatch?: string | null;
   results: Array<{ caseId: string; title: string; verdict: string; detail: string; http?: number | null }>;
 }
 
@@ -274,10 +284,18 @@ export const prdApi = {
     patch<{ updated: number; checkedTotal: number; total: number }>(
       `/prd/${encodeURIComponent(id)}/acceptance`, { checks }),
   regressionPlan: () => get<PrdRegressionPlan>("/prd/regression-plan"),
-  planCases: (batchId: string, limit = 60) =>
-    get<{ batch: PlanBatch; items: PlanCase[]; total: number; truncated: boolean }>(
-      `/prd/regression-plan/cases?batchId=${encodeURIComponent(batchId)}&limit=${limit}`),
-  runPlanBatch: (batchId: string, limit = 0, force = false) =>
-    post<{ jobId: string; batchId: string; total: number }>("/prd/regression-plan/run", { batchId, limit, force }),
+  planCases: (batchId: string, limit = 60, filters?: PlanCaseFilters) => {
+    const qs = new URLSearchParams({ batchId, limit: String(limit) });
+    for (const [key, value] of Object.entries(filters ?? {})) if (value) qs.set(key, value);
+    return get<{ batch: PlanBatch; items: PlanCase[]; total: number; truncated: boolean }>(
+      `/prd/regression-plan/cases?${qs.toString()}`);
+  },
+  runPlanBatch: (batchId: string, limit = 0, force = false, caseIds?: string[], filters?: PlanCaseFilters) =>
+    post<{ jobId: string; batchId: string; total: number }>("/prd/regression-plan/run", {
+      batchId, limit, force, caseIds, filters }),
+  runPlanBatches: (body: { batchIds?: string[]; force?: boolean; delayMs?: number;
+                           caseIds?: string[]; filters?: PlanCaseFilters }) =>
+    post<{ jobId: string; status: string; total: number; batches: PlanBatchJob[] }>(
+      "/prd/regression-plan/run-batches", body),
   planJob: (jobId: string) => get<PlanJob>(`/prd/regression-plan/run/${jobId}`),
 };

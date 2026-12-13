@@ -63,6 +63,9 @@ export const apiTestApi = {
     post<Task>("/api-cases/run-batch", body),
   /** 报告详情（含逐条执行证据 results；列表接口省略） */
   report: (id: string) => get<ApiReport>(`/api-reports/${encodeURIComponent(id)}`),
+  mergeReports: (reportIds: string[], name?: string) =>
+    post<{ reportId: string; total: number; passed: number; failed: number; skipped: number }>(
+      "/api-reports/merge", { reportIds, name }),
   /** 框架能力自检：环境/凭据/落库校验/执行器/断言/报告/JUnit */
   capabilities: () => get<ApiCapability>("/api-automation/capabilities"),
   /** 下载 JUnit XML（沿用 http.ts 的鉴权与项目头） */

@@ -591,12 +591,15 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
     if case.get("requestQuery"):
         query = "?" + str(case["requestQuery"]).lstrip("?")
 
-    # 请求体
+    # 请求体：用例显式提供时优先使用（POC/数据驱动），否则按契约构造
     body = None
     if method in ("POST", "PUT", "PATCH"):
         negative = bool(re.search(r"缺失|缺少|缺省|未传|不传|非法|为空|空提交|超长|缺参", (case.get("title") or "") + (case.get("designMethod") or "")))
-        schema = schema_lookup(template_path, method) if schema_lookup else None
-        body = build_body(schema, negative, env)
+        if case.get("requestBody") is not None:
+            body = case["requestBody"]
+        else:
+            schema = schema_lookup(template_path, method) if schema_lookup else None
+            body = build_body(schema, negative, env)
         # 负向用例发空 JSON「{}」（缺必填字段）——完全无 body 会被部分框架判为畸形报文 500，
         # 那属于服务端缺陷，不应混淆进「参数校验」用例的主路径
         if not body and not negative:

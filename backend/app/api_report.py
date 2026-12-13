@@ -11,8 +11,8 @@ from . import failure_cluster
 from .logic import now_label, uid
 from .store import store
 
-PASS_VERDICTS = {"通过", "已执行"}
-SKIP_VERDICTS = {"跳过", "不支持"}
+PASS_VERDICTS = {"通过"}
+SKIP_VERDICTS = {"跳过", "不支持", "已执行"}
 FAIL_VERDICTS = {"不符", "无法执行", "失败"}
 REPORT_KEEP = 50
 EVIDENCE_LIMIT = 4000
@@ -72,6 +72,8 @@ def build_result(case: dict[str, Any], outcome: dict[str, Any], *, attempts: int
         "request": _clean(request),
         "response": _clean(response),
         "assertions": _clean(assertions),
+        "expectation": _clean(outcome.get("expectation") or {}),
+        "expectedText": str(case.get("expected") or "")[:500],
         "execLog": _clean(outcome.get("execLog") or []),
         "traceId": outcome.get("traceId", ""),
         "http": (response or {}).get("http"),
@@ -167,7 +169,7 @@ def create_report(pid: str, *, name: str, trigger: str, operator: str,
         "filter": filter_spec or {}, "suiteId": suite_id, "taskId": task_id,
         "createdAt": now_label(), "time": time.strftime("%H:%M"),
         "duration": duration, "durationMs": elapsed_ms,
-        "result": result_override or ("成功" if stats["failed"] == 0 else "失败"),
+        "result": result_override or ("失败" if stats["failed"] else ("无判定" if stats["passed"] == 0 and stats["skipped"] else "成功")),
         "planned": planned if planned is not None else len(results),
         **stats,
         "failures": [

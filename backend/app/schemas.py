@@ -91,6 +91,18 @@ class ApiBatchRunRequest(BaseModel):
     trigger: Literal["batch", "api"] = "batch"
 
 
+class PocMinimalRequest(BaseModel):
+    """最小 POC：一条需求 + 一个已登记接口，自动生成用例/脚本并执行一轮。"""
+    requirementTitle: str = Field(min_length=1)
+    requirementDescription: str = ""
+    priority: Literal["P0", "P1", "P2"] = "P1"
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "GET"
+    path: str = Field(min_length=1)
+    requestQuery: str = ""
+    requestBody: dict[str, Any] | None = None
+    assertions: list[dict[str, Any]] | None = None
+
+
 class CaseRunRequest(BaseModel):
     """用例运行请求：force 用于放行删除类写操作。"""
     force: bool = False
