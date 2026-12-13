@@ -1,5 +1,9 @@
-import { del, get, patch, post } from "./http";
-import type { AiAnalysis, ApiDefinitionInput, ApiEndpoint, ApiReport, ApiResponse, ApiSuite, Assertion, AssertionResult, HttpMethod, Task } from "./types";
+import { del, download, get, patch, post } from "./http";
+import { downloadBlob } from "../lib/download";
+import type {
+  AiAnalysis, ApiBatchFilters, ApiBatchOptions, ApiCapability, ApiDefinitionInput, ApiEndpoint, ApiReport,
+  ApiResponse, ApiSuite, Assertion, AssertionResult, HttpMethod, Task,
+} from "./types";
 
 /** 接口用例生成结果（含自检执行） */
 export interface ApiCaseGenResult {
@@ -54,6 +58,18 @@ export const apiTestApi = {
   /** 真实执行套件（地基一 W2）：后台任务驱动，返回任务记录，进度在任务悬浮窗可见 */
   runSuite: (id: string) => post<Task>(`/api-suites/${encodeURIComponent(id)}/run`),
   reports: () => get<ApiReport[]>("/api-reports"),
+  /** 批量/单接口执行：后台任务驱动，进度在任务悬浮窗可见 */
+  runBatch: (body: { filters: ApiBatchFilters; options?: ApiBatchOptions; trigger?: "batch" | "api" }) =>
+    post<Task>("/api-cases/run-batch", body),
+  /** 报告详情（含逐条执行证据 results；列表接口省略） */
+  report: (id: string) => get<ApiReport>(`/api-reports/${encodeURIComponent(id)}`),
+  /** 框架能力自检：环境/凭据/落库校验/执行器/断言/报告/JUnit */
+  capabilities: () => get<ApiCapability>("/api-automation/capabilities"),
+  /** 下载 JUnit XML（沿用 http.ts 的鉴权与项目头） */
+  downloadJunit: async (id: string, filename?: string) => {
+    const blob = await download(`/api-reports/${encodeURIComponent(id)}/junit`);
+    downloadBlob(filename ?? `api-report-${id}.xml`, blob);
+  },
   /** 人工改判业务归因（三分法，批次 5） */
   retriage: (reportId: string, index: number, triage: string) =>
     patch<ApiReport>(`/api-reports/${encodeURIComponent(reportId)}/triage`, { index, triage }),

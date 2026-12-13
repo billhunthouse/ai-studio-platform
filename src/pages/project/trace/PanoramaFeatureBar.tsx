@@ -2,7 +2,7 @@ import type { PanoramaFeature } from "@/api/trace";
 import { Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
 
-/** 功能点/业务规则 chip 条（来自 PRD）：点击功能点高亮并滚动到其关联接口节点 */
+/** 功能点和业务规则来自产品文档；点击功能点展开并高亮关联接口。 */
 export function PanoramaFeatureBar({
   features,
   businessRules,
@@ -24,6 +24,7 @@ export function PanoramaFeatureBar({
             <button
               key={f.id || f.name}
               onClick={() => onPick(active === (f.id || f.name) ? null : f)}
+              aria-pressed={active === (f.id || f.name)}
               title={f.matchedApiIds.length ? `关联接口 ${f.matchedApiIds.length} 个` : "未关联到已登记接口"}
               className={cx(
                 "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] ring-1 ring-inset transition-colors",
@@ -43,15 +44,12 @@ export function PanoramaFeatureBar({
       {businessRules.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-ink-100 pt-2">
           <span className="mr-1 text-[11px] font-medium text-ink-500">业务规则</span>
-          {businessRules.slice(0, 6).map((r, i) => (
+          {businessRules.map((r, i) => (
             <span key={i} className="inline-flex items-center gap-1 text-[11px] text-ink-600">
               <Tag t={`R${i + 1}`} c="amber" dot={false} />
               <span className="max-w-72 truncate" title={r.text}>{r.text}</span>
             </span>
           ))}
-          {businessRules.length > 6 && (
-            <span className="text-[10px] text-ink-400">… 共 {businessRules.length} 条</span>
-          )}
         </div>
       )}
     </div>

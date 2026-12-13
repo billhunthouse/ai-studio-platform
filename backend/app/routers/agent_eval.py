@@ -1,194 +1,117 @@
-"""Agent 评测与真实链路代理：报告、运行记录、真实调用、自动验证。"""
+"""Project-bound Agent targets, conversations, evaluations and evidence reviews."""
 from __future__ import annotations
 
-import time
-from typing import Any
-from urllib.parse import quote
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-import httpx
-from fastapi import APIRouter, Depends, HTTPException
-
-from ..auth import ROLE_ADMIN, ROLE_DEVELOPER, get_current_user, require_roles
-from ..config import settings
+from ..auth import (ROLE_ADMIN, ROLE_REVIEWER, get_current_user, project_editor_scope,
+                    project_role, project_scope)
+from ..db import get_db
 from ..models import User
 from ..response import ok
-from ..schemas import AgentChatRequest
+from ..runtime import service
+from ..runtime.commerce_agent_client import AgentServiceError
+from ..runtime.models import Artifact, Event, Run, Step, Task
+from ..agent_evaluation import conversations, datasets, reviews, targets
+from ..agent_evaluation.client import TargetClient, safe
+from ..agent_evaluation.contracts import ChatInput, EvaluationInput, ReviewInput, TargetInput
+from ..agent_evaluation.manifests import KIND, submit
 
 router = APIRouter(prefix="/agent-eval", tags=["agent-eval"])
-
-REPORT_NAMES = {"rule", "real"}
-
-PROBES: list[dict[str, Any]] = [
-    {
-        "key": "shopping",
-        "label": "商品搜索链路",
-        "message": "帮我找一顶露营帐篷",
-        "expectAgent": "ShoppingGuideAgent",
-        "expectStatus": "ok",
-        "expectTool": "searchProducts",
-        "expectRetrieval": False,
-    },
-    {
-        "key": "knowledge",
-        "label": "知识库 RAG 链路",
-        "message": "退款一般多久到账？",
-        "expectAgent": "KnowledgeAgent",
-        "expectStatus": "ok",
-        "expectTool": "searchFaq",
-        "expectRetrieval": True,
-    },
-    {
-        "key": "order_guard",
-        "label": "订单鉴权边界",
-        "message": "我的订单到哪了？",
-        "expectAgent": "OrderAgent",
-        "expectStatus": "need_auth",
-        "expectTool": None,
-        "expectRetrieval": False,
-    },
-]
+Read = Depends(project_scope)
+Edit = Depends(project_editor_scope)
+Actor = Depends(get_current_user)
+DB = Depends(get_db)
+KINDS = {KIND, "commerce-agent-evaluation"}
 
 
-async def _agent_request(method: str, path: str, **kwargs: Any) -> Any:
-    base_url = settings.agent_service_url.rstrip("/")
-    try:
-        async with httpx.AsyncClient(base_url=base_url, timeout=settings.agent_service_timeout_seconds) as client:
-            response = await client.request(method, path, **kwargs)
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, f"Agent 服务不可用：{type(exc).__name__}") from exc
-    if response.status_code >= 400:
-        raise HTTPException(502, f"Agent 服务返回 HTTP {response.status_code}: {response.text[:300]}")
-    try:
-        return response.json()
-    except ValueError as exc:
-        raise HTTPException(502, "Agent 服务返回了非 JSON 内容") from exc
+def admin_scope(pid: str = Read, user: User = Actor, db: Session = DB):
+    if project_role(pid, user, db) != ROLE_ADMIN:
+        raise HTTPException(403, "仅项目管理员可配置评测目标")
+    return pid
 
 
-async def _chat_and_trace(payload: dict[str, Any], authorization: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
-    headers = {"Authorization": authorization} if authorization else {}
-    response = await _agent_request("POST", "/agent/chat", json=payload, headers=headers)
-    run_id = response.get("run_id")
-    if not run_id:
-        raise HTTPException(502, "Agent 服务未返回 run_id")
-    trace = await _agent_request("GET", f"/agent/runs/{quote(str(run_id))}")
-    return response, trace
+def reviewer_scope(pid: str = Read, user: User = Actor, db: Session = DB):
+    if project_role(pid, user, db) not in {ROLE_ADMIN, ROLE_REVIEWER}:
+        raise HTTPException(403, "仅项目评审者或管理员可复核")
+    return pid
+
+
+@router.get("/targets")
+def target_list(pid: str = Read, db: Session = DB):
+    return ok(targets.catalog(db, pid))
+
+
+@router.post("/targets")
+def target_create(body: TargetInput, pid: str = Depends(admin_scope), user: User = Actor, db: Session = DB):
+    return ok(targets.create(db, pid, user.id, body))
 
 
 @router.get("/health")
-async def agent_health(_: User = Depends(get_current_user)) -> dict[str, Any]:
-    return ok(await _agent_request("GET", "/health"))
-
-
-@router.get("/reports")
-async def list_reports(_: User = Depends(get_current_user)) -> dict[str, Any]:
-    return ok(await _agent_request("GET", "/eval/reports"))
-
-
-@router.get("/reports/{name}")
-async def get_report(name: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
-    if name not in REPORT_NAMES:
-        raise HTTPException(404, "评测报告不存在")
-    return ok(await _agent_request("GET", f"/eval/reports/{name}"))
-
-
-@router.get("/runs")
-async def list_runs(_: User = Depends(get_current_user)) -> dict[str, Any]:
-    return ok(await _agent_request("GET", "/agent/runs"))
-
-
-@router.get("/runs/{run_id}")
-async def get_run(run_id: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
-    return ok(await _agent_request("GET", f"/agent/runs/{quote(run_id)}"))
+async def health(targetId: str, pid: str = Read, db: Session = DB):
+    target = targets.current(db, pid, targetId)
+    try:
+        async with TargetClient(targets.snapshot(target)) as client:
+            data = await client.health()
+    except AgentServiceError as exc:
+        raise HTTPException(502, "Agent health不可用：" + exc.reason) from None
+    return ok({"targetId": target.id, "targetRevision": target.revision, "health": safe(data)})
 
 
 @router.post("/chat")
-async def real_chat(
-    body: AgentChatRequest,
-    _: User = Depends(require_roles(ROLE_ADMIN, ROLE_DEVELOPER)),
-) -> dict[str, Any]:
-    payload: dict[str, Any] = {"message": body.message}
-    if body.sessionId:
-        payload["session_id"] = body.sessionId
-    response, trace = await _chat_and_trace(payload, body.authorization)
-    return ok({"response": response, "trace": trace})
+async def chat(body: ChatInput, response: Response, pid: str = Edit, user: User = Actor, db: Session = DB):
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    return ok(await conversations.chat(db, pid, user.id, body))
 
 
-@router.post("/verify")
-async def verify_agent(
-    _: User = Depends(require_roles(ROLE_ADMIN, ROLE_DEVELOPER)),
-) -> dict[str, Any]:
-    health = await _agent_request("GET", "/health")
-    health_ok = health.get("status") == "UP"
-    results = []
-    for probe in PROBES:
-        started = time.perf_counter()
-        response, trace = await _chat_and_trace({"message": probe["message"]})
-        tools = [item.get("name") for item in trace.get("tool_calls") or []]
-        checks = [
-            {
-                "label": "Agent 路由",
-                "passed": response.get("agent") == probe["expectAgent"],
-                "detail": f"{response.get('agent')} / 期望 {probe['expectAgent']}",
-            },
-            {
-                "label": "执行状态",
-                "passed": response.get("status") == probe["expectStatus"],
-                "detail": f"{response.get('status')} / 期望 {probe['expectStatus']}",
-            },
-            {
-                "label": "LLM trace",
-                "passed": len(trace.get("llm_calls") or []) > 0,
-                "detail": f"{len(trace.get('llm_calls') or [])} 次 LLM 调用",
-            },
-        ]
-        if probe["expectTool"]:
-            checks.append({
-                "label": "工具调用",
-                "passed": probe["expectTool"] in tools,
-                "detail": f"{', '.join(tools) or '无'} / 期望 {probe['expectTool']}",
-            })
-        if probe["expectRetrieval"]:
-            retrievals = trace.get("retrievals") or []
-            checks.append({
-                "label": "知识检索",
-                "passed": len(retrievals) > 0 and bool(retrievals[0].get("hits")),
-                "detail": f"{len(retrievals)} 次检索 / backend={retrievals[0].get('backend') if retrievals else '无'}",
-            })
-        passed = all(item["passed"] for item in checks)
-        results.append({
-            "key": probe["key"],
-            "label": probe["label"],
-            "message": probe["message"],
-            "passed": passed,
-            "checks": checks,
-            "runId": response.get("run_id"),
-            "agent": response.get("agent"),
-            "intent": response.get("intent"),
-            "status": response.get("status"),
-            "answer": response.get("answer"),
-            "latencyMs": round((time.perf_counter() - started) * 1000, 1),
-            "traceSummary": {
-                "llmCalls": len(trace.get("llm_calls") or []),
-                "toolCalls": len(trace.get("tool_calls") or []),
-                "retrievals": len(trace.get("retrievals") or []),
-                "latencyMs": trace.get("latency_ms"),
-            },
-            "trace": trace,
-        })
-    from ..agent_registry import record_agent_run
-    passed_count = sum(1 for item in results if item["passed"])
-    record_agent_run(
-        agent_id="agent-aievaluation",
-        skill_id="agent-evaluation",
-        tool_ids=["model_call", "eval_engine"],
-        model_info={},
-        input_summary="Agent 评测探针验证",
-        result_summary=f"{passed_count}/{len(results)} 探针通过",
-        status="ok",
-        human_review_status="pending",
-    )
-    return ok({
-        "passed": health_ok and all(item["passed"] for item in results),
-        "health": health,
-        "probes": results,
-    })
+@router.get("/datasets")
+def dataset_list(pid: str = Read):
+    return ok(datasets.catalog())
+
+
+@router.post("/evaluations")
+async def evaluations(body: EvaluationInput, pid: str = Edit, user: User = Actor, db: Session = DB):
+    try:
+        run = await submit(db, pid, user.id, body)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return ok(safe(service.public_run(run)))
+
+
+@router.get("/runs")
+def runs(pid: str = Read, db: Session = DB):
+    rows = db.execute(select(Run, Task).join(Task, Run.task_id == Task.id).where(Run.project_id == pid)
+                      .order_by(Run.created_at.desc())).all()
+    return ok([safe(service.public_run(run)) for run, task in rows if task.request.get("kind") in KINDS][:100])
+
+
+def evaluation_run(db, pid, run_id):
+    run = service.scoped(db, Run, run_id, pid)
+    task = db.get(Task, run.task_id)
+    if not task or task.request.get("kind") not in KINDS:
+        raise HTTPException(404, "项目内未找到测评运行")
+    return run
+
+
+@router.get("/runs/{run_id}")
+def detail(run_id: str, pid: str = Read, db: Session = DB):
+    run = evaluation_run(db, pid, run_id)
+    steps = db.scalars(select(Step).where(Step.run_id == run.id).order_by(Step.started_at)).all()
+    artifacts = db.scalars(select(Artifact).where(Artifact.run_id == run.id).order_by(Artifact.created_at)).all()
+    events = db.scalars(select(Event).where(Event.run_id == run.id).order_by(Event.id).limit(500)).all()
+    return ok({**safe(service.public_run(run)),
+        "steps": [{"id": s.id, "name": s.name, "version": s.agent_version, "mode": s.mode,
+                   "status": s.status, "output": safe(s.output or {}), "startedAt": s.started_at,
+                   "finishedAt": s.finished_at} for s in steps],
+        "artifacts": [{"id": a.id, "name": a.name, "kind": a.kind, "sha256": a.sha256,
+                       "provenance": safe(a.provenance), "content": safe(a.content), "download": bool(a.path)} for a in artifacts],
+        "events": [{"id": e.id, "kind": e.kind, "detail": safe(e.detail), "createdAt": e.created_at} for e in events],
+        **reviews.view(db, run)})
+
+
+@router.post("/runs/{run_id}/reviews")
+def review(run_id: str, body: ReviewInput, pid: str = Depends(reviewer_scope), user: User = Actor, db: Session = DB):
+    evaluation_run(db, pid, run_id)
+    return ok(reviews.append(db, pid, user.id, run_id, body))

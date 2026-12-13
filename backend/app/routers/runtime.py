@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated
 from fastapi import APIRouter,Depends,HTTPException
+from fastapi.responses import HTMLResponse
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -114,6 +115,42 @@ def download(artifact_id:str,pid:Read,db:DB):
     if not file.is_file(): raise HTTPException(410,'证据文件已不可用')
     if service.digest(file.read_bytes())!=item.sha256: raise HTTPException(409,'证据哈希校验失败')
     return FileResponse(file,filename=Path(item.name).name)
+
+
+@router.get('/runs/{run_id}/allure')
+def allure_status(run_id: str, pid: Read, db: DB):
+    from ..runtime import allure_report
+    try:
+        return ok(allure_report.metadata(db, pid, run_id))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post('/runs/{run_id}/allure')
+def generate_allure(run_id: str, pid: Edit, db: DB):
+    from ..runtime import allure_report
+    service.scoped(db, Run, run_id, pid)
+    try:
+        return ok(allure_report.generate(run_id))
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.get('/runs/{run_id}/allure/report')
+def view_allure(run_id: str, pid: Read, db: DB):
+    from ..runtime import allure_report
+    service.scoped(db, Run, run_id, pid)
+    item = db.scalar(select(Artifact).where(Artifact.run_id == run_id, Artifact.project_id == pid,
+                                           Artifact.name == allure_report.REPORT_NAME))
+    if not item or not item.path:
+        raise HTTPException(404, 'Allure 3报告尚未生成')
+    try:
+        file = allure_report._verify_file(item)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return HTMLResponse(file.read_bytes(), headers={'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src blob: data:; worker-src blob:; frame-src blob: data:"})
 
 
 @router.post('/runs/{run_id}/quality-report')

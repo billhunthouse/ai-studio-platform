@@ -37,8 +37,9 @@ function FieldTable({ title, fields, keys }: {
     <div className="mt-1.5">
       <div className="mb-1 text-[10px] font-medium text-ink-500">{title}</div>
       <table className="w-full text-[10px]">
+        <thead><tr>{keys.map(([key, label]) => <th key={key} className="px-1.5 py-1 text-left font-medium text-ink-500">{label}</th>)}</tr></thead>
         <tbody>
-          {fields.slice(0, 8).map((f, i) => (
+          {fields.map((f, i) => (
             <tr key={i} className="border-t border-ink-100">
               {keys.map(([k]) => (
                 <td key={k} className="px-1.5 py-1 text-ink-600">{String(f[k] ?? "")}</td>
@@ -47,12 +48,15 @@ function FieldTable({ title, fields, keys }: {
           ))}
         </tbody>
       </table>
-      {fields.length > 8 && <div className="mt-0.5 text-[10px] text-ink-400">… 共 {fields.length} 个</div>}
     </div>
   );
 }
 
-/** 递归树节点。默认展开到第 2 层；ref 节点为回边占位，不可展开。 */
+function containsHighlight(node: PanoramaNode, highlight: Set<string>): boolean {
+  return highlight.has(node.id) || node.children.some(child => containsHighlight(child, highlight));
+}
+
+/** 递归树节点。功能点匹配路径自动展开；ref 节点为回边占位。 */
 export function PanoramaTreeNode({
   node, depth, highlight, onOpen,
 }: {
@@ -61,9 +65,10 @@ export function PanoramaTreeNode({
   highlight: Set<string>;
   onOpen: (type: string, id: string) => void;
 }) {
-  const [open, setOpen] = useState(depth < 2);
-  const hasChildren = node.children.length > 0 || (node.cases?.length ?? 0) > 0;
-  const expandable = hasChildren && !node.ref;
+  const [open, setOpen] = useState(() => depth < 2 || containsHighlight(node, highlight));
+  const hasContent = node.children.length > 0 || (node.cases?.length ?? 0) > 0
+    || !!node.contract || (node.columns?.length ?? 0) > 0;
+  const expandable = hasContent && !node.ref;
   const highlighted = highlight.has(node.id);
 
   return (
@@ -79,7 +84,9 @@ export function PanoramaTreeNode({
           className={cx("grid h-4 w-4 shrink-0 place-items-center text-ink-400",
             expandable ? "hover:text-ink-700" : "invisible")}
           onClick={() => setOpen(!open)}
-          aria-label={open ? "收起" : "展开"}
+          disabled={!expandable}
+          aria-expanded={expandable ? open : undefined}
+          aria-label={`${open ? "收起" : "展开"}${TYPE_LABEL[node.type]}：${node.name}`}
         >
           <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
         </button>

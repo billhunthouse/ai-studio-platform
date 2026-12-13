@@ -1,5 +1,5 @@
-import { del, get, post, put } from "./http";
-import type { RecorderStep, UiElement, UiPage, UiRun, UiScript } from "./types";
+import { del, get, post, projectHttp, put } from "./http";
+import type { RecorderStep, UiElement, UiPage, UiRun, UiRunProcess, UiScript } from "./types";
 
 /** 单条执行可选的用例（编译摘要，不含脚本全文） */
 export type UiCaseIndexItem = {
@@ -141,6 +141,17 @@ export type UiBatchDetail = {
   }>;
 };
 
+
+export function uiRunProcessApi(pid: string) {
+  const http = projectHttp(pid);
+  return {
+    start: (input: { caseId: string; delayMs: number; force: boolean; idempotencyKey: string }) =>
+      http.post<UiRunProcess>("/ui/run-one/start", input),
+    status: (jobId: string) => http.get<UiRunProcess>(`/ui/run-one/status/${encodeURIComponent(jobId)}`),
+    latest: (caseId: string, idempotencyKey?: string) => http.get<UiRunProcess | null>(
+      `/ui/run-one/latest/${encodeURIComponent(caseId)}${idempotencyKey ? `?idempotencyKey=${encodeURIComponent(idempotencyKey)}` : ""}`),
+  };
+}
 
 export const webuiApi = {
   pages: () => get<UiPage[]>("/ui/pages"),

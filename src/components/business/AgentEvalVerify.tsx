@@ -1,125 +1,46 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { agentEvalApi } from "@/api";
-import type { AgentVerifyProbe, AgentVerifyResult } from "@/api/types";
-import { useApp } from "@/store/app";
-import { Btn, Card, Modal, Tag } from "@/components/ui";
-import { AgentTraceTimeline } from "./AgentTraceTimeline";
+import type { AgentEvalDataset, AgentEvalRun } from "@/api/types";
+import { Btn, Card, Select, Tag } from "@/components/ui";
 
-function StateTag({ value }: { value: string }) {
-  return <Tag t={value} c={value === "ok" || value === "通过" ? "green" : value === "need_auth" ? "amber" : "red"} />;
-}
-
-export function AgentEvalVerify({ onVerified }: { onVerified?: (result: AgentVerifyResult) => void }) {
-  const { toast } = useApp();
+const LEVELS = ["L1 意图识别", "L2 RAG 知识", "L3 Agent 执行", "L4 业务结果", "L5 安全与稳定性"];
+export function AgentEvalVerify({ pid, targetId, datasets, canRun, sourceRunId, onSubmitted }: {
+  pid: string; targetId: string; datasets: AgentEvalDataset[]; canRun: boolean; sourceRunId?: string; onSubmitted: (run: AgentEvalRun) => void;
+}) {
+  const api = useMemo(() => agentEvalApi(pid), [pid]);
+  const [selected, setSelected] = useState("");
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<AgentVerifyResult | null>(null);
-  const [traceProbe, setTraceProbe] = useState<AgentVerifyProbe | null>(null);
-
-  const run = async () => {
-    setRunning(true);
+  const [error, setError] = useState("");
+  const [repetitions, setRepetitions] = useState(1), [concurrency, setConcurrency] = useState(1);
+  const attempt = useRef<{ fingerprint: string; key: string } | null>(null), busy = useRef(false);
+  const dataset = datasets.find(item => item.id === selected) ?? datasets[0];
+  async function run() {
+    if (!canRun || !targetId || !dataset || busy.current) return;
+    busy.current = true; setRunning(true); setError("");
+    const fingerprint = JSON.stringify({ targetId, dataset: dataset.sha256, repetitions, concurrency, sourceRunId });
+    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: crypto.randomUUID() };
     try {
-      const value = await agentEvalApi.verify();
-      setResult(value);
-      onVerified?.(value);
-      toast(value.passed ? "真实链路验证通过" : "真实链路验证存在失败项");
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "验证失败");
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  return (
-    <Card
-      title="真实链路验证"
-      extra={
-        <Btn onClick={() => void run()} disabled={running}>
-          {running ? "验证中…" : result ? "重新验证" : "运行验证"}
-        </Btn>
-      }
-    >
-      <div className="space-y-3">
-        <div className="rounded-md border border-line bg-ink-50 px-3 py-2.5 text-xs text-ink-600">
-          从 AI_Studio 后端真实调用 Agent 服务，依次验证商品工具、知识库 RAG、订单鉴权边界，并检查每次运行的 LLM / 工具 / 检索 trace。
-        </div>
-
-        {!result && !running && (
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              ["商品搜索", "ShoppingGuideAgent · searchProducts"],
-              ["知识库 RAG", "KnowledgeAgent · pgvector 检索"],
-              ["订单鉴权", "OrderAgent · 未登录返回 need_auth"],
-            ].map(([title, desc]) => (
-              <div key={title} className="rounded-md border border-line p-3">
-                <div className="text-xs font-medium text-ink-800">{title}</div>
-                <div className="mt-1 text-[11px] text-ink-500 leading-5">{desc}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {running && (
-          <div className="rounded-md border border-brand-100 bg-brand-50 px-3 py-3 text-xs text-brand-700">
-            正在发起 3 条真实调用并拉取 trace，预计 10 秒左右…
-          </div>
-        )}
-
-        {result && (
-          <>
-            <div className={`flex items-center justify-between rounded-md px-3 py-2.5 text-xs ${result.passed ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
-              <span className="font-medium">{result.passed ? "3 条真实链路全部通过" : "存在失败项，请查看探针详情"}</span>
-              <span>{result.probes.filter((item) => item.passed).length} / {result.probes.length} 通过</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
-              <Tag t={result.health.llm} c="blue" />
-              <Tag t={`RAG ${result.health.rag}`} c={result.health.rag === "pgvector" ? "green" : "gray"} />
-              <Tag t={`trace ${result.health.trace_store}`} c={result.health.trace_store === "postgres" ? "green" : "gray"} />
-              <span>Agent 服务 {result.health.status}</span>
-            </div>
-            <div className="space-y-2">
-              {result.probes.map((probe) => (
-                <div key={probe.key} className="rounded-md border border-line p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Tag t={probe.passed ? "通过" : "失败"} c={probe.passed ? "green" : "red"} />
-                      <span className="text-xs font-medium text-ink-800">{probe.label}</span>
-                      <StateTag value={probe.status} />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-ink-500">{probe.latencyMs} ms</span>
-                      <Btn v="ghost" onClick={() => setTraceProbe(probe)}>查看 Trace</Btn>
-                    </div>
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-                    {probe.checks.map((check) => (
-                      <div key={check.label} className="flex items-center gap-1.5 text-[11px]">
-                        <span className={check.passed ? "text-emerald-600" : "text-rose-600"}>{check.passed ? "通过" : "失败"}</span>
-                        <span className="text-ink-600">{check.label}</span>
-                        <span className="text-ink-500 truncate">{check.detail}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+      const value = await api.evaluate({ targetId, datasetId: dataset.id, idempotencyKey: attempt.current.key, repetitions, concurrency, sourceRunId });
+      attempt.current = null; onSubmitted(value);
+    } catch (e) { setError(e instanceof Error ? e.message : "创建测评任务失败"); }
+    finally { busy.current = false; setRunning(false); }
+  }
+  return <Card title="运行独立测评">
+    <div className="space-y-4">
+      <p className="text-sm text-ink-600">测试平台保存标准答案、断言和运行报告，向电商 Agent 发送用户任务，并独立核对模型、检索、工具轨迹和业务事实。</p>
+      <div className="flex flex-wrap gap-2">{LEVELS.map(level => <Tag key={level} t={level} c="blue" />)}</div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Select aria-label="Agent 测评数据集" value={dataset?.id ?? ""} disabled={running} opts={datasets.map(item => ({ value: item.id, label: `${item.title} · ${item.caseCount} 例` }))} onChange={e => { setSelected(e.target.value); attempt.current = null; }} />
+        <Select aria-label="固定重复次数" value={String(repetitions)} disabled={running} opts={[1, 2, 3].map(n => ({ value: String(n), label: `重复 ${n} 次` }))} onChange={e => setRepetitions(Number(e.target.value))} />
+        <Select aria-label="测评并发数" value={String(concurrency)} disabled={running} opts={[1, 2, 3].map(n => ({ value: String(n), label: `并发 ${n}` }))} onChange={e => setConcurrency(Number(e.target.value))} />
+        <Btn disabled={!canRun || !targetId || !dataset || running} loading={running} onClick={() => void run()}>创建真实测评任务</Btn>
       </div>
-
-      <Modal open={!!traceProbe} title={traceProbe ? `真实调用 Trace · ${traceProbe.label}` : ""} onClose={() => setTraceProbe(null)} width="max-w-3xl">
-        {traceProbe && (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs text-ink-600">
-              <Tag t={traceProbe.passed ? "通过" : "失败"} c={traceProbe.passed ? "green" : "red"} />
-              <span>{traceProbe.agent}</span>
-              <span>·</span>
-              <span>{traceProbe.traceSummary.llmCalls} 次 LLM / {traceProbe.traceSummary.toolCalls} 次工具 / {traceProbe.traceSummary.retrievals} 次检索</span>
-            </div>
-            <div className="rounded-md bg-slate-900 px-3 py-2.5 text-xs leading-6 text-ink-100 whitespace-pre-wrap">{traceProbe.answer}</div>
-            <AgentTraceTimeline trace={traceProbe.trace} />
-          </div>
-        )}
-      </Modal>
-    </Card>
-  );
+      {dataset && <div className="space-y-1 text-xs text-ink-500"><p>划分 {dataset.split || "历史回归集"} · 状态 {dataset.status || "历史原始版本"} · 案例族 {dataset.familyCount ?? "未标注"} · 计划样本 {dataset.caseCount * repetitions}</p><p className="break-all">数据集版本 {dataset.version} · SHA256 {dataset.sha256}</p></div>}
+      {sourceRunId && <p className="text-xs text-brand-600">回归来源：{sourceRunId}。此次生成新运行，不改原报告。</p>}
+      {!datasets.length && <p className="text-xs text-amber-700">暂无可执行的数据集。</p>}
+      {!canRun && <p className="text-xs text-amber-700">需要当前项目开发者或管理员权限发起测评。</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <p className="text-xs leading-5 text-ink-500">任务在后台执行。缺少模型调用、引用证据或独立业务断言时，会标记失败或证据不足。模型评审与人工评审项单独展示。</p>
+    </div>
+  </Card>;
 }

@@ -297,6 +297,7 @@ def create_page(body: PageCreate, pid: str = Depends(project_editor_scope),
 
 @router.get("/search")
 def trace_search(q: str, maxTokens: int = 3200,
+                 entity_type: Literal['requirement', 'page', 'api', 'table'] | None = None,
                  pid: str = Depends(project_scope), db: Session = Depends(get_db)):
     """trace 图的 AI 检索出口（P2）：紧凑文本 + 1 跳上下文，按 token 预算截断。
 
@@ -306,7 +307,7 @@ def trace_search(q: str, maxTokens: int = 3200,
     if not q.strip():
         raise HTTPException(400, "q 不能为空")
     return ok(search_service.search_graph(db, pid, q.strip(),
-                                          max_tokens=min(maxTokens, 8000)))
+                                          max_tokens=min(maxTokens, 8000), entity_type=entity_type))
 
 
 @router.get("/apis")
@@ -1319,16 +1320,17 @@ def graph_view(limit: int = 500, include_pending: bool = False,
                           "evidence": l.source, "status": l.status})
 
     # 跨层归属边（合成）：接口/代码 → 所属微服务节点；页面 → 所属前端应用节点
+    from .. import topology as topo
     for n in list(nodes):
         if n["type"] in ("api", "code_artifact") and n["service"]:
-            dst = f"sys:microservice:{n['service']}"
+            dst = topo.node_id(pid, "microservice", n["service"])
             if dst in node_ids:
                 edges.append({"source": n["id"], "target": dst, "relType": "BELONGS_TO",
                               "evidence": "CODE_SCAN", "status": "confirmed"})
         elif n["type"] == "page":
-            parts = n["rawId"].split(":")
-            if len(parts) >= 2:
-                dst = f"sys:frontend_app:{parts[1]}"
+            meta = topo._page_app_meta(pid, n["rawId"])
+            if meta:
+                dst = topo.node_id(pid, "frontend_app", meta[0])
                 if dst in node_ids:
                     edges.append({"source": n["id"], "target": dst, "relType": "BELONGS_TO",
                                   "evidence": "CODE_SCAN", "status": "confirmed"})
@@ -1414,7 +1416,7 @@ def matrix(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
     注意：需求→接口/表 通常是二跳、三跳关系（经页面、代码），
     因此这里做多跳遍历而非只看一跳出边。
     """
-    reqs = db.scalars(select(Requirement).where(Requirement.project_id == pid).limit(200)).all()
+    reqs = db.scalars(select(Requirement).where(Requirement.project_id == pid).order_by(Requirement.id)).all()
     adj = _relation_graph(db, pid)
     rows = []
     for r in reqs:

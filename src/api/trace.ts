@@ -1,4 +1,5 @@
-import { get, post } from "./http";
+import { get, post, put, projectHttp } from "./http";
+import type { Requirement } from "./types";
 
 export interface TraceRelation {
   relationId: string;
@@ -71,8 +72,58 @@ export interface DataLineageItem {
   tableId: string;
   table: string;
   database: string;
+  schema?: string;
   services: Array<{ service: string; apiCount: number }>;
   crossService: boolean;
+}
+
+export interface TopologyConfig {
+  pageIdPattern: string;
+  pageApps: Record<string, { name: string; platform: string }>;
+  ignorePageTokens: string[];
+}
+
+export interface TopologyManifestNode {
+  kind: string;
+  name: string;
+  platform?: string;
+  owner?: string;
+  repo?: string;
+  module?: string;
+  description?: string;
+  status?: string;
+  source?: string;
+}
+
+export interface TopologyManifest {
+  version: 1;
+  nodes: TopologyManifestNode[];
+  links: Array<{
+    src: { kind: string; name: string };
+    dst: { kind: string; name: string };
+    linkType: string;
+    contract?: string;
+    topic?: string;
+    evidence?: string;
+    source?: string;
+    confidence?: number;
+    status?: string;
+    note?: string;
+  }>;
+}
+
+export interface TopologyImportStats {
+  nodesCreated: number;
+  nodesSkipped: number;
+  linksCreated: number;
+  linksSkipped: number;
+  dryRun: boolean;
+}
+
+export interface TopologyReadiness {
+  ready: boolean;
+  missing: string[];
+  hint: string;
 }
 
 /** 全景追踪矩阵：需求→功能点/规则→页面→接口（契约）→代码→表（字段）→用例 */
@@ -312,6 +363,30 @@ export interface ObligationItem {
   covered: number; gap: number;
 }
 
+export interface TraceSearchHit { type: string; id: string; name: string }
+export interface TraceSearchResult { query: string; truncated: boolean; hitCount: number; hits: TraceSearchHit[]; text: string }
+export interface TraceImpact { root: { type: string; id: string }; affectedCount: number; items: ImpactItem[]; crossDatabaseWarning: boolean; maxDepth: number; depthCounts: Record<string, number>; truncated: boolean }
+
+export function traceWorkspaceApi(pid: string) {
+  const http = projectHttp(pid);
+  return {
+    requirements: () => http.get<Requirement[]>("/requirements"),
+    panorama: (id: string) => http.get<Panorama>(`/trace/panorama?requirement_id=${encodeURIComponent(id)}`),
+    overview: () => http.get<TraceOverview>("/trace/overview"),
+    matrix: () => http.get<{ columns: string[]; rows: MatrixRow[] }>("/trace/matrix"),
+    pending: (status: "proposed" | "stale") => http.get<{ total: number; staleCount: number; items: TraceRelation[] }>(`/trace/relations/pending?status=${status}`),
+    meta: () => http.get<{ items: RelationMeta[]; categories: Record<string, string> }>("/trace/relations/meta"),
+    impact: (id: string) => http.get<TraceImpact>(`/trace/impact/forward?entity_type=requirement&entity_id=${encodeURIComponent(id)}&max_hops=5`),
+    search: (q: string, type: "page" | "api") => http.get<TraceSearchResult>(`/trace/search?q=${encodeURIComponent(q)}&entity_type=${type}`),
+    detail: (type: string, id: string) => http.get<TraceDetail>(`/trace/detail?entity_type=${encodeURIComponent(type)}&entity_id=${encodeURIComponent(id)}`),
+    relations: (id: string) => http.get<{ total: number; items: TraceRelation[] }>(`/trace/relations?entity_type=requirement&entity_id=${encodeURIComponent(id)}&direction=forward&status=all`),
+    create: (body: { src_type: "requirement"; src_id: string; rel_type: "SPLITS_INTO" | "TRIGGERS"; dst_type: "page" | "api"; dst_id: string; note: string }) => http.post<{ relationId: string; status: string }>("/trace/relations", body),
+    confirm: (id: string) => http.post<{ status: string }>(`/trace/relations/${encodeURIComponent(id)}/confirm`),
+    reject: (id: string, reason: string) => http.post<{ status: string }>(`/trace/relations/${encodeURIComponent(id)}/reject`, { reason }),
+    batchConfirm: (ids: string[]) => http.post<{ confirmed: number }>("/trace/relations/batch-confirm", { ids }),
+  };
+}
+
 export const traceApi = {
   overview: () => get<TraceOverview>("/trace/overview"),
   matrix: () => get<{ columns: string[]; rows: MatrixRow[] }>("/trace/matrix"),
@@ -336,8 +411,6 @@ export const traceApi = {
     edges: Array<{ source: string; target: string; relType: string; evidence: string; status?: string }>;
     truncated: boolean; stats: { nodes: number; edges: number };
   }>(`/trace/graph?limit=${limit}`),
-  panorama: (requirementId: string) =>
-    get<Panorama>(`/trace/panorama?requirement_id=${encodeURIComponent(requirementId)}`),
   topology: (opts?: { includePending?: boolean; kind?: string; linkType?: string }) => {
     const qs = new URLSearchParams();
     if (opts?.includePending === false) qs.set("include_pending", "false");
@@ -350,6 +423,12 @@ export const traceApi = {
     get<TopologyNeighbors>(`/trace/topology/neighbors?system_id=${encodeURIComponent(systemId)}`),
   topologySync: () =>
     post<{ nodes: number; links: number; skipped: number }>("/trace/topology/sync", {}),
+  topologyConfig: () => get<TopologyConfig>("/trace/topology/config"),
+  saveTopologyConfig: (body: TopologyConfig) => put<TopologyConfig>("/trace/topology/config", body),
+  topologyExport: () => get<TopologyManifest>("/trace/topology/export"),
+  topologyImport: (body: { manifest: TopologyManifest; dryRun?: boolean; status?: "proposed" | "confirmed" }) =>
+    post<TopologyImportStats>("/trace/topology/import", body),
+  topologyReadiness: () => get<TopologyReadiness>("/trace/topology/readiness"),
   registerSystem: (body: { kind: string; name: string; platform?: string; owner?: string; repo?: string; module?: string; description?: string }) =>
     post<TopologyNode>("/trace/topology/systems", body),
   registerSystemLink: (body: { srcId: string; dstId: string; linkType: string; contract?: string; topic?: string; evidence?: string; note?: string }) =>

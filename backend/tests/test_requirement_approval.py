@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from uuid import uuid4
 
-from sqlalchemy import select
+from fastapi import HTTPException
+from sqlalchemy import func, select
 
 from app.auth import create_access_token
 from app.db import SessionLocal
@@ -189,3 +192,43 @@ def test_requirement_approval_project_isolation(app_client, admin_headers):
         assert db.scalar(select(RequirementApproval).where(
             RequirementApproval.requirement_id == requirement_id
         )) is None
+
+
+def test_empty_submission_comment_is_valid(app_client, admin_headers):
+    requirement_id = _create_requirement(app_client, admin_headers)
+    response = app_client.post(f'/api/v1/requirements/{requirement_id}/approval/submit',
+                              headers=admin_headers, json={})
+    assert response.status_code == 200, response.text
+    result = response.json()['data']
+    assert result['status'] == '待评审' and result['round'] == 1
+    assert len(result['events']) == 1 and result['events'][0]['content'] == '提交评审'
+
+
+def test_concurrent_first_submit_has_one_round_and_controlled_conflict(app_client, admin_headers):
+    from app.models import RequirementApprovalEvent
+    from app.routers.testing import RequirementApprovalInput, submit_requirement_approval
+    requirement_id = _create_requirement(app_client, admin_headers)
+    barrier = Barrier(2)
+
+    def submit(index):
+        with SessionLocal() as db:
+            user = db.get(User, 'U-001')
+            barrier.wait(timeout=5)
+            try:
+                result = submit_requirement_approval(requirement_id, RequirementApprovalInput(comment=f'并发{index}'),
+                                                     'ecommerce', user, db)
+                return 200, result['data']
+            except HTTPException as error:
+                db.rollback()
+                return error.status_code, error.detail
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(submit, [1, 2]))
+    assert sorted(code for code, _ in results) == [200, 409]
+    with SessionLocal() as db:
+        record = db.scalar(select(RequirementApproval).where(RequirementApproval.requirement_id == requirement_id))
+        assert record.round == 1 and record.status == '待评审'
+        assert db.scalar(select(func.count()).select_from(RequirementApprovalEvent).where(
+            RequirementApprovalEvent.requirement_id == requirement_id)) == 1
+        assert db.scalar(select(func.count()).select_from(TraceAuditLog).where(
+            TraceAuditLog.entity_id == requirement_id, TraceAuditLog.action == 'requirement_approval_submit')) == 1

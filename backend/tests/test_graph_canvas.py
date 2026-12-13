@@ -55,8 +55,8 @@ def test_otel_spans_intake(app_client, admin_headers) -> None:
     mine = [l for l in graph["links"] if l["source"] == "OTEL_RUNTIME"]
     assert len(mine) == 1
     assert mine[0]["status"] == "proposed"
-    assert mine[0]["srcId"] == "sys:microservice:order-gateway"
-    assert mine[0]["dstId"] == "sys:microservice:graph-svc"
+    assert mine[0]["srcId"] == "sys:ecommerce:microservice:order-gateway"
+    assert mine[0]["dstId"] == "sys:ecommerce:microservice:graph-svc"
     assert "运行时观测" in mine[0]["evidence"]
 
     # 幂等：重发不重复
@@ -74,7 +74,7 @@ def test_otel_spans_intake(app_client, admin_headers) -> None:
             row = db.get(TraceSystemLink, lid)
             if row:
                 db.delete(row)
-        for sid in ("sys:microservice:order-gateway", "sys:microservice:graph-svc"):
+        for sid in ("sys:ecommerce:microservice:order-gateway", "sys:ecommerce:microservice:graph-svc"):
             row = db.get(TraceSystem, sid)
             if row:
                 db.delete(row)

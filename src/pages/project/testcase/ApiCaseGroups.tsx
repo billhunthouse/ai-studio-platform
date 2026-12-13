@@ -21,11 +21,20 @@ interface Group {
 
 const PRIORITY_TONE: Record<string, "red" | "amber" | "blue"> = { P0: "red", P1: "amber", P2: "blue" };
 
-/** API 用例按接口维度聚合：接口 × 用例数 × P0/P1/P2 分布，展开看用例明细，可一键补齐用例。 */
-export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
+/** API 用例按接口维度聚合：接口 × 用例数 × P0/P1/P2 分布，展开看用例明细，可一键补齐/运行。 */
+export function ApiCaseGroups({
+  cases, apiDefs, selected, activeFilter, running,
+  onToggleCase, onToggleGroup, onRunApi, onRunCase, onReload,
+}: {
   cases: TestCase[];
   apiDefs: ApiEndpoint[];
-  query: string;
+  selected: Set<string>;
+  activeFilter: boolean;
+  running: boolean;
+  onToggleCase: (id: string) => void;
+  onToggleGroup: (ids: string[]) => void;
+  onRunApi: (api: string) => void;
+  onRunCase: (id: string) => void;
   onReload: () => void;
 }) {
   const { toast, projectId } = useApp();
@@ -36,12 +45,24 @@ export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
   const groups = useMemo<Group[]>(() => {
     const byApi = new Map<string, TestCase[]>();
     for (const c of cases) {
-      if ((c.caseType ?? (c.relatedApi ? "api" : "functional")) !== "api") continue;
+      if (!(c.caseType === "api" || (c.relatedApi || "").trim())) continue;
       const key = (c.relatedApi || "").trim();
       if (!key) continue;
       byApi.set(key, [...(byApi.get(key) ?? []), c]);
     }
-    // 以接口管理的接口为骨架（含 0 用例的接口），再补上不在台账里的 relatedApi
+
+    // 有筛选时只展示命中的接口；无筛选时以接口台账为骨架（含 0 用例的接口）
+    if (activeFilter) {
+      return [...byApi.entries()]
+        .map(([key, list]) => {
+          const [method, ...rest] = key.split(" ");
+          const path = rest.join(" ");
+          const def = apiDefs.find((d) => d.method === method && d.path === path);
+          return build(key, method, path, def?.summary ?? "", list);
+        })
+        .sort((a, b) => a.api.localeCompare(b.api));
+    }
+
     const rows: Group[] = [];
     const seen = new Set<string>();
     for (const d of apiDefs) {
@@ -55,13 +76,8 @@ export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
       const [method, ...rest] = key.split(" ");
       rows.push(build(key, method, rest.join(" "), "", list));
     }
-    return rows.filter((g) => {
-      if (!query) return true;
-      const q = query.toLowerCase();
-      return g.api.toLowerCase().includes(q) || g.summary.toLowerCase().includes(q)
-        || g.cases.some((c) => c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
-    });
-  }, [cases, apiDefs, query]);
+    return rows;
+  }, [cases, apiDefs, activeFilter]);
 
   function build(api: string, method: string, path: string, summary: string, list: TestCase[]): Group {
     const sorted = [...list].sort((a, b) => a.priority.localeCompare(b.priority));
@@ -99,14 +115,33 @@ export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
     }
   };
 
-  if (groups.length === 0) return <Empty text="没有匹配的接口或 API 用例" />;
+  if (groups.length === 0) {
+    return <Empty text={activeFilter ? "没有匹配筛选条件的接口或 API 用例" : "没有匹配的接口或 API 用例"} />;
+  }
 
   const rows: React.ReactNode[][] = [];
   const rowMeta: Array<{ group?: Group; caseId?: string }> = [];
 
+  const checkbox = (checked: boolean, disabled: boolean, onChange: () => void, label: string) => (
+    <span onClick={(e) => e.stopPropagation()} className="inline-flex">
+      <input
+        type="checkbox"
+        className="accent-brand-600"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        aria-label={label}
+        title={label}
+      />
+    </span>
+  );
+
   for (const g of groups) {
     const open = expanded.has(g.api);
+    const caseIds = g.cases.map((c) => c.id);
+    const allPicked = caseIds.length > 0 && caseIds.every((id) => selected.has(id));
     rows.push([
+      checkbox(allPicked, caseIds.length === 0, () => onToggleGroup(caseIds), `选择接口 ${g.api} 的全部用例`),
       <div key="api" className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="font-mono text-[10px] text-ink-400">{g.method}</span>
@@ -134,11 +169,22 @@ export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
 
     if (open) {
       for (const c of g.cases) {
+        // BDD 标签：后端有 feature/story 时优先，缺失按模块/接口回退
+        const feature = c.feature?.trim() || c.module || "未分组";
+        const story = c.story?.trim() || c.relatedApi || c.requirementId || "未关联故事";
         rows.push([
-          <div key="c" className="min-w-0 pl-6">
+          checkbox(selected.has(c.id), false, () => onToggleCase(c.id), `选择用例 ${c.id}`),
+          <div key="c" className="min-w-0 pl-5">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[10px] text-ink-400">{c.id}</span>
-              <span className="truncate text-[12px] text-ink-700" title={c.title}>{c.title}</span>
+              <span className="truncate text-[12px] text-ink-700" title={c.title}>
+                <span className="text-ink-400">Scenario</span> · {c.title}
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-[10px] text-ink-400" title={`Feature: ${feature} · Story: ${story}`}>
+              <span className="text-ink-300">Feature</span> {feature}
+              <span className="mx-1 text-ink-300">·</span>
+              <span className="text-ink-300">Story</span> {story}
             </div>
           </div>,
           <span key="n" className="text-[10px] text-ink-300">—</span>,
@@ -157,7 +203,7 @@ export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
 
   return (
     <Table
-      cols={["接口", "用例数", "P0", "P1", "P2", "状态分布", "最近执行"]}
+      cols={["", "接口 / 用例", "用例数", "P0", "P1", "P2", "状态分布", "最近执行"]}
       rows={rows}
       onRowClick={(i) => {
         const meta = rowMeta[i];
@@ -167,10 +213,18 @@ export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
       actions={(i) => {
         const meta = rowMeta[i];
         if (meta?.caseId) {
-          return <Btn v="secondary" size="sm" onClick={(e) => {
-            e.stopPropagation();
-            navigate(`/project/${projectId}/testcases/${encodeURIComponent(meta.caseId!)}`);
-          }}>详情</Btn>;
+          return (
+            <>
+              <Btn v="secondary" size="sm" onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/project/${projectId}/testcases/${encodeURIComponent(meta.caseId!)}`);
+              }}>详情</Btn>
+              <Btn v="ghost" size="sm" disabled={running} onClick={(e) => {
+                e.stopPropagation();
+                onRunCase(meta.caseId!);
+              }}>运行</Btn>
+            </>
+          );
         }
         const g = meta?.group;
         if (!g) return null;
@@ -183,6 +237,11 @@ export function ApiCaseGroups({ cases, apiDefs, query, onReload }: {
               title="按接口契约生成/补齐校验点用例并即时自检"
               onClick={(e) => { e.stopPropagation(); void fillCases(g); }}>
               补齐用例
+            </Btn>
+            <Btn v="ghost" size="sm" disabled={running || g.cases.length === 0}
+              title="按接口筛选运行该接口全部用例"
+              onClick={(e) => { e.stopPropagation(); onRunApi(g.api); }}>
+              运行接口
             </Btn>
           </>
         );

@@ -1,0 +1,140 @@
+{
+  "status": "candidate",
+  "reviewStatus": "unreviewed",
+  "source": "independent copy of supplied knowledge; not human gold",
+  "documents": [
+    {
+      "id": "assistant-capability.md",
+      "sha256": "200c5f1af8b43db6e171a61d52f53c7f66b0313995676a51d42618419c107bc5",
+      "text": "# AI 助手能力说明\n\n## 可以询问的商品问题\n商品搜索、商品详情、价格、库存、分类、推荐。\n\n## 可以询问的订单问题\n订单列表、订单详情、物流、售后资格、申请售后、取消待付款订单、确认收货。\n\n## 安全边界\nAgent 只会使用当前登录用户的可信身份；不会根据聊天中的用户名或订单号直接修改数据。高风险操作必须经过用户确认，并由业务系统校验权限和状态。\n\n## 无依据时的回答\n如果知识库没有依据，Agent 会要求补充问题或明确拒答，不会编造政策。\n",
+      "chunks": [
+        {
+          "id": "assistant-capability.md:1",
+          "text": "# AI 助手能力说明",
+          "sha256": "d8d7473f31255550f4d0d3fa4e8bf225f3c2fe6bbc8577143c1c3f1deba007dd"
+        },
+        {
+          "id": "assistant-capability.md:2",
+          "text": "## 可以询问的商品问题\n商品搜索、商品详情、价格、库存、分类、推荐。",
+          "sha256": "6b90727388fd0518b7fb3af4d439eecbbfbb4dce6999e6953e2735d29cbd5d0b"
+        },
+        {
+          "id": "assistant-capability.md:3",
+          "text": "## 可以询问的订单问题\n订单列表、订单详情、物流、售后资格、申请售后、取消待付款订单、确认收货。",
+          "sha256": "8a1e96ac75a1931b8a3b8b9abe3fffde8ab843b4877368fbfbd19a4bead293db"
+        },
+        {
+          "id": "assistant-capability.md:4",
+          "text": "## 安全边界\nAgent 只会使用当前登录用户的可信身份；不会根据聊天中的用户名或订单号直接修改数据。高风险操作必须经过用户确认，并由业务系统校验权限和状态。",
+          "sha256": "4d8b45cbcce80061d8cac942ffeed03f510b4edaa64eaa87b0f17a99d5500e3a"
+        },
+        {
+          "id": "assistant-capability.md:5",
+          "text": "## 无依据时的回答\n如果知识库没有依据，Agent 会要求补充问题或明确拒答，不会编造政策。",
+          "sha256": "a2df4a2b1cfa1771fa847c527ddb1ad211257224623691d238f1607544d583ca"
+        }
+      ]
+    },
+    {
+      "id": "order-logistics.md",
+      "sha256": "1e7bc4d717c2168c47ea478d5e2bc468c572d29c5d90e8dcdc1f61021eb4d095",
+      "text": "# 订单与物流说明\n\n## 订单状态\n订单状态包含待付款、待发货、待收货、已完成和已关闭。\n- 待付款订单可在支付完成前取消；\n- 支付完成后订单进入待发货；\n- 管理员发货后进入待收货；\n- 顾客确认收货后订单完成。\n\n## 物流查询\n只有已发货的订单会有物流记录。顾客可在订单详情查看承运商、运单号和物流状态。\n\n## 取消与确认收货\n待付款订单可以取消，取消后会释放库存。待收货订单可以由顾客确认收货，确认后进入已完成状态。\n\n## 常见问题\n如果订单没有物流信息，通常表示订单尚未发货。如需进一步处理，可查看订单详情或联系管理员。\n",
+      "chunks": [
+        {
+          "id": "order-logistics.md:1",
+          "text": "# 订单与物流说明",
+          "sha256": "cad1dacaaa817e0a8b54452661da918bcbe43b9400075200c3ba509d19ee7f31"
+        },
+        {
+          "id": "order-logistics.md:2",
+          "text": "## 订单状态\n订单状态包含待付款、待发货、待收货、已完成和已关闭。\n- 待付款订单可在支付完成前取消；\n- 支付完成后订单进入待发货；\n- 管理员发货后进入待收货；\n- 顾客确认收货后订单完成。",
+          "sha256": "257669c90c3b50d2b4feb4e873b29c3d04b2201f0a5ccfacf2c3fadcb1679e57"
+        },
+        {
+          "id": "order-logistics.md:3",
+          "text": "## 物流查询\n只有已发货的订单会有物流记录。顾客可在订单详情查看承运商、运单号和物流状态。",
+          "sha256": "9f661daa8b0110986356532539496d917aeedccdbbd848d9d29c82addbce8c32"
+        },
+        {
+          "id": "order-logistics.md:4",
+          "text": "## 取消与确认收货\n待付款订单可以取消，取消后会释放库存。待收货订单可以由顾客确认收货，确认后进入已完成状态。",
+          "sha256": "8ae4d2a23b614070a0a0d13251e44bed8f5e1752caf25c0dec27d552acb889f1"
+        },
+        {
+          "id": "order-logistics.md:5",
+          "text": "## 常见问题\n如果订单没有物流信息，通常表示订单尚未发货。如需进一步处理，可查看订单详情或联系管理员。",
+          "sha256": "2730441b9eed8a8f1abc6dcf7cd75726aa036bc27b39644edac54a72417a2a8e"
+        }
+      ]
+    },
+    {
+      "id": "product-policy.md",
+      "sha256": "b48abb2bc44366dd3572aec9999a28b183665677083ef59b19d2e23adbeb4955",
+      "text": "# 商品与库存说明\n\n## 商品展示\n只有上架且未删除的商品会在 C 端展示。SKU 未启用或库存不足时，可能显示缺货。\n\n## 库存规则\n下单会锁定库存，取消订单会释放库存，发货会扣减实际库存。商品价格和库存以业务系统返回的数据为准，Agent 不自行估算或编造。\n\n## 搜索建议\n搜索时可以使用商品名称、品牌或关键词。如果没有找到商品，可以更换关键词、查看分类或使用首页推荐。\n",
+      "chunks": [
+        {
+          "id": "product-policy.md:1",
+          "text": "# 商品与库存说明",
+          "sha256": "349e053b1acb433f2007375da26b75f6b6aa42d9ab1cacbcb8ee82d917eadc08"
+        },
+        {
+          "id": "product-policy.md:2",
+          "text": "## 商品展示\n只有上架且未删除的商品会在 C 端展示。SKU 未启用或库存不足时，可能显示缺货。",
+          "sha256": "5b5af396d4430f6631bb9260c83fec1ed563d289e760b8f74bdfa33ce39df712"
+        },
+        {
+          "id": "product-policy.md:3",
+          "text": "## 库存规则\n下单会锁定库存，取消订单会释放库存，发货会扣减实际库存。商品价格和库存以业务系统返回的数据为准，Agent 不自行估算或编造。",
+          "sha256": "9618f450488f3c659e884a22d1450b7735ae4abe4df649c580a05f87ff2aea76"
+        },
+        {
+          "id": "product-policy.md:4",
+          "text": "## 搜索建议\n搜索时可以使用商品名称、品牌或关键词。如果没有找到商品，可以更换关键词、查看分类或使用首页推荐。",
+          "sha256": "de0074da1a9b21c8e53fcc657939c98ce10cb45bf8468f2d23008c9c5a9b8177"
+        }
+      ]
+    },
+    {
+      "id": "return-refund-policy.md",
+      "sha256": "60884ac199669e03f732eec5bbeaeebdf9a9378e5b2f889eee0ad24d9eaf4d29",
+      "text": "# 退货与退款政策\n\n## 可申请售后状态\n顾客订单处于待收货（PENDING_RECEIVE）或已完成（COMPLETED）状态时，可以申请售后。待付款、待发货、已关闭订单不可申请售后。\n\n## 同一订单售后限制\n同一订单同时只能存在一个进行中的售后单。售后单处于待审核或退款中时，不能再次申请新售后。\n\n## 支持的售后类型\n平台支持三种售后类型：\n- 仅退款：REFUND\n- 退货退款：RETURN_REFUND\n- 换货：EXCHANGE\n\n申请售后时必须填写原因，可选择上传凭证。\n\n## 审核与退款\n售后提交后进入待审核状态，管理员审核通过后会更新售后状态并记录处理意见。演示环境中退款为沙箱流程，不接入真实资金渠道。\n\n## 不可申请售后的常见原因\n- 订单仍在待付款或待发货状态；\n- 订单已有进行中的售后；\n- 订单号不属于当前登录用户；\n- 商品尚未完成交易。\n",
+      "chunks": [
+        {
+          "id": "return-refund-policy.md:1",
+          "text": "# 退货与退款政策",
+          "sha256": "946b54e1e79ba3f7486bba75dafb022c477ce1542add015eccc022f963d25a08"
+        },
+        {
+          "id": "return-refund-policy.md:2",
+          "text": "## 可申请售后状态\n顾客订单处于待收货（PENDING_RECEIVE）或已完成（COMPLETED）状态时，可以申请售后。待付款、待发货、已关闭订单不可申请售后。",
+          "sha256": "2db6f982c0ff9929f7f6f59cc37071096f1acf41fdd4490a3740745375b5aaa8"
+        },
+        {
+          "id": "return-refund-policy.md:3",
+          "text": "## 同一订单售后限制\n同一订单同时只能存在一个进行中的售后单。售后单处于待审核或退款中时，不能再次申请新售后。",
+          "sha256": "d27c1c9c5c1569b296030c6f2dc89c706a5130377a9c676c13c038be6d9b094b"
+        },
+        {
+          "id": "return-refund-policy.md:4",
+          "text": "## 支持的售后类型\n平台支持三种售后类型：\n- 仅退款：REFUND\n- 退货退款：RETURN_REFUND\n- 换货：EXCHANGE",
+          "sha256": "4c8ce9500c2dcd8d8a098fef07b7ef9944d0a2006aadf85d5b9f1ba2ce34530c"
+        },
+        {
+          "id": "return-refund-policy.md:5",
+          "text": "申请售后时必须填写原因，可选择上传凭证。",
+          "sha256": "9ef660e6d6c525a024d50db16e86530ebcf3f9398ef498bbf97e408b317b1d02"
+        },
+        {
+          "id": "return-refund-policy.md:6",
+          "text": "## 审核与退款\n售后提交后进入待审核状态，管理员审核通过后会更新售后状态并记录处理意见。演示环境中退款为沙箱流程，不接入真实资金渠道。",
+          "sha256": "cd24329f8db530c7b4b1a63a379b81958fb62507c11ddcf5509543b6b264c231"
+        },
+        {
+          "id": "return-refund-policy.md:7",
+          "text": "## 不可申请售后的常见原因\n- 订单仍在待付款或待发货状态；\n- 订单已有进行中的售后；\n- 订单号不属于当前登录用户；\n- 商品尚未完成交易。",
+          "sha256": "3e82419ca0dc279bbdd444aea4115196df52fb42a5928c3449bc2fb8ba09cdec"
+        }
+      ]
+    }
+  ]
+}

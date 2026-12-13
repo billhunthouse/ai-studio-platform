@@ -76,6 +76,8 @@ class StepIR:
 
     @property
     def executable(self) -> bool:
+        if self.keyword == "assert" and self.args.get("kind") not in {"url", "url_not", "text", "no_text", "count", "regex", "text_not_empty"}:
+            return False
         return self.keyword not in ("unknown", "design_check") and self.confidence in ("high", "medium")
 
     @property
@@ -167,6 +169,17 @@ def compile_case(case: dict) -> dict:
     """
     from .ui_page_objects import match_po, BASE_URL, WRITE_FLOWS
 
+    if case.get("automationIntent") or case.get("source") == "authorized-acceptance-fixture":
+        blocked = StepIR("design_check", {"category": "governed_runtime"}, "使用冻结资产执行",
+                         confidence="low", note="该用例绑定资产/Oracle契约，只能从资产驱动自动化入口审批执行")
+        return {"caseId": case.get("id", ""), "caseTitle": case.get("title", ""),
+                "module": case.get("module", ""), "caseType": case.get("caseType", "functional"),
+                "steps": [asdict(blocked)], "originalSteps": [], "baseUrl": BASE_URL,
+                "stepDelayMs": STEP_DELAY_MS,
+                "summary": {"total": 1, "executable": 0, "designChecks": 1, "unknown": 0,
+                            "ready": False, "uiRunnable": False, "pageObject": "", "writeFlow": False,
+                            "assertions": 0, "binding": {"risk": "governed_runtime"}}}
+
     steps = case.get("steps") or []
     if isinstance(steps, str):
         steps = [s.strip() for s in steps.splitlines() if s.strip()]
@@ -176,6 +189,7 @@ def compile_case(case: dict) -> dict:
         irs.append(StepIR("assert", {"expectation": expected}, f"验证：{expected}",
                           confidence="medium", note="来自用例预期结果"))
 
+    original_assertions = [ir for ir in irs if ir.keyword == "assert"]
     po_name = ""
     matched = match_po(case.get("module", ""), case.get("title", ""))
     binding: dict[str, Any] = {}
@@ -214,6 +228,10 @@ def compile_case(case: dict) -> dict:
         note = f"由 Page Object「{po_name}」展开（原步骤 {len(steps)} 条，已折叠为真实 UI 操作）"
         irs = [StepIR(keyword=ps.keyword, args=ps.args, raw=ps.raw,
                       confidence="high", note=note) for ps in po_steps]
+
+    if po_name:
+        # PO 只复用操作，不能以自己的冒烟断言替换原用例业务预期。
+        irs.extend(original_assertions)
 
     # 风险标记：规则认为这条用例不该走 UI（api/manual/该页无 PO）却被 PO 命中 → 假通过嫌疑
     risk = "confirmed" if po_source == "human" else ("guess" if po_name else "none")
@@ -276,7 +294,7 @@ def to_playwright_script(ir_case: dict) -> str:
         if not ir.executable:
             cat = ir.args.get("category", "unknown")
             lines.append(f"    # [{cat}] {ir.note or '无法自动映射为 UI 操作'}")
-            lines.append("    pass")
+            lines.append(f"    raise RuntimeError({('NEEDS_REVIEW：' + (ir.note or ir.raw or '未实现步骤'))!r})")
             lines.append("")
             continue
         kw, a = ir.keyword, ir.args
@@ -318,12 +336,15 @@ def to_playwright_script(ir_case: dict) -> str:
             elif kind == "count":
                 lines.append(f"    assert page.locator({tgt!r}).count() >= {a.get('min', 1)}, "
                              f"{('断言失败：元素数量不足 %r' % tgt)!r}")
+            elif kind == "regex":
+                lines.append("    import re")
+                lines.append(f"    assert re.search({tgt!r}, page.locator('body').inner_text()) is not None")
+            elif kind == "text_not_empty":
+                lines.append("    assert len(page.locator('body').inner_text().strip()) > 30")
             else:
-                exp = str(a.get("expectation", ""))
-                lines.append(f"    # 语义断言（需人工核对）：{exp}")
-                lines.append("    assert page.locator('body').count() > 0, '页面未正常加载'")
+                lines.append("    raise RuntimeError('NEEDS_REVIEW：断言缺少可执行语义和独立依据')")
         else:
-            lines.append("    pass")
+            lines.append(f"    raise RuntimeError({('不支持的动作：' + kw)!r})")
         if kw != "wait":
             lines.append(f"    page.wait_for_timeout({STEP_DELAY_MS})  # 步骤间节流")
         lines.append("")
@@ -339,6 +360,7 @@ def to_playwright_script(ir_case: dict) -> str:
         f"            print(json.dumps({{'caseId': '{ir_case['caseId']}', 'verdict': '通过'}}, ensure_ascii=False))",
         "        except Exception as e:",
         f"            print(json.dumps({{'caseId': '{ir_case['caseId']}', 'verdict': '失败', 'error': str(e)[:300]}}, ensure_ascii=False))",
+        "            raise",
         "        finally:",
         "            context.close()",
         "            browser.close()",

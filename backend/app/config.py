@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     api_test_timeout_seconds: int = 15
     agent_service_url: str = "http://127.0.0.1:8088"
     agent_service_timeout_seconds: int = 60
+    commerce_service_url: str = "http://127.0.0.1:8086/api"
+    # Only an isolated test account may be configured; never copied into runtime snapshots.
+    commerce_eval_project_id: str = ""
+    commerce_eval_bearer_token: str = ""
+    commerce_eval_customer_id: str = ""
+    commerce_eval_order_id: str = ""
     allow_private_targets: bool = True
     appium_server_url: str = ""
     quality_model_url: str = "http://127.0.0.1:11434"

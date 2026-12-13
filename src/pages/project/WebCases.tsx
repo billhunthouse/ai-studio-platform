@@ -75,7 +75,7 @@ export function WebCases() {
     }
     if (appOnly) return [];
     const out = [...map.values()];
-    for (const g of out) g.cases.sort((a, b) => a.priority.localeCompare(b.priority));
+    for (const g of out) g.cases.sort((a, b) => (a.priority ?? "").localeCompare(b.priority ?? ""));
     out.sort((a, b) => b.cases.length - a.cases.length);
     return out.filter((g) => {
       if (!query) return true;

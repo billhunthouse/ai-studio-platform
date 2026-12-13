@@ -103,7 +103,10 @@ def test_snapshot_protocol_unknowns_and_capability_boundaries(app_client, admin_
     assert claims["nfr"]["sourceKind"] == "UNKNOWN"
     assert document["capabilities"]["extractors"]["go"]["status"] == "detection_only"
     assert any("Go 解析器尚未接入" in item for item in document["capabilities"]["limitations"])
-    route = next(e for e in document["evidence"] if e["evidenceType"] == "route")
+    interface_refs = set(claims["interfaces"]["evidenceRefs"])
+    route = next(e for e in document["evidence"]
+                 if e["id"] in interface_refs and e["evidenceType"] == "route"
+                 and e["payload"]["apiId"] == "api:POST:/api/recovery/orders")
     assert route["filePath"] == "src/OrderController.java"
     assert route["symbol"] == "OrderController#create"
     assert route["startLine"] == 0

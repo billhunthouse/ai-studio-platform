@@ -19,11 +19,13 @@ def policy():
             'outputLimitBytes':MAX_OUTPUT, 'network':'internal-fixed-proxy', 'readOnly':True, 'user':'1000:1000'}
 
 
-def freeze_executor(*, kind='pytest', needs_browser=True):
-    image=(IMAGE if needs_browser else 'ai-quality-api-runner:1') if kind=='pytest' else 'grafana/k6:latest'
+def freeze_executor(*, kind='pytest', needs_browser=True, allure=False):
+    image=('ai-quality-runner:allure3' if allure else IMAGE if needs_browser else 'ai-quality-api-runner:1') if kind=='pytest' else 'grafana/k6:latest'
     proxy='nginx:1.28-alpine'
-    return {'kind':kind, 'image':image, 'imageId':command(['image','inspect',image,'--format','{{.Id}}']),
-            'proxyImage':proxy, 'proxyImageId':command(['image','inspect',proxy,'--format','{{.Id}}'])}
+    frozen = {'kind':kind, 'image':image, 'imageId':command(['image','inspect',image,'--format','{{.Id}}']),
+              'proxyImage':proxy, 'proxyImageId':command(['image','inspect',proxy,'--format','{{.Id}}'])}
+    if allure: frozen['allurePytestVersion'] = '2.16.2'
+    return frozen
 
 
 def verify_executor(executor, kind):
@@ -81,7 +83,7 @@ def copy_output(container,destination):
             files.append(target)
     return files
 
-def execute(run_id,source,environment,check_cancel,*,executor,timeout=180,kind="pytest"):
+def execute(run_id,source,environment,check_cancel,*,executor,timeout=180,kind="pytest",input_files=None):
     """Execute immutable pytest source with a fixed-target proxy; no host credentials."""
     verify_executor(executor,kind)
     image=executor['image'];image_id=executor['imageId']
@@ -92,9 +94,19 @@ def execute(run_id,source,environment,check_cancel,*,executor,timeout=180,kind="
     started=time.monotonic(); exit_code=None
     with tempfile.TemporaryDirectory(prefix='input-',dir=output_root(run_id)) as temp:
         work=Path(temp);work.chmod(0o755);(work/('test_generated.py' if kind=='pytest' else 'performance.js')).write_text(source)
+        for name, content in (input_files or {}).items():
+            if name not in {'automation_harness.py', 'credentials.json'}:
+                raise ValueError('不允许的受控执行输入文件')
+            target = work / name
+            target.write_text(content, encoding='utf-8')
+            target.chmod(0o444)
         config='pid /tmp/nginx.pid;\nevents {}\nhttp { access_log off; server_tokens off; client_max_body_size 1m;\n'
+        if input_files:
+            web_origin = environment['webUrl'].rstrip('/')
+            config += f'map $http_origin $target_origin {{ default $http_origin; "http://target-proxy:18081" "{web_origin}"; }}\n'
         for port,key in [(18080,'apiUrl'),(18081,'webUrl')]:
-            config+=f'''server {{ listen {port}; location / {{ proxy_pass {upstream(environment[key])}; proxy_set_header Host {urlsplit(environment[key]).netloc}; proxy_ssl_server_name on; proxy_ssl_verify on; proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt; proxy_connect_timeout 10s; proxy_read_timeout 30s; }} }}\n'''
+            origin_header = 'proxy_set_header Origin $target_origin;' if input_files else ''
+            config+=f'''server {{ listen {port}; location / {{ proxy_pass {upstream(environment[key])}; proxy_set_header Host {urlsplit(environment[key]).netloc}; {origin_header} proxy_ssl_server_name on; proxy_ssl_verify on; proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt; proxy_connect_timeout 10s; proxy_read_timeout 30s; }} }}\n'''
         config+='}\n';(work/'nginx.conf').write_text(config)
         try:
             check_cancel()
@@ -106,7 +118,8 @@ def execute(run_id,source,environment,check_cancel,*,executor,timeout=180,kind="
                      '-v',str(work/'nginx.conf')+':/etc/nginx/nginx.conf:ro',executor['proxyImageId']],timeout=120)
             command(['network','connect','--alias','target-proxy',network,proxy])
             # Keep tmpfs mounted until the host has collected bounded evidence.
-            test_command = ('python -m pytest -p no:cacheprovider /input/test_generated.py --junitxml=/output/junit.xml -q'
+            allure_options = ' -p allure_pytest.plugin --alluredir=/output/allure-raw' if executor.get('allurePytestVersion') else ''
+            test_command = ('python -m pytest -p no:cacheprovider /input/test_generated.py --junitxml=/output/junit.xml -q' + allure_options
                             if kind == 'pytest' else 'k6 run --summary-export=/output/k6.json /input/performance.js')
             supervisor = test_command + '; result=$?; printf "%s" "$result" > /output/.exit-code; sleep 300'
             check_cancel()

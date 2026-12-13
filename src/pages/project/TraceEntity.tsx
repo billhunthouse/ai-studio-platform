@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { traceApi } from "@/api";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { traceWorkspaceApi } from "@/api/trace";
 import type { ApiParam, TableColumn, TraceDetail, TraceLink } from "@/api/trace";
 import { useAsync } from "@/hooks/useAsync";
-import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Icon, Tag, Table } from "@/components/ui";
 import { traceHref } from "@/lib/traceLinks";
+import { traceReturnPath } from "./trace/workspaceState";
 
 const TYPE_LABEL: Record<string, string> = {
   requirement: "需求", page: "功能页面", api: "接口",
@@ -28,13 +28,15 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function LinkList({ items, pid, empty }: { items: TraceLink[]; pid: string; empty: string }) {
+  const location = useLocation();
+  const returnTo = traceReturnPath(pid, location.state);
   // 防御：缺 type 的条目不可链接（历史数据/接口返回缺字段时不再产生 type=undefined 的错误页）
   const valid = items.filter((x) => x.type && x.id);
   if (!valid.length) return <div className="px-1 py-4 text-[12px] text-ink-400">{empty}</div>;
   return (
     <div className="divide-y divide-ink-100">
       {valid.map((x) => (
-        <Link key={`${x.type}-${x.id}`} to={traceHref(x.type, x.id, pid)}
+        <Link key={`${x.type}-${x.id}`} to={traceHref(x.type, x.id, pid)} state={{ traceReturnTo: returnTo }}
           className="group flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
           <span className="w-16 shrink-0 text-[10px] text-ink-400">{TYPE_LABEL[x.type] ?? x.type}</span>
           <span className="min-w-0 flex-1">
@@ -54,15 +56,21 @@ function LinkList({ items, pid, empty }: { items: TraceLink[]; pid: string; empt
 }
 
 export function TraceEntity() {
+  const { pid = "" } = useParams<{ pid: string }>();
   const [params] = useSearchParams();
   const type = params.get("type") ?? "";
   const id = params.get("id") ?? "";
-  const { projectId } = useApp();
-  const navigate = useNavigate();
+  return <TraceEntityContent key={`${pid}:${type}:${id}`} projectId={pid} type={type} id={id} />;
+}
 
+function TraceEntityContent({ projectId, type, id }: { projectId: string; type: string; id: string }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = traceReturnPath(projectId, location.state);
+  const api = useMemo(() => traceWorkspaceApi(projectId), [projectId]);
   const { data, loading, error } = useAsync<TraceDetail | null>(
-    () => (type && id ? traceApi.detail(type, id) : Promise.resolve(null)),
-    [type, id, projectId], null);
+    () => (type && id ? api.detail(type, id) : Promise.resolve(null)),
+    [api, type, id], null);
 
   const title = useMemo(() => {
     const e = data?.entity ?? {};
@@ -71,11 +79,11 @@ export function TraceEntity() {
 
   if (!type || !id) {
     return <Empty text="缺少实体参数，请从追溯中心的链路节点进入。"
-      action={<Btn onClick={() => navigate(`/project/${projectId}/trace`)}>返回追溯中心</Btn>} />;
+      action={<Btn onClick={() => navigate(returnTo)}>返回追溯中心</Btn>} />;
   }
   if (error) {
     return <Empty text={`加载失败：${error}`}
-      action={<Btn onClick={() => navigate(`/project/${projectId}/trace`)}>返回追溯中心</Btn>} />;
+      action={<Btn onClick={() => navigate(returnTo)}>返回追溯中心</Btn>} />;
   }
   if (loading || !data) {
     return <div className="h-96 animate-pulse rounded-card border border-line bg-white" />;
@@ -96,7 +104,7 @@ export function TraceEntity() {
   return (
     <div className="space-y-4">
       <nav className="flex items-center gap-1.5 text-[12px] text-ink-400">
-        <Link to={`/project/${projectId}/trace`} className="hover:text-brand-600">追溯中心</Link>
+        <Link to={returnTo} className="hover:text-brand-600">追溯中心</Link>
         <Icon name="chevron-right" size={12} />
         <span className="text-ink-600">{TYPE_LABEL[type] ?? type}详情</span>
       </nav>
@@ -127,8 +135,9 @@ export function TraceEntity() {
                 <Icon name="play" size={14} /> 发起调试
               </Btn>
             )}
-            <Btn v="ghost" onClick={() => navigate(`/project/${projectId}/trace?tab=chain`)}>
-              返回链路
+            {type === "requirement" && <Btn v="secondary" onClick={() => navigate(`/project/${projectId}/requirements/${encodeURIComponent(id)}`, { state: { requirementReturnTo: returnTo } })}>查看需求详情</Btn>}
+            <Btn v="ghost" onClick={() => navigate(returnTo)}>
+              {returnTo.split("?")[0].endsWith("/trace/panorama") ? "返回全景追踪矩阵" : "返回需求追踪"}
             </Btn>
           </div>
         </div>

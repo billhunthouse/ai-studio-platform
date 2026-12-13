@@ -1,91 +1,69 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { agentEvalApi } from "@/api";
 import type { AgentEvalRun } from "@/api/types";
-import { useAsync } from "@/hooks/useAsync";
-import { useApp } from "@/store/app";
-import { Btn, Card, Empty, Tag, Table } from "@/components/ui";
-import { AgentTraceTimeline } from "./AgentTraceTimeline";
+import { Btn, Card, Empty, Table, Tag } from "@/components/ui";
+import { AgentCaseDetail } from "./AgentCaseDetail";
+import { AGENT_TERMINAL, EVAL_LABELS, evaluationTone, evaluationVerdict } from "./agentEvaluationView";
+import { AgentMetricView } from "./AgentMetricView";
+import { AgentReviewPanel } from "./AgentReviewPanel";
 
-function time(value?: string) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function shortId(value: string) {
-  return value.length > 16 ? `${value.slice(0, 16)}…` : value;
-}
-
-export function AgentRunPanel() {
-  const { toast } = useApp();
-  const { data: runs, reload } = useAsync(() => agentEvalApi.runs(), [], [] as AgentEvalRun[]);
-  const [selected, setSelected] = useState<AgentEvalRun | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-
+export function AgentRunPanel({ pid, selectedId, onSelect, refresh, canReview, canRun, onRegression }: { pid: string; selectedId: string; onSelect: (id: string) => void; refresh: number; canReview: boolean; canRun: boolean; onRegression: (id: string) => void }) {
+  const api = useMemo(() => agentEvalApi(pid), [pid]);
+  const [runs, setRuns] = useState<AgentEvalRun[]>([]);
+  const [detail, setDetail] = useState<AgentEvalRun | null>(null);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [selectedCase, setSelectedCase] = useState("");
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (!selected && runs.length > 0) {
-      setSelected(runs[0]);
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setError(""); setLoading(true); setDetail(null); setSelectedCase("");
+    async function load() {
+      try {
+        const items = await api.runs();
+        const target = selectedId || items[0]?.id;
+        const current = target ? await api.run(target) : null;
+        if (!alive) return;
+        setRuns(items); setDetail(current); setError("");
+        if (items.some(item => !AGENT_TERMINAL.has(item.status)) || current && !AGENT_TERMINAL.has(current.status)) timer = setTimeout(() => void load(), 3000);
+      } catch (e) { if (alive) setError(e instanceof Error ? e.message : "加载测评运行失败"); }
+      finally { if (alive) setLoading(false); }
     }
-  }, [runs, selected]);
-
-  const open = async (runId: string) => {
-    setLoadingDetail(true);
-    try {
-      setSelected(await agentEvalApi.run(runId));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "加载 run 失败");
-    } finally {
-      setLoadingDetail(false);
-    }
-  };
-
-  return (
-    <div className="grid grid-cols-5 gap-4 items-start">
-      <Card
-        title="运行记录"
-        className="col-span-3"
-        extra={<Btn v="ghost" onClick={reload}>刷新</Btn>}
-      >
-        <Table
-          cols={["时间", "Run ID", "Agent", "意图", "状态", "耗时"]}
-          rows={runs.map((run) => [
-            <span key="time" className="text-ink-500">{time(run.started_at)}</span>,
-            <span key="id" className="font-mono text-[11px] text-brand-700" title={run.run_id}>{shortId(run.run_id)}</span>,
-            run.agent,
-            <Tag key="intent" t={run.intent} c="gray" />,
-            <Tag key="status" t={run.status} c={run.status === "ok" ? "green" : run.status === "need_auth" ? "amber" : "red"} />,
-            <span key="latency" className="text-ink-500">{run.latency_ms.toFixed(1)} ms</span>,
-          ])}
-          onRowClick={(index) => void open(runs[index].run_id)}
-          empty="暂无运行记录"
-        />
-        {runs.length > 0 && (
-          <div className="mt-2 text-[11px] text-ink-500">点击行加载完整 trace；运行记录来自 Agent 服务当前存储后端。</div>
-        )}
+    void load();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [api, selectedId, revision, refresh]);
+  const report = detail?.output;
+  const selected = report?.results?.find(item => item.id === selectedCase) ?? report?.results?.[0];
+  return <div className="space-y-4">
+    {error && <Card><p role="alert" className="text-sm text-red-600">{error}</p><Btn className="mt-2" v="secondary" onClick={() => setRevision(value => value + 1)}>重试加载</Btn></Card>}
+    <Card title="平台测评运行记录" extra={<Btn v="ghost" size="sm" disabled={loading} onClick={() => setRevision(value => value + 1)}>刷新记录</Btn>}>
+      <Table loading={loading} cols={["运行", "创建时间", "任务状态", "测评结论", "执行数量"]} rows={runs.map(run => [
+        <span className="break-all font-mono text-[11px]">{run.id}</span>, run.createdAt ? new Date(run.createdAt).toLocaleString() : "—",
+        EVAL_LABELS[run.status] || run.status, <Tag t={EVAL_LABELS[evaluationVerdict(run)] || evaluationVerdict(run)} c={evaluationTone(evaluationVerdict(run))} />,
+        `${run.output.executed ?? 0} / ${run.output.planned ?? "—"}`,
+      ])} onRowClick={index => onSelect(runs[index].id)} empty="暂无独立测评运行，先创建测评任务" />
+    </Card>
+    {detail && <>
+      <Card title="独立测评报告" extra={<Tag t={EVAL_LABELS[evaluationVerdict(detail)] || evaluationVerdict(detail)} c={evaluationTone(evaluationVerdict(detail))} />}>
+        <p className="break-all text-xs text-ink-500">{detail.id} · 数据集 {report?.datasetVersion || "待执行"}</p>
+        {detail.error && <p role="alert" className="mt-3 whitespace-pre-wrap text-sm text-red-600">{detail.error}</p>}
+        {!AGENT_TERMINAL.has(detail.status) && <p className="mt-3 text-sm">任务{EVAL_LABELS[detail.status] || detail.status}，后台正在保存逐例证据。{detail.stage && `当前阶段：${detail.stage}`}</p>}
+        {report?.datasetSha256 && <p className="mt-2 break-all font-mono text-[10px] text-ink-400">SHA256 {report.datasetSha256}</p>}
+        {!!report?.limitations?.length && <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-amber-700">{report.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+        {!!report?.metrics && <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">{Object.entries(report.metrics).map(([key, value]) => <AgentMetricView key={key} name={key} metric={value} />)}</div>}
+        {report?.rootCauses != null && <details className="mt-3 text-xs"><summary className="cursor-pointer">根因与下游未执行说明</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">{JSON.stringify(report.rootCauses, null, 2)}</pre></details>}
+        {report?.snapshot && <details className="mt-3 text-xs"><summary className="cursor-pointer">冻结的目标、模型、知识与评测策略</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(report.snapshot, null, 2)}</pre></details>}
+        {report?.evidenceLevels != null && <details className="mt-3 text-xs"><summary className="cursor-pointer">独立证据等级与限制</summary><pre className="mt-2 whitespace-pre-wrap">{JSON.stringify(report.evidenceLevels, null, 2)}</pre></details>}
+        {report?.repetitionStats != null && <details className="mt-3 text-xs"><summary className="cursor-pointer">重复采样与波动统计</summary><pre className="mt-2 whitespace-pre-wrap">{JSON.stringify(report.repetitionStats, null, 2)}</pre></details>}
+        {canRun && AGENT_TERMINAL.has(detail.status) && <Btn v="secondary" size="sm" className="mt-3" onClick={() => onRegression(detail.id)}>以此运行建立回归</Btn>}
       </Card>
-
-      <Card title="Run 详情" className="col-span-2" extra={loadingDetail ? <span className="text-[11px] text-ink-500">加载中…</span> : undefined}>
-        {!selected ? (
-          <Empty text="选择一条运行记录" className="h-60" />
-        ) : (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2 text-[11px]">
-              <Tag t={selected.status} c={selected.status === "ok" ? "green" : selected.status === "need_auth" ? "amber" : "red"} />
-              <Tag t={selected.agent} c="blue" />
-              <span className="text-ink-500">{selected.latency_ms.toFixed(1)} ms</span>
-            </div>
-            <div className="text-[11px] text-ink-500 font-mono break-all">{selected.run_id}</div>
-            <div className="rounded-md border border-brand-100 bg-brand-50/50 px-3 py-2 text-xs text-ink-700">{selected.message}</div>
-            <div className="rounded-md bg-slate-900 px-3 py-2.5 text-xs leading-6 text-ink-100 whitespace-pre-wrap">{selected.answer || "（空）"}</div>
-            <div className="text-[11px] text-ink-500">
-              {selected.llm_calls.length} 次 LLM · {selected.tool_calls.length} 次工具 · {selected.retrievals.length} 次检索
-            </div>
-            <AgentTraceTimeline trace={selected} />
-          </div>
-        )}
-      </Card>
-    </div>
-  );
+      {!!report?.results?.length && <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Card title="逐例断言"><Table cols={["层级", "用例", "结论"]} rows={report.results.map(item => [item.level, item.title, <Tag t={EVAL_LABELS[item.status] || item.status} c={evaluationTone(item.status)} />])} onRowClick={index => setSelectedCase(report.results![index].id)} /></Card>
+        <Card title="实际结果与证据">{selected ? <AgentCaseDetail item={selected} /> : <Empty text="选择用例查看" />}</Card>
+      </div>}
+      {selected && <AgentReviewPanel key={`${detail.id}:${selected.id}`} pid={pid} run={detail} item={selected} canReview={canReview} onChanged={() => setRevision(value => value + 1)} />}
+      {!!detail.artifacts?.length && <Card title="已保存证据"><div className="space-y-2">{detail.artifacts.map(item => <details key={item.id} className="rounded border border-line p-3 text-xs"><summary className="cursor-pointer">{item.name} · {item.kind}</summary><p className="mt-1 break-all font-mono text-[10px] text-ink-400">{item.sha256}</p><pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(item.content, null, 2)}</pre></details>)}</div></Card>}
+    </>}
+  </div>;
 }

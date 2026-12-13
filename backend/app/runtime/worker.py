@@ -25,7 +25,10 @@ def process(run_id,worker_id,checkpointer,worker_version=None):
             if run.graph_version!=(worker_version or service.graph_version()): raise RuntimeError('运行绑定的Graph版本与当前代码不同，请创建新运行')
             initial={'run_id':run.id,'project_id':run.project_id,'request':task.request,'environment':run.environment}
             decision=dict(run.approval)
-        if initial['request'].get('kind') in {'repository-profile', 'repository-design'}:
+        if initial['request'].get('kind') == 'automation-engine':
+            from .automation import build as build_automation
+            graph=build_automation(checkpointer)
+        elif initial['request'].get('kind') in {'repository-profile', 'repository-design'}:
             from .repository_testing import build as build_repository
             graph=build_repository(checkpointer)
         elif initial['request'].get('kind') == 'retrieval-evaluation':
@@ -34,13 +37,32 @@ def process(run_id,worker_id,checkpointer,worker_version=None):
         elif initial['request'].get('kind') == 'model-semantic-evaluation':
             from .model_semantic_evaluation import build as build_semantic
             graph=build_semantic(checkpointer)
+        elif initial['request'].get('kind') in {'commerce-agent-evaluation', 'commerce-agent-evaluation-v2'}:
+            graph=None
         elif initial['request'].get('kind') == 'agent-capability':
             from .capabilities import build as build_capability
             graph=build_capability(checkpointer)
         else:
             graph=build(checkpointer)
         payload=Command(resume=decision) if decision else initial
-        result=graph.invoke(payload,{'configurable':{'thread_id':run_id},'recursion_limit':30})
+        config={'configurable':{'thread_id':run_id},'recursion_limit':30}
+        if initial['request'].get('kind') in {'commerce-agent-evaluation', 'commerce-agent-evaluation-v2'}:
+            import asyncio
+            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+            from ..config import settings
+            dsn=settings.database_url.replace('postgresql+psycopg://','postgresql://')
+            async def run_commerce_evaluation():
+                async with AsyncPostgresSaver.from_conn_string(dsn) as async_checkpointer:
+                    await async_checkpointer.setup()
+                    if initial['request'].get('kind') == 'commerce-agent-evaluation-v2':
+                        from ..agent_evaluation.evaluation import build as build_commerce_evaluation
+                    else:
+                        from .commerce_agent_evaluation import build as build_commerce_evaluation
+                    async_graph=build_commerce_evaluation(async_checkpointer)
+                    return await async_graph.ainvoke(payload,config)
+            result=asyncio.run(run_commerce_evaluation())
+        else:
+            result=graph.invoke(payload,config)
         with SessionLocal() as db:
             run=db.get(Run,run_id)
             if run.worker_id!=worker_id or run.status!='running' or not run.lease_until or run.lease_until<service.now(): return
@@ -52,6 +74,14 @@ def process(run_id,worker_id,checkpointer,worker_version=None):
                 run.status='completed';run.output=result.get('report',{});run.finished_at=service.now()
             run.worker_id=None;run.lease_until=None
             service.event(db,run_id,run.status);db.commit()
+            if run.status == 'completed' and initial['request'].get('kind') == 'automation-engine' and run.output.get('finalStatus') == 'PASS':
+                from ..automation.assets import verify_package
+                try:
+                    verify_package(db, run.project_id, initial['request']['prepared']['packageId'], run.id, run.output)
+                    service.event(db, run.id, 'assets_verified')
+                except (ValueError, OSError) as exc:
+                    service.event(db, run.id, 'asset_verification_failed', error=str(exc)[:1000])
+                db.commit()
     except Exception as exc:
         with SessionLocal() as db:
             run=db.get(Run,run_id)

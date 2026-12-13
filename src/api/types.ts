@@ -332,6 +332,9 @@ export interface TestCase {
   relatedApi?: string;
   testData?: string;
   dbCheck?: string;
+  /** BDD 展示字段（可选；缺失时按 module / relatedApi / title 回退） */
+  feature?: string;
+  story?: string;
   /** 判定依据（规范：每条断言必须能指回来源） */
   verify?: string;
   /** 测试类型：api=API 测试用例（可自动运行）；functional=功能测试用例（人工执行） */
@@ -453,11 +456,95 @@ export interface ApiReportDetail {
   caseId: string;
   title: string;
   verdict: string;
-  detail: string;
-  http: number | null;
+  detail?: string;
+  http?: number | null;
   code?: number | null;
   /** 失败聚类（地基一 W3 规则引擎）：鉴权/路由/请求参数/服务端/网络/断言 */
   category?: string;
+  /** 单条执行耗时（旧报告可能缺失） */
+  durationMs?: number;
+  /** BDD 展示字段（旧报告缺失，前端按标题/接口回退） */
+  feature?: string;
+  story?: string;
+  scenario?: string;
+}
+
+/** 单条执行证据（报告详情 results 行；列表接口不返回） */
+export interface ApiRunResult {
+  caseId: string;
+  title: string;
+  feature?: string;
+  story?: string;
+  scenario?: string;
+  priority?: string;
+  type?: string;
+  module?: string;
+  relatedApi?: string;
+  requirementId?: string;
+  verdict: string;
+  detail?: string;
+  durationMs?: number;
+  attempts?: number;
+  request?: ApiRunRequest | null;
+  response?: ApiRunResponse | null;
+  assertions?: AssertionResult[];
+  execLog?: string[];
+  traceId?: string;
+  evidenceLevel?: string;
+}
+
+export interface ApiRunRequest {
+  method: string;
+  path: string;
+  query?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
+export interface ApiRunResponse {
+  http: number;
+  code?: number | null;
+  msg?: string;
+  body?: string;
+}
+
+export type ApiReportTrigger = "case" | "api" | "batch" | "suite" | "schedule";
+
+/** 批量/单接口执行筛选条件（POST /api-cases/run-batch） */
+export interface ApiBatchFilters {
+  module?: string;
+  priority?: "P0" | "P1" | "P2";
+  type?: string;
+  lastVerdict?: string;
+  keyword?: string;
+  relatedApi?: string;
+  requirementId?: string;
+  caseIds?: string[];
+}
+
+export interface ApiBatchOptions {
+  retries?: 0 | 1;
+  stopOnFail?: boolean;
+}
+
+export interface ApiRunBatchBody {
+  filters: ApiBatchFilters;
+  options?: ApiBatchOptions;
+  trigger?: "batch" | "api";
+}
+
+/** 框架能力自检（GET /api-automation/capabilities） */
+export interface ApiCapabilityItem {
+  key: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface ApiCapability {
+  items: ApiCapabilityItem[];
+  ready: boolean;
+  note?: string;
 }
 
 /** AI 失败归因（地基一 W4 可选增强）：规则聚类之上的模型解释层 */
@@ -469,6 +556,18 @@ export interface AiAnalysis {
   categories?: { category: string; explanation: string; suggestions: string[] }[];
   /** 白名单清洗冲突（越界字段剔除/未覆盖类别等），随报告落库 */
   conflicts?: string[];
+}
+
+export interface ApiReportComparison {
+  previousId?: string;
+  newFailures: Array<{ caseId: string; title: string }>;
+  fixed: Array<{ caseId: string; title: string }>;
+}
+
+export interface ApiReportFlaky {
+  caseId: string;
+  title: string;
+  verdicts: string[];
 }
 
 export interface ApiReport {
@@ -489,6 +588,23 @@ export interface ApiReport {
   details?: ApiReportDetail[];
   /** AI 归因结果（缓存于报告上） */
   aiAnalysis?: AiAnalysis;
+
+  /* ---------- 专业报告扩展字段（旧报告可能全部缺失） ---------- */
+  schemaVersion?: number;
+  kind?: string;
+  trigger?: ApiReportTrigger;
+  operator?: string;
+  environment?: { name?: string; baseUrl?: string };
+  filter?: Record<string, unknown>;
+  durationMs?: number;
+  failed?: number;
+  assertions?: { total: number; passed: number; failed: number };
+  latency?: { p50Ms: number | null; p95Ms: number | null };
+  flaky?: ApiReportFlaky[];
+  comparison?: ApiReportComparison;
+  hasEvidence?: boolean;
+  /** 详情接口返回的逐条执行证据；列表接口省略 */
+  results?: ApiRunResult[];
 }
 
 export interface ApiResponse {
@@ -542,6 +658,23 @@ export interface RecorderStep {
   action: string;
   target: string;
   value: string;
+}
+
+export interface UiRunProcessStep {
+  index: number; raw: string; keyword: string;
+  status: "pending" | "running" | "passed" | "failed" | "blocked" | "not_run";
+  detail: string; durationMs?: number; shot?: string;
+}
+
+export interface UiRunProcess {
+  jobId: string; runId: string; projectId: string; caseId: string; caseTitle: string;
+  idempotencyKey: string; lookupIdempotencyKey?: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  stage: string; total: number; completed: number; currentStep: number;
+  steps: UiRunProcessStep[];
+  stepShots: { index: number; name: string; url: string }[];
+  logs: string[]; error: string; startedAt: string; finishedAt?: string;
+  result: import("./webui").UiRunOneResult | null;
 }
 
 export interface UiRun {
@@ -944,177 +1077,131 @@ export interface DashboardData {
   stats: { label: string; value: string | number; delta?: string; up?: boolean }[];
 }
 
-/* ============ Agent 评测 ============ */
-export interface AgentLlmCall {
-  node: string;
-  model: string;
-  prompt: string;
-  response: string;
-  input_tokens?: number | null;
-  output_tokens?: number | null;
-  latency_ms: number;
-  at: string;
+/* ============ Agent 独立评测 ============ */
+export type AgentCheckStatus = "pass" | "fail" | "inconclusive" | "blocked" | "not_applicable" | "not_evaluated";
+export interface AgentTraceEvent {
+  event: string;
+  timestamp?: string;
+  sequence?: number;
+  metadata: Record<string, unknown>;
+  [key: string]: unknown;
 }
-
-export interface AgentToolCall {
-  name: string;
-  args: Record<string, unknown>;
-  result: unknown;
-  status: string;
-  latency_ms: number;
-  at: string;
-}
-
-export interface AgentRetrieval {
-  query: string;
-  backend: string;
-  hits: { title: string; source: string; score: number | null }[];
-  fallback: boolean;
-  error: string | null;
-  at: string;
-}
-
-export interface AgentTraceStep {
-  name: string;
-  status: string;
-  at: string;
-  detail?: unknown;
-}
-
-export interface AgentEvalTrace {
-  run_id: string;
-  trace_id: string;
-  session_id: string;
-  customer_id?: string | null;
-  channel?: string;
-  message: string;
-  started_at?: string;
-  finished_at?: string | null;
-  intent: string;
-  agent: string;
-  status: string;
-  answer: string;
-  steps?: AgentTraceStep[];
-  llm_calls: AgentLlmCall[];
-  tool_calls: AgentToolCall[];
-  retrievals: AgentRetrieval[];
-  latency_ms: number;
-}
-
-export type AgentEvalRun = AgentEvalTrace;
-
-export interface AgentEvalCase {
-  case_id: string;
-  message: string;
-  run_id: string;
-  trace_id: string;
-  actual_intent: string;
-  expected_intent: string;
-  intent_ok: boolean;
-  actual_agent: string;
-  expected_agent: string;
-  agent_ok: boolean;
-  actual_status: string;
-  expected_status: string;
-  status_ok: boolean;
-  tools: string[];
-  expected_tool?: string | null;
-  tool_ok: boolean;
-  answer_facts: string[];
-  answer_any: string[];
-  answer: string;
-  fact_ok: boolean;
-  latency_ms: number;
-  trace_llm_calls: number;
-  trace_tool_calls: number;
-  trace?: AgentEvalTrace;
-}
-
-export interface AgentEvalMetrics {
-  total: number;
-  intent_accuracy: number;
-  agent_accuracy: number;
-  status_accuracy: number;
-  tool_accuracy: number;
-  answer_fact_accuracy: number;
-  trace_coverage: number;
-  avg_latency_ms: number;
-  case_pass_rate: number;
-}
-
-export interface AgentEvalReport {
-  llm: string;
-  metrics: AgentEvalMetrics;
-  results: AgentEvalCase[];
-}
-
-export interface AgentEvalReportMeta {
-  name: "rule" | "real" | string;
-  label: string;
-  file: string;
-  exists: boolean;
-  case_count: number;
-  llm: string | null;
-}
-
+export interface AgentEvalTrace { trace_id: string; events: AgentTraceEvent[] }
 export interface AgentHealth {
   status: string;
-  llm: string;
-  graph: string;
-  rag: string;
-  rag_error: string | null;
-  trace_store: string;
-  trace_error: string | null;
+  ready: boolean;
+  llm: { configured: boolean; model: string | null };
+  rag: { backend: string; ready: boolean };
+  trace: { backend: string; delivery?: Record<string, unknown> };
+  knowledge?: { docs: number; chunks: number; backend: string };
 }
-
+export interface AgentTarget {
+  id: string; name: string; revision: number; agentUrl: string; commerceUrl: string;
+  environment: "test" | "production"; credentialConfigured: boolean; createdAt?: string;
+}
+export interface AgentTargetInput {
+  id?: string; expectedRevision?: number; name: string; agentUrl: string; commerceUrl: string;
+  environment: "test" | "production";
+  credential?: { authorization: string; customerId?: string; orderId?: string };
+}
+export interface AgentChatInput {
+  targetId: string;
+  sessionId?: string;
+  message: string;
+  request_id?: string;
+  agent_type?: "auto" | "product" | "knowledge" | "order" | "supervisor";
+}
 export interface AgentChatResponse {
+  conversation_id: string;
+  conversation_key?: string;
   run_id: string;
   trace_id: string;
-  session_id: string;
-  intent: string;
-  agent: string;
+  agent_type: string;
   status: string;
   answer: string;
-  tools: Record<string, unknown>[];
-  latency_ms: number;
+  data: Record<string, unknown> | null;
+  tools: Array<{ name: string; status: string; tool_call_id?: string; input?: Record<string, unknown>; error_code?: string | null }>;
+  clarification?: { kind: string; fields: string[]; candidates: Record<string, unknown>[] } | null;
+  action?: { action_id: string; summary: string; status: string; requires_confirmation: boolean } | null;
 }
-
-export interface AgentChatResult {
-  response: AgentChatResponse;
-  trace: AgentEvalTrace;
+export interface AgentChatResult { sessionId: string; response: AgentChatResponse; trace: AgentEvalTrace; latencyMs: number }
+export interface AgentEvalDataset {
+  id: string;
+  title: string;
+  version: string;
+  sha256: string;
+  levels: string[];
+  caseCount: number;
+  split?: string;
+  status?: string;
+  familyCount?: number;
 }
-
-export interface AgentVerifyCheck {
-  label: string;
-  passed: boolean;
-  detail: string;
+export interface AgentMetric {
+  value: number | null; eligible: number; measured: number; missing: number; coverage: number | null;
+  numerator?: number; denominator: number; definition: string; exclusions: unknown[];
 }
-
-export interface AgentVerifyProbe {
-  key: string;
-  label: string;
-  message: string;
-  passed: boolean;
-  checks: AgentVerifyCheck[];
-  runId: string;
-  agent: string;
-  intent: string;
+export interface AgentReview {
+  id: string; revision: number; caseId: string; checkName: string;
+  decision: "pass" | "fail" | "inconclusive"; reason: string; evidenceSha256: string; actorId: string; createdAt: string;
+}
+export interface AgentEffectiveReview {
+  verdict: AgentCheckStatus; pending: number;
+  checks: Array<{ caseId: string; checkName: string; decision: string; reviewId: string }>;
+}
+export interface AgentReviewState { reviews: AgentReview[]; revision: number; effectiveReview: AgentEffectiveReview }
+export interface AgentReviewInput {
+  caseId: string; checkName: string; decision: "pass" | "fail" | "inconclusive";
+  reason: string; evidenceSha256: string; expectedRevision: number;
+}
+export interface AgentEvalCheck {
+  name: string;
+  status: AgentCheckStatus;
+  detail?: string;
+  method?: "rule" | "model" | "human";
+}
+export interface AgentEvalCase {
+  id: string;
+  title: string;
+  level: string;
+  status: AgentCheckStatus;
+  checks: AgentEvalCheck[];
+  metrics: Record<string, number | null | AgentMetric>;
+  response?: AgentChatResponse | null;
+  trace?: AgentEvalTrace | null;
+  durationMs: number;
+  attempted?: boolean;
+}
+export interface AgentEvalReport {
+  kind: string;
+  verdict: AgentCheckStatus;
+  datasetId: string;
+  datasetVersion: string;
+  datasetSha256: string;
+  planned: number;
+  executed: number;
+  results: AgentEvalCase[];
+  metrics: Record<string, number | null | AgentMetric>;
+  limitations: string[];
+  snapshot?: Record<string, unknown>;
+  rootCauses?: unknown;
+  evidenceLevels?: unknown;
+  repetitionStats?: unknown;
+}
+export interface AgentEvalRun {
+  id: string;
+  taskId: string;
+  projectId: string;
   status: string;
-  answer: string;
-  latencyMs: number;
-  traceSummary: {
-    llmCalls: number;
-    toolCalls: number;
-    retrievals: number;
-    latencyMs: number;
-  };
-  trace: AgentEvalTrace;
-}
-
-export interface AgentVerifyResult {
-  passed: boolean;
-  health: AgentHealth;
-  probes: AgentVerifyProbe[];
+  stage: string;
+  output: Partial<AgentEvalReport>;
+  error?: string | null;
+  createdAt?: string;
+  finishedAt?: string | null;
+  artifacts?: Array<{ id: string; name: string; kind: string; sha256: string; content: Record<string, unknown> }>;
+  events?: Array<{ id: number; kind: string; detail: Record<string, unknown>; createdAt: string }>;
+  reviews?: AgentReview[];
+  revision?: number;
+  effectiveReview?: AgentEffectiveReview;
 }
 
 /* ============ 缺陷管理（地基二） ============ */
@@ -2054,6 +2141,41 @@ export interface QualityWorkspace {
   canReview: boolean;
   runs: QualityRunSummary[];
   evidence: QualityEvidenceSummary[];
+}
+
+export interface AutomationCaseSource {
+  id: string; title: string; status: string; version?: string; fixtureId?: string;
+  steps?: unknown[]; expected?: unknown; precondition?: string; preconditions?: string[];
+  assertions?: unknown[]; automationIntent?: Record<string, unknown>;
+  source?: string; sourceTrust?: string; sourceRequirementId?: string;
+  sourceRequirementVersionId?: string; sourceClaimRefs?: string[]; sourceEvidenceRefs?: string[];
+  sourceTestPointId?: string;
+}
+
+export interface AutomationAssetPackage {
+  id: string; commit: string; repository: string;
+  assets: { asset_id: string; asset_version: string; verification_status: string;
+    operations: { name: string; action: string; parameters: string[] }[] }[];
+}
+
+export interface AutomationOracleRecord {
+  id: string;
+  oracle: { id: string; source_type: string; source_id: string; source_version: string;
+    source_hash: string; expected: unknown; basis: string };
+}
+
+export interface AutomationPreparationRequest {
+  caseId: string; packageId: string; oracleIds: string[];
+  testData: Record<string, unknown>; credentialRef?: string;
+  intent?: Record<string, unknown>;
+}
+
+export interface AutomationPreparationPreview {
+  status: "READY" | "NEEDS_REVIEW"; caseId: string; caseVersion?: string; caseHash: string;
+  source: Record<string, unknown>; original: Record<string, unknown>;
+  gaps: { code: string; field: string; message: string }[];
+  usage: { calls: number; inputTokens: number; outputTokens: number };
+  ir?: Record<string, unknown>; irHash?: string; script?: string; scriptHash?: string;
 }
 
 export interface RuntimeEnvironment {

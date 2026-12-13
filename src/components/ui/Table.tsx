@@ -81,6 +81,7 @@ export function Toolbar({
   children,
   placeholder = "搜索名称/ID",
   onSearch,
+  searchValue,
   filters,
   statusOptions = ["全部状态", "进行中", "已完成", "失败"],
   onStatusChange,
@@ -88,6 +89,7 @@ export function Toolbar({
   children?: ReactNode;
   placeholder?: string;
   onSearch?: (v: string) => void;
+  searchValue?: string;
   filters?: ReactNode;
   statusOptions?: string[];
   onStatusChange?: (v: string) => void;
@@ -98,7 +100,7 @@ export function Toolbar({
       <Input
         placeholder={placeholder}
         className="w-64"
-        value={q}
+        value={searchValue ?? q}
         onChange={(e) => { setQ(e.target.value); onSearch?.(e.target.value); }}
       />
       {filters ?? <Select opts={statusOptions} onChange={(e: ChangeEvent<HTMLSelectElement>) => onStatusChange?.(e.target.value)} />}

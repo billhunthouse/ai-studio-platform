@@ -1,4 +1,4 @@
-import { del, download, get, post, put, upload } from "./http";
+import { del, download, get, post, projectHttp, put, upload } from "./http";
 import type {
   GenerationResult,
   Prototype,
@@ -8,6 +8,17 @@ import type {
   ReviewOverview,
   SplitChild,
 } from "./types";
+
+export function requirementApprovalApi(pid: string, requirementId: string) {
+  const http = projectHttp(pid);
+  const path = `/requirements/${encodeURIComponent(requirementId)}/approval`;
+  return {
+    get: () => http.get<RequirementApproval>(path),
+    submit: (comment: string) => http.post<RequirementApproval>(path + "/submit", { comment }),
+    comment: (comment: string) => http.post<RequirementApproval>(path + "/comments", { comment }),
+    decide: (action: "通过" | "驳回", comment: string) => http.post<RequirementApproval>(path + "/decision", { action, comment }),
+  };
+}
 
 export const requirementsApi = {
   list: () => get<Requirement[]>("/requirements"),
@@ -73,18 +84,6 @@ export const requirementsApi = {
       caseTypes: opts?.caseTypes ?? null,
       limitPerType: opts?.limitPerType ?? 50,
     }),
-  /** 人工需求评审：当前状态和不可覆盖时间线 */
-  approval: (requirementId: string) =>
-    get<RequirementApproval>(`/requirements/${encodeURIComponent(requirementId)}/approval`),
-  /** 人工需求评审：首次提交或驳回后重新提交 */
-  submitApproval: (requirementId: string, comment: string) =>
-    post<RequirementApproval>(`/requirements/${encodeURIComponent(requirementId)}/approval/submit`, { comment }),
-  /** 人工需求评审：仅评审者或管理员可通过/驳回 */
-  decideApproval: (requirementId: string, action: "通过" | "驳回", comment: string) =>
-    post<RequirementApproval>(`/requirements/${encodeURIComponent(requirementId)}/approval/decision`, { action, comment }),
-  /** 人工需求评审：项目成员均可发表评论，不改变审批状态 */
-  commentApproval: (requirementId: string, comment: string) =>
-    post<RequirementApproval>(`/requirements/${encodeURIComponent(requirementId)}/approval/comments`, { comment }),
   /** 需求质量评估：执行（单条 requirementId 同步返回；空 body 或批量 = 后台任务异步） */
   review: (requirementId?: string) =>
     post<{ total: number; async?: boolean; taskId?: string; results?: Array<{ requirementId: string; title: string; status: string; review?: RequirementReview }> }>(

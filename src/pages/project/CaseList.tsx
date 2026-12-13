@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { testcasesApi, webuiApi } from "@/api";
-import type { UiCaseIndexItem, UiRunOneResult } from "@/api/webui";
+import type { UiCaseIndexItem } from "@/api/webui";
 import type { CaseRunReport, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
@@ -10,6 +10,7 @@ import { confirmDelete } from "@/lib/confirm";
 import { downloadBlob } from "@/lib/download";
 import { Btn, Card, Field, Input, Modal, Select, Table, Tag, Textarea, Toolbar } from "@/components/ui";
 import { CaseBindingModal } from "./CaseBindingModal";
+import { CaseListUiRunModal } from "./CaseListUiRunModal";
 
 const EMPTY = {
   title: "", module: "会员", type: "正向", priority: "P1" as TestCase["priority"],
@@ -185,96 +186,6 @@ function RunModal({ target, onClose, onDone }: {
                   {report.lastRun.executor ? ` · ${report.lastRun.executor}` : ""}
                 </div>
               )}
-            </div>
-          )}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-/** 已自动化的功能用例：直接驱动真实浏览器跑一遍，逐步回显 */
-function UiRunModal({ target, writeFlow, onClose, onDone }: {
-  target: TestCase | null;
-  writeFlow: boolean;
-  onClose: () => void;
-  onDone: (id: string, verdict: string) => void;
-}) {
-  const { toast } = useApp();
-  const navigate = useNavigate();
-  const { pid = "ecommerce" } = useParams<{ pid: string }>();
-  const [report, setReport] = useState<UiRunOneResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [force, setForce] = useState(false);
-
-  const run = async () => {
-    if (!target) return;
-    setBusy(true);
-    setReport(null);
-    try {
-      const r = await webuiApi.runOne({ caseId: target.id, delayMs: 300, force: force || !writeFlow });
-      setReport(r);
-      onDone(target.id, r.verdict);
-      toast(`UI 自动化执行完成：${r.verdict} · 断言 ${r.assertionsPassed}/${r.assertions}`);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "UI 自动化执行失败");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal open={!!target} title={target ? `UI 自动化执行 · ${target.id}` : ""} width="max-w-2xl"
-      onClose={onClose}
-      footer={
-        <>
-          <Btn v="ghost" onClick={onClose}>关闭</Btn>
-          <Btn v="secondary" onClick={() => navigate(`/project/${pid}/webui/runs`)}>打开执行记录</Btn>
-          <Btn onClick={run} disabled={busy || (writeFlow && !force)}>{busy ? "执行中…" : report ? "重新执行" : "开始执行"}</Btn>
-        </>
-      }>
-      {target && (
-        <div className="space-y-3 text-xs">
-          <div className="rounded-lg bg-ink-50/60 px-3 py-2">
-            <div className="font-medium text-ink-800">{target.title}</div>
-            <div className="mt-1 flex items-center gap-2">
-              <Tag t="已转为自动化脚本" c="green" dot={false} />
-              <span className="text-[10px] text-ink-500">真实浏览器逐步执行 · 每步截图 + 录屏</span>
-            </div>
-          </div>
-          {writeFlow && (
-            <label className="flex items-center gap-1.5 text-[11px] text-amber-700">
-              <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
-              该用例会真实下单/支付，勾选确认后再执行
-            </label>
-          )}
-          {!report && <p className="text-[11px] leading-5 text-ink-500">点击「开始执行」，平台会把用例步骤展开成关键字脚本并在尚品汇真实前端跑一遍，失败会停在出错那一步并留证。</p>}
-          {report && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-ink-500">判定</span>
-                <Tag t={report.verdict} c={report.verdict === "通过" ? "green" : report.verdict === "失败" ? "red" : "amber"} dot={false} />
-                <span className="text-ink-500">步骤 {report.steps.filter((s) => s.status === "passed").length}/{report.steps.length}</span>
-                <span className="text-ink-500">断言 {report.assertionsPassed}/{report.assertions}</span>
-                <span className="text-ink-500">{(report.durationMs / 1000).toFixed(1)}s</span>
-              </div>
-              <div className="overflow-hidden rounded-lg border border-line">
-                {report.steps.map((s) => (
-                  <div key={s.index} className="flex items-center gap-2 border-b border-line/60 px-2.5 py-1 text-[11px] last:border-0">
-                    <span className="w-5 font-mono text-ink-400">{s.index}</span>
-                    <span className="min-w-0 flex-1 truncate text-ink-700">{s.raw}</span>
-                    <span className="font-mono text-[10px] text-ink-400">{s.keyword}</span>
-                    <span className={s.status === "passed" ? "text-green-600" : s.status === "failed" ? "text-red-600" : "text-amber-600"}>
-                      {s.status === "passed" ? "通过" : s.status === "failed" ? "失败" : "待补全"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-[10px] text-ink-500">
-                <span>最终页面：<span className="break-all font-mono text-brand-600">{report.finalUrl || "—"}</span></span>
-                <span>{report.stepShots.length} 张截图{report.videoUrl ? " · 已录屏" : ""}</span>
-                {report.orderNo && <span className="text-green-700">订单号 {report.orderNo}</span>}
-              </div>
             </div>
           )}
         </div>
@@ -530,9 +441,9 @@ export function CaseList() {
       <RunModal target={runTarget} onClose={() => setRunTarget(null)}
         onDone={(updated) => setData(data.map((c) => (c.id === updated.id ? { ...c, lastRun: updated.lastRun } : c)))} />
 
-      <UiRunModal target={uiTarget} writeFlow={!!(uiTarget && autoMap.get(uiTarget.id)?.writeFlow)}
+      <CaseListUiRunModal target={uiTarget} writeFlow={!!(uiTarget && autoMap.get(uiTarget.id)?.writeFlow)}
         onClose={() => setUiTarget(null)}
-        onDone={(id, verdict) => setData(data.map((c) => (c.id === id
+        onDone={(id, verdict) => setData(current => current.map((c) => (c.id === id
           ? { ...c, lastRun: { at: new Date().toLocaleString("zh-CN", { hour12: false }).slice(0, 16), mode: "ui", verdict } }
           : c)))} />
 
