@@ -763,6 +763,10 @@ export interface ApiReportDetail {
   code?: number | null;
   /** 失败聚类（地基一 W3 规则引擎）：鉴权/路由/请求参数/服务端/网络/断言 */
   category?: string;
+  /** 分类原因提示 */
+  categoryHint?: string;
+  /** 业务归因（三分法） */
+  triage?: string;
   request?: { method: string; path: string; query?: string; body?: unknown; headers?: Record<string, string> } | null;
   response?: { http: number; code?: number | null; msg?: string; body?: string } | null;
   assertions?: AssertionResult[];

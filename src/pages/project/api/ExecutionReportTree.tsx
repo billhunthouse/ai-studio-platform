@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ApiReport, ApiReportDetail } from "@/api/types";
 import { Btn, Input, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
@@ -22,6 +22,26 @@ interface GroupNode {
 
 const METHOD_TONE = { GET: "blue", POST: "green", PUT: "amber", DELETE: "red", SCENE: "gray" } as const;
 const STATUS_TONE: Record<Kind, "green" | "red" | "gray"> = { pass: "green", fail: "red", skip: "gray" };
+const CATEGORY_TONE: Record<string, "red" | "amber" | "blue" | "gray"> = {
+  网络: "amber", 鉴权: "amber", 路由: "amber", 请求参数: "blue", 服务端: "red", 断言: "gray",
+};
+const CATEGORY_HINTS: Record<string, string> = {
+  网络: "请求未发出或连接失败，检查环境、地址与网络连通性",
+  鉴权: "HTTP 401/403 或未授权业务码，检查令牌、角色与登录态",
+  路由: "HTTP 404，接口不存在或路径发生漂移",
+  服务端: "HTTP 5xx，目标服务内部异常，查看服务端日志与 traceId",
+  请求参数: "HTTP 4xx，参数校验或请求格式不合法",
+  断言: "请求成功返回，但业务码、字段或数据一致性判定不符",
+};
+const HIGHLIGHT = /(HTTP\s*\d+|code\s*=\s*\d+|不一致|未找到|超时|失败)/gi;
+const HIGHLIGHT_TEST = /^(HTTP\s*\d+|code\s*=\s*\d+|不一致|未找到|超时|失败)$/i;
+
+function highlightReason(text: string | undefined): ReactNode[] {
+  return String(text || "").split(HIGHLIGHT).filter(Boolean).map((part, index) =>
+    HIGHLIGHT_TEST.test(part)
+      ? <mark key={index} className="rounded bg-rose-100 px-0.5 font-medium text-rose-800">{part}</mark>
+      : <span key={index}>{part}</span>);
+}
 
 function statusOf(verdict?: string): Kind {
   if (verdict === "通过" || verdict === "已执行") return "pass";
@@ -149,6 +169,7 @@ export function ExecutionReportTree({ report, readOnly = false, onRetriage, onFi
 }) {
   const groups = useMemo(() => buildTree(report), [report]);
   const [filter, setFilter] = useState<Filter>("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const [openCases, setOpenCases] = useState<Set<string>>(new Set());
@@ -159,12 +180,25 @@ export function ExecutionReportTree({ report, readOnly = false, onRetriage, onFi
     setOpenCases(new Set(groups.flatMap((group) => group.cases.filter((item) => item.status === "fail").map((item) => item.key))));
   }, [report.id]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const group of groups) {
+      for (const item of group.cases) {
+        if (item.status !== "fail") continue;
+        const category = item.detail.category || "未分类";
+        counts[category] = (counts[category] ?? 0) + 1;
+      }
+    }
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }, [groups]);
   const keyword = query.trim().toLowerCase();
   const visibleGroups = groups.map((group) => ({
     ...group,
     cases: group.cases.filter((item) => {
       const text = [item.title, group.path, ...item.checkpoints.map((cp) => `${cp.title} ${cp.expected ?? ""} ${cp.actual ?? ""}`)].join(" ").toLowerCase();
-      return (filter === "all" || item.status === filter) && (!keyword || text.includes(keyword));
+      const categoryMatch = categoryFilter === "all"
+        || (item.status === "fail" && item.detail.category === categoryFilter);
+      return (filter === "all" || item.status === filter) && categoryMatch && (!keyword || text.includes(keyword));
     }),
   })).filter((group) => group.cases.length > 0);
   const counts = groups.reduce((acc, group) => {
@@ -178,7 +212,7 @@ export function ExecutionReportTree({ report, readOnly = false, onRetriage, onFi
       return next;
     });
   };
-  const searching = Boolean(keyword) || filter !== "all";
+  const searching = Boolean(keyword) || filter !== "all" || categoryFilter !== "all";
 
   return (
     <div className="space-y-2">
@@ -203,6 +237,24 @@ export function ExecutionReportTree({ report, readOnly = false, onRetriage, onFi
           setOpenCases(new Set(groups.flatMap((group) => group.cases.map((item) => item.key))));
         }}>全部展开</Btn>
         <Btn v="ghost" size="sm" onClick={() => { setOpenGroups(new Set()); setOpenCases(new Set()); }}>全部收起</Btn>
+        {categoryCounts.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-1 border-t border-line pt-2">
+            <span className="text-[10px] text-ink-400">失败分类</span>
+            {categoryCounts.map(([category, count]) => (
+              <button key={category} type="button" title={CATEGORY_HINTS[category]}
+                onClick={() => setCategoryFilter((current) => current === category ? "all" : category)}
+                className={cx("rounded-full border px-2.5 py-1 text-[10px]",
+                  categoryFilter === category
+                    ? "border-rose-300 bg-rose-50 font-medium text-rose-700"
+                    : "border-line text-ink-500 hover:border-rose-200")}>
+                {category} {count}
+              </button>
+            ))}
+            {categoryFilter !== "all" && (
+              <span className="ml-1 text-[10px] text-rose-600">{CATEGORY_HINTS[categoryFilter]}</span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="space-y-1">
@@ -240,6 +292,22 @@ export function ExecutionReportTree({ report, readOnly = false, onRetriage, onFi
                         </button>
                         {caseOpen && (
                           <div className="ml-6 border-l border-line pb-2 pl-3">
+                            {failure && (
+                              <div className="mb-2 rounded-md border border-rose-200 bg-rose-50/80 px-2.5 py-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {item.detail.category && (
+                                    <Tag t={item.detail.category} c={CATEGORY_TONE[item.detail.category] ?? "red"} dot={false} />
+                                  )}
+                                  <Tag t={failure.triage || "缺陷候选"} c={failure.triage === "测试数据问题" ? "amber" : failure.triage === "环境问题" ? "gray" : "red"} dot={false} />
+                                  <span className="min-w-0 text-[10px] text-rose-500">
+                                    {item.detail.categoryHint || CATEGORY_HINTS[item.detail.category || ""] || "执行失败，请查看校验点与执行日志"}
+                                  </span>
+                                </div>
+                                <div className="mt-1 text-[11px] leading-5 text-rose-700">
+                                  {highlightReason(failure.error || item.detail.detail)}
+                                </div>
+                              </div>
+                            )}
                             {failure && !readOnly && (
                               <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-rose-50/60 px-2 py-1.5">
                                 <span className="text-[10px] text-rose-700">业务归因</span>
