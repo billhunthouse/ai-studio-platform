@@ -341,11 +341,18 @@ def parse_methods(text: str, rel_path: str) -> list[dict] | None:
                         continue
                     recv = ""
                     obj_node = inv.child_by_field_name("object")
+                    var_recv = False
                     if obj_node is not None:
                         obj_text = _text(obj_node, src)
                         if re.fullmatch(r"[A-Z]\w*", obj_text):
                             recv = obj_text
-                    calls.append({"name": callee, "recv": recv})
+                        elif re.fullmatch(r"[a-z_]\w*", obj_text) and obj_text not in {"this", "super"}:
+                            recv = obj_text
+                            var_recv = True
+                    call = {"name": callee, "recv": recv}
+                    if var_recv:
+                        call["var"] = True
+                    calls.append(call)
                 methods.append({
                     "id": f"{klass}#{name}",
                     "klass": klass, "name": name, "file": rel_path,

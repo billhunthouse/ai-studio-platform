@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:8443/project/ecommerce/requirements/REQ-099",
+  "pageErrors": [],
+  "checks": [
+    {
+      "viewport": "desktop",
+      "tabsFunctional": true,
+      "horizontalOverflow": false
+    },
+    {
+      "viewport": "mobile",
+      "tabsFunctional": true,
+      "horizontalOverflow": false
+    }
+  ],
+  "status": "passed"
+}

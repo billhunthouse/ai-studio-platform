@@ -1,0 +1,85 @@
+{
+  "scope": "Direct sandbox boundary experiments; no graph or business verdict",
+  "checks": [
+    {
+      "name": "timeout",
+      "runId": "QX-c805cf7033bb45868345d01d6962d794",
+      "error": "TimeoutError: 隔离执行超时",
+      "remainingContainers": [],
+      "remainingNetworks": [],
+      "seconds": 3.72,
+      "status": "passed"
+    },
+    {
+      "name": "cancel",
+      "runId": "QX-9d9a0566c3554476ae979aaff21e3bdf",
+      "error": "RuntimeError: acceptance cancellation",
+      "remainingContainers": [],
+      "remainingNetworks": [],
+      "seconds": 1.17,
+      "status": "passed"
+    },
+    {
+      "name": "output-cap",
+      "runId": "QX-2b544fa134334026a8e66f7f3b663a91",
+      "error": "RuntimeError: 执行产物超过32MiB限制",
+      "remainingContainers": [],
+      "remainingNetworks": [],
+      "seconds": 2.14,
+      "status": "passed"
+    },
+    {
+      "name": "network-and-filesystem",
+      "runId": "QX-c8f71348419946c58dc3795fe5923d1e",
+      "exitCode": 0,
+      "executor": {
+        "kind": "docker-pytest",
+        "image": "ai-quality-api-runner:1",
+        "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+        "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+        "network": "internal-fixed-proxy",
+        "memoryMiB": 1536,
+        "cpus": 1.5,
+        "timeoutSeconds": 180
+      },
+      "results": [
+        {
+          "id": "boundary",
+          "kind": "api",
+          "outcome": "passed"
+        }
+      ],
+      "remainingContainers": [],
+      "remainingNetworks": [],
+      "seconds": 6.81,
+      "status": "passed"
+    },
+    {
+      "name": "immutable-image-id",
+      "runId": "QX-c53ecf10eee046758bcced35606beff9",
+      "exitCode": 0,
+      "executor": {
+        "kind": "docker-pytest",
+        "image": "quality-image-pin-probe:64145d14a85a",
+        "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+        "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+        "network": "internal-fixed-proxy",
+        "memoryMiB": 1536,
+        "cpus": 1.5,
+        "timeoutSeconds": 180
+      },
+      "results": [
+        {
+          "id": "boundary",
+          "kind": "api",
+          "outcome": "passed"
+        }
+      ],
+      "remainingContainers": [],
+      "remainingNetworks": [],
+      "seconds": 1.81,
+      "status": "passed"
+    }
+  ],
+  "status": "passed"
+}

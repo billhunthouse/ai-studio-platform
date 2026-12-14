@@ -1,0 +1,21 @@
+{
+  "id": "product-experience-review",
+  "title": "页面与交互评审",
+  "agent": "design",
+  "version": "1.0.0",
+  "tool": "combined-review",
+  "description": "依据页面设计说明检查页面状态、交互路径与组件一致性，输出缺口与修改建议。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [],
+  "members": [
+    "page-structure-review",
+    "interaction-flow-review",
+    "ui-consistency-check"
+  ]
+}

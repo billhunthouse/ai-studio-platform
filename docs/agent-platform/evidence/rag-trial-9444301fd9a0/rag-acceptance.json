@@ -1,0 +1,162 @@
+{
+  "datasetVersion": "commerce-rules-synthetic-v1",
+  "kbId": "KB-TJS9NF",
+  "index": {
+    "id": "KI-1c1b189dc85f40e79d1a9d4c311dfaf6",
+    "projectId": "ecommerce",
+    "kbId": "KB-TJS9NF",
+    "name": "索引：检索实验-bbb784",
+    "type": "知识索引",
+    "kind": "knowledge-index",
+    "status": "已完成",
+    "progress": 100,
+    "trigger": "U-001",
+    "startedAt": "2026-12-06T06:31:26.359296+00:00",
+    "finishedAt": "2026-12-06T06:31:38.011543+00:00",
+    "logs": [
+      "2026-12-06T06:31:26.365068+00:00 已入队，共 3 个分块；完成前不发布新索引",
+      "2026-12-06T06:31:26.503308+00:00 独立Worker已领取",
+      "2026-12-06T06:31:38.004937+00:00 已建立 3/3 个分块，尚未发布",
+      "2026-12-06T06:31:38.011547+00:00 全部分块核验完成，已原子发布新索引"
+    ],
+    "result": "索引已发布",
+    "output": {
+      "model": "qwen3-embedding:0.6b",
+      "indexId": "KI-1c1b189dc85f40e79d1a9d4c311dfaf6",
+      "indexed": 3,
+      "collection": "quality_knowledge_abfcff456d21",
+      "sourceHash": "42518d9a9d3a249879faa2a6311db12b6a493d7cb07a0c2e1a85670e3c902137"
+    },
+    "runtime": {
+      "status": "completed",
+      "statusLabel": "索引已发布",
+      "processed": 3,
+      "total": 3,
+      "sourceHash": "42518d9a9d3a249879faa2a6311db12b6a493d7cb07a0c2e1a85670e3c902137",
+      "model": "qwen3-embedding:0.6b",
+      "kbId": "KB-TJS9NF"
+    }
+  },
+  "samples": [
+    {
+      "query": "取消未发货订单如何处理库存",
+      "expectedDocId": "DOC-H3SL5V",
+      "rank": 1,
+      "durationMs": 2098,
+      "hits": [
+        {
+          "docId": "DOC-H3SL5V",
+          "id": "CH-0WV1Z5",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0b19fd935f44988cfb2a2ef50d71f226f9625461aa2977e14286933bb1652f31"
+        },
+        {
+          "docId": "DOC-36ZPGZ",
+          "id": "CH-0L3MFX",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "4c9abd2879be23883baf3deae57a0384511625ae2b6200b32b1c763f1f0f79b6"
+        },
+        {
+          "docId": "DOC-GZNXVO",
+          "id": "CH-YRKKIP",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0dd3683dc34f6696f8e17597752fffa5a1016d984cab827e30a3307fe3446e56"
+        }
+      ]
+    },
+    {
+      "query": "已经发货是否允许直接取消",
+      "expectedDocId": "DOC-36ZPGZ",
+      "rank": 1,
+      "durationMs": 300,
+      "hits": [
+        {
+          "docId": "DOC-36ZPGZ",
+          "id": "CH-0L3MFX",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "4c9abd2879be23883baf3deae57a0384511625ae2b6200b32b1c763f1f0f79b6"
+        },
+        {
+          "docId": "DOC-H3SL5V",
+          "id": "CH-0WV1Z5",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0b19fd935f44988cfb2a2ef50d71f226f9625461aa2977e14286933bb1652f31"
+        },
+        {
+          "docId": "DOC-GZNXVO",
+          "id": "CH-YRKKIP",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0dd3683dc34f6696f8e17597752fffa5a1016d984cab827e30a3307fe3446e56"
+        }
+      ]
+    },
+    {
+      "query": "未登录查询订单会怎样",
+      "expectedDocId": "DOC-GZNXVO",
+      "rank": 1,
+      "durationMs": 166,
+      "hits": [
+        {
+          "docId": "DOC-GZNXVO",
+          "id": "CH-YRKKIP",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0dd3683dc34f6696f8e17597752fffa5a1016d984cab827e30a3307fe3446e56"
+        },
+        {
+          "docId": "DOC-H3SL5V",
+          "id": "CH-0WV1Z5",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0b19fd935f44988cfb2a2ef50d71f226f9625461aa2977e14286933bb1652f31"
+        },
+        {
+          "docId": "DOC-36ZPGZ",
+          "id": "CH-0L3MFX",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "4c9abd2879be23883baf3deae57a0384511625ae2b6200b32b1c763f1f0f79b6"
+        }
+      ]
+    }
+  ],
+  "scope": "3条合成规则的检索冒烟实验；非生产准确率",
+  "reindex": {
+    "id": "KI-de37a393ec7d44e39d520d5f361f952d",
+    "projectId": "ecommerce",
+    "kbId": "KB-TJS9NF",
+    "name": "索引：检索实验-bbb784",
+    "type": "知识索引",
+    "kind": "knowledge-index",
+    "status": "已完成",
+    "progress": 100,
+    "trigger": "U-001",
+    "startedAt": "2026-12-06T06:31:41.409846+00:00",
+    "finishedAt": "2026-12-06T06:31:43.133199+00:00",
+    "logs": [
+      "2026-12-06T06:31:41.420640+00:00 已入队，共 2 个分块；完成前不发布新索引",
+      "2026-12-06T06:31:42.066352+00:00 独立Worker已领取",
+      "2026-12-06T06:31:43.125977+00:00 已建立 2/2 个分块，尚未发布",
+      "2026-12-06T06:31:43.133211+00:00 全部分块核验完成，已原子发布新索引",
+      "2026-12-06T06:31:43.172845+00:00 已清理不可见索引代 KI-1c1b189dc85f40e79d1a9d4c311dfaf6"
+    ],
+    "result": "索引已发布",
+    "output": {
+      "model": "qwen3-embedding:0.6b",
+      "indexId": "KI-de37a393ec7d44e39d520d5f361f952d",
+      "indexed": 2,
+      "collection": "quality_knowledge_abfcff456d21",
+      "sourceHash": "9836a7105cdb72877891475f2f86e78ee2f2b857a5c9eacb742d53386909cc35"
+    },
+    "runtime": {
+      "status": "completed",
+      "statusLabel": "索引已发布",
+      "processed": 2,
+      "total": 2,
+      "sourceHash": "9836a7105cdb72877891475f2f86e78ee2f2b857a5c9eacb742d53386909cc35",
+      "model": "qwen3-embedding:0.6b",
+      "kbId": "KB-TJS9NF"
+    }
+  },
+  "crossProjectIsolation": "passed",
+  "deletedSourceExcluded": "passed",
+  "recallAt3": 1.0,
+  "mrrAt3": 1.0
+}

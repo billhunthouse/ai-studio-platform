@@ -10,7 +10,7 @@ import { MonacoEditor, StepShotsGallery } from "@/components/business";
 import { cx } from "@/lib/cx";
 
 type CompileDetail = {
-  caseId: string; title: string; total: number; executable: number; unknown: number; ready: boolean;
+  caseId: string; title: string; total: number; executable: number; unknown: number; ready: boolean; blockers: string[];
 };
 type StepResult = {
   index: number; raw: string; keyword: string; status: string; detail: string; shot?: string;
@@ -177,7 +177,7 @@ export function UiScripts() {
       const info = { total: r.stats.total, ready: r.stats.ready, partial: r.stats.partial, blocked: r.stats.blocked, details: r.details };
       setCompileInfo(info);
       await reload();
-      toast(`编译完成：${r.stats.ready} 条可直接执行，${r.stats.partial} 条需补全定位器`);
+      toast(`转化完成：${r.stats.ready} 条已生成可执行脚本，${r.stats.partial} 条需补全，${r.stats.blocked} 条阻塞`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "编译失败");
     } finally {
@@ -437,7 +437,7 @@ export function UiScripts() {
       }>
         <div className="flex flex-wrap items-center gap-2">
           <Btn onClick={() => void compile(false)} disabled={compiling}>
-            {compiling ? "编译中…" : "编译功能测试用例"}
+            {compiling ? "转化中…" : "批量转化自动化脚本"}
           </Btn>
           <Btn v="secondary" size="sm" onClick={() => void compile(true)} disabled={compiling}>重新编译全部</Btn>
           <Btn v="secondary" size="sm" onClick={() => setNlOpen(true)}>自然语言生成脚本</Btn>

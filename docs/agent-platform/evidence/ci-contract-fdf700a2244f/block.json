@@ -1,0 +1,11 @@
+{
+  "contractVersion": "quality-ci-v1",
+  "action": "inspect",
+  "exitCode": 1,
+  "runId": "QX-4a888c7e372e425dbb9143cd52e3853d",
+  "reason": "质量门禁阻断",
+  "status": "completed",
+  "verdict": "block",
+  "manifestSha256": "32814ab7c2e34803debe9501cff3e70579e33f9963f66e6d22f61aeee8e14425",
+  "snapshotSha256": "43f9555debb09135fb70824e90c2e413dec3492e5c998e15f3af82ab031fcd33"
+}

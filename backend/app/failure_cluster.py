@@ -17,6 +17,16 @@ from typing import Any
 
 CATEGORIES = ["鉴权", "路由", "请求参数", "服务端", "网络", "断言"]
 
+# 面向人的分类原因提示（用于报告详情高亮展示）
+CATEGORY_HINTS = {
+    "网络": "请求未发出或连接失败，优先检查环境、地址与网络连通性",
+    "鉴权": "HTTP 401/403 或未授权业务码，检查令牌、角色与登录态",
+    "路由": "HTTP 404，接口不存在或路径发生漂移",
+    "服务端": "HTTP 5xx，目标服务内部异常，查看服务端日志与 traceId",
+    "请求参数": "HTTP 4xx，参数校验或请求格式不合法",
+    "断言": "请求成功返回，但业务码、字段或数据一致性判定不符",
+}
+
 # 业务归因三分法（批次 5）：技术类别 → 业务归因的默认映射（单一来源）
 # 口径：默认映射仅为线索，需人工确认；人工改判不改变技术类别（可追溯）。
 TRIAGE_VALUES = ["测试数据问题", "缺陷候选", "环境问题"]
@@ -69,6 +79,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, int]:
             continue
         category = classify(item)
         item["category"] = category
+        item["categoryHint"] = CATEGORY_HINTS.get(category, "")
         if not item.get("triage"):
             item["triage"] = triage_of(category)
         counts[category] = counts.get(category, 0) + 1

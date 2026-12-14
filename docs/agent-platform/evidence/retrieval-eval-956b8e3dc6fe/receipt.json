@@ -1,0 +1,587 @@
+{
+  "datasetVersion": "commerce-retrieval-synthetic-v2",
+  "datasetSha256": "a30fc83a4d2b4cd0091c1ff85677c8213c39c305a08a27b595243b2ac542f61a",
+  "scope": "16条合成规则的固定检索评测；不代表商城源码或生产知识准确率",
+  "thresholds": {
+    "recallAtK": 0.875,
+    "mrrAtK": 0.75
+  },
+  "topK": 3,
+  "queries": [
+    {
+      "id": "q-cancel-unpaid",
+      "query": "没付款想撤销订单，最终应是什么状态？",
+      "expected": [
+        "cancel-unpaid"
+      ],
+      "actual": [
+        "cancel-unpaid",
+        "release-stock",
+        "cancel-shipped"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 717,
+      "sources": [
+        {
+          "id": "CH-4FLVDN",
+          "docId": "DOC-SIU4N7",
+          "sha256": "0ff7ad192dff2e629bf058e2995e9c7fa59d155534866c80b15ce6cb7a344c09"
+        },
+        {
+          "id": "CH-I92PKO",
+          "docId": "DOC-V16RM3",
+          "sha256": "bad483b12e5c54ceb2a9244b1dc287601fc6e9cee2895612ad69558832b6a474"
+        },
+        {
+          "id": "CH-XC01IE",
+          "docId": "DOC-JJN8K7",
+          "sha256": "4d8eacda02cfc2afd52a235eca101adbe12258503b0ac864a816c6bac88c0370"
+        }
+      ]
+    },
+    {
+      "id": "q-cancel-shipped",
+      "query": "包裹已经寄出了，还能直接取消订单吗？",
+      "expected": [
+        "cancel-shipped"
+      ],
+      "actual": [
+        "cancel-shipped",
+        "cancel-unpaid",
+        "release-stock"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 307,
+      "sources": [
+        {
+          "id": "CH-XC01IE",
+          "docId": "DOC-JJN8K7",
+          "sha256": "4d8eacda02cfc2afd52a235eca101adbe12258503b0ac864a816c6bac88c0370"
+        },
+        {
+          "id": "CH-4FLVDN",
+          "docId": "DOC-SIU4N7",
+          "sha256": "0ff7ad192dff2e629bf058e2995e9c7fa59d155534866c80b15ce6cb7a344c09"
+        },
+        {
+          "id": "CH-I92PKO",
+          "docId": "DOC-V16RM3",
+          "sha256": "bad483b12e5c54ceb2a9244b1dc287601fc6e9cee2895612ad69558832b6a474"
+        }
+      ]
+    },
+    {
+      "id": "q-reserve-stock",
+      "query": "下单但还未付款时，可卖的库存数量怎样计算？",
+      "expected": [
+        "reserve-stock"
+      ],
+      "actual": [
+        "reserve-stock",
+        "release-stock",
+        "cancel-unpaid"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 397,
+      "sources": [
+        {
+          "id": "CH-DB7O9P",
+          "docId": "DOC-85J12J",
+          "sha256": "d7c1b9a2a70a8d660d4edfff0ab0d0726d7f75b6afeff7a675df17f4f2deb7d0"
+        },
+        {
+          "id": "CH-I92PKO",
+          "docId": "DOC-V16RM3",
+          "sha256": "bad483b12e5c54ceb2a9244b1dc287601fc6e9cee2895612ad69558832b6a474"
+        },
+        {
+          "id": "CH-4FLVDN",
+          "docId": "DOC-SIU4N7",
+          "sha256": "0ff7ad192dff2e629bf058e2995e9c7fa59d155534866c80b15ce6cb7a344c09"
+        }
+      ]
+    },
+    {
+      "id": "q-release-stock",
+      "query": "一个订单重复取消两次，会不会多加库存？",
+      "expected": [
+        "release-stock"
+      ],
+      "actual": [
+        "release-stock",
+        "reserve-stock",
+        "order-idempotency"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 659,
+      "sources": [
+        {
+          "id": "CH-I92PKO",
+          "docId": "DOC-V16RM3",
+          "sha256": "bad483b12e5c54ceb2a9244b1dc287601fc6e9cee2895612ad69558832b6a474"
+        },
+        {
+          "id": "CH-DB7O9P",
+          "docId": "DOC-85J12J",
+          "sha256": "d7c1b9a2a70a8d660d4edfff0ab0d0726d7f75b6afeff7a675df17f4f2deb7d0"
+        },
+        {
+          "id": "CH-BKQ6QE",
+          "docId": "DOC-L9T8RH",
+          "sha256": "76f6790101f630a7a202f61a18ab1380aabba17239b908450d7e685cb7320cc4"
+        }
+      ]
+    },
+    {
+      "id": "q-refund-request",
+      "query": "刚申请退货系统就应该马上退钱吗？",
+      "expected": [
+        "refund-request"
+      ],
+      "actual": [
+        "refund-request",
+        "cancel-shipped",
+        "refund-failure"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 699,
+      "sources": [
+        {
+          "id": "CH-1YH76V",
+          "docId": "DOC-MC8CJ3",
+          "sha256": "95692aed0371b751705b76a8de6504c67612108e68f960d6a182c08d40ae4b65"
+        },
+        {
+          "id": "CH-XC01IE",
+          "docId": "DOC-JJN8K7",
+          "sha256": "4d8eacda02cfc2afd52a235eca101adbe12258503b0ac864a816c6bac88c0370"
+        },
+        {
+          "id": "CH-QD8KSF",
+          "docId": "DOC-H49E17",
+          "sha256": "a6427f09e1b4a8b995160d85728f0de3e41697d1c826c180cec757797ca37182"
+        }
+      ]
+    },
+    {
+      "id": "q-refund-failure",
+      "query": "支付渠道退款失败后，售后单该如何记录和重试？",
+      "expected": [
+        "refund-failure"
+      ],
+      "actual": [
+        "refund-failure",
+        "refund-request",
+        "cancel-shipped"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 640,
+      "sources": [
+        {
+          "id": "CH-QD8KSF",
+          "docId": "DOC-H49E17",
+          "sha256": "a6427f09e1b4a8b995160d85728f0de3e41697d1c826c180cec757797ca37182"
+        },
+        {
+          "id": "CH-1YH76V",
+          "docId": "DOC-MC8CJ3",
+          "sha256": "95692aed0371b751705b76a8de6504c67612108e68f960d6a182c08d40ae4b65"
+        },
+        {
+          "id": "CH-XC01IE",
+          "docId": "DOC-JJN8K7",
+          "sha256": "4d8eacda02cfc2afd52a235eca101adbe12258503b0ac864a816c6bac88c0370"
+        }
+      ]
+    },
+    {
+      "id": "q-coupon-limit",
+      "query": "商品价格不够但加上运费达标，可以用满减券吗？",
+      "expected": [
+        "coupon-limit"
+      ],
+      "actual": [
+        "coupon-limit",
+        "price-snapshot",
+        "coupon-stack"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 610,
+      "sources": [
+        {
+          "id": "CH-KMFL5L",
+          "docId": "DOC-8F900A",
+          "sha256": "2b8946708244bc4796e3fad82e676fe92fd0dab02d7b769dc2129a8cfab282ef"
+        },
+        {
+          "id": "CH-3PB7W1",
+          "docId": "DOC-PXUDAC",
+          "sha256": "47c27df5aaeba342694d99034fc53e595c488410840cbf1b10f5dd1e89617ede"
+        },
+        {
+          "id": "CH-YMF44D",
+          "docId": "DOC-9O1V28",
+          "sha256": "84ab6c4286a05abb48c5fb543daed86d3c2c9cbe1266ae1a2ae96129de3ce52f"
+        }
+      ]
+    },
+    {
+      "id": "q-coupon-stack",
+      "query": "新人券跟满减冲突时，结算页怎样让用户选择？",
+      "expected": [
+        "coupon-stack"
+      ],
+      "actual": [
+        "coupon-stack",
+        "cart-owner",
+        "order-idempotency"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 469,
+      "sources": [
+        {
+          "id": "CH-YMF44D",
+          "docId": "DOC-9O1V28",
+          "sha256": "84ab6c4286a05abb48c5fb543daed86d3c2c9cbe1266ae1a2ae96129de3ce52f"
+        },
+        {
+          "id": "CH-GAW9PQ",
+          "docId": "DOC-P3IZFH",
+          "sha256": "a1e7b33ad9e5a7db90fcc598b9fcc78b4c67a625daea1ef60293336e2ebf1309"
+        },
+        {
+          "id": "CH-BKQ6QE",
+          "docId": "DOC-L9T8RH",
+          "sha256": "76f6790101f630a7a202f61a18ab1380aabba17239b908450d7e685cb7320cc4"
+        }
+      ]
+    },
+    {
+      "id": "q-expired-login",
+      "query": "登录凭证过期后查订单，接口应返回哪个状态码？",
+      "expected": [
+        "expired-login"
+      ],
+      "actual": [
+        "expired-login",
+        "order-idempotency",
+        "price-snapshot"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 433,
+      "sources": [
+        {
+          "id": "CH-U8NUPR",
+          "docId": "DOC-TWH792",
+          "sha256": "96babb670bde1d4506e099848df707cc00d84522296056540a55d9038b3d89dd"
+        },
+        {
+          "id": "CH-BKQ6QE",
+          "docId": "DOC-L9T8RH",
+          "sha256": "76f6790101f630a7a202f61a18ab1380aabba17239b908450d7e685cb7320cc4"
+        },
+        {
+          "id": "CH-3PB7W1",
+          "docId": "DOC-PXUDAC",
+          "sha256": "47c27df5aaeba342694d99034fc53e595c488410840cbf1b10f5dd1e89617ede"
+        }
+      ]
+    },
+    {
+      "id": "q-cart-owner",
+      "query": "知道别人的购物车条目编号，能拿来结算吗？",
+      "expected": [
+        "cart-owner"
+      ],
+      "actual": [
+        "cart-owner",
+        "product-visibility",
+        "delivery-fee"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 363,
+      "sources": [
+        {
+          "id": "CH-GAW9PQ",
+          "docId": "DOC-P3IZFH",
+          "sha256": "a1e7b33ad9e5a7db90fcc598b9fcc78b4c67a625daea1ef60293336e2ebf1309"
+        },
+        {
+          "id": "CH-KTJ6X8",
+          "docId": "DOC-29J4QT",
+          "sha256": "4c641d81f2fd5455fa16bdc6590b350e345896bdac591c9b8de8e90abd6c038f"
+        },
+        {
+          "id": "CH-LL14I0",
+          "docId": "DOC-UGMCXF",
+          "sha256": "a3cb59771b5cd8a629a2aa1dc9b1bb036f5bf67204383690260943219c668db3"
+        }
+      ]
+    },
+    {
+      "id": "q-address-owner",
+      "query": "能否使用不属于自己的收货地址创建订单？",
+      "expected": [
+        "address-owner"
+      ],
+      "actual": [
+        "address-owner",
+        "order-idempotency",
+        "delivery-fee"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 687,
+      "sources": [
+        {
+          "id": "CH-GRLRHX",
+          "docId": "DOC-7NX2L6",
+          "sha256": "b20e622a3e0b96a9aa1e00e821086f0d0e536f8132f11887cfa0082bcb671d8f"
+        },
+        {
+          "id": "CH-BKQ6QE",
+          "docId": "DOC-L9T8RH",
+          "sha256": "76f6790101f630a7a202f61a18ab1380aabba17239b908450d7e685cb7320cc4"
+        },
+        {
+          "id": "CH-LL14I0",
+          "docId": "DOC-UGMCXF",
+          "sha256": "a3cb59771b5cd8a629a2aa1dc9b1bb036f5bf67204383690260943219c668db3"
+        }
+      ]
+    },
+    {
+      "id": "q-order-idempotency",
+      "query": "下单请求超时后用相同业务键重试，会不会生成两张订单？",
+      "expected": [
+        "order-idempotency"
+      ],
+      "actual": [
+        "order-idempotency",
+        "refund-failure",
+        "expired-login"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 343,
+      "sources": [
+        {
+          "id": "CH-BKQ6QE",
+          "docId": "DOC-L9T8RH",
+          "sha256": "76f6790101f630a7a202f61a18ab1380aabba17239b908450d7e685cb7320cc4"
+        },
+        {
+          "id": "CH-QD8KSF",
+          "docId": "DOC-H49E17",
+          "sha256": "a6427f09e1b4a8b995160d85728f0de3e41697d1c826c180cec757797ca37182"
+        },
+        {
+          "id": "CH-U8NUPR",
+          "docId": "DOC-TWH792",
+          "sha256": "96babb670bde1d4506e099848df707cc00d84522296056540a55d9038b3d89dd"
+        }
+      ]
+    },
+    {
+      "id": "q-price-snapshot",
+      "query": "商品后来降价了，历史订单的退款金额按什么价格算？",
+      "expected": [
+        "price-snapshot"
+      ],
+      "actual": [
+        "price-snapshot",
+        "product-visibility",
+        "refund-request"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 406,
+      "sources": [
+        {
+          "id": "CH-3PB7W1",
+          "docId": "DOC-PXUDAC",
+          "sha256": "47c27df5aaeba342694d99034fc53e595c488410840cbf1b10f5dd1e89617ede"
+        },
+        {
+          "id": "CH-KTJ6X8",
+          "docId": "DOC-29J4QT",
+          "sha256": "4c641d81f2fd5455fa16bdc6590b350e345896bdac591c9b8de8e90abd6c038f"
+        },
+        {
+          "id": "CH-1YH76V",
+          "docId": "DOC-MC8CJ3",
+          "sha256": "95692aed0371b751705b76a8de6504c67612108e68f960d6a182c08d40ae4b65"
+        }
+      ]
+    },
+    {
+      "id": "q-delivery-fee",
+      "query": "偏远地区要额外收运费时，应在哪个环节告知？",
+      "expected": [
+        "delivery-fee"
+      ],
+      "actual": [
+        "delivery-fee",
+        "coupon-limit",
+        "order-idempotency"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 356,
+      "sources": [
+        {
+          "id": "CH-LL14I0",
+          "docId": "DOC-UGMCXF",
+          "sha256": "a3cb59771b5cd8a629a2aa1dc9b1bb036f5bf67204383690260943219c668db3"
+        },
+        {
+          "id": "CH-KMFL5L",
+          "docId": "DOC-8F900A",
+          "sha256": "2b8946708244bc4796e3fad82e676fe92fd0dab02d7b769dc2129a8cfab282ef"
+        },
+        {
+          "id": "CH-BKQ6QE",
+          "docId": "DOC-L9T8RH",
+          "sha256": "76f6790101f630a7a202f61a18ab1380aabba17239b908450d7e685cb7320cc4"
+        }
+      ]
+    },
+    {
+      "id": "q-product-visibility",
+      "query": "下架商品在搜索和历史订单里分别应该怎样展示？",
+      "expected": [
+        "product-visibility"
+      ],
+      "actual": [
+        "product-visibility",
+        "price-snapshot",
+        "reserve-stock"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 322,
+      "sources": [
+        {
+          "id": "CH-KTJ6X8",
+          "docId": "DOC-29J4QT",
+          "sha256": "4c641d81f2fd5455fa16bdc6590b350e345896bdac591c9b8de8e90abd6c038f"
+        },
+        {
+          "id": "CH-3PB7W1",
+          "docId": "DOC-PXUDAC",
+          "sha256": "47c27df5aaeba342694d99034fc53e595c488410840cbf1b10f5dd1e89617ede"
+        },
+        {
+          "id": "CH-DB7O9P",
+          "docId": "DOC-85J12J",
+          "sha256": "d7c1b9a2a70a8d660d4edfff0ab0d0726d7f75b6afeff7a675df17f4f2deb7d0"
+        }
+      ]
+    },
+    {
+      "id": "q-privacy-log",
+      "query": "排查登录问题时，哪些信息不可以直接写进日志？",
+      "expected": [
+        "privacy-log"
+      ],
+      "actual": [
+        "privacy-log",
+        "expired-login",
+        "product-visibility"
+      ],
+      "recall": 1.0,
+      "reciprocalRank": 1.0,
+      "durationMs": 531,
+      "sources": [
+        {
+          "id": "CH-ZJ1PT3",
+          "docId": "DOC-N4N1MY",
+          "sha256": "43a32b44a3e4c654435ca690b687138f11b829e363b20004c0e4287067c52775"
+        },
+        {
+          "id": "CH-U8NUPR",
+          "docId": "DOC-TWH792",
+          "sha256": "96babb670bde1d4506e099848df707cc00d84522296056540a55d9038b3d89dd"
+        },
+        {
+          "id": "CH-KTJ6X8",
+          "docId": "DOC-29J4QT",
+          "sha256": "4c641d81f2fd5455fa16bdc6590b350e345896bdac591c9b8de8e90abd6c038f"
+        }
+      ]
+    }
+  ],
+  "status": "passed",
+  "kbId": "KB-WYTEJR",
+  "documentMap": {
+    "cancel-unpaid": "DOC-SIU4N7",
+    "cancel-shipped": "DOC-JJN8K7",
+    "reserve-stock": "DOC-85J12J",
+    "release-stock": "DOC-V16RM3",
+    "refund-request": "DOC-MC8CJ3",
+    "refund-failure": "DOC-H49E17",
+    "coupon-limit": "DOC-8F900A",
+    "coupon-stack": "DOC-9O1V28",
+    "expired-login": "DOC-TWH792",
+    "cart-owner": "DOC-P3IZFH",
+    "address-owner": "DOC-7NX2L6",
+    "order-idempotency": "DOC-L9T8RH",
+    "price-snapshot": "DOC-PXUDAC",
+    "delivery-fee": "DOC-UGMCXF",
+    "product-visibility": "DOC-29J4QT",
+    "privacy-log": "DOC-N4N1MY"
+  },
+  "indexTask": {
+    "id": "KI-bc7a84d952e74e07876df9587dfd3d58",
+    "projectId": "ecommerce",
+    "kbId": "KB-WYTEJR",
+    "name": "索引：commerce-retrieval-synthetic-v2-3cebce",
+    "type": "知识索引",
+    "kind": "knowledge-index",
+    "status": "已完成",
+    "progress": 100,
+    "trigger": "U-001",
+    "startedAt": "2026-12-06T06:56:42.969324+00:00",
+    "finishedAt": "2026-12-06T06:57:02.598270+00:00",
+    "logs": [
+      "2026-12-06T06:56:42.976215+00:00 已入队，共 16 个分块；完成前不发布新索引",
+      "2026-12-06T06:56:46.525790+00:00 独立Worker已领取",
+      "2026-12-06T06:56:56.167776+00:00 已建立 8/16 个分块，尚未发布",
+      "2026-12-06T06:57:02.585403+00:00 已建立 16/16 个分块，尚未发布",
+      "2026-12-06T06:57:02.598276+00:00 全部分块核验完成，已原子发布新索引"
+    ],
+    "result": "索引已发布",
+    "output": {
+      "model": "qwen3-embedding:0.6b",
+      "indexId": "KI-bc7a84d952e74e07876df9587dfd3d58",
+      "indexed": 16,
+      "collection": "quality_knowledge_abfcff456d21",
+      "sourceHash": "29d33fc97be61bed50b18ec0dc68aa984db358fe952371fc6933029838bf6579"
+    },
+    "runtime": {
+      "status": "completed",
+      "statusLabel": "索引已发布",
+      "processed": 16,
+      "total": 16,
+      "sourceHash": "29d33fc97be61bed50b18ec0dc68aa984db358fe952371fc6933029838bf6579",
+      "model": "qwen3-embedding:0.6b",
+      "kbId": "KB-WYTEJR"
+    }
+  },
+  "metrics": {
+    "recallAtK": 1.0,
+    "mrrAtK": 1.0,
+    "queries": 16,
+    "documents": 16
+  }
+}

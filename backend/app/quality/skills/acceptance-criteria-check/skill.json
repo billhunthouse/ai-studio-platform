@@ -1,0 +1,41 @@
+{
+  "id": "acceptance-criteria-check",
+  "title": "验收标准检查",
+  "agent": "requirement",
+  "version": "1.1.0",
+  "tool": "text_review",
+  "description": "检查验收标准能被复现并给出明确判据",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "前置状态",
+      "pattern": "Given|前置|已登录",
+      "action": "写明可复现前置状态",
+      "on_match": false
+    },
+    {
+      "id": "操作",
+      "pattern": "When|操作|点击",
+      "action": "提供验收操作",
+      "on_match": false
+    },
+    {
+      "id": "可观测判据",
+      "pattern": "Then|断言|预期",
+      "action": "提供精确断言",
+      "on_match": false
+    },
+    {
+      "id": "预期混入实测",
+      "pattern": "(?:Then|预期|期望)[^。\\n]{0,240}[，；;]\\s*实际(?:全量|返回|显示|得到|结果)",
+      "on_match": true,
+      "action": "把历史实测移入执行证据，保留唯一、可观察的预期或按条件拆分。"
+    }
+  ]
+}

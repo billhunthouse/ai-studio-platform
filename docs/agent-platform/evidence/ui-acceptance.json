@@ -1,0 +1,18 @@
+{
+  "browser": "chromium",
+  "checks": [
+    "UI登录",
+    "示例加载",
+    "错误JSON提示",
+    "表单添加用例",
+    "任务中心真实运行跳转",
+    "运行详情深链接",
+    "390px无横向溢出"
+  ],
+  "pageErrors": [],
+  "width": {
+    "scroll": 390,
+    "viewport": 390
+  },
+  "status": "passed"
+}

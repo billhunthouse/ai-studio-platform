@@ -29,7 +29,9 @@ const ProfileSecurity = page(() => import("@/pages/global/ProfileSecurity"), "Pr
 const ProfileAssets = page(() => import("@/pages/global/ProfileAssets"), "ProfileAssets");
 const ProfileKeys = page(() => import("@/pages/global/ProfileKeys"), "ProfileKeys");
 const ProfileLLM = page(() => import("@/pages/global/ProfileLLM"), "ProfileLLM");
+const Quality = page(() => import("@/pages/project/Quality"), "Quality");
 const Overview = page(() => import("@/pages/project/Overview"), "Overview");
+const RequirementWorkbench = page(() => import("@/pages/project/RequirementWorkbench"), "RequirementWorkbench");
 const RequirementList = page(() => import("@/pages/project/RequirementList"), "RequirementList");
 const RequirementDetail = page(() => import("@/pages/project/RequirementDetail"), "RequirementDetail");
 const RequirementCoverage = page(() => import("@/pages/project/RequirementCoverage"), "RequirementCoverage");
@@ -37,6 +39,7 @@ const RequirementRegressionPlan = page(() => import("@/pages/project/Requirement
 const TraceCenter = page(() => import("@/pages/project/TraceCenter"), "TraceCenter");
 const TraceEntity = page(() => import("@/pages/project/TraceEntity"), "TraceEntity");
 const TraceImpact = page(() => import("@/pages/project/TraceImpact"), "TraceImpact");
+const TraceReleases = page(() => import("@/pages/project/TraceReleases"), "TraceReleases");
 const TraceCallgraph = page(() => import("@/pages/project/TraceCallgraph"), "TraceCallgraph");
 const TraceSecurity = page(() => import("@/pages/project/TraceSecurity"), "TraceSecurity");
 const TraceFiles = page(() => import("@/pages/project/TraceFiles"), "TraceFiles");
@@ -56,6 +59,7 @@ const ApiManage = page(() => import("@/pages/project/ApiManage"), "ApiManage");
 const ApiDebug = page(() => import("@/pages/project/ApiDebug"), "ApiDebug");
 const ApiSuites = page(() => import("@/pages/project/ApiSuites"), "ApiSuites");
 const ApiReports = page(() => import("@/pages/project/ApiReports"), "ApiReports");
+const ApiCoverage = page(() => import("@/pages/project/ApiCoverage"), "ApiCoverage");
 const ElementLibrary = page(() => import("@/pages/project/ElementLibrary"), "ElementLibrary");
 const ApiCases = page(() => import("@/pages/project/ApiCases"), "ApiCases");
 const ApiScenarios = page(() => import("@/pages/project/ApiScenarios"), "ApiScenarios");
@@ -144,6 +148,8 @@ export function AppRouter() {
         <Route path="/project/:pid" element={<Auth><ProjectLayout /></Auth>}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="overview" element={<Overview />} />
+          <Route path="quality/:qualityTab?" element={<Quality />} />
+          <Route path="requirements-workbench" element={<RequirementWorkbench />} />
           <Route path="requirements" element={<RequirementList />} />
           <Route path="requirements/:rid" element={<RequirementDetail />} />
           <Route path="requirements-coverage" element={<RequirementCoverage />} />
@@ -154,6 +160,7 @@ export function AppRouter() {
           <Route path="trace/graph" element={<GraphCanvasPage />} />
           <Route path="trace/entity" element={<TraceEntity />} />
           <Route path="trace/impact" element={<TraceImpact />} />
+          <Route path="trace/releases" element={<TraceReleases />} />
           <Route path="trace/callgraph" element={<TraceCallgraph />} />
           <Route path="trace/security" element={<TraceSecurity />} />
           <Route path="trace/files" element={<TraceFiles />} />
@@ -171,6 +178,7 @@ export function AppRouter() {
           <Route path="api/debug" element={<ApiDebug />} />
           <Route path="api/suites" element={<ApiSuites />} />
           <Route path="api/reports" element={<ApiReports />} />
+          <Route path="api/coverage" element={<ApiCoverage />} />
           <Route path="webui" element={<ElementLibrary />} />
           <Route path="unit" element={<UnitTests />} />
           <Route path="unit/runs" element={<UnitRuns />} />
@@ -202,6 +210,7 @@ export function AppRouter() {
           <Route path="knowledge/documents" element={<Documents />} />
           <Route path="knowledge/recall" element={<Recall />} />
           <Route path="knowledge/contradictions" element={<Contradictions />} />
+          <Route path="knowledge/learning" element={<Navigate to="../knowledge" replace />} />
           <Route path="tasks" element={<TaskList />} />
           <Route path="tasks/defects" element={<Defects />} />
           <Route path="repos" element={<Repos />} />

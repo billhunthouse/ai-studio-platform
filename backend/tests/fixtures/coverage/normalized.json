@@ -1,0 +1,11 @@
+{
+  "language": "python",
+  "overall": {"lines": {"covered": 3, "total": 5}, "methods": {"covered": 1, "total": 2}},
+  "files": [
+    {"path": "app/main.py", "sourceFile": "main.py", "lines": {"covered": 3, "total": 5, "coveredLines": [1, 2, 5]},
+     "methods": [
+       {"id": "app/main.py::health", "name": "health", "file": "app/main.py", "klass": "", "line": 1, "covered": true, "lines": {"covered": 2, "total": 2}},
+       {"id": "app/main.py::missing", "name": "missing", "file": "app/main.py", "klass": "", "line": 5, "covered": false, "lines": {"covered": 0, "total": 1}}
+     ]}
+  ]
+}

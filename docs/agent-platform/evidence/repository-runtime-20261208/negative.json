@@ -1,0 +1,1300 @@
+{
+  "id": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+  "taskId": "QT-5dfbdf81c74f4410b11be4adfb3bf9f0",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "feedback",
+  "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+  "environment": {
+    "id": "QE-64be859ba728476db85c4f207b826b45",
+    "name": "明确标注：合成租户泄露故障注入",
+    "apiUrl": "http://127.0.0.1:18889",
+    "webUrl": "http://127.0.0.1:18889",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "批准合成故障目标；保持同一用例和预期，验证真实Runner能捕获租户泄露。",
+    "decision": "approved",
+    "reviewedAt": "2026-12-07T16:20:57.341714+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97",
+    "manifestSha256": "08da62bb448b6db67fe1ef09cdca5de5784fb4ee9f045491515b8126571452ea"
+  },
+  "output": {
+    "counts": {
+      "failed": 1
+    },
+    "source": "platform-executor",
+    "planned": 1,
+    "results": [
+      {
+        "id": "case-1",
+        "kind": "api",
+        "error": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+        "title": "租户列表获取",
+        "outcome": "failed",
+        "assertions": 1,
+        "durationMs": 12.38,
+        "httpStatus": 200
+      }
+    ],
+    "verdict": "block",
+    "executed": 1,
+    "passRate": 0.0,
+    "diagnosis": [
+      {
+        "fact": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+        "caseId": "case-1",
+        "category": "业务断言不符",
+        "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+        "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+      }
+    ],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "case-1",
+          "kind": "api"
+        }
+      ]
+    },
+    "modelCalls": [],
+    "unverified": [],
+    "capabilities": [
+      "api"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97",
+    "executionRate": 100.0,
+    "manifestSha256": "08da62bb448b6db67fe1ef09cdca5de5784fb4ee9f045491515b8126571452ea",
+    "integrityIssues": [
+      "存在未通过或未执行的检查",
+      "执行器退出码不是0或缺失"
+    ],
+    "repositoryLineage": {
+      "ref": "codex/collaboration-performance-20261006",
+      "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+      "scopes": [
+        "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+        "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+        "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+        "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+        "admin-ui/src/views/login.vue"
+      ],
+      "caseRules": {
+        "case-1": [
+          "R-d7d8b16373ba"
+        ]
+      },
+      "scopeNote": "报告证明所选用例的执行结果；尚未验证目标部署制品与源码Commit一致，不代表全部项目需求通过。",
+      "designRunId": "QX-40f01e32c07542f59a86f1fe00ab8e85",
+      "designSha256": "06fe57dcca9839ad591ed5303bb5cd8fd6275acc51a72bec2ac9819c324c7a0b",
+      "profileRunId": "QX-a123c84909664bc4a1b8db9b7a457cc3",
+      "repositoryId": "REPO-1",
+      "profileSha256": "8a76848123c9a29e1a03be68bcd935eb8775df58064671ea42119639b6317d42",
+      "confirmedRules": [
+        {
+          "id": "R-d7d8b16373ba",
+          "basis": "本次验收限定租户目录隐私；与已确认的未登录禁止枚举商户规则一致。来源固定源码AuthController.tenantList及LoginTenantVo、R和HttpStatus。仅确认此规则，不确认其他业务。",
+          "statement": "匿名GET /auth/tenant/list 返回HTTP200、业务code=200，data.voList必须严格等于空数组，不暴露租户目录。不预设tenantEnabled布尔值。"
+        }
+      ],
+      "snapshotSha256": "ca7013518740430ac48a617e764b039e7a36e5d1e4a50a8e0ca32686f23597b8",
+      "targetBuildVerification": "unverified"
+    }
+  },
+  "error": "",
+  "createdAt": "2026-12-07T16:20:55.195232+00:00",
+  "finishedAt": "2026-12-07T16:20:59.750966+00:00",
+  "steps": [
+    {
+      "id": "QS-226616a40b8e4abf9ec8f2539828e54a",
+      "name": "intake",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "lineage": {
+            "ref": "codex/collaboration-performance-20261006",
+            "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+            "scopes": [
+              "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+              "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+              "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+              "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+              "admin-ui/src/views/login.vue"
+            ],
+            "caseRules": {
+              "case-1": [
+                "R-d7d8b16373ba"
+              ]
+            },
+            "scopeNote": "报告证明所选用例的执行结果；尚未验证目标部署制品与源码Commit一致，不代表全部项目需求通过。",
+            "designRunId": "QX-40f01e32c07542f59a86f1fe00ab8e85",
+            "designSha256": "06fe57dcca9839ad591ed5303bb5cd8fd6275acc51a72bec2ac9819c324c7a0b",
+            "profileRunId": "QX-a123c84909664bc4a1b8db9b7a457cc3",
+            "repositoryId": "REPO-1",
+            "profileSha256": "8a76848123c9a29e1a03be68bcd935eb8775df58064671ea42119639b6317d42",
+            "confirmedRules": [
+              {
+                "id": "R-d7d8b16373ba",
+                "basis": "本次验收限定租户目录隐私；与已确认的未登录禁止枚举商户规则一致。来源固定源码AuthController.tenantList及LoginTenantVo、R和HttpStatus。仅确认此规则，不确认其他业务。",
+                "statement": "匿名GET /auth/tenant/list 返回HTTP200、业务code=200，data.voList必须严格等于空数组，不暴露租户目录。不预设tenantEnabled布尔值。"
+              }
+            ],
+            "snapshotSha256": "ca7013518740430ac48a617e764b039e7a36e5d1e4a50a8e0ca32686f23597b8",
+            "targetBuildVerification": "unverified"
+          },
+          "sources": [
+            {
+              "id": "S-271e1d26f45e",
+              "path": "admin-ui/src/views/login.vue",
+              "text": "<template>\n  <div class=\"login\">\n    <section class=\"login-shell\">\n      <aside class=\"brand-panel\">\n        <div class=\"brand-mark\">\n          <img :src=\"brandLogo\" alt=\"\" />\n          <div>\n            <strong>{{ title }}</strong>\n            <em>平台运维与系统治理</em>\n          </div>\n        </div>\n        <div class=\"brand-copy\">\n          <div class=\"overline\">SHIYUE CLOUD CONSOLE</div>\n          <h1>租户、权限、审计和应急配置，统一进入受控运维台。</h1>\n          <p>本入口面向平台管理员和受权运维人员；商户日常预约、订单、客片和装修统一使用时约云工作台。</p>\n        </div>\n        <div class=\"signal-grid\">\n          <div v-for=\"item in loginSignals\" :key=\"item.label\" class=\"signal-item\">\n            <span>{{ item.label }}</span>\n            <strong>{{ item.value }}</strong>\n          </div>\n        </div>\n      </aside>\n\n      <el-form ref=\"loginRef\" :model=\"loginForm\" :rules=\"loginRules\" class=\"login-form\">\n        <div class=\"form-head\">\n          <span>系统运维登录</span>\n          <h2>进入时约云系统运维台</h2>\n          <p>请输入租户标识、账号和密码。系统不会在登录前公开租户目录，也不会在浏览器保存密码。</p>\n        </div>\n\n        <div v-if=\"captchaStatus === 'error'\" class=\"service-error\" role=\"alert\">\n          <span>登录服务暂不可用，请稍后重试。</span>\n          <el-button link type=\"primary\" :disabled=\"captchaRequestPending\" @click=\"getCode\">重试</el-button>\n        </div>\n\n        <el-form-item prop=\"tenantId\" class=\"field-item\">\n          <label class=\"field-label\">租户标识</label>\n          <el-input\n            v-model=\"loginForm.tenantId\"\n            type=\"text\"\n            size=\"large\"\n            maxlength=\"20\"\n            auto-complete=\"organization\"\n            placeholder=\"例如：000000 或 YY 开头的租户标识\"\n            @blur=\"normalizeTenantHandle\"\n          >\n            <template #prefix><svg-icon icon-class=\"company\" class=\"el-input__icon input-icon\" /></template>\n          </el-input>\n          <div class=\"field-help\">历史租户可继续使用 6 位编号；新租户标识以 YY 开头。</div>\n        </el-form-item>\n        <el-form-item prop=\"username\" class=\"field-item\">\n          <label class=\"field-label\">账号</label>\n          <el-input v-model=\"loginForm.username\" type=\"text\" size=\"large\" auto-complete=\"off\" :placeholder=\"proxy.$t('login.username')\">\n            <template #prefix><svg-icon icon-class=\"user\" class=\"el-input__icon input-icon\" /></template>\n          </el-input>\n        </el-form-item>\n        <el-form-item prop=\"password\" class=\"field-item\">\n          <label class=\"field-label\">密码</label>\n          <el-input\n            v-model=\"loginForm.password\"\n            show-password\n            type=\"password\"\n            size=\"large\"\n            auto-complete=\"off\"\n            :placeholder=\"proxy.$t('login.password')\"\n            @keyup.enter=\"handleLogin\"\n          >\n            <template #prefix><svg-icon icon-class=\"password\" class=\"el-input__icon input-icon\" /></template>\n          </el-input>\n        </el-form-item>\n        <el-form-item v-if=\"captchaEnabled\" prop=\"code\" class=\"field-item\">\n          <label class=\"field-label\">验证码</label>\n          <div class=\"captcha-row\">\n            <el-input v-model=\"loginForm.code\" size=\"large\" auto-complete=\"off\" :placeholder=\"proxy.$t('login.code')\" @keyup.enter=\"handleLogin\">\n              <template #prefix><svg-icon icon-class=\"validCode\" class=\"el-input__icon input-icon\" /></template>\n            </el-input>\n            <div class=\"login-code\">\n              <img :src=\"codeUrl\" class=\"login-code-img\" @click=\"getCode\" />\n            </div>\n          </div>\n        </el-form-item>\n\n        <div class=\"form-options\">\n          <el-checkbox v-model=\"loginForm.rememberMe\">记住租户标识和账号</el-checkbox>\n          <router-link v-if=\"register\" class=\"link-type\" :to=\"'/register'\">{{ proxy.$t('login.switchRegisterPage') }}</router-link>\n        </div>\n\n        <el-form-item v-if=\"socialLoginEnabled\" class=\"social-row\">\n          <el-button circle :title=\"proxy.$t('login.social.wechat')\" @click=\"doSocialLogin('wechat')\">\n            <svg-icon icon-class=\"wechat\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.maxkey')\" @click=\"doSocialLogin('maxkey')\">\n            <svg-icon icon-class=\"maxkey\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.topiam')\" @click=\"doSocialLogin('topiam')\">\n            <svg-icon icon-class=\"topiam\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.gitee')\" @click=\"doSocialLogin('gitee')\">\n            <svg-icon icon-class=\"gitee\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.github')\" @click=\"doSocialLogin('github')\">\n            <svg-icon icon-class=\"github\" />\n          </el-button>\n        </el-form-item>\n\n        <el-form-item style=\"width: 100%; margin-bottom: 0\">\n          <el-button :disabled=\"!loginServiceReady\" :loading=\"loading\" size=\"large\" type=\"primary\" class=\"login-button\" @click.prevent=\"handleLogin\">\n            <span v-if=\"!loading\">登录运维台</span>\n            <span v-else>{{ proxy.$t('login.logging') }}</span>\n          </el-button>\n        </el-form-item>\n      </el-form>\n    </section>\n    <!--  底部  -->\n    <div class=\"el-login-footer\">\n      <span>Copyright © 2026 时约云 All Rights Reserved.</span>\n    </div>\n  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { getCodeImg } from '@/api/login';\nimport { authRouterUrl } from '@/api/system/social/auth';\nimport { useUserStore } from '@/store/modules/user';\nimport { LoginData } from '@/api/types';\nimport { to } from 'await-to-js';\nimport { HttpStatus } from '@/enums/RespEnum';\nimport { useI18n } from 'vue-i18n';\nimport { APP_TITLE } from '@/settings';\nimport brandLogo from '@/assets/logo/logo.svg';\nimport { parseCaptchaConfig, type CaptchaBootstrapStatus } from './loginCaptcha';\n\nconst { proxy } = getCurrentInstance() as ComponentInternalInstance;\n\nconst title = APP_TITLE;\nconst userStore = useUserStore();\nconst router = useRouter();\nconst { t } = useI18n();\n\nconst loginForm = ref<LoginData>({\n  tenantId: import.meta.env.VITE_APP_TENANT_ID || '000000',\n  username: '',\n  password: '',\n  rememberMe: false,\n  code: '',\n  uuid: ''\n} as LoginData);\n\nconst loginRules = computed<ElFormRules>(() => ({\n  tenantId: [{ required: true, trigger: 'blur', message: t('login.rule.tenantId.required') }],\n  username: [{ required: true, trigger: 'blur', message: t('login.rule.username.required') }],\n  password: [{ required: true, trigger: 'blur', message: t('login.rule.password.required') }],\n  ...(captchaEnabled.value ? { code: [{ required: true, trigger: 'change', message: t('login.rule.code.required') }] } : {})\n}));\n\nconst codeUrl = ref('');\nconst loading = ref(false);\nconst captchaDisabledByEnv = import.meta.env.VITE_APP_CAPTCHA === 'false';\nconst captchaEnabled = ref(false);\nconst captchaStatus = ref<CaptchaBootstrapStatus>(captchaDisabledByEnv ? 'ready' : 'loading');\nconst captchaRequestPending = ref(false);\nconst loginServiceReady = computed(() => captchaStatus.value === 'ready');\nconst socialLoginEnabled = import.meta.env.VITE_APP_SOCIAL_LOGIN === 'true';\n// 注册开关\nconst register = ref(false);\nconst redirect = ref('/');\nconst loginRef = ref<ElFormInstance>();\nconst loginSignals = [\n  { label: '运行状态', value: '系统巡检' },\n  { label: '权限治理', value: '角色 / 租户' },\n  { label: '审计追踪', value: '日志 / 任务' }\n];\n\nwatch(\n  () => router.currentRoute.value,\n  (newRoute: any) => {\n    redirect.value = newRoute.query && newRoute.query.redirect && decodeURIComponent(newRoute.query.redirect);\n  },\n  { immediate: true }\n);\n\nconst handleLogin = () => {\n  normalizeTenantHandle();\n  if (!loginServiceReady.value || loading.value) {\n    return;\n  }\n  loginRef.value?.validate(async (valid: boolean, fields: any) => {\n    if (valid) {\n      loading.value = true;\n      // 只记住非敏感的商户号和账号，密码始终由用户重新输入。\n      if (loginForm.value.rememberMe) {\n        localStorage.setItem('tenantId', String(loginForm.value.tenantId));\n        localStorage.setItem('username', String(loginForm.value.username));\n        localStorage.setItem('rememberMe', String(loginForm.value.rememberMe));\n      } else {\n        localStorage.removeItem('tenantId');\n        localStorage.removeItem('username');\n        localStorage.removeItem('rememberMe');\n      }\n      // 清理历史版本可能遗留的明文密码。\n      localStorage.removeItem('password');\n      // 调用action的登录方法\n      const [err] = await to(userStore.login(loginForm.value));\n      if (!err) {\n        const redirectUrl = redirect.value || '/';\n        await router.push(redirectUrl);\n        loading.value = false;\n      } else {\n        loading.value = false;\n        // 重新获取验证码\n        if (captchaEnabled.value) {\n          await getCode();\n        }\n      }\n    } else {\n      console.log('error submit!', fields);\n    }\n  });\n};\n\n/**\n * 获取验证码\n */\nconst getCode = async () => {\n  if (captchaDisabledByEnv) {\n    captchaEnabled.value = false;\n    captchaStatus.value = 'ready';\n    loginForm.value.code = '';\n    loginForm.value.uuid = '';\n    return;\n  }\n  if (captchaRequestPending.value) {\n    return;\n  }\n\n  captchaRequestPending.value = true;\n  captchaStatus.value = 'loading';\n  try {\n    const res = await getCodeImg();\n    const config = parseCaptchaConfig(res?.data);\n    if (!config) {\n      throw new Error('Invalid captcha configuration');\n    }\n    captchaEnabled.value = config.enabled;\n    loginForm.value.code = '';\n    codeUrl.value = config.enabled ? 'data:image/gif;base64,' + config.imageBase64 : '';\n    loginForm.value.uuid = config.enabled ? config.uuid : '';\n    captchaStatus.value = 'ready';\n  } catch {\n    captchaEnabled.value = false;\n    codeUrl.value = '';\n    loginForm.value.code = '';\n    loginForm.value.uuid = '';\n    captchaStatus.value = 'error';\n  } finally {\n    captchaRequestPending.value = false;\n  }\n};\n\nconst getLoginData = () => {\n  const tenantId = localStorage.getItem('tenantId');\n  const username = localStorage.getItem('username');\n  const rememberMe = localStorage.getItem('rememberMe');\n  localStorage.removeItem('password');\n  loginForm.value = {\n    tenantId: tenantId === null ? String(loginForm.value.tenantId) : tenantId,\n    username: username === null ? String(loginForm.value.username) : username,\n    password: '',\n    rememberMe: rememberMe === 'true'\n  } as LoginData;\n};\n\nconst normalizeTenantHandle = () => {\n  loginForm.value.tenantId = String(loginForm.value.tenantId || '')\n    .trim()\n    .toUpperCase();\n};\n\n/**\n * 第三方登录\n * @param type\n */\nconst doSocialLogin = (type: string) => {\n  authRouterUrl(type, loginForm.value.tenantId).then((res: any) => {\n    if (res.code === HttpStatus.SUCCESS) {\n      // 获取授权地址跳转\n      window.location.href = res.data;\n    } else {\n      ElMessage.error(res.msg);\n    }\n  });\n};\n\nonMounted(() => {\n  getLoginData();\n  void getCode();\n});\n</script>\n\n<style lang=\"scss\" scoped>\n.login {\n  position: relative;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  min-height: 100%;\n  padding: 32px 20px 64px;\n  background: #171a21;\n}\n\n.login-shell {\n  width: min(1040px, 100%);\n  min-height: 640px;\n  display: grid;\n  grid-template-columns: minmax(0, 1.1fr) 420px;\n  overflow: hidden;\n  border: 1px solid rgba(226, 232, 240, 0.18);\n  border-radius: 8px;\n  background: #f8fafc;\n  box-shadow: 0 28px 80px rgba(2, 6, 23, 0.38);\n}\n\n.brand-panel {\n  display: grid;\n  align-content: space-between;\n  gap: 42px;\n  padding: 42px;\n  background: linear-gradient(180deg, rgba(15, 23, 42, 0.78), rgba(15, 23, 42, 0.98)), url('../assets/images/login-background.jpg');\n  background-size: cover;\n  background-position: center;\n  color: #fff;\n}\n\n.brand-mark {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n\n  > img {\n    display: block;\n    width: 48px;\n    height: 48px;\n    border-radius: 8px;\n  }\n\n  strong,\n  em {\n    display: block;\n  }\n\n  strong {\n    font-size: 17px;\n    font-weight: 750;\n  }\n\n  em {\n    margin-top: 4px;\n    color: rgba(226, 232, 240, 0.76);\n    font-size: 13px;\n    font-style: normal;\n  }\n}\n\n.brand-copy {\n  max-width: 520px;\n\n  .overline {\n    color: #d47a64;\n    font-size: 12px;\n    font-weight: 800;\n    letter-spacing: 0;\n  }\n\n  h1 {\n    margin: 14px 0 0;\n    font-size: 34px;\n    font-weight: 780;\n    line-height: 1.24;\n    letter-spacing: 0;\n  }\n\n  p {\n    margin: 18px 0 0;\n    color: rgba(226, 232, 240, 0.78);\n    font-size: 15px;\n    line-height: 1.8;\n  }\n}\n\n.signal-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.signal-item {\n  min-height: 82px;\n  padding: 13px;\n  border: 1px solid rgba(226, 232, 240, 0.16);\n  border-radius: 8px;\n  background: rgba(15, 23, 42, 0.52);\n\n  span,\n  strong {\n    display: block;\n  }\n\n  span {\n    color: rgba(226, 232, 240, 0.66);\n    font-size: 12px;\n  }\n\n  strong {\n    margin-top: 10px;\n    font-size: 15px;\n  }\n}\n\n.login-form {\n  width: 100%;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  padding: 42px 36px;\n  z-index: 1;\n\n  .el-input {\n    height: 44px;\n\n    input {\n      height: 44px;\n    }\n  }\n\n  .input-icon {\n    height: 43px;\n    width: 14px;\n    margin-left: 0px;\n  }\n}\n\n.form-head {\n  margin-bottom: 28px;\n\n  span {\n    color: #9a3f2e;\n    font-size: 12px;\n    font-weight: 800;\n  }\n\n  h2 {\n    margin: 9px 0 0;\n    color: #0f172a;\n    font-size: 26px;\n    font-weight: 780;\n    letter-spacing: 0;\n  }\n\n  p {\n    margin: 10px 0 0;\n    color: #64748b;\n    font-size: 13px;\n    line-height: 1.6;\n  }\n}\n\n.field-help {\n  width: 100%;\n  margin-top: 7px;\n  color: #64748b;\n  font-size: 12px;\n  line-height: 1.55;\n}\n\n.service-error {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  margin-bottom: 18px;\n  padding: 10px 12px;\n  border: 1px solid #fecaca;\n  border-radius: 8px;\n  background: #fff7f7;\n  color: #991b1b;\n  font-size: 13px;\n  line-height: 1.5;\n}\n\n.field-item {\n  display: block;\n  margin-bottom: 18px;\n}\n\n.field-label {\n  display: block;\n  margin-bottom: 8px;\n  color: #334155;\n  font-size: 13px;\n  font-weight: 700;\n}\n\n.login-form :deep(.el-input__wrapper) {\n  border-radius: 8px;\n  background-color: #ffffff;\n  box-shadow: 0 0 0 1px #dbe4ef inset;\n}\n\n.login-form :deep(.el-input__wrapper.is-focus) {\n  box-shadow:\n    0 0 0 2px rgba(185, 79, 58, 0.18),\n    0 0 0 1px #b94f3a inset;\n}\n\n.login-form :deep(.el-button--primary) {\n  border-radius: 8px;\n  background: #0f172a;\n  border-color: #0f172a;\n  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.2);\n}\n\n.login-form :deep(.el-button.is-circle) {\n  background: rgba(15, 23, 42, 0.04);\n  border: 1px solid rgba(15, 23, 42, 0.08);\n  color: var(--el-text-color-regular);\n}\n\n.login-form :deep(.el-button.is-circle:hover) {\n  background: rgba(185, 79, 58, 0.1);\n  border-color: rgba(185, 79, 58, 0.24);\n}\n\n.captcha-row {\n  display: grid;\n  grid-template-columns: 1fr 132px;\n  gap: 10px;\n}\n\n.login-code {\n  width: 100%;\n  height: 44px;\n  box-sizing: border-box;\n  border-radius: 8px;\n  overflow: hidden;\n  background: #ffffff;\n  border: 1px solid var(--el-border-color-light);\n\n  img {\n    cursor: pointer;\n    vertical-align: middle;\n    display: block;\n    width: 100%;\n    height: 44px;\n    object-fit: cover;\n  }\n}\n\n.form-options {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  margin: 2px 0 22px;\n}\n\n.social-row {\n  justify-content: flex-end;\n  margin-bottom: 18px;\n}\n\n.login-button {\n  width: 100%;\n  height: 44px;\n}\n\n.el-login-footer {\n  height: 40px;\n  line-height: 40px;\n  position: absolute;\n  bottom: 8px;\n  width: 100%;\n  text-align: center;\n  color: rgba(255, 255, 255, 0.75);\n  font-family: Arial, serif;\n  font-size: 12px;\n  letter-spacing: 0;\n}\n\n.login-code-img {\n  height: 44px;\n  padding-left: 0;\n}\n\n:global(html.dark) {\n  .login-shell {\n    background: #111827;\n  }\n\n  .login-form {\n    background: #111827;\n  }\n\n  .form-head h2,\n  .field-label {\n    color: #e5e7eb;\n  }\n\n  .login-form :deep(.el-input__wrapper) {\n    background-color: rgba(17, 24, 39, 0.7);\n  }\n\n  .login-form :deep(.el-button.is-circle) {\n    background: rgba(148, 163, 184, 0.12);\n    border-color: rgba(148, 163, 184, 0.25);\n    color: #e5e7eb;\n  }\n\n  .el-login-footer {\n    color: rgba(226, 232, 240, 0.65);\n  }\n}\n\n@media (max-width: 900px) {\n  .login {\n    align-items: flex-start;\n    padding-top: 20px;\n  }\n\n  .login-shell {\n    min-height: auto;\n    grid-template-columns: 1fr;\n  }\n\n  .brand-panel {\n    gap: 0;\n    padding: 26px;\n  }\n\n  .brand-copy,\n  .signal-grid {\n    display: none;\n  }\n\n  .login-form {\n    padding: 28px 22px;\n  }\n}\n</style>\n",
+              "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+              "sha256": "1ba1d35f274ca58e8b713bf3a0dd23728c6e6df25a5672ad893a2034373a9710",
+              "lineCount": 649
+            },
+            {
+              "id": "S-69688aa5c927",
+              "path": "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+              "text": "package org.dromara.web.controller;\n\nimport cn.dev33.satoken.annotation.SaIgnore;\nimport cn.dev33.satoken.stp.StpUtil;\nimport cn.hutool.core.codec.Base64;\nimport cn.hutool.core.util.ObjectUtil;\nimport lombok.RequiredArgsConstructor;\nimport lombok.extern.slf4j.Slf4j;\nimport me.zhyd.oauth.model.AuthResponse;\nimport me.zhyd.oauth.model.AuthUser;\nimport me.zhyd.oauth.request.AuthRequest;\nimport me.zhyd.oauth.utils.AuthStateUtils;\nimport org.dromara.common.core.constant.SystemConstants;\nimport org.dromara.common.core.domain.R;\nimport org.dromara.common.core.domain.model.LoginBody;\nimport org.dromara.common.core.enums.PushSourceEnum;\nimport org.dromara.common.core.enums.PushTypeEnum;\nimport org.dromara.common.core.utils.DateUtils;\nimport org.dromara.common.core.utils.*;\nimport org.dromara.common.encrypt.annotation.ApiEncrypt;\nimport org.dromara.common.json.utils.JsonUtils;\nimport org.dromara.common.ratelimiter.annotation.RateLimiter;\nimport org.dromara.common.ratelimiter.enums.LimitType;\nimport org.dromara.common.satoken.utils.LoginHelper;\nimport org.dromara.common.social.config.properties.SocialLoginConfigProperties;\nimport org.dromara.common.social.config.properties.SocialProperties;\nimport org.dromara.common.social.utils.SocialUtils;\nimport org.dromara.common.tenant.helper.TenantHelper;\nimport org.dromara.system.api.MessageService;\nimport org.dromara.system.api.domain.PushPayloadDTO;\nimport org.dromara.system.api.model.RegisterBody;\nimport org.dromara.system.api.model.SocialLoginBody;\nimport org.dromara.system.domain.vo.SysClientVo;\nimport org.dromara.system.service.ISysClientService;\nimport org.dromara.system.service.ISysConfigService;\nimport org.dromara.system.service.ISysSocialService;\nimport org.dromara.web.domain.vo.LoginTenantVo;\nimport org.dromara.web.domain.vo.LoginVo;\nimport org.dromara.web.service.IAuthStrategy;\nimport org.dromara.web.service.SysLoginService;\nimport org.dromara.web.service.SysRegisterService;\nimport org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.nio.charset.StandardCharsets;\nimport java.util.Date;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.concurrent.ScheduledExecutorService;\nimport java.util.concurrent.TimeUnit;\n\n/**\n * 认证\n *\n * @author Lion Li\n */\n@Slf4j\n@SaIgnore\n@RequiredArgsConstructor\n@RestController\n@RequestMapping(\"/auth\")\npublic class AuthController {\n\n    private final SocialProperties socialProperties;\n    private final SysLoginService loginService;\n    private final SysRegisterService registerService;\n    private final ISysConfigService configService;\n    private final ISysSocialService socialUserService;\n    private final ISysClientService clientService;\n    private final ScheduledExecutorService scheduledExecutorService;\n    private final MessageService messageService;\n\n\n    /**\n     * 登录方法\n     *\n     * @param body 登录信息\n     * @return 结果\n     */\n    @ApiEncrypt\n    @PostMapping(\"/login\")\n    public R<LoginVo> login(@RequestBody String body) {\n        LoginBody loginBody = JsonUtils.parseObject(body, LoginBody.class);\n        ValidatorUtils.validate(loginBody);\n        // 授权类型和客户端id\n        String clientId = loginBody.getClientId();\n        String grantType = loginBody.getGrantType();\n        // 租户号属于各授权请求体，通用 6.0 登录基类不再承载该字段。\n        var requestPayload = JsonUtils.parseMap(body);\n        String tenantId = requestPayload == null ? null : requestPayload.getStr(\"tenantId\");\n        // 登录请求尚未建立会话，客户端查询仍会命中租户缓存，必须显式建立受控上下文。\n        loginService.checkTenant(tenantId);\n        SysClientVo client = queryClientForTenant(tenantId, clientId);\n        // 查询不到 client 或 client 内不包含 grantType\n        if (ObjectUtil.isNull(client) || !StringUtils.contains(client.getGrantType(), grantType)) {\n            log.info(\"客户端id: {} 认证类型：{} 异常!.\", clientId, grantType);\n            return R.fail(MessageUtils.message(\"auth.grant.type.error\"));\n        } else if (!SystemConstants.NORMAL.equals(client.getStatus())) {\n            return R.fail(MessageUtils.message(\"auth.grant.type.blocked\"));\n        }\n        // 登录\n        LoginVo loginVo = IAuthStrategy.login(body, client, grantType);\n\n        Long userId = LoginHelper.getUserId();\n        scheduledExecutorService.schedule(() -> {\n            messageService.publishMessage(\n                List.of(userId),\n                PushPayloadDTO.of(\n                    PushTypeEnum.MESSAGE,\n                    PushSourceEnum.BACKEND,\n                    DateUtils.getTodayHour(new Date()) + \"好，欢迎登录时约云企业相馆管理系统\",\n                    null\n                )\n            );\n        }, 5, TimeUnit.SECONDS);\n        return R.ok(loginVo);\n    }\n\n    /**\n     * 在租户上下文中读取登录客户端。\n     *\n     * <p>登录请求尚未建立 Sa-Token 会话，租户缓存无法从会话推断租户；\n     * 使用动态上下文保证缓存按请求租户隔离，并在读取完成后自动恢复。</p>\n     */\n    SysClientVo queryClientForTenant(String tenantId, String clientId) {\n        return TenantHelper.dynamic(tenantId, () -> clientService.queryByClientId(clientId));\n    }\n\n    /**\n     * 获取跳转URL\n     *\n     * @param source 登录来源\n     * @return 结果\n     */\n    @GetMapping(\"/binding/{source}\")\n    public R<String> authBinding(@PathVariable(\"source\") String source,\n                                 @RequestParam String tenantId, @RequestParam String domain) {\n        SocialLoginConfigProperties obj = socialProperties.getType().get(source);\n        if (ObjectUtil.isNull(obj)) {\n            return R.fail(source + \"平台账号暂不支持\");\n        }\n        AuthRequest authRequest = SocialUtils.getAuthRequest(source, socialProperties);\n        Map<String, String> map = new HashMap<>();\n        map.put(\"tenantId\", tenantId);\n        map.put(\"domain\", domain);\n        map.put(\"state\", AuthStateUtils.createState());\n        String authorizeUrl = authRequest.authorize(Base64.encode(JsonUtils.toJsonString(map), StandardCharsets.UTF_8));\n        return R.ok(\"操作成功\", authorizeUrl);\n    }\n\n    /**\n     * 前端回调绑定授权(需要token)\n     *\n     * @param loginBody 请求体\n     * @return 结果\n     */\n    @PostMapping(\"/social/callback\")\n    public R<Void> socialCallback(@RequestBody SocialLoginBody loginBody) {\n        // 校验token\n        StpUtil.checkLogin();\n        // 获取第三方登录信息\n        AuthResponse<AuthUser> response = SocialUtils.loginAuth(\n            loginBody.getSource(), loginBody.getSocialCode(),\n            loginBody.getSocialState(), socialProperties);\n        AuthUser authUserData = response.getData();\n        // 判断授权响应是否成功\n        if (!response.ok()) {\n            return R.fail(response.getMsg());\n        }\n        loginService.socialRegister(authUserData);\n        return R.ok();\n    }\n\n\n    /**\n     * 取消授权(需要token)\n     *\n     * @param socialId socialId\n     */\n    @DeleteMapping(value = \"/unlock/{socialId}\")\n    public R<Void> unlockSocial(@PathVariable Long socialId) {\n        // 校验token\n        StpUtil.checkLogin();\n        Boolean rows = socialUserService.deleteWithValidById(socialId);\n        return rows ? R.ok() : R.fail(\"取消授权失败\");\n    }\n\n\n    /**\n     * 退出登录\n     */\n    @PostMapping(\"/logout\")\n    public R<Void> logout() {\n        loginService.logout();\n        return R.ok(\"退出成功\");\n    }\n\n    /**\n     * 用户注册\n     */\n    @ApiEncrypt\n    @PostMapping(\"/register\")\n    public R<Void> register(@Validated @RequestBody RegisterBody user) {\n        if (!configService.selectRegisterEnabled()) {\n            return R.fail(\"当前系统没有开启注册功能！\");\n        }\n        registerService.register(user);\n        return R.ok();\n    }\n\n    /**\n     * 登录页面租户能力状态。\n     *\n     * <p>未登录接口禁止返回租户目录。管理端和员工工作台必须显式输入商户号；\n     * 域名解析只能在 VERIFIED 域名表上线后由专用 resolver 提供。</p>\n     *\n     * @return 租户能力状态（列表固定为空）\n     */\n    @RateLimiter(time = 60, count = 20, limitType = LimitType.IP)\n    @GetMapping(\"/tenant/list\")\n    public R<LoginTenantVo> tenantList() {\n        LoginTenantVo result = new LoginTenantVo();\n        boolean enable = TenantHelper.isEnable();\n        result.setTenantEnabled(enable);\n        result.setVoList(List.of());\n        return R.ok(result);\n    }\n\n}\n",
+              "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+              "sha256": "80c418db9640bdb5d55bf42e140a95c2643b407bcf4947c360aab1febd14cb09",
+              "lineCount": 230
+            },
+            {
+              "id": "S-ab8ea448923b",
+              "path": "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+              "text": "package org.dromara.web.domain.vo;\n\nimport lombok.Data;\n\nimport java.util.List;\n\n/**\n * 登录租户对象\n *\n * @author Michelle.Chung\n */\n@Data\npublic class LoginTenantVo {\n\n    /**\n     * 租户开关\n     */\n    private Boolean tenantEnabled;\n\n    /**\n     * 租户对象列表\n     */\n    private List<TenantListVo> voList;\n\n}\n",
+              "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+              "sha256": "18869ab42be6ed1e3081e6bf5636e4b30838dd93f3834b9401d0c92647223c65",
+              "lineCount": 25
+            },
+            {
+              "id": "S-f54a1478708a",
+              "path": "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+              "text": "package org.dromara.common.core.constant;\n\n/**\n * 返回状态码\n *\n * @author Lion Li\n */\npublic interface HttpStatus {\n    /**\n     * 操作成功\n     */\n    int SUCCESS = 200;\n\n    /**\n     * 对象创建成功\n     */\n    int CREATED = 201;\n\n    /**\n     * 请求已经被接受\n     */\n    int ACCEPTED = 202;\n\n    /**\n     * 操作已经执行成功，但是没有返回数据\n     */\n    int NO_CONTENT = 204;\n\n    /**\n     * 资源已被移除\n     */\n    int MOVED_PERM = 301;\n\n    /**\n     * 重定向\n     */\n    int SEE_OTHER = 303;\n\n    /**\n     * 资源没有被修改\n     */\n    int NOT_MODIFIED = 304;\n\n    /**\n     * 参数列表错误（缺少，格式不匹配）\n     */\n    int BAD_REQUEST = 400;\n\n    /**\n     * 未授权\n     */\n    int UNAUTHORIZED = 401;\n\n    /**\n     * 访问受限，授权过期\n     */\n    int FORBIDDEN = 403;\n\n    /**\n     * 资源，服务未找到\n     */\n    int NOT_FOUND = 404;\n\n    /**\n     * 不允许的http方法\n     */\n    int BAD_METHOD = 405;\n\n    /**\n     * 资源冲突，或者资源被锁\n     */\n    int CONFLICT = 409;\n\n    /**\n     * 不支持的数据，媒体类型\n     */\n    int UNSUPPORTED_TYPE = 415;\n\n    /**\n     * 系统内部错误\n     */\n    int ERROR = 500;\n\n    /**\n     * 接口未实现\n     */\n    int NOT_IMPLEMENTED = 501;\n\n    /**\n     * 系统警告消息\n     */\n    int WARN = 601;\n}\n",
+              "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+              "sha256": "e9ff84d428c881a0d4d92884e83f4e8f912ec2abdd268fbc5bca8177ec67106d",
+              "lineCount": 93
+            },
+            {
+              "id": "S-7c3773146fc7",
+              "path": "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+              "text": "package org.dromara.common.core.domain;\n\nimport lombok.Data;\nimport lombok.NoArgsConstructor;\nimport org.dromara.common.core.constant.HttpStatus;\n\nimport java.io.Serial;\nimport java.io.Serializable;\n\nimport static org.dromara.common.core.constant.HttpStatus.ERROR;\nimport static org.dromara.common.core.constant.HttpStatus.SUCCESS;\n\n/**\n * 响应信息主体\n *\n * @param <T> 响应数据的泛型类型\n * @author Lion Li\n */\n@Data\n@NoArgsConstructor\npublic class R<T> implements Serializable {\n\n    @Serial\n    private static final long serialVersionUID = 1L;\n\n    /**\n     * 响应状态码\n     */\n    private int code;\n\n    /**\n     * 响应提示信息\n     */\n    private String msg;\n\n    /**\n     * 响应业务数据\n     */\n    private T data;\n\n    /**\n     * 构建成功响应结果\n     *\n     * @param <T> 响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok() {\n        return restResult(null, SUCCESS, \"操作成功\");\n    }\n\n    /**\n     * 构建成功响应结果（带业务数据）\n     *\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok(T data) {\n        return restResult(data, SUCCESS, \"操作成功\");\n    }\n\n    /**\n     * 构建成功响应结果（明确指定业务数据）\n     *\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> data(T data) {\n        return restResult(data, SUCCESS, \"操作成功\");\n    }\n\n    /**\n     * 构建成功响应结果（自定义提示信息）\n     *\n     * @param msg 自定义提示信息\n     * @param <T> 响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok(String msg) {\n        return restResult(null, SUCCESS, msg);\n    }\n\n    /**\n     * 构建成功响应结果（自定义提示信息+业务数据）\n     *\n     * @param msg  自定义提示信息\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok(String msg, T data) {\n        return restResult(data, SUCCESS, msg);\n    }\n\n    /**\n     * 构建失败响应结果\n     *\n     * @param <T> 响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail() {\n        return restResult(null, ERROR, \"操作失败\");\n    }\n\n    /**\n     * 构建失败响应结果（自定义提示信息）\n     *\n     * @param msg 自定义提示信息\n     * @param <T> 响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(String msg) {\n        return restResult(null, ERROR, msg);\n    }\n\n    /**\n     * 构建失败响应结果（带业务数据）\n     *\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(T data) {\n        return restResult(data, ERROR, \"操作失败\");\n    }\n\n    /**\n     * 构建失败响应结果（自定义提示信息+业务数据）\n     *\n     * @param msg  自定义提示信息\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(String msg, T data) {\n        return restResult(data, ERROR, msg);\n    }\n\n    /**\n     * 构建失败响应结果（自定义状态码+提示信息）\n     *\n     * @param code 自定义状态码\n     * @param msg  自定义提示信息\n     * @param <T>  响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(int code, String msg) {\n        return restResult(null, code, msg);\n    }\n\n    /**\n     * 构建警告响应结果\n     *\n     * @param msg 自定义提示信息\n     * @param <T> 响应数据的泛型类型\n     * @return 警告响应结果对象\n     */\n    public static <T> R<T> warn(String msg) {\n        return restResult(null, HttpStatus.WARN, msg);\n    }\n\n    /**\n     * 构建警告响应结果（自定义提示信息+业务数据）\n     *\n     * @param msg  自定义提示信息\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 警告响应结果对象\n     */\n    public static <T> R<T> warn(String msg, T data) {\n        return restResult(data, HttpStatus.WARN, msg);\n    }\n\n    /**\n     * 核心构建方法\n     *\n     * @param data 业务数据\n     * @param code 响应状态码\n     * @param msg  提示信息\n     * @param <T>  响应数据的泛型类型\n     * @return 响应结果对象\n     */\n    private static <T> R<T> restResult(T data, int code, String msg) {\n        R<T> r = new R<>();\n        r.setCode(code);\n        r.setData(data);\n        r.setMsg(msg);\n        return r;\n    }\n\n    /**\n     * 判断响应结果是否为失败\n     *\n     * @param ret 响应结果对象\n     * @param <T> 响应数据的泛型类型\n     * @return true=失败，false=成功\n     */\n    public static <T> Boolean isError(R<T> ret) {\n        return !isSuccess(ret);\n    }\n\n    /**\n     * 判断响应结果是否为成功\n     *\n     * @param ret 响应结果对象\n     * @param <T> 响应数据的泛型类型\n     * @return true=成功，false=失败\n     */\n    public static <T> Boolean isSuccess(R<T> ret) {\n        return ret != null && SUCCESS == ret.getCode();\n    }\n\n}\n",
+              "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+              "sha256": "d09195c389c9d191daada12c2cb20f232e5bb66d701128ac579db55058028c89",
+              "lineCount": 214
+            }
+          ]
+        }
+      },
+      "startedAt": "2026-12-07T16:20:55.381773+00:00",
+      "finishedAt": "2026-12-07T16:20:55.500798+00:00"
+    },
+    {
+      "id": "QS-bd89fdde699542948f1b4d0c27a08e37",
+      "name": "requirement",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "匿名GET /auth/tenant/list 返回HTTP200、业务code=200，data.voList必须严格等于空数组，不暴露租户目录。不预设tenantEnabled布尔值。"
+          ],
+          "summary": "使用已审核仓库规则，不重新推理",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-07T16:20:55.509791+00:00",
+      "finishedAt": "2026-12-07T16:20:55.515670+00:00"
+    },
+    {
+      "id": "QS-dbf5ce120c4b40a9a54cfa6fe39ca698",
+      "name": "plan",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误"
+          ],
+          "capabilities": [
+            "api"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-07T16:20:55.518290+00:00",
+      "finishedAt": "2026-12-07T16:20:55.525258+00:00"
+    },
+    {
+      "id": "QS-817df7e75bc34ee59f4afe63826f5308",
+      "name": "design",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [
+            {
+              "id": "case-1",
+              "body": null,
+              "path": "/auth/tenant/list",
+              "title": "租户列表获取",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 200,
+                  "operator": "equals"
+                },
+                {
+                  "path": "data.voList",
+                  "expected": [],
+                  "operator": "equals"
+                }
+              ]
+            }
+          ],
+          "webCases": [],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-07T16:20:55.527272+00:00",
+      "finishedAt": "2026-12-07T16:20:55.532174+00:00"
+    },
+    {
+      "id": "QS-f95f2fa1a87d4f45a584b1bdfbfded65",
+      "name": "review",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-07T16:20:55.534452+00:00",
+      "finishedAt": "2026-12-07T16:20:55.542711+00:00"
+    },
+    {
+      "id": "QS-4181e339c3e6453d87cc045f955b992e",
+      "name": "script",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"case-1\", \"body\": null, \"path\": \"/auth/tenant/list\", \"title\": \"租户列表获取\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 200, \"operator\": \"equals\"}, {\"path\": \"data.voList\", \"expected\": [], \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "scriptHash": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97",
+        "manifestHash": "08da62bb448b6db67fe1ef09cdca5de5784fb4ee9f045491515b8126571452ea",
+        "executionManifest": {
+          "tools": {},
+          "policy": {
+            "cpus": 1.5,
+            "user": "1000:1000",
+            "network": "internal-fixed-proxy",
+            "version": 1,
+            "readOnly": true,
+            "memoryMiB": 1536,
+            "pidsLimit": 256,
+            "timeoutSeconds": 180,
+            "outputLimitBytes": 33554432
+          },
+          "scripts": {
+            "test_generated.py": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97"
+          },
+          "executors": {
+            "pytest": {
+              "kind": "pytest",
+              "image": "ai-quality-api-runner:1",
+              "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+              "proxyImage": "nginx:1.28-alpine",
+              "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+            }
+          },
+          "allowWrites": false,
+          "environment": {
+            "id": "QE-64be859ba728476db85c4f207b826b45",
+            "name": "明确标注：合成租户泄露故障注入",
+            "apiUrl": "http://127.0.0.1:18889",
+            "webUrl": "http://127.0.0.1:18889",
+            "approvedBy": "U-001"
+          },
+          "capabilities": [
+            "api"
+          ],
+          "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+          "schemaVersion": 1,
+          "repositoryDesignSha256": "7a49c9636241d610a229b268f814f91b0b614fbae000034c6882a242a4c5b824"
+        },
+        "performanceScript": null
+      },
+      "startedAt": "2026-12-07T16:20:55.544407+00:00",
+      "finishedAt": "2026-12-07T16:20:55.641255+00:00"
+    },
+    {
+      "id": "QS-f6020a0214784640a9f5598edcf08ca0",
+      "name": "execute",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "execution": {
+          "metrics": null,
+          "results": [
+            {
+              "id": "case-1",
+              "kind": "api",
+              "error": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+              "title": "租户列表获取",
+              "outcome": "failed",
+              "assertions": 1,
+              "durationMs": 12.38,
+              "httpStatus": 200
+            }
+          ],
+          "executor": {
+            "cpus": 1.5,
+            "kind": "docker-pytest",
+            "image": "ai-quality-api-runner:1",
+            "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+            "network": "internal-fixed-proxy",
+            "memoryMiB": 1536,
+            "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+            "timeoutSeconds": 180
+          },
+          "exitCode": 1,
+          "durationSeconds": 1.44
+        }
+      },
+      "startedAt": "2026-12-07T16:20:57.752620+00:00",
+      "finishedAt": "2026-12-07T16:20:59.624969+00:00"
+    },
+    {
+      "id": "QS-001fee31a8454b1bbb05ff357c90e09f",
+      "name": "tools",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "toolResults": []
+      },
+      "startedAt": "2026-12-07T16:20:59.633078+00:00",
+      "finishedAt": "2026-12-07T16:20:59.663197+00:00"
+    },
+    {
+      "id": "QS-7260f719bb734404a0cfae25c45dcebc",
+      "name": "diagnose",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "diagnosis": [
+          {
+            "fact": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+            "caseId": "case-1",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          }
+        ]
+      },
+      "startedAt": "2026-12-07T16:20:59.670466+00:00",
+      "finishedAt": "2026-12-07T16:20:59.693917+00:00"
+    },
+    {
+      "id": "QS-c6bc57155e524a73823f91969381c673",
+      "name": "report",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "report": {
+          "counts": {
+            "failed": 1
+          },
+          "source": "platform-executor",
+          "planned": 1,
+          "results": [
+            {
+              "id": "case-1",
+              "kind": "api",
+              "error": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+              "title": "租户列表获取",
+              "outcome": "failed",
+              "assertions": 1,
+              "durationMs": 12.38,
+              "httpStatus": 200
+            }
+          ],
+          "verdict": "block",
+          "executed": 1,
+          "passRate": 0.0,
+          "diagnosis": [
+            {
+              "fact": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+              "caseId": "case-1",
+              "category": "业务断言不符",
+              "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+              "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+            }
+          ],
+          "evaluation": {
+            "version": "evidence-contract-v1",
+            "expected": [
+              {
+                "id": "case-1",
+                "kind": "api"
+              }
+            ]
+          },
+          "modelCalls": [],
+          "unverified": [],
+          "capabilities": [
+            "api"
+          ],
+          "designReview": {
+            "checks": [
+              "Schema",
+              "唯一ID",
+              "必要断言",
+              "写授权",
+              "能力输入完整性"
+            ],
+            "issues": [],
+            "status": "pass"
+          },
+          "scriptSha256": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97",
+          "executionRate": 100.0,
+          "manifestSha256": "08da62bb448b6db67fe1ef09cdca5de5784fb4ee9f045491515b8126571452ea",
+          "integrityIssues": [
+            "存在未通过或未执行的检查",
+            "执行器退出码不是0或缺失"
+          ],
+          "repositoryLineage": {
+            "ref": "codex/collaboration-performance-20261006",
+            "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+            "scopes": [
+              "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+              "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+              "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+              "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+              "admin-ui/src/views/login.vue"
+            ],
+            "caseRules": {
+              "case-1": [
+                "R-d7d8b16373ba"
+              ]
+            },
+            "scopeNote": "报告证明所选用例的执行结果；尚未验证目标部署制品与源码Commit一致，不代表全部项目需求通过。",
+            "designRunId": "QX-40f01e32c07542f59a86f1fe00ab8e85",
+            "designSha256": "06fe57dcca9839ad591ed5303bb5cd8fd6275acc51a72bec2ac9819c324c7a0b",
+            "profileRunId": "QX-a123c84909664bc4a1b8db9b7a457cc3",
+            "repositoryId": "REPO-1",
+            "profileSha256": "8a76848123c9a29e1a03be68bcd935eb8775df58064671ea42119639b6317d42",
+            "confirmedRules": [
+              {
+                "id": "R-d7d8b16373ba",
+                "basis": "本次验收限定租户目录隐私；与已确认的未登录禁止枚举商户规则一致。来源固定源码AuthController.tenantList及LoginTenantVo、R和HttpStatus。仅确认此规则，不确认其他业务。",
+                "statement": "匿名GET /auth/tenant/list 返回HTTP200、业务code=200，data.voList必须严格等于空数组，不暴露租户目录。不预设tenantEnabled布尔值。"
+              }
+            ],
+            "snapshotSha256": "ca7013518740430ac48a617e764b039e7a36e5d1e4a50a8e0ca32686f23597b8",
+            "targetBuildVerification": "unverified"
+          }
+        }
+      },
+      "startedAt": "2026-12-07T16:20:59.700606+00:00",
+      "finishedAt": "2026-12-07T16:20:59.716316+00:00"
+    },
+    {
+      "id": "QS-40e6690377464c7e93c45f344d13a82f",
+      "name": "feedback",
+      "version": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "feedback": {
+          "id": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+          "kind": "regression-priority",
+          "runId": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+          "status": "pending_review",
+          "summary": "1条断言失败，0条环境错误",
+          "projectId": "ecommerce",
+          "recommendations": [
+            {
+              "fact": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+              "caseId": "case-1",
+              "category": "业务断言不符",
+              "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+              "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+            }
+          ],
+          "automaticModification": false
+        }
+      },
+      "startedAt": "2026-12-07T16:20:59.723387+00:00",
+      "finishedAt": "2026-12-07T16:20:59.741576+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-cf0693b9071c4af085ec68c3ef5c5945",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "251eb65d49dfa0f5b57f14c4454a804dbebdb23b44f4dc0662f89dec302a7d12",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {
+        "lineage": {
+          "ref": "codex/collaboration-performance-20261006",
+          "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+          "scopes": [
+            "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+            "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+            "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+            "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+            "admin-ui/src/views/login.vue"
+          ],
+          "caseRules": {
+            "case-1": [
+              "R-d7d8b16373ba"
+            ]
+          },
+          "scopeNote": "报告证明所选用例的执行结果；尚未验证目标部署制品与源码Commit一致，不代表全部项目需求通过。",
+          "designRunId": "QX-40f01e32c07542f59a86f1fe00ab8e85",
+          "designSha256": "06fe57dcca9839ad591ed5303bb5cd8fd6275acc51a72bec2ac9819c324c7a0b",
+          "profileRunId": "QX-a123c84909664bc4a1b8db9b7a457cc3",
+          "repositoryId": "REPO-1",
+          "profileSha256": "8a76848123c9a29e1a03be68bcd935eb8775df58064671ea42119639b6317d42",
+          "confirmedRules": [
+            {
+              "id": "R-d7d8b16373ba",
+              "basis": "本次验收限定租户目录隐私；与已确认的未登录禁止枚举商户规则一致。来源固定源码AuthController.tenantList及LoginTenantVo、R和HttpStatus。仅确认此规则，不确认其他业务。",
+              "statement": "匿名GET /auth/tenant/list 返回HTTP200、业务code=200，data.voList必须严格等于空数组，不暴露租户目录。不预设tenantEnabled布尔值。"
+            }
+          ],
+          "snapshotSha256": "ca7013518740430ac48a617e764b039e7a36e5d1e4a50a8e0ca32686f23597b8",
+          "targetBuildVerification": "unverified"
+        },
+        "sources": [
+          {
+            "id": "S-271e1d26f45e",
+            "path": "admin-ui/src/views/login.vue",
+            "text": "<template>\n  <div class=\"login\">\n    <section class=\"login-shell\">\n      <aside class=\"brand-panel\">\n        <div class=\"brand-mark\">\n          <img :src=\"brandLogo\" alt=\"\" />\n          <div>\n            <strong>{{ title }}</strong>\n            <em>平台运维与系统治理</em>\n          </div>\n        </div>\n        <div class=\"brand-copy\">\n          <div class=\"overline\">SHIYUE CLOUD CONSOLE</div>\n          <h1>租户、权限、审计和应急配置，统一进入受控运维台。</h1>\n          <p>本入口面向平台管理员和受权运维人员；商户日常预约、订单、客片和装修统一使用时约云工作台。</p>\n        </div>\n        <div class=\"signal-grid\">\n          <div v-for=\"item in loginSignals\" :key=\"item.label\" class=\"signal-item\">\n            <span>{{ item.label }}</span>\n            <strong>{{ item.value }}</strong>\n          </div>\n        </div>\n      </aside>\n\n      <el-form ref=\"loginRef\" :model=\"loginForm\" :rules=\"loginRules\" class=\"login-form\">\n        <div class=\"form-head\">\n          <span>系统运维登录</span>\n          <h2>进入时约云系统运维台</h2>\n          <p>请输入租户标识、账号和密码。系统不会在登录前公开租户目录，也不会在浏览器保存密码。</p>\n        </div>\n\n        <div v-if=\"captchaStatus === 'error'\" class=\"service-error\" role=\"alert\">\n          <span>登录服务暂不可用，请稍后重试。</span>\n          <el-button link type=\"primary\" :disabled=\"captchaRequestPending\" @click=\"getCode\">重试</el-button>\n        </div>\n\n        <el-form-item prop=\"tenantId\" class=\"field-item\">\n          <label class=\"field-label\">租户标识</label>\n          <el-input\n            v-model=\"loginForm.tenantId\"\n            type=\"text\"\n            size=\"large\"\n            maxlength=\"20\"\n            auto-complete=\"organization\"\n            placeholder=\"例如：000000 或 YY 开头的租户标识\"\n            @blur=\"normalizeTenantHandle\"\n          >\n            <template #prefix><svg-icon icon-class=\"company\" class=\"el-input__icon input-icon\" /></template>\n          </el-input>\n          <div class=\"field-help\">历史租户可继续使用 6 位编号；新租户标识以 YY 开头。</div>\n        </el-form-item>\n        <el-form-item prop=\"username\" class=\"field-item\">\n          <label class=\"field-label\">账号</label>\n          <el-input v-model=\"loginForm.username\" type=\"text\" size=\"large\" auto-complete=\"off\" :placeholder=\"proxy.$t('login.username')\">\n            <template #prefix><svg-icon icon-class=\"user\" class=\"el-input__icon input-icon\" /></template>\n          </el-input>\n        </el-form-item>\n        <el-form-item prop=\"password\" class=\"field-item\">\n          <label class=\"field-label\">密码</label>\n          <el-input\n            v-model=\"loginForm.password\"\n            show-password\n            type=\"password\"\n            size=\"large\"\n            auto-complete=\"off\"\n            :placeholder=\"proxy.$t('login.password')\"\n            @keyup.enter=\"handleLogin\"\n          >\n            <template #prefix><svg-icon icon-class=\"password\" class=\"el-input__icon input-icon\" /></template>\n          </el-input>\n        </el-form-item>\n        <el-form-item v-if=\"captchaEnabled\" prop=\"code\" class=\"field-item\">\n          <label class=\"field-label\">验证码</label>\n          <div class=\"captcha-row\">\n            <el-input v-model=\"loginForm.code\" size=\"large\" auto-complete=\"off\" :placeholder=\"proxy.$t('login.code')\" @keyup.enter=\"handleLogin\">\n              <template #prefix><svg-icon icon-class=\"validCode\" class=\"el-input__icon input-icon\" /></template>\n            </el-input>\n            <div class=\"login-code\">\n              <img :src=\"codeUrl\" class=\"login-code-img\" @click=\"getCode\" />\n            </div>\n          </div>\n        </el-form-item>\n\n        <div class=\"form-options\">\n          <el-checkbox v-model=\"loginForm.rememberMe\">记住租户标识和账号</el-checkbox>\n          <router-link v-if=\"register\" class=\"link-type\" :to=\"'/register'\">{{ proxy.$t('login.switchRegisterPage') }}</router-link>\n        </div>\n\n        <el-form-item v-if=\"socialLoginEnabled\" class=\"social-row\">\n          <el-button circle :title=\"proxy.$t('login.social.wechat')\" @click=\"doSocialLogin('wechat')\">\n            <svg-icon icon-class=\"wechat\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.maxkey')\" @click=\"doSocialLogin('maxkey')\">\n            <svg-icon icon-class=\"maxkey\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.topiam')\" @click=\"doSocialLogin('topiam')\">\n            <svg-icon icon-class=\"topiam\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.gitee')\" @click=\"doSocialLogin('gitee')\">\n            <svg-icon icon-class=\"gitee\" />\n          </el-button>\n          <el-button circle :title=\"proxy.$t('login.social.github')\" @click=\"doSocialLogin('github')\">\n            <svg-icon icon-class=\"github\" />\n          </el-button>\n        </el-form-item>\n\n        <el-form-item style=\"width: 100%; margin-bottom: 0\">\n          <el-button :disabled=\"!loginServiceReady\" :loading=\"loading\" size=\"large\" type=\"primary\" class=\"login-button\" @click.prevent=\"handleLogin\">\n            <span v-if=\"!loading\">登录运维台</span>\n            <span v-else>{{ proxy.$t('login.logging') }}</span>\n          </el-button>\n        </el-form-item>\n      </el-form>\n    </section>\n    <!--  底部  -->\n    <div class=\"el-login-footer\">\n      <span>Copyright © 2026 时约云 All Rights Reserved.</span>\n    </div>\n  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { getCodeImg } from '@/api/login';\nimport { authRouterUrl } from '@/api/system/social/auth';\nimport { useUserStore } from '@/store/modules/user';\nimport { LoginData } from '@/api/types';\nimport { to } from 'await-to-js';\nimport { HttpStatus } from '@/enums/RespEnum';\nimport { useI18n } from 'vue-i18n';\nimport { APP_TITLE } from '@/settings';\nimport brandLogo from '@/assets/logo/logo.svg';\nimport { parseCaptchaConfig, type CaptchaBootstrapStatus } from './loginCaptcha';\n\nconst { proxy } = getCurrentInstance() as ComponentInternalInstance;\n\nconst title = APP_TITLE;\nconst userStore = useUserStore();\nconst router = useRouter();\nconst { t } = useI18n();\n\nconst loginForm = ref<LoginData>({\n  tenantId: import.meta.env.VITE_APP_TENANT_ID || '000000',\n  username: '',\n  password: '',\n  rememberMe: false,\n  code: '',\n  uuid: ''\n} as LoginData);\n\nconst loginRules = computed<ElFormRules>(() => ({\n  tenantId: [{ required: true, trigger: 'blur', message: t('login.rule.tenantId.required') }],\n  username: [{ required: true, trigger: 'blur', message: t('login.rule.username.required') }],\n  password: [{ required: true, trigger: 'blur', message: t('login.rule.password.required') }],\n  ...(captchaEnabled.value ? { code: [{ required: true, trigger: 'change', message: t('login.rule.code.required') }] } : {})\n}));\n\nconst codeUrl = ref('');\nconst loading = ref(false);\nconst captchaDisabledByEnv = import.meta.env.VITE_APP_CAPTCHA === 'false';\nconst captchaEnabled = ref(false);\nconst captchaStatus = ref<CaptchaBootstrapStatus>(captchaDisabledByEnv ? 'ready' : 'loading');\nconst captchaRequestPending = ref(false);\nconst loginServiceReady = computed(() => captchaStatus.value === 'ready');\nconst socialLoginEnabled = import.meta.env.VITE_APP_SOCIAL_LOGIN === 'true';\n// 注册开关\nconst register = ref(false);\nconst redirect = ref('/');\nconst loginRef = ref<ElFormInstance>();\nconst loginSignals = [\n  { label: '运行状态', value: '系统巡检' },\n  { label: '权限治理', value: '角色 / 租户' },\n  { label: '审计追踪', value: '日志 / 任务' }\n];\n\nwatch(\n  () => router.currentRoute.value,\n  (newRoute: any) => {\n    redirect.value = newRoute.query && newRoute.query.redirect && decodeURIComponent(newRoute.query.redirect);\n  },\n  { immediate: true }\n);\n\nconst handleLogin = () => {\n  normalizeTenantHandle();\n  if (!loginServiceReady.value || loading.value) {\n    return;\n  }\n  loginRef.value?.validate(async (valid: boolean, fields: any) => {\n    if (valid) {\n      loading.value = true;\n      // 只记住非敏感的商户号和账号，密码始终由用户重新输入。\n      if (loginForm.value.rememberMe) {\n        localStorage.setItem('tenantId', String(loginForm.value.tenantId));\n        localStorage.setItem('username', String(loginForm.value.username));\n        localStorage.setItem('rememberMe', String(loginForm.value.rememberMe));\n      } else {\n        localStorage.removeItem('tenantId');\n        localStorage.removeItem('username');\n        localStorage.removeItem('rememberMe');\n      }\n      // 清理历史版本可能遗留的明文密码。\n      localStorage.removeItem('password');\n      // 调用action的登录方法\n      const [err] = await to(userStore.login(loginForm.value));\n      if (!err) {\n        const redirectUrl = redirect.value || '/';\n        await router.push(redirectUrl);\n        loading.value = false;\n      } else {\n        loading.value = false;\n        // 重新获取验证码\n        if (captchaEnabled.value) {\n          await getCode();\n        }\n      }\n    } else {\n      console.log('error submit!', fields);\n    }\n  });\n};\n\n/**\n * 获取验证码\n */\nconst getCode = async () => {\n  if (captchaDisabledByEnv) {\n    captchaEnabled.value = false;\n    captchaStatus.value = 'ready';\n    loginForm.value.code = '';\n    loginForm.value.uuid = '';\n    return;\n  }\n  if (captchaRequestPending.value) {\n    return;\n  }\n\n  captchaRequestPending.value = true;\n  captchaStatus.value = 'loading';\n  try {\n    const res = await getCodeImg();\n    const config = parseCaptchaConfig(res?.data);\n    if (!config) {\n      throw new Error('Invalid captcha configuration');\n    }\n    captchaEnabled.value = config.enabled;\n    loginForm.value.code = '';\n    codeUrl.value = config.enabled ? 'data:image/gif;base64,' + config.imageBase64 : '';\n    loginForm.value.uuid = config.enabled ? config.uuid : '';\n    captchaStatus.value = 'ready';\n  } catch {\n    captchaEnabled.value = false;\n    codeUrl.value = '';\n    loginForm.value.code = '';\n    loginForm.value.uuid = '';\n    captchaStatus.value = 'error';\n  } finally {\n    captchaRequestPending.value = false;\n  }\n};\n\nconst getLoginData = () => {\n  const tenantId = localStorage.getItem('tenantId');\n  const username = localStorage.getItem('username');\n  const rememberMe = localStorage.getItem('rememberMe');\n  localStorage.removeItem('password');\n  loginForm.value = {\n    tenantId: tenantId === null ? String(loginForm.value.tenantId) : tenantId,\n    username: username === null ? String(loginForm.value.username) : username,\n    password: '',\n    rememberMe: rememberMe === 'true'\n  } as LoginData;\n};\n\nconst normalizeTenantHandle = () => {\n  loginForm.value.tenantId = String(loginForm.value.tenantId || '')\n    .trim()\n    .toUpperCase();\n};\n\n/**\n * 第三方登录\n * @param type\n */\nconst doSocialLogin = (type: string) => {\n  authRouterUrl(type, loginForm.value.tenantId).then((res: any) => {\n    if (res.code === HttpStatus.SUCCESS) {\n      // 获取授权地址跳转\n      window.location.href = res.data;\n    } else {\n      ElMessage.error(res.msg);\n    }\n  });\n};\n\nonMounted(() => {\n  getLoginData();\n  void getCode();\n});\n</script>\n\n<style lang=\"scss\" scoped>\n.login {\n  position: relative;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  min-height: 100%;\n  padding: 32px 20px 64px;\n  background: #171a21;\n}\n\n.login-shell {\n  width: min(1040px, 100%);\n  min-height: 640px;\n  display: grid;\n  grid-template-columns: minmax(0, 1.1fr) 420px;\n  overflow: hidden;\n  border: 1px solid rgba(226, 232, 240, 0.18);\n  border-radius: 8px;\n  background: #f8fafc;\n  box-shadow: 0 28px 80px rgba(2, 6, 23, 0.38);\n}\n\n.brand-panel {\n  display: grid;\n  align-content: space-between;\n  gap: 42px;\n  padding: 42px;\n  background: linear-gradient(180deg, rgba(15, 23, 42, 0.78), rgba(15, 23, 42, 0.98)), url('../assets/images/login-background.jpg');\n  background-size: cover;\n  background-position: center;\n  color: #fff;\n}\n\n.brand-mark {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n\n  > img {\n    display: block;\n    width: 48px;\n    height: 48px;\n    border-radius: 8px;\n  }\n\n  strong,\n  em {\n    display: block;\n  }\n\n  strong {\n    font-size: 17px;\n    font-weight: 750;\n  }\n\n  em {\n    margin-top: 4px;\n    color: rgba(226, 232, 240, 0.76);\n    font-size: 13px;\n    font-style: normal;\n  }\n}\n\n.brand-copy {\n  max-width: 520px;\n\n  .overline {\n    color: #d47a64;\n    font-size: 12px;\n    font-weight: 800;\n    letter-spacing: 0;\n  }\n\n  h1 {\n    margin: 14px 0 0;\n    font-size: 34px;\n    font-weight: 780;\n    line-height: 1.24;\n    letter-spacing: 0;\n  }\n\n  p {\n    margin: 18px 0 0;\n    color: rgba(226, 232, 240, 0.78);\n    font-size: 15px;\n    line-height: 1.8;\n  }\n}\n\n.signal-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.signal-item {\n  min-height: 82px;\n  padding: 13px;\n  border: 1px solid rgba(226, 232, 240, 0.16);\n  border-radius: 8px;\n  background: rgba(15, 23, 42, 0.52);\n\n  span,\n  strong {\n    display: block;\n  }\n\n  span {\n    color: rgba(226, 232, 240, 0.66);\n    font-size: 12px;\n  }\n\n  strong {\n    margin-top: 10px;\n    font-size: 15px;\n  }\n}\n\n.login-form {\n  width: 100%;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  padding: 42px 36px;\n  z-index: 1;\n\n  .el-input {\n    height: 44px;\n\n    input {\n      height: 44px;\n    }\n  }\n\n  .input-icon {\n    height: 43px;\n    width: 14px;\n    margin-left: 0px;\n  }\n}\n\n.form-head {\n  margin-bottom: 28px;\n\n  span {\n    color: #9a3f2e;\n    font-size: 12px;\n    font-weight: 800;\n  }\n\n  h2 {\n    margin: 9px 0 0;\n    color: #0f172a;\n    font-size: 26px;\n    font-weight: 780;\n    letter-spacing: 0;\n  }\n\n  p {\n    margin: 10px 0 0;\n    color: #64748b;\n    font-size: 13px;\n    line-height: 1.6;\n  }\n}\n\n.field-help {\n  width: 100%;\n  margin-top: 7px;\n  color: #64748b;\n  font-size: 12px;\n  line-height: 1.55;\n}\n\n.service-error {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  margin-bottom: 18px;\n  padding: 10px 12px;\n  border: 1px solid #fecaca;\n  border-radius: 8px;\n  background: #fff7f7;\n  color: #991b1b;\n  font-size: 13px;\n  line-height: 1.5;\n}\n\n.field-item {\n  display: block;\n  margin-bottom: 18px;\n}\n\n.field-label {\n  display: block;\n  margin-bottom: 8px;\n  color: #334155;\n  font-size: 13px;\n  font-weight: 700;\n}\n\n.login-form :deep(.el-input__wrapper) {\n  border-radius: 8px;\n  background-color: #ffffff;\n  box-shadow: 0 0 0 1px #dbe4ef inset;\n}\n\n.login-form :deep(.el-input__wrapper.is-focus) {\n  box-shadow:\n    0 0 0 2px rgba(185, 79, 58, 0.18),\n    0 0 0 1px #b94f3a inset;\n}\n\n.login-form :deep(.el-button--primary) {\n  border-radius: 8px;\n  background: #0f172a;\n  border-color: #0f172a;\n  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.2);\n}\n\n.login-form :deep(.el-button.is-circle) {\n  background: rgba(15, 23, 42, 0.04);\n  border: 1px solid rgba(15, 23, 42, 0.08);\n  color: var(--el-text-color-regular);\n}\n\n.login-form :deep(.el-button.is-circle:hover) {\n  background: rgba(185, 79, 58, 0.1);\n  border-color: rgba(185, 79, 58, 0.24);\n}\n\n.captcha-row {\n  display: grid;\n  grid-template-columns: 1fr 132px;\n  gap: 10px;\n}\n\n.login-code {\n  width: 100%;\n  height: 44px;\n  box-sizing: border-box;\n  border-radius: 8px;\n  overflow: hidden;\n  background: #ffffff;\n  border: 1px solid var(--el-border-color-light);\n\n  img {\n    cursor: pointer;\n    vertical-align: middle;\n    display: block;\n    width: 100%;\n    height: 44px;\n    object-fit: cover;\n  }\n}\n\n.form-options {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  margin: 2px 0 22px;\n}\n\n.social-row {\n  justify-content: flex-end;\n  margin-bottom: 18px;\n}\n\n.login-button {\n  width: 100%;\n  height: 44px;\n}\n\n.el-login-footer {\n  height: 40px;\n  line-height: 40px;\n  position: absolute;\n  bottom: 8px;\n  width: 100%;\n  text-align: center;\n  color: rgba(255, 255, 255, 0.75);\n  font-family: Arial, serif;\n  font-size: 12px;\n  letter-spacing: 0;\n}\n\n.login-code-img {\n  height: 44px;\n  padding-left: 0;\n}\n\n:global(html.dark) {\n  .login-shell {\n    background: #111827;\n  }\n\n  .login-form {\n    background: #111827;\n  }\n\n  .form-head h2,\n  .field-label {\n    color: #e5e7eb;\n  }\n\n  .login-form :deep(.el-input__wrapper) {\n    background-color: rgba(17, 24, 39, 0.7);\n  }\n\n  .login-form :deep(.el-button.is-circle) {\n    background: rgba(148, 163, 184, 0.12);\n    border-color: rgba(148, 163, 184, 0.25);\n    color: #e5e7eb;\n  }\n\n  .el-login-footer {\n    color: rgba(226, 232, 240, 0.65);\n  }\n}\n\n@media (max-width: 900px) {\n  .login {\n    align-items: flex-start;\n    padding-top: 20px;\n  }\n\n  .login-shell {\n    min-height: auto;\n    grid-template-columns: 1fr;\n  }\n\n  .brand-panel {\n    gap: 0;\n    padding: 26px;\n  }\n\n  .brand-copy,\n  .signal-grid {\n    display: none;\n  }\n\n  .login-form {\n    padding: 28px 22px;\n  }\n}\n</style>\n",
+            "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+            "sha256": "1ba1d35f274ca58e8b713bf3a0dd23728c6e6df25a5672ad893a2034373a9710",
+            "lineCount": 649
+          },
+          {
+            "id": "S-69688aa5c927",
+            "path": "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+            "text": "package org.dromara.web.controller;\n\nimport cn.dev33.satoken.annotation.SaIgnore;\nimport cn.dev33.satoken.stp.StpUtil;\nimport cn.hutool.core.codec.Base64;\nimport cn.hutool.core.util.ObjectUtil;\nimport lombok.RequiredArgsConstructor;\nimport lombok.extern.slf4j.Slf4j;\nimport me.zhyd.oauth.model.AuthResponse;\nimport me.zhyd.oauth.model.AuthUser;\nimport me.zhyd.oauth.request.AuthRequest;\nimport me.zhyd.oauth.utils.AuthStateUtils;\nimport org.dromara.common.core.constant.SystemConstants;\nimport org.dromara.common.core.domain.R;\nimport org.dromara.common.core.domain.model.LoginBody;\nimport org.dromara.common.core.enums.PushSourceEnum;\nimport org.dromara.common.core.enums.PushTypeEnum;\nimport org.dromara.common.core.utils.DateUtils;\nimport org.dromara.common.core.utils.*;\nimport org.dromara.common.encrypt.annotation.ApiEncrypt;\nimport org.dromara.common.json.utils.JsonUtils;\nimport org.dromara.common.ratelimiter.annotation.RateLimiter;\nimport org.dromara.common.ratelimiter.enums.LimitType;\nimport org.dromara.common.satoken.utils.LoginHelper;\nimport org.dromara.common.social.config.properties.SocialLoginConfigProperties;\nimport org.dromara.common.social.config.properties.SocialProperties;\nimport org.dromara.common.social.utils.SocialUtils;\nimport org.dromara.common.tenant.helper.TenantHelper;\nimport org.dromara.system.api.MessageService;\nimport org.dromara.system.api.domain.PushPayloadDTO;\nimport org.dromara.system.api.model.RegisterBody;\nimport org.dromara.system.api.model.SocialLoginBody;\nimport org.dromara.system.domain.vo.SysClientVo;\nimport org.dromara.system.service.ISysClientService;\nimport org.dromara.system.service.ISysConfigService;\nimport org.dromara.system.service.ISysSocialService;\nimport org.dromara.web.domain.vo.LoginTenantVo;\nimport org.dromara.web.domain.vo.LoginVo;\nimport org.dromara.web.service.IAuthStrategy;\nimport org.dromara.web.service.SysLoginService;\nimport org.dromara.web.service.SysRegisterService;\nimport org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.nio.charset.StandardCharsets;\nimport java.util.Date;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.concurrent.ScheduledExecutorService;\nimport java.util.concurrent.TimeUnit;\n\n/**\n * 认证\n *\n * @author Lion Li\n */\n@Slf4j\n@SaIgnore\n@RequiredArgsConstructor\n@RestController\n@RequestMapping(\"/auth\")\npublic class AuthController {\n\n    private final SocialProperties socialProperties;\n    private final SysLoginService loginService;\n    private final SysRegisterService registerService;\n    private final ISysConfigService configService;\n    private final ISysSocialService socialUserService;\n    private final ISysClientService clientService;\n    private final ScheduledExecutorService scheduledExecutorService;\n    private final MessageService messageService;\n\n\n    /**\n     * 登录方法\n     *\n     * @param body 登录信息\n     * @return 结果\n     */\n    @ApiEncrypt\n    @PostMapping(\"/login\")\n    public R<LoginVo> login(@RequestBody String body) {\n        LoginBody loginBody = JsonUtils.parseObject(body, LoginBody.class);\n        ValidatorUtils.validate(loginBody);\n        // 授权类型和客户端id\n        String clientId = loginBody.getClientId();\n        String grantType = loginBody.getGrantType();\n        // 租户号属于各授权请求体，通用 6.0 登录基类不再承载该字段。\n        var requestPayload = JsonUtils.parseMap(body);\n        String tenantId = requestPayload == null ? null : requestPayload.getStr(\"tenantId\");\n        // 登录请求尚未建立会话，客户端查询仍会命中租户缓存，必须显式建立受控上下文。\n        loginService.checkTenant(tenantId);\n        SysClientVo client = queryClientForTenant(tenantId, clientId);\n        // 查询不到 client 或 client 内不包含 grantType\n        if (ObjectUtil.isNull(client) || !StringUtils.contains(client.getGrantType(), grantType)) {\n            log.info(\"客户端id: {} 认证类型：{} 异常!.\", clientId, grantType);\n            return R.fail(MessageUtils.message(\"auth.grant.type.error\"));\n        } else if (!SystemConstants.NORMAL.equals(client.getStatus())) {\n            return R.fail(MessageUtils.message(\"auth.grant.type.blocked\"));\n        }\n        // 登录\n        LoginVo loginVo = IAuthStrategy.login(body, client, grantType);\n\n        Long userId = LoginHelper.getUserId();\n        scheduledExecutorService.schedule(() -> {\n            messageService.publishMessage(\n                List.of(userId),\n                PushPayloadDTO.of(\n                    PushTypeEnum.MESSAGE,\n                    PushSourceEnum.BACKEND,\n                    DateUtils.getTodayHour(new Date()) + \"好，欢迎登录时约云企业相馆管理系统\",\n                    null\n                )\n            );\n        }, 5, TimeUnit.SECONDS);\n        return R.ok(loginVo);\n    }\n\n    /**\n     * 在租户上下文中读取登录客户端。\n     *\n     * <p>登录请求尚未建立 Sa-Token 会话，租户缓存无法从会话推断租户；\n     * 使用动态上下文保证缓存按请求租户隔离，并在读取完成后自动恢复。</p>\n     */\n    SysClientVo queryClientForTenant(String tenantId, String clientId) {\n        return TenantHelper.dynamic(tenantId, () -> clientService.queryByClientId(clientId));\n    }\n\n    /**\n     * 获取跳转URL\n     *\n     * @param source 登录来源\n     * @return 结果\n     */\n    @GetMapping(\"/binding/{source}\")\n    public R<String> authBinding(@PathVariable(\"source\") String source,\n                                 @RequestParam String tenantId, @RequestParam String domain) {\n        SocialLoginConfigProperties obj = socialProperties.getType().get(source);\n        if (ObjectUtil.isNull(obj)) {\n            return R.fail(source + \"平台账号暂不支持\");\n        }\n        AuthRequest authRequest = SocialUtils.getAuthRequest(source, socialProperties);\n        Map<String, String> map = new HashMap<>();\n        map.put(\"tenantId\", tenantId);\n        map.put(\"domain\", domain);\n        map.put(\"state\", AuthStateUtils.createState());\n        String authorizeUrl = authRequest.authorize(Base64.encode(JsonUtils.toJsonString(map), StandardCharsets.UTF_8));\n        return R.ok(\"操作成功\", authorizeUrl);\n    }\n\n    /**\n     * 前端回调绑定授权(需要token)\n     *\n     * @param loginBody 请求体\n     * @return 结果\n     */\n    @PostMapping(\"/social/callback\")\n    public R<Void> socialCallback(@RequestBody SocialLoginBody loginBody) {\n        // 校验token\n        StpUtil.checkLogin();\n        // 获取第三方登录信息\n        AuthResponse<AuthUser> response = SocialUtils.loginAuth(\n            loginBody.getSource(), loginBody.getSocialCode(),\n            loginBody.getSocialState(), socialProperties);\n        AuthUser authUserData = response.getData();\n        // 判断授权响应是否成功\n        if (!response.ok()) {\n            return R.fail(response.getMsg());\n        }\n        loginService.socialRegister(authUserData);\n        return R.ok();\n    }\n\n\n    /**\n     * 取消授权(需要token)\n     *\n     * @param socialId socialId\n     */\n    @DeleteMapping(value = \"/unlock/{socialId}\")\n    public R<Void> unlockSocial(@PathVariable Long socialId) {\n        // 校验token\n        StpUtil.checkLogin();\n        Boolean rows = socialUserService.deleteWithValidById(socialId);\n        return rows ? R.ok() : R.fail(\"取消授权失败\");\n    }\n\n\n    /**\n     * 退出登录\n     */\n    @PostMapping(\"/logout\")\n    public R<Void> logout() {\n        loginService.logout();\n        return R.ok(\"退出成功\");\n    }\n\n    /**\n     * 用户注册\n     */\n    @ApiEncrypt\n    @PostMapping(\"/register\")\n    public R<Void> register(@Validated @RequestBody RegisterBody user) {\n        if (!configService.selectRegisterEnabled()) {\n            return R.fail(\"当前系统没有开启注册功能！\");\n        }\n        registerService.register(user);\n        return R.ok();\n    }\n\n    /**\n     * 登录页面租户能力状态。\n     *\n     * <p>未登录接口禁止返回租户目录。管理端和员工工作台必须显式输入商户号；\n     * 域名解析只能在 VERIFIED 域名表上线后由专用 resolver 提供。</p>\n     *\n     * @return 租户能力状态（列表固定为空）\n     */\n    @RateLimiter(time = 60, count = 20, limitType = LimitType.IP)\n    @GetMapping(\"/tenant/list\")\n    public R<LoginTenantVo> tenantList() {\n        LoginTenantVo result = new LoginTenantVo();\n        boolean enable = TenantHelper.isEnable();\n        result.setTenantEnabled(enable);\n        result.setVoList(List.of());\n        return R.ok(result);\n    }\n\n}\n",
+            "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+            "sha256": "80c418db9640bdb5d55bf42e140a95c2643b407bcf4947c360aab1febd14cb09",
+            "lineCount": 230
+          },
+          {
+            "id": "S-ab8ea448923b",
+            "path": "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+            "text": "package org.dromara.web.domain.vo;\n\nimport lombok.Data;\n\nimport java.util.List;\n\n/**\n * 登录租户对象\n *\n * @author Michelle.Chung\n */\n@Data\npublic class LoginTenantVo {\n\n    /**\n     * 租户开关\n     */\n    private Boolean tenantEnabled;\n\n    /**\n     * 租户对象列表\n     */\n    private List<TenantListVo> voList;\n\n}\n",
+            "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+            "sha256": "18869ab42be6ed1e3081e6bf5636e4b30838dd93f3834b9401d0c92647223c65",
+            "lineCount": 25
+          },
+          {
+            "id": "S-f54a1478708a",
+            "path": "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+            "text": "package org.dromara.common.core.constant;\n\n/**\n * 返回状态码\n *\n * @author Lion Li\n */\npublic interface HttpStatus {\n    /**\n     * 操作成功\n     */\n    int SUCCESS = 200;\n\n    /**\n     * 对象创建成功\n     */\n    int CREATED = 201;\n\n    /**\n     * 请求已经被接受\n     */\n    int ACCEPTED = 202;\n\n    /**\n     * 操作已经执行成功，但是没有返回数据\n     */\n    int NO_CONTENT = 204;\n\n    /**\n     * 资源已被移除\n     */\n    int MOVED_PERM = 301;\n\n    /**\n     * 重定向\n     */\n    int SEE_OTHER = 303;\n\n    /**\n     * 资源没有被修改\n     */\n    int NOT_MODIFIED = 304;\n\n    /**\n     * 参数列表错误（缺少，格式不匹配）\n     */\n    int BAD_REQUEST = 400;\n\n    /**\n     * 未授权\n     */\n    int UNAUTHORIZED = 401;\n\n    /**\n     * 访问受限，授权过期\n     */\n    int FORBIDDEN = 403;\n\n    /**\n     * 资源，服务未找到\n     */\n    int NOT_FOUND = 404;\n\n    /**\n     * 不允许的http方法\n     */\n    int BAD_METHOD = 405;\n\n    /**\n     * 资源冲突，或者资源被锁\n     */\n    int CONFLICT = 409;\n\n    /**\n     * 不支持的数据，媒体类型\n     */\n    int UNSUPPORTED_TYPE = 415;\n\n    /**\n     * 系统内部错误\n     */\n    int ERROR = 500;\n\n    /**\n     * 接口未实现\n     */\n    int NOT_IMPLEMENTED = 501;\n\n    /**\n     * 系统警告消息\n     */\n    int WARN = 601;\n}\n",
+            "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+            "sha256": "e9ff84d428c881a0d4d92884e83f4e8f912ec2abdd268fbc5bca8177ec67106d",
+            "lineCount": 93
+          },
+          {
+            "id": "S-7c3773146fc7",
+            "path": "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+            "text": "package org.dromara.common.core.domain;\n\nimport lombok.Data;\nimport lombok.NoArgsConstructor;\nimport org.dromara.common.core.constant.HttpStatus;\n\nimport java.io.Serial;\nimport java.io.Serializable;\n\nimport static org.dromara.common.core.constant.HttpStatus.ERROR;\nimport static org.dromara.common.core.constant.HttpStatus.SUCCESS;\n\n/**\n * 响应信息主体\n *\n * @param <T> 响应数据的泛型类型\n * @author Lion Li\n */\n@Data\n@NoArgsConstructor\npublic class R<T> implements Serializable {\n\n    @Serial\n    private static final long serialVersionUID = 1L;\n\n    /**\n     * 响应状态码\n     */\n    private int code;\n\n    /**\n     * 响应提示信息\n     */\n    private String msg;\n\n    /**\n     * 响应业务数据\n     */\n    private T data;\n\n    /**\n     * 构建成功响应结果\n     *\n     * @param <T> 响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok() {\n        return restResult(null, SUCCESS, \"操作成功\");\n    }\n\n    /**\n     * 构建成功响应结果（带业务数据）\n     *\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok(T data) {\n        return restResult(data, SUCCESS, \"操作成功\");\n    }\n\n    /**\n     * 构建成功响应结果（明确指定业务数据）\n     *\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> data(T data) {\n        return restResult(data, SUCCESS, \"操作成功\");\n    }\n\n    /**\n     * 构建成功响应结果（自定义提示信息）\n     *\n     * @param msg 自定义提示信息\n     * @param <T> 响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok(String msg) {\n        return restResult(null, SUCCESS, msg);\n    }\n\n    /**\n     * 构建成功响应结果（自定义提示信息+业务数据）\n     *\n     * @param msg  自定义提示信息\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 成功响应结果对象\n     */\n    public static <T> R<T> ok(String msg, T data) {\n        return restResult(data, SUCCESS, msg);\n    }\n\n    /**\n     * 构建失败响应结果\n     *\n     * @param <T> 响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail() {\n        return restResult(null, ERROR, \"操作失败\");\n    }\n\n    /**\n     * 构建失败响应结果（自定义提示信息）\n     *\n     * @param msg 自定义提示信息\n     * @param <T> 响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(String msg) {\n        return restResult(null, ERROR, msg);\n    }\n\n    /**\n     * 构建失败响应结果（带业务数据）\n     *\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(T data) {\n        return restResult(data, ERROR, \"操作失败\");\n    }\n\n    /**\n     * 构建失败响应结果（自定义提示信息+业务数据）\n     *\n     * @param msg  自定义提示信息\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(String msg, T data) {\n        return restResult(data, ERROR, msg);\n    }\n\n    /**\n     * 构建失败响应结果（自定义状态码+提示信息）\n     *\n     * @param code 自定义状态码\n     * @param msg  自定义提示信息\n     * @param <T>  响应数据的泛型类型\n     * @return 失败响应结果对象\n     */\n    public static <T> R<T> fail(int code, String msg) {\n        return restResult(null, code, msg);\n    }\n\n    /**\n     * 构建警告响应结果\n     *\n     * @param msg 自定义提示信息\n     * @param <T> 响应数据的泛型类型\n     * @return 警告响应结果对象\n     */\n    public static <T> R<T> warn(String msg) {\n        return restResult(null, HttpStatus.WARN, msg);\n    }\n\n    /**\n     * 构建警告响应结果（自定义提示信息+业务数据）\n     *\n     * @param msg  自定义提示信息\n     * @param data 业务数据\n     * @param <T>  响应数据的泛型类型\n     * @return 警告响应结果对象\n     */\n    public static <T> R<T> warn(String msg, T data) {\n        return restResult(data, HttpStatus.WARN, msg);\n    }\n\n    /**\n     * 核心构建方法\n     *\n     * @param data 业务数据\n     * @param code 响应状态码\n     * @param msg  提示信息\n     * @param <T>  响应数据的泛型类型\n     * @return 响应结果对象\n     */\n    private static <T> R<T> restResult(T data, int code, String msg) {\n        R<T> r = new R<>();\n        r.setCode(code);\n        r.setData(data);\n        r.setMsg(msg);\n        return r;\n    }\n\n    /**\n     * 判断响应结果是否为失败\n     *\n     * @param ret 响应结果对象\n     * @param <T> 响应数据的泛型类型\n     * @return true=失败，false=成功\n     */\n    public static <T> Boolean isError(R<T> ret) {\n        return !isSuccess(ret);\n    }\n\n    /**\n     * 判断响应结果是否为成功\n     *\n     * @param ret 响应结果对象\n     * @param <T> 响应数据的泛型类型\n     * @return true=成功，false=失败\n     */\n    public static <T> Boolean isSuccess(R<T> ret) {\n        return ret != null && SUCCESS == ret.getCode();\n    }\n\n}\n",
+            "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+            "sha256": "d09195c389c9d191daada12c2cb20f232e5bb66d701128ac579db55058028c89",
+            "lineCount": 214
+          }
+        ]
+      },
+      "download": false
+    },
+    {
+      "id": "QA-414a404e101a4a44b2fdd18205d1e717",
+      "name": "repository-lineage.json",
+      "kind": "lineage",
+      "sha256": "8ca344f06bf3a206a3ab3b1927fbf58330980f951562c790d6e2b9044b15150c",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {
+        "ref": "codex/collaboration-performance-20261006",
+        "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+        "scopes": [
+          "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+          "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+          "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+          "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+          "admin-ui/src/views/login.vue"
+        ],
+        "caseRules": {
+          "case-1": [
+            "R-d7d8b16373ba"
+          ]
+        },
+        "scopeNote": "报告证明所选用例的执行结果；尚未验证目标部署制品与源码Commit一致，不代表全部项目需求通过。",
+        "designRunId": "QX-40f01e32c07542f59a86f1fe00ab8e85",
+        "designSha256": "06fe57dcca9839ad591ed5303bb5cd8fd6275acc51a72bec2ac9819c324c7a0b",
+        "profileRunId": "QX-a123c84909664bc4a1b8db9b7a457cc3",
+        "repositoryId": "REPO-1",
+        "profileSha256": "8a76848123c9a29e1a03be68bcd935eb8775df58064671ea42119639b6317d42",
+        "confirmedRules": [
+          {
+            "id": "R-d7d8b16373ba",
+            "basis": "本次验收限定租户目录隐私；与已确认的未登录禁止枚举商户规则一致。来源固定源码AuthController.tenantList及LoginTenantVo、R和HttpStatus。仅确认此规则，不确认其他业务。",
+            "statement": "匿名GET /auth/tenant/list 返回HTTP200、业务code=200，data.voList必须严格等于空数组，不暴露租户目录。不预设tenantEnabled布尔值。"
+          }
+        ],
+        "snapshotSha256": "ca7013518740430ac48a617e764b039e7a36e5d1e4a50a8e0ca32686f23597b8",
+        "targetBuildVerification": "unverified"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-1e5fd0841a6543fe9a578172fe6060dd",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-a6d98571d0db45298d00aa2408d22381",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "c26501b3811624d526a0cdafce889eb6b25a070fe234b0d9e57b6b8da93efc25",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+        "scriptSha256": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"case-1\", \"body\": null, \"path\": \"/auth/tenant/list\", \"title\": \"租户列表获取\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 200, \"operator\": \"equals\"}, {\"path\": \"data.voList\", \"expected\": [], \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-2d86a7dc206848d88daa8e6e6f37e932",
+      "name": "execution-manifest.json",
+      "kind": "execution-manifest",
+      "sha256": "08da62bb448b6db67fe1ef09cdca5de5784fb4ee9f045491515b8126571452ea",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {
+        "tools": {},
+        "policy": {
+          "cpus": 1.5,
+          "user": "1000:1000",
+          "network": "internal-fixed-proxy",
+          "version": 1,
+          "readOnly": true,
+          "memoryMiB": 1536,
+          "pidsLimit": 256,
+          "timeoutSeconds": 180,
+          "outputLimitBytes": 33554432
+        },
+        "scripts": {
+          "test_generated.py": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97"
+        },
+        "executors": {
+          "pytest": {
+            "kind": "pytest",
+            "image": "ai-quality-api-runner:1",
+            "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+            "proxyImage": "nginx:1.28-alpine",
+            "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+          }
+        },
+        "allowWrites": false,
+        "environment": {
+          "id": "QE-64be859ba728476db85c4f207b826b45",
+          "name": "明确标注：合成租户泄露故障注入",
+          "apiUrl": "http://127.0.0.1:18889",
+          "webUrl": "http://127.0.0.1:18889",
+          "approvedBy": "U-001"
+        },
+        "capabilities": [
+          "api"
+        ],
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc",
+        "schemaVersion": 1,
+        "repositoryDesignSha256": "7a49c9636241d610a229b268f814f91b0b614fbae000034c6882a242a4c5b824"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-600df343e1d3419e9e82a300330a26de",
+      "name": ".exit-code",
+      "kind": "executor-evidence",
+      "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-584f857240c84f1c997b0de29cff3032",
+      "name": "junit.xml",
+      "kind": "executor-evidence",
+      "sha256": "6ecb3849553ceac2cd860583bad800af91c23dc9535b5ade2549a1532b60cea6",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-83f3d8d1b4d347228184210119b87ce6",
+      "name": "results.jsonl",
+      "kind": "executor-evidence",
+      "sha256": "5a4156c2bf7ec25d73ee04a2bf18d4bc834e0ee6a7e03b1f0ef7612218a14c09",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-333f3e0af0e848818bfe5524c34a9d6e",
+      "name": "runner.log",
+      "kind": "executor-evidence",
+      "sha256": "10acbd2b9a827fc3f6ed27771f6db40cdd4c11d7f8475160241d71789e27ad7a",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-ef3da528cb264e9bacb36ff4a9d1e9d1",
+      "name": "execution.json",
+      "kind": "execution",
+      "sha256": "28399770adc52bc04d218462848bd78f7f7c35f60f17566bceb0ec09de7aea9c",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "case-1",
+            "kind": "api",
+            "error": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+            "title": "租户列表获取",
+            "outcome": "failed",
+            "assertions": 1,
+            "durationMs": 12.38,
+            "httpStatus": 200
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:330b147ac313c9062763c6b1d38bf821dd01850a6e5ce22f5e04954f705dcf73",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+          "timeoutSeconds": 180
+        },
+        "exitCode": 1,
+        "durationSeconds": 1.44
+      },
+      "download": false
+    },
+    {
+      "id": "QA-9b6969bc3b0948afa1810c7630e92972",
+      "name": "quality-report.json",
+      "kind": "report",
+      "sha256": "1f36346c2fa2dd9d7b1f6d09e94c7ddc1531334088060e273eb0479fc0719508",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {
+        "counts": {
+          "failed": 1
+        },
+        "source": "platform-executor",
+        "planned": 1,
+        "results": [
+          {
+            "id": "case-1",
+            "kind": "api",
+            "error": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+            "title": "租户列表获取",
+            "outcome": "failed",
+            "assertions": 1,
+            "durationMs": 12.38,
+            "httpStatus": 200
+          }
+        ],
+        "verdict": "block",
+        "executed": 1,
+        "passRate": 0.0,
+        "diagnosis": [
+          {
+            "fact": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+            "caseId": "case-1",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          }
+        ],
+        "evaluation": {
+          "version": "evidence-contract-v1",
+          "expected": [
+            {
+              "id": "case-1",
+              "kind": "api"
+            }
+          ]
+        },
+        "modelCalls": [],
+        "unverified": [],
+        "capabilities": [
+          "api"
+        ],
+        "designReview": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        },
+        "scriptSha256": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97",
+        "executionRate": 100.0,
+        "manifestSha256": "08da62bb448b6db67fe1ef09cdca5de5784fb4ee9f045491515b8126571452ea",
+        "integrityIssues": [
+          "存在未通过或未执行的检查",
+          "执行器退出码不是0或缺失"
+        ],
+        "repositoryLineage": {
+          "ref": "codex/collaboration-performance-20261006",
+          "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+          "scopes": [
+            "backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java",
+            "backend/ruoyi-admin/src/main/java/org/dromara/web/domain/vo/LoginTenantVo.java",
+            "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/domain/R.java",
+            "backend/ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/constant/HttpStatus.java",
+            "admin-ui/src/views/login.vue"
+          ],
+          "caseRules": {
+            "case-1": [
+              "R-d7d8b16373ba"
+            ]
+          },
+          "scopeNote": "报告证明所选用例的执行结果；尚未验证目标部署制品与源码Commit一致，不代表全部项目需求通过。",
+          "designRunId": "QX-40f01e32c07542f59a86f1fe00ab8e85",
+          "designSha256": "06fe57dcca9839ad591ed5303bb5cd8fd6275acc51a72bec2ac9819c324c7a0b",
+          "profileRunId": "QX-a123c84909664bc4a1b8db9b7a457cc3",
+          "repositoryId": "REPO-1",
+          "profileSha256": "8a76848123c9a29e1a03be68bcd935eb8775df58064671ea42119639b6317d42",
+          "confirmedRules": [
+            {
+              "id": "R-d7d8b16373ba",
+              "basis": "本次验收限定租户目录隐私；与已确认的未登录禁止枚举商户规则一致。来源固定源码AuthController.tenantList及LoginTenantVo、R和HttpStatus。仅确认此规则，不确认其他业务。",
+              "statement": "匿名GET /auth/tenant/list 返回HTTP200、业务code=200，data.voList必须严格等于空数组，不暴露租户目录。不预设tenantEnabled布尔值。"
+            }
+          ],
+          "snapshotSha256": "ca7013518740430ac48a617e764b039e7a36e5d1e4a50a8e0ca32686f23597b8",
+          "targetBuildVerification": "unverified"
+        }
+      },
+      "download": false
+    },
+    {
+      "id": "QA-b6f99aec411b44e3b47a60beaaf06293",
+      "name": "feedback-proposal.json",
+      "kind": "feedback",
+      "sha256": "cc5706844adc8a928ce1f0504e77ecb7e8159c41113546a45a6270715f058641",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "1907fc87aa2b0adfb47732742782191764e5dedd482e9b8e39453fdce8a093dc"
+      },
+      "content": {
+        "id": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+        "kind": "regression-priority",
+        "runId": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+        "status": "pending_review",
+        "summary": "1条断言失败，0条环境错误",
+        "projectId": "ecommerce",
+        "recommendations": [
+          {
+            "fact": "data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]",
+            "caseId": "case-1",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          }
+        ],
+        "automaticModification": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 1037,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "953676ac6b9ce76ea3f414ce02d53c2895d3f31fd6a08997652d320728e305cb"
+      },
+      "createdAt": "2026-12-07T16:20:55.195232+00:00"
+    },
+    {
+      "id": 1038,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-a877356bf94b450e"
+      },
+      "createdAt": "2026-12-07T16:20:55.301391+00:00"
+    },
+    {
+      "id": 1039,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-07T16:20:55.381773+00:00"
+    },
+    {
+      "id": 1040,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-07T16:20:55.498246+00:00"
+    },
+    {
+      "id": 1041,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-07T16:20:55.509791+00:00"
+    },
+    {
+      "id": 1042,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-07T16:20:55.513352+00:00"
+    },
+    {
+      "id": 1043,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-07T16:20:55.518290+00:00"
+    },
+    {
+      "id": 1044,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-07T16:20:55.523028+00:00"
+    },
+    {
+      "id": 1045,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-07T16:20:55.527272+00:00"
+    },
+    {
+      "id": 1046,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-07T16:20:55.529976+00:00"
+    },
+    {
+      "id": 1047,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-07T16:20:55.534452+00:00"
+    },
+    {
+      "id": 1048,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-07T16:20:55.540458+00:00"
+    },
+    {
+      "id": 1049,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-07T16:20:55.544407+00:00"
+    },
+    {
+      "id": 1050,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-07T16:20:55.638919+00:00"
+    },
+    {
+      "id": 1051,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-07T16:20:55.644520+00:00"
+    },
+    {
+      "id": 1052,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "批准合成故障目标；保持同一用例和预期，验证真实Runner能捕获租户泄露。",
+        "decision": "approved",
+        "reviewedAt": "2026-12-07T16:20:57.341714+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "d3ac92590a8b456965d36199c35fa5563a5a5f07185be4bdcfae8b21ad116e97",
+        "manifestSha256": "08da62bb448b6db67fe1ef09cdca5de5784fb4ee9f045491515b8126571452ea"
+      },
+      "createdAt": "2026-12-07T16:20:57.327233+00:00"
+    },
+    {
+      "id": 1053,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-a877356bf94b450e"
+      },
+      "createdAt": "2026-12-07T16:20:57.705181+00:00"
+    },
+    {
+      "id": 1054,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-07T16:20:57.752620+00:00"
+    },
+    {
+      "id": 1055,
+      "kind": "node_completed",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-07T16:20:59.621392+00:00"
+    },
+    {
+      "id": 1056,
+      "kind": "node_started",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-07T16:20:59.633078+00:00"
+    },
+    {
+      "id": 1057,
+      "kind": "node_completed",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-07T16:20:59.659936+00:00"
+    },
+    {
+      "id": 1058,
+      "kind": "node_started",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-07T16:20:59.670466+00:00"
+    },
+    {
+      "id": 1059,
+      "kind": "node_completed",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-07T16:20:59.691174+00:00"
+    },
+    {
+      "id": 1060,
+      "kind": "node_started",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-07T16:20:59.700606+00:00"
+    },
+    {
+      "id": 1061,
+      "kind": "node_completed",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-07T16:20:59.713871+00:00"
+    },
+    {
+      "id": 1062,
+      "kind": "node_started",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-07T16:20:59.723387+00:00"
+    },
+    {
+      "id": 1063,
+      "kind": "node_completed",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-07T16:20:59.739004+00:00"
+    },
+    {
+      "id": 1064,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-07T16:20:59.748407+00:00"
+    }
+  ]
+}

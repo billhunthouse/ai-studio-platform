@@ -1,0 +1,157 @@
+[
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_local_schema_manifest.json",
+    "sha256": "b11b7550f82a3ea59571f4c670e83b1aaf8eb8d4202f224e87fa94f144b14aaf"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "tools/start-yingyue-local.ps1",
+    "sha256": "a548dceececca787e372d17b0a9f3414d926007bfda7005737c1076eff4cb14f"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "tools/check-local-runtime-schema.ps1",
+    "sha256": "ab7a68b531ef88d2db2c2fd04f50221c13aaaeb3b0d748a4eee25efb35863106"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "tools/verify-yingyue-deploy-package.ps1",
+    "sha256": "f0a1cd87ccb948006e4b56211e1a2b9fc2f480f5058b283ebc0177a9f16f5a97"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "docs/deploy/hk2-schema-manifest.json",
+    "sha256": "63bcb0808b9f0249bd5459e143fd3ab994cd42c0808b179ef2e342627b6606c3"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_product_category_two_level_v1_20260907.sql",
+    "sha256": "8028620114a00a334086056c1b8bd3cfe2fdf1023fdcef43c1e0bafd4a228410"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_product_person_scope_v1_20260906.sql",
+    "sha256": "b672bf4621da717b0805f60204a7e635bd277fa42506aa37d629cd3bb3406a7d"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_card_product_lifecycle_v1_20260909.sql",
+    "sha256": "17299b6564e973d8be747cdb342eeb18c57824056da316bcd7b263e13b6d5556"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_order_placed_wechat_identity_20261006.sql",
+    "sha256": "43e2148f0877065d15f2201691cbeb6f020954821704404644a5c5315ddaf43f"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_order_print_delivery_20261006.sql",
+    "sha256": "050566b5295e5f86b1f68a2b2240e8d8aabfbfd41feeeb495bc553aceee0f357"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_photo_extra_charge_20260925.sql",
+    "sha256": "c8cffa018d4aac3a7ce4f587f3ab8ed2ff5cb205780437fffe5df25dc8debd4c"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_booking_policy_v1_20260717.sql",
+    "sha256": "a62268987529e840144f4cd5f1140a7ba129734922d4567be04b2057d46d24a9"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_booking_policy_channel_v2_20260806.sql",
+    "sha256": "fa3d4de8007415751875e2e0d797726c2b7f8e75394d3a53b7bbfdc4c40a8209"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_booking_policy_local_channel_20260924.sql",
+    "sha256": "73aff2bc001d9ab606b771eff34c8da837963dcac033b0365d75e8421fb122c0"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/script/sql/postgres/postgres_yy_booking_policy_default_repair_v3_20260806.sql",
+    "sha256": "28826d064b2cf18e02af305d447c21e0144e6624c9cbc55e23ac73df56f732a8"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProduct.java",
+    "sha256": "a5dc1bfe7e42c5c8852e735eb8c95522f96d75629bd0868dfb6edb8c8e39e643"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductCategory.java",
+    "sha256": "dfaf534d15927264ee8775ea9b1deea8b223ae2871a00f4c4dd0dad2a00348e5"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyProductSku.java",
+    "sha256": "005c0f0651c52d7344a559275e32202ffd89c334ee9fa72814d922afb6535515"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyOrder.java",
+    "sha256": "67e5f7cabd585560712497711d900aba18fb91a99595a9b2fb23f529ddbd70e5"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingSlotInventory.java",
+    "sha256": "701553c987c7d1727bc66ce0c2ab244c292ac48a6e10d8f710163a42bbe37203"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyPhotoSelectionRound.java",
+    "sha256": "e83d9be5c2147436e66eeae83f2f91419621053d41d4ba15115fdf48971af94b"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingPolicy.java",
+    "sha256": "fc54ad1bff9ade4f86535a9e00fe10026880966fd5786ea73aa33c3b0d00da30"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingPolicyVersion.java",
+    "sha256": "a174483ff293b6635f087ea00a79333e275bd03931d82706d9b31173970ee9a4"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/domain/YyBookingPolicyPublishRequest.java",
+    "sha256": "2897ecede12c15686119cf26b01acc6859ae95ae354257c65f92fbc9959d5b3a"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/service/impl/YyClientPublicCatalogSupport.java",
+    "sha256": "6bbad8fe309f94418e772d197a8157a22b6f1acaa0421a7f0161fa22837c5a00"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/service/impl/YyProductServiceImpl.java",
+    "sha256": "3c979ba5af67bbc63b4e522a7b1c75bf2a7c8900223351c6c12f5f81927766bf"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/service/impl/YyBookingPolicyServiceImpl.java",
+    "sha256": "6d80c8404cc37509f759c32c532474281eeedbb282eb8fc35a238cffad2284c0"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/java/org/dromara/yy/mapper/YyBookingPolicyMapper.java",
+    "sha256": "5710a0bbeaa478fe9ef59e1ed2112812fb45561b1067f500ef34aee57f715209"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/resources/mapper/yy/YyProductMapper.xml",
+    "sha256": "f62299b30f0b5efa27e728d9a8f257c90fec03e42d2cbe1babdc85c4c25ead65"
+  },
+  {
+    "repo": "yingyue-cloud",
+    "path": "backend/ruoyi-modules/ruoyi-yy/src/main/resources/mapper/yy/YyOrderMapper.xml",
+    "sha256": "abfd1b8620291e08061cbce2336f231f14dc8cc33868d419607abd3d82224b8e"
+  },
+  {
+    "repo": "platform",
+    "path": "scripts/start-yingyue-acceptance.py",
+    "sha256": "381416545cdb86cbf5f51282e0d6d0668315610aa84be380cf5a46cb25817f5e"
+  }
+]

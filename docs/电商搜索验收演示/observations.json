@@ -1,0 +1,97 @@
+[
+  {
+    "time": "2026-12-04T12:46:05.884455+00:00",
+    "path": "/api/products/246",
+    "params": {},
+    "http": 200,
+    "code": 0,
+    "traceId": "df49733604fe42b88eb7a32bdc07aa3a"
+  },
+  {
+    "time": "2026-12-04T12:46:05.901792+00:00",
+    "path": "/api/search",
+    "params": {
+      "q": "双人帐篷 防雨款",
+      "page": 1,
+      "size": 20
+    },
+    "http": 200,
+    "code": 0,
+    "traceId": "f9953a2aae2c420598e01d987f06a1bb",
+    "total": "1",
+    "matches": [
+      [
+        "246",
+        "双人帐篷 防雨款"
+      ]
+    ]
+  },
+  {
+    "time": "2026-12-04T12:46:05.916360+00:00",
+    "path": "/api/search",
+    "params": {
+      "q": "FDE-DEMO-20261204-NOMATCH-6C92",
+      "page": 1,
+      "size": 20
+    },
+    "http": 200,
+    "code": 0,
+    "traceId": "2c8791f76fbc4a9696dde30693366559",
+    "total": "0",
+    "matches": []
+  },
+  {
+    "time": "2026-12-04T12:46:05.935829+00:00",
+    "path": "/api/search",
+    "params": {
+      "q": "款",
+      "page": 1,
+      "size": 1
+    },
+    "http": 200,
+    "code": 0,
+    "traceId": "34e65850bfc3434cb31f60ddb4f321f7",
+    "total": "2",
+    "matches": [
+      [
+        "241",
+        "减震跑步鞋 男款"
+      ]
+    ]
+  },
+  {
+    "time": "2026-12-04T12:46:05.952022+00:00",
+    "path": "/api/search",
+    "params": {
+      "q": "款",
+      "page": 2,
+      "size": 1
+    },
+    "http": 200,
+    "code": 0,
+    "traceId": "2c673fe94594402fa7d5aac6c314a7a7",
+    "total": "2",
+    "matches": [
+      [
+        "246",
+        "双人帐篷 防雨款"
+      ]
+    ]
+  },
+  {
+    "time": "2026-12-04T12:46:08.260565+00:00",
+    "ui": "双人帐篷 防雨款",
+    "route": "/search",
+    "observed": "双人帐篷 防雨款\n¥599.00\n5 人付款",
+    "http": 200,
+    "traceId": "a34ea80fd2804b359908752b96bacc48"
+  },
+  {
+    "time": "2026-12-04T12:46:12.270448+00:00",
+    "ui": "FDE-DEMO-20261204-NOMATCH-6C92",
+    "route": "/search",
+    "observed": "没有找到相关商品",
+    "http": 200,
+    "traceId": "cf958bd70a324283affbbfee27ef0a38"
+  }
+]

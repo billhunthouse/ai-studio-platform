@@ -1,0 +1,24 @@
+{
+  "id": "case-suite-generation",
+  "title": "正反向用例设计",
+  "agent": "cases",
+  "version": "2.0.0",
+  "tool": "combined-cases",
+  "description": "将测试范围分析、等价类划分、边界值分析、判定表分析与正反向用例生成合并执行，输出覆盖缺口、规则检查、测试输入和可追溯用例。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [],
+  "members": [
+    "test-case-generation",
+    "negative-test-generation",
+    "test-scope-analysis",
+    "equivalence-partitioning",
+    "boundary-value-analysis",
+    "decision-table-analysis"
+  ]
+}

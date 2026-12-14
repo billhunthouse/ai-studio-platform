@@ -1,0 +1,8 @@
+{"id": "login", "title": "合成用户A演示验证码登录", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 34.29}
+{"id": "product", "title": "记录测试SKU与初始库存", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 32.87}
+{"id": "address", "title": "创建本地合成收货地址", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 105.23}
+{"id": "cart", "title": "加入一件商品到购物车", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 30.43}
+{"id": "submit", "title": "提交本地待付款订单", "kind": "api", "outcome": "failed", "assertions": 0, "httpStatus": 500, "error": "HTTP 500 != 200", "durationMs": 24.78}
+{"id": "login_b", "title": "合成用户B演示验证码登录", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 11.18}
+{"id": "restock", "title": "取消订单后库存恢复初值", "kind": "api", "outcome": "passed", "assertions": 2, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 10.14}
+{"id": "cleanup_address", "title": "删除本次创建的合成地址", "kind": "api", "outcome": "failed", "assertions": 0, "httpStatus": 500, "error": "HTTP 500 != 200", "durationMs": 11.47}

@@ -1,0 +1,83 @@
+{
+  "name": "shang-pivot 本地只读验收",
+  "stateKey": "shang-pivot",
+  "repository": "/Users/imac/Downloads/E_commerce/shang-pivot",
+  "requiredFiles": ["backend/pom.xml", "shang-mall/package.json"],
+  "dependencies": {
+    "args": ["-p", "agent-commerce-acceptance"],
+    "fileArgs": ["-f", "/Users/imac/Desktop/AI_Studio/方案交互页面设计/deploy/acceptance/compose.yml"],
+    "services": ["postgres", "redis"]
+  },
+  "build": {
+    "executable": "mvn",
+    "fallbackExecutable": "./mvnw",
+    "cwd": "backend",
+    "args": ["-pl", "shang-server", "-am", "install", "-DskipTests"]
+  },
+  "environment": {
+    "SERVER_PORT": "8086",
+    "DB_URL": "jdbc:postgresql://127.0.0.1:55434/shang?sslmode=disable",
+    "DB_USERNAME": "shang",
+    "REDIS_HOST": "127.0.0.1",
+    "REDIS_PORT": "56380",
+    "REDIS_PASSWORD": ""
+  },
+  "services": [
+    {
+      "name": "backend",
+      "port": 8086,
+      "cwd": "backend",
+      "command": ["mvn", "-pl", "shang-server", "spring-boot:run"],
+      "environment": {
+        "SERVER_PORT": "8086",
+        "DB_URL": "jdbc:postgresql://127.0.0.1:55434/shang?sslmode=disable",
+        "DB_USERNAME": "shang",
+        "REDIS_HOST": "127.0.0.1",
+        "REDIS_PORT": "56380",
+        "REDIS_PASSWORD": ""
+      }
+    },
+    {
+      "name": "mall",
+      "port": 5274,
+      "cwd": "shang-mall",
+      "command": ["npm", "run", "dev", "--", "--host", "127.0.0.1", "--port", "5274", "--strictPort"]
+    }
+  ],
+  "startupTimeoutSeconds": 90,
+  "target": {
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "projectId": "ecommerce",
+    "apiCases": [
+      {
+        "id": "products",
+        "title": "商品列表业务成功",
+        "method": "GET",
+        "path": "/api/products",
+        "assertions": [{"path": "code", "operator": "equals", "expected": 0}]
+      },
+      {
+        "id": "orders_unauthenticated",
+        "title": "未登录拒绝订单查询",
+        "method": "GET",
+        "path": "/api/orders",
+        "expectedStatus": 401,
+        "assertions": [{"path": "code", "operator": "equals", "expected": 40100}]
+      }
+    ]
+  },
+  "browser": {
+    "desktopViewport": {"width": 1440, "height": 1000},
+    "mobileViewport": {"width": 390, "height": 844},
+    "path": "/",
+    "successText": "商品"
+  },
+  "platformUi": {
+    "baseUrl": "http://127.0.0.1:8444",
+    "runtimePath": "/project/{projectId}/quality/runtime?run={runId}",
+    "loginPath": "/login",
+    "reportText": "质量工作台",
+    "runEvidenceText": "QX-fdbb78a686d448c5b2dc0835bb807d22"
+  }
+}

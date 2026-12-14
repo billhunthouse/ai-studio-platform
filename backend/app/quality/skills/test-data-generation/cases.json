@@ -1,0 +1,20 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "count": 2,
+      "prefix": "sample"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "count": 0,
+      "prefix": "sample"
+    },
+    "expected_status": "invalid",
+    "finding": ""
+  }
+]

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { apiTestApi, testcasesApi } from "@/api";
-import type { ApiSuite, TestCase } from "@/api/types";
+import { apiTestApi, coverageApi, tasksApi, testcasesApi } from "@/api";
+import type { ApiSuite, CoverageTarget, TestCase } from "@/api/types";
 import { useApp } from "@/store/app";
 import { Btn, Modal, Select } from "@/components/ui";
+import { CoverageRunModal, type CoverageRunOptions } from "./coverage/CoverageRunModal";
 
 /** 端点用例批量操作：加入套件、复制、删除、编排为场景。 */
 export function ApiCaseBatchBar({ selected, cases, onClear, onChanged }: {
@@ -11,8 +12,10 @@ export function ApiCaseBatchBar({ selected, cases, onClear, onChanged }: {
   onClear: () => void;
   onChanged: () => void;
 }) {
-  const { toast } = useApp();
+  const { toast, setDockOpen } = useApp();
   const [suiteOpen, setSuiteOpen] = useState(false);
+  const [coverageOpen, setCoverageOpen] = useState(false);
+  const [coverageTargets, setCoverageTargets] = useState<CoverageTarget[]>([]);
   const [suites, setSuites] = useState<ApiSuite[]>([]);
   const [suiteId, setSuiteId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,6 +47,32 @@ export function ApiCaseBatchBar({ selected, cases, onClear, onChanged }: {
       onChanged();
     } catch (e) {
       toast(e instanceof Error ? e.message : "加入套件失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openCoverage = async () => {
+    try {
+      setCoverageTargets(await coverageApi.targets());
+      setCoverageOpen(true);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "加载隔离服务失败");
+    }
+  };
+
+  const runCoverage = async (options: CoverageRunOptions) => {
+    setCoverageOpen(false);
+    setBusy(true);
+    setDockOpen(true);
+    try {
+      const task = await coverageApi.start({ ...options, scope: "partial", caseIds: selected });
+      toast(`已提交覆盖率运行（${selected.length} 条用例），${task.name}`);
+      void tasksApi.waitDone(task.id).then((final) => {
+        toast(final.status === "已完成" ? `覆盖率运行完成：${final.result ?? ""}` : `覆盖率运行未完成：${final.result ?? final.status}`);
+      });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "覆盖率运行失败");
     } finally {
       setBusy(false);
     }
@@ -106,6 +135,7 @@ export function ApiCaseBatchBar({ selected, cases, onClear, onChanged }: {
         <span className="text-[11px] font-medium text-brand-700">已选 {selected.length} 条</span>
         <Btn v="secondary" size="sm" disabled={busy} onClick={() => void openSuites()}>加入测试套件</Btn>
         <Btn v="secondary" size="sm" disabled={busy} onClick={() => void makeScenario()}>一键编排为场景</Btn>
+        <Btn v="secondary" size="sm" disabled={busy} onClick={() => void openCoverage()}>覆盖率运行</Btn>
         <Btn v="secondary" size="sm" disabled={busy} onClick={() => void copy()}>批量复制</Btn>
         <Btn v="danger" size="sm" disabled={busy} onClick={() => void remove()}>批量删除</Btn>
         <span className="flex-1" />
@@ -124,6 +154,8 @@ export function ApiCaseBatchBar({ selected, cases, onClear, onChanged }: {
           {suites.length === 0 && <div className="text-[11px] text-ink-400">当前项目还没有套件，请先在「套件与定时任务」新建。</div>}
         </div>
       </Modal>
+      <CoverageRunModal open={coverageOpen} targets={coverageTargets} scope="partial"
+        onClose={() => setCoverageOpen(false)} onStart={(options) => void runCoverage(options)} />
     </>
   );
 }

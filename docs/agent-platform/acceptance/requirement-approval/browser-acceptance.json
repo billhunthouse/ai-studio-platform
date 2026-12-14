@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:8443/project/ecommerce/requirements/REQ-099",
+  "checks": [
+    {
+      "viewport": "desktop",
+      "horizontalOverflow": false,
+      "approvalCardVisible": true
+    },
+    {
+      "viewport": "mobile",
+      "horizontalOverflow": false,
+      "approvalCardVisible": true
+    }
+  ],
+  "pageErrors": [],
+  "status": "passed"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "QX-5deb78a9ebd94da9b82cd3c6bb3dfa8c",
+  "taskId": "QT-8eaaa1caeee94015905a6549680222e3",
+  "projectId": "ecommerce",
+  "status": "failed",
+  "stage": "retrieval_evaluation",
+  "graphVersion": "f710cd615265a2603d9655dd1417516a40b8c09a530c6806e209fb7c5c91cb80",
+  "environment": {
+    "kbId": "KB-EVAL-eec38f82249250b3af90e83b",
+    "kind": "retrieval-evaluation",
+    "name": "只读检索评测"
+  },
+  "approval": {},
+  "output": {},
+  "error": "HTTPException: 409: 来源或索引尚未就绪，请先完成真实索引",
+  "createdAt": "2026-12-06T07:30:44.861248+00:00",
+  "finishedAt": "2026-12-06T07:30:47.521417+00:00",
+  "steps": [
+    {
+      "id": "QS-10d84d65d37240e3adc3d974183a3e77",
+      "name": "retrieval_evaluation",
+      "version": "f710cd615265a2603d9655dd1417516a40b8c09a530c6806e209fb7c5c91cb80",
+      "mode": "deterministic",
+      "status": "failed",
+      "output": {
+        "error": "409: 来源或索引尚未就绪，请先完成真实索引"
+      },
+      "startedAt": "2026-12-06T07:30:47.507480+00:00",
+      "finishedAt": "2026-12-06T07:30:47.518217+00:00"
+    }
+  ],
+  "artifacts": [],
+  "events": [
+    {
+      "id": 731,
+      "kind": "retry_created",
+      "detail": {
+        "actor": "U-001",
+        "previousRunId": "QX-b4ec03bc4c4b4726883792a9d1282ddb"
+      },
+      "createdAt": "2026-12-06T07:30:44.861248+00:00"
+    },
+    {
+      "id": 742,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-6b8d3064cb2c474b"
+      },
+      "createdAt": "2026-12-06T07:30:47.496265+00:00"
+    },
+    {
+      "id": 743,
+      "kind": "node_started",
+      "detail": {
+        "node": "retrieval_evaluation"
+      },
+      "createdAt": "2026-12-06T07:30:47.507480+00:00"
+    },
+    {
+      "id": 744,
+      "kind": "node_failed",
+      "detail": {
+        "node": "retrieval_evaluation",
+        "error": "409: 来源或索引尚未就绪，请先完成真实索引"
+      },
+      "createdAt": "2026-12-06T07:30:47.515434+00:00"
+    },
+    {
+      "id": 745,
+      "kind": "failed",
+      "detail": {
+        "error": "HTTPException: 409: 来源或索引尚未就绪，请先完成真实索引"
+      },
+      "createdAt": "2026-12-06T07:30:47.518561+00:00"
+    }
+  ]
+}

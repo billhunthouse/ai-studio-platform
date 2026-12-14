@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "baseline": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "observed": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "first_change": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S"
+    }
+  },
+  "required": [
+    "baseline",
+    "observed",
+    "first_change"
+  ],
+  "additionalProperties": false
+}

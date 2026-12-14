@@ -11,10 +11,11 @@ import { ReviewIssuePreview } from "./ReviewIssuePreview";
 import { ReviewIssuesModal } from "./ReviewIssuesModal";
 
 /** 需求质量评估卡片：容器组件，负责数据加载与评估/补全动作；展示拆为结论区、维度区、问题区三层。 */
-export function ReviewCard({ requirementId, title, onEnriched }: {
+export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
   requirementId: string;
   title: string;
   onEnriched?: () => void;
+  onReviewed?: () => void;
 }) {
   const { toast } = useApp();
   const { data: review, reload, loading } = useAsync<RequirementReview | null>(
@@ -32,6 +33,7 @@ export function ReviewCard({ requirementId, title, onEnriched }: {
     try {
       await requirementsApi.review(requirementId);
       await reload();
+      onReviewed?.();
       toast("质量评估已完成");
     } catch (e) {
       toast(e instanceof Error ? e.message : "评估失败");

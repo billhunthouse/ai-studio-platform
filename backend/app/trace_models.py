@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Enum as SAEnum, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Enum as SAEnum, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
@@ -159,16 +159,100 @@ class TraceRelease(Base):
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    release_sequence: Mapped[int] = mapped_column(Integer, default=0, index=True)
     version: Mapped[str] = mapped_column(String(20))
     name: Mapped[str | None] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
+    manifest: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    knowledge_fingerprint: Mapped[str] = mapped_column(String(64), default="")
     changelog: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     released_at: Mapped[datetime | None] = mapped_column()
+    retired_at: Mapped[datetime | None] = mapped_column()
+    supersedes_release_id: Mapped[str | None] = mapped_column(
+        String(40), ForeignKey("trace_releases.id", ondelete="SET NULL"), nullable=True
+    )
     created_by: Mapped[str | None] = mapped_column(String(40), ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
-    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_trace_release"),)
+    __table_args__ = (
+        UniqueConstraint("project_id", "version", name="uq_trace_release"),
+        UniqueConstraint("project_id", "release_sequence", name="uq_trace_release_sequence"),
+    )
+
+
+class ReleaseRepositoryRef(Base):
+    __tablename__ = "release_repository_refs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    release_id: Mapped[str] = mapped_column(String(40), ForeignKey("trace_releases.id", ondelete="CASCADE"), index=True)
+    repository_id: Mapped[str] = mapped_column(String(80))
+    repository_name: Mapped[str] = mapped_column(String(120))
+    source_ref: Mapped[str] = mapped_column(String(300))
+    source_kind: Mapped[str] = mapped_column(String(20))
+    commit_sha: Mapped[str] = mapped_column(String(64), index=True)
+    repository_url: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    __table_args__ = (UniqueConstraint("release_id", "repository_id", name="uq_release_repository_ref"),)
+
+
+class TestCaseRevision(Base):
+    __tablename__ = "test_case_revisions"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[str] = mapped_column(String(80), index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    content_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    content_fingerprint: Mapped[str] = mapped_column(String(64), index=True)
+    automation_fingerprint: Mapped[str] = mapped_column(String(64), default="")
+    environment_requirements: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    source: Mapped[str] = mapped_column(String(40), default="manual")
+    created_by: Mapped[str | None] = mapped_column(String(40), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("project_id", "case_id", "revision", name="uq_test_case_revision"),
+        UniqueConstraint(
+            "project_id", "case_id", "content_fingerprint", "automation_fingerprint",
+            name="uq_test_case_revision_fingerprint",
+        ),
+    )
+
+
+class TestCaseApplicability(Base):
+    __tablename__ = "test_case_applicability"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[str] = mapped_column(String(80), index=True)
+    valid_from_release_id: Mapped[str] = mapped_column(String(40), ForeignKey("trace_releases.id", ondelete="RESTRICT"))
+    valid_until_release_id: Mapped[str | None] = mapped_column(
+        String(40), ForeignKey("trace_releases.id", ondelete="RESTRICT"), nullable=True
+    )
+    reason: Mapped[str] = mapped_column(Text, default="")
+    confirmed_by: Mapped[str | None] = mapped_column(String(40), ForeignKey("users.id", ondelete="SET NULL"))
+    confirmed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+
+
+class ReleaseTestAsset(Base):
+    __tablename__ = "release_test_assets"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    release_id: Mapped[str] = mapped_column(String(40), ForeignKey("trace_releases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[str] = mapped_column(String(80), index=True)
+    revision_id: Mapped[str] = mapped_column(String(40), ForeignKey("test_case_revisions.id", ondelete="RESTRICT"))
+    content_fingerprint: Mapped[str] = mapped_column(String(64))
+    automation_fingerprint: Mapped[str] = mapped_column(String(64), default="")
+    inclusion_reason: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    __table_args__ = (UniqueConstraint("release_id", "case_id", name="uq_release_test_asset"),)
 
 
 class TraceScanRun(Base):

@@ -1,0 +1,473 @@
+{
+  "id": "QX-bb5ad2ae416b44f0b67e3b97e9519ae2",
+  "taskId": "QT-82b172e64c8346e18f08b56fcd57bd1b",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "capability_generate",
+  "graphVersion": "a14206924eb922ed70e79bc61c55d0602303bcf79438c7be9a73cde41982a4e6",
+  "environment": {
+    "kind": "agent-capability",
+    "name": "独立用例设计"
+  },
+  "approval": {},
+  "output": {
+    "kind": "agent-capability",
+    "result": {
+      "apiCases": [
+        {
+          "id": "default",
+          "body": null,
+          "path": "/healthz",
+          "title": "健康检查接口",
+          "method": "GET",
+          "status": 200,
+          "headers": {},
+          "captures": {},
+          "assertions": [
+            {
+              "path": "code",
+              "expected": 0,
+              "operator": "equals"
+            },
+            {
+              "path": "message",
+              "expected": "success",
+              "operator": "equals"
+            },
+            {
+              "path": "data",
+              "expected": {
+                "status": "ok"
+              },
+              "operator": "equals"
+            }
+          ]
+        }
+      ],
+      "webCases": [],
+      "rationale": "设计只读健康检查用例，验证 /healthz 路径返回的响应格式是否符合 ok 函数规范，并确保 status 字段为 'ok'，code 为 0，message 为 'success'。"
+    },
+    "status": "draft",
+    "evidence": {
+      "sources": [
+        {
+          "kind": "submitted-requirement",
+          "text": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+          "sha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+        }
+      ],
+      "requirementSha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+    },
+    "upstream": {
+      "runId": "QX-7a8111e77eb24ed884d6cfba26e0133e",
+      "approval": {
+        "mode": "admin-self-override",
+        "note": "核对main.py健康接口源码，分析结果仅用于后续草稿设计；管理员自审例外留痕。",
+        "decision": "approved",
+        "reviewedAt": "2026-12-06T10:59:33.157552+00:00",
+        "reviewerId": "U-001",
+        "artifactSha256": "b695a6a244f1eea89be0f8b98f90f70dd29cfe35e4d1bfdf8247aca15199506e"
+      },
+      "taskHash": "148ce609647b8d4927b94b0e8cc37e0dc68a4d49c229fbdb73e31c3404ef8ea4",
+      "artifactSha256": "b695a6a244f1eea89be0f8b98f90f70dd29cfe35e4d1bfdf8247aca15199506e"
+    },
+    "capability": "design",
+    "modelCalls": [
+      {
+        "model": "qwen3:1.7b",
+        "billing": "local-compute-no-token-invoice",
+        "options": {
+          "num_thread": 2,
+          "num_predict": 2200,
+          "temperature": 0
+        },
+        "provider": "ollama-local",
+        "durationMs": 18373,
+        "inputTokens": 753,
+        "modelDigest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+        "outputTokens": 197,
+        "promptSha256": "ac419a8ca94a6170e309a2bc4dd757f15bb1e14485151c582da50ada389f1442",
+        "schemaSha256": "3419f6db65b1393fc15683c0a8b77706a27ce7a41d8bdb096495d0ebdcd26719",
+        "versionCheck": "observed-before-and-after-not-atomic-pin",
+        "payloadSha256": "4c30e54e428a24451867d4b91ad21482c46644965209bf31c5970a6301bace3a",
+        "promptVersion": "quality-design-3",
+        "requestSha256": "200291fa5cae2e0ff2b35dfeba54dcf50af54668c3d1291329f84623e6204624",
+        "endpointSha256": "2fb24565ac96fa6667ae7aac126b1d1c01bd9ec999315b419e6010a19e5d9461",
+        "responseSha256": "29daaf8d9cfeebc8462e54ecae9ebe074ed2949bea3a2cc12bc7418ed467ea97",
+        "requestTimeoutSeconds": 600
+      }
+    ],
+    "requirement": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+    "validationIssues": [],
+    "executionVerified": false
+  },
+  "error": "",
+  "createdAt": "2026-12-06T10:59:33.574355+00:00",
+  "finishedAt": "2026-12-06T10:59:52.785949+00:00",
+  "steps": [
+    {
+      "id": "QS-117723484b0f44f2b08ba30dd677ec86",
+      "name": "capability_input",
+      "version": "a14206924eb922ed70e79bc61c55d0602303bcf79438c7be9a73cde41982a4e6",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+              "sha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+            }
+          ],
+          "requirementSha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+        }
+      },
+      "startedAt": "2026-12-06T10:59:34.334143+00:00",
+      "finishedAt": "2026-12-06T10:59:34.372749+00:00"
+    },
+    {
+      "id": "QS-6380fbc2ee4c41968779ddc70fd18e9b",
+      "name": "capability_generate",
+      "version": "a14206924eb922ed70e79bc61c55d0602303bcf79438c7be9a73cde41982a4e6",
+      "mode": "model",
+      "status": "completed",
+      "output": {
+        "report": {
+          "kind": "agent-capability",
+          "result": {
+            "apiCases": [
+              {
+                "id": "default",
+                "body": null,
+                "path": "/healthz",
+                "title": "健康检查接口",
+                "method": "GET",
+                "status": 200,
+                "headers": {},
+                "captures": {},
+                "assertions": [
+                  {
+                    "path": "code",
+                    "expected": 0,
+                    "operator": "equals"
+                  },
+                  {
+                    "path": "message",
+                    "expected": "success",
+                    "operator": "equals"
+                  },
+                  {
+                    "path": "data",
+                    "expected": {
+                      "status": "ok"
+                    },
+                    "operator": "equals"
+                  }
+                ]
+              }
+            ],
+            "webCases": [],
+            "rationale": "设计只读健康检查用例，验证 /healthz 路径返回的响应格式是否符合 ok 函数规范，并确保 status 字段为 'ok'，code 为 0，message 为 'success'。"
+          },
+          "status": "draft",
+          "evidence": {
+            "sources": [
+              {
+                "kind": "submitted-requirement",
+                "text": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+                "sha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+              }
+            ],
+            "requirementSha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+          },
+          "upstream": {
+            "runId": "QX-7a8111e77eb24ed884d6cfba26e0133e",
+            "approval": {
+              "mode": "admin-self-override",
+              "note": "核对main.py健康接口源码，分析结果仅用于后续草稿设计；管理员自审例外留痕。",
+              "decision": "approved",
+              "reviewedAt": "2026-12-06T10:59:33.157552+00:00",
+              "reviewerId": "U-001",
+              "artifactSha256": "b695a6a244f1eea89be0f8b98f90f70dd29cfe35e4d1bfdf8247aca15199506e"
+            },
+            "taskHash": "148ce609647b8d4927b94b0e8cc37e0dc68a4d49c229fbdb73e31c3404ef8ea4",
+            "artifactSha256": "b695a6a244f1eea89be0f8b98f90f70dd29cfe35e4d1bfdf8247aca15199506e"
+          },
+          "capability": "design",
+          "modelCalls": [
+            {
+              "model": "qwen3:1.7b",
+              "billing": "local-compute-no-token-invoice",
+              "options": {
+                "num_thread": 2,
+                "num_predict": 2200,
+                "temperature": 0
+              },
+              "provider": "ollama-local",
+              "durationMs": 18373,
+              "inputTokens": 753,
+              "modelDigest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+              "outputTokens": 197,
+              "promptSha256": "ac419a8ca94a6170e309a2bc4dd757f15bb1e14485151c582da50ada389f1442",
+              "schemaSha256": "3419f6db65b1393fc15683c0a8b77706a27ce7a41d8bdb096495d0ebdcd26719",
+              "versionCheck": "observed-before-and-after-not-atomic-pin",
+              "payloadSha256": "4c30e54e428a24451867d4b91ad21482c46644965209bf31c5970a6301bace3a",
+              "promptVersion": "quality-design-3",
+              "requestSha256": "200291fa5cae2e0ff2b35dfeba54dcf50af54668c3d1291329f84623e6204624",
+              "endpointSha256": "2fb24565ac96fa6667ae7aac126b1d1c01bd9ec999315b419e6010a19e5d9461",
+              "responseSha256": "29daaf8d9cfeebc8462e54ecae9ebe074ed2949bea3a2cc12bc7418ed467ea97",
+              "requestTimeoutSeconds": 600
+            }
+          ],
+          "requirement": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+          "validationIssues": [],
+          "executionVerified": false
+        }
+      },
+      "startedAt": "2026-12-06T10:59:34.379556+00:00",
+      "finishedAt": "2026-12-06T10:59:52.779414+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-d0be475b5d2f48c29c5c5a700b8e075a",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "22130e113e525c77049bdd1b0f600aa4621ef323f8990e98edbb6c8727083807",
+      "provenance": {
+        "origin": "reviewed-upstream-snapshot",
+        "graphVersion": "a14206924eb922ed70e79bc61c55d0602303bcf79438c7be9a73cde41982a4e6",
+        "upstreamRunId": "QX-7a8111e77eb24ed884d6cfba26e0133e",
+        "upstreamArtifactSha256": "b695a6a244f1eea89be0f8b98f90f70dd29cfe35e4d1bfdf8247aca15199506e"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+            "sha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+          }
+        ],
+        "requirementSha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-79610fa3fc3e44a1a34e9709603fe765",
+      "name": "model-call.json",
+      "kind": "model-trace",
+      "sha256": "3eb772a60c78506b42456f9658a7fcbdf8f5cdbfa1cdc02ce1a557b83d1f19c7",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "a14206924eb922ed70e79bc61c55d0602303bcf79438c7be9a73cde41982a4e6"
+      },
+      "content": {
+        "model": "qwen3:1.7b",
+        "billing": "local-compute-no-token-invoice",
+        "options": {
+          "num_thread": 2,
+          "num_predict": 2200,
+          "temperature": 0
+        },
+        "provider": "ollama-local",
+        "durationMs": 18373,
+        "inputTokens": 753,
+        "modelDigest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+        "outputTokens": 197,
+        "promptSha256": "ac419a8ca94a6170e309a2bc4dd757f15bb1e14485151c582da50ada389f1442",
+        "schemaSha256": "3419f6db65b1393fc15683c0a8b77706a27ce7a41d8bdb096495d0ebdcd26719",
+        "versionCheck": "observed-before-and-after-not-atomic-pin",
+        "payloadSha256": "4c30e54e428a24451867d4b91ad21482c46644965209bf31c5970a6301bace3a",
+        "promptVersion": "quality-design-3",
+        "requestSha256": "200291fa5cae2e0ff2b35dfeba54dcf50af54668c3d1291329f84623e6204624",
+        "endpointSha256": "2fb24565ac96fa6667ae7aac126b1d1c01bd9ec999315b419e6010a19e5d9461",
+        "responseSha256": "29daaf8d9cfeebc8462e54ecae9ebe074ed2949bea3a2cc12bc7418ed467ea97",
+        "requestTimeoutSeconds": 600
+      },
+      "download": false
+    },
+    {
+      "id": "QA-242f65c6ab7d4527b2c2d57c7fe6da60",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "a14206924eb922ed70e79bc61c55d0602303bcf79438c7be9a73cde41982a4e6"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-6f40a03a4a754a6487aeb59da3abf0fb",
+      "name": "capability-result.json",
+      "kind": "capability-result",
+      "sha256": "e2f9db4842cbf39152f6f23fd4183a55fafb619d1aeae5c0ea5aa92a246fdd91",
+      "provenance": {
+        "origin": "model-generated-draft",
+        "graphVersion": "a14206924eb922ed70e79bc61c55d0602303bcf79438c7be9a73cde41982a4e6",
+        "executionVerified": false
+      },
+      "content": {
+        "kind": "agent-capability",
+        "result": {
+          "apiCases": [
+            {
+              "id": "default",
+              "body": null,
+              "path": "/healthz",
+              "title": "健康检查接口",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                },
+                {
+                  "path": "message",
+                  "expected": "success",
+                  "operator": "equals"
+                },
+                {
+                  "path": "data",
+                  "expected": {
+                    "status": "ok"
+                  },
+                  "operator": "equals"
+                }
+              ]
+            }
+          ],
+          "webCases": [],
+          "rationale": "设计只读健康检查用例，验证 /healthz 路径返回的响应格式是否符合 ok 函数规范，并确保 status 字段为 'ok'，code 为 0，message 为 'success'。"
+        },
+        "status": "draft",
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+              "sha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+            }
+          ],
+          "requirementSha256": "9a7a3b58047e74b8811e97bfb7c09645b67f46705ddb8e8aca95f48a2ad042f6"
+        },
+        "upstream": {
+          "runId": "QX-7a8111e77eb24ed884d6cfba26e0133e",
+          "approval": {
+            "mode": "admin-self-override",
+            "note": "核对main.py健康接口源码，分析结果仅用于后续草稿设计；管理员自审例外留痕。",
+            "decision": "approved",
+            "reviewedAt": "2026-12-06T10:59:33.157552+00:00",
+            "reviewerId": "U-001",
+            "artifactSha256": "b695a6a244f1eea89be0f8b98f90f70dd29cfe35e4d1bfdf8247aca15199506e"
+          },
+          "taskHash": "148ce609647b8d4927b94b0e8cc37e0dc68a4d49c229fbdb73e31c3404ef8ea4",
+          "artifactSha256": "b695a6a244f1eea89be0f8b98f90f70dd29cfe35e4d1bfdf8247aca15199506e"
+        },
+        "capability": "design",
+        "modelCalls": [
+          {
+            "model": "qwen3:1.7b",
+            "billing": "local-compute-no-token-invoice",
+            "options": {
+              "num_thread": 2,
+              "num_predict": 2200,
+              "temperature": 0
+            },
+            "provider": "ollama-local",
+            "durationMs": 18373,
+            "inputTokens": 753,
+            "modelDigest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+            "outputTokens": 197,
+            "promptSha256": "ac419a8ca94a6170e309a2bc4dd757f15bb1e14485151c582da50ada389f1442",
+            "schemaSha256": "3419f6db65b1393fc15683c0a8b77706a27ce7a41d8bdb096495d0ebdcd26719",
+            "versionCheck": "observed-before-and-after-not-atomic-pin",
+            "payloadSha256": "4c30e54e428a24451867d4b91ad21482c46644965209bf31c5970a6301bace3a",
+            "promptVersion": "quality-design-3",
+            "requestSha256": "200291fa5cae2e0ff2b35dfeba54dcf50af54668c3d1291329f84623e6204624",
+            "endpointSha256": "2fb24565ac96fa6667ae7aac126b1d1c01bd9ec999315b419e6010a19e5d9461",
+            "responseSha256": "29daaf8d9cfeebc8462e54ecae9ebe074ed2949bea3a2cc12bc7418ed467ea97",
+            "requestTimeoutSeconds": 600
+          }
+        ],
+        "requirement": "以下为本地测试平台源码契约，仅分析和设计，不调用接口。来源backend/app/main.py：\n@app.get(\"/healthz\")\ndef healthz() -> dict[str, Any]:\n    return ok({\"status\": \"ok\"})\n响应封装backend/app/response.py：\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\ndef ok(data: Any = None) -> dict[str, Any]:\n    return {\"code\": 0, \"message\": \"success\", \"data\": data}\n\n请设计只读健康检查用例，只使用上述真实路径和响应字段。",
+        "validationIssues": [],
+        "executionVerified": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 978,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "7e6e00c32f034f9b045ac3bb1d63d058526efae8a6ec31f20d040f2acc0bc1dc"
+      },
+      "createdAt": "2026-12-06T10:59:33.574355+00:00"
+    },
+    {
+      "id": 979,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-a06a11cc3ce74725"
+      },
+      "createdAt": "2026-12-06T10:59:34.274513+00:00"
+    },
+    {
+      "id": 980,
+      "kind": "node_started",
+      "detail": {
+        "node": "capability_input"
+      },
+      "createdAt": "2026-12-06T10:59:34.334143+00:00"
+    },
+    {
+      "id": 981,
+      "kind": "node_completed",
+      "detail": {
+        "node": "capability_input"
+      },
+      "createdAt": "2026-12-06T10:59:34.370246+00:00"
+    },
+    {
+      "id": 982,
+      "kind": "node_started",
+      "detail": {
+        "node": "capability_generate"
+      },
+      "createdAt": "2026-12-06T10:59:34.379556+00:00"
+    },
+    {
+      "id": 983,
+      "kind": "node_completed",
+      "detail": {
+        "node": "capability_generate"
+      },
+      "createdAt": "2026-12-06T10:59:52.778113+00:00"
+    },
+    {
+      "id": 984,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-06T10:59:52.784716+00:00"
+    }
+  ]
+}

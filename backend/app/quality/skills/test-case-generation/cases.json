@@ -1,0 +1,51 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "criteria": [
+        {
+          "id": "REQ-1",
+          "expectation": "关闭时保留草稿",
+          "precondition": "存在未保存的草稿",
+          "steps": [
+            "输入内容后关闭编辑器",
+            "重新打开草稿"
+          ]
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "criteria": [
+        {
+          "id": "REQ-1",
+          "expectation": "保存"
+        },
+        {
+          "id": "REQ-1",
+          "expectation": "删除"
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  },
+  {
+    "name": "缺少操作步骤",
+    "input": {
+      "criteria": [
+        {
+          "id": "REQ-1",
+          "expectation": "关闭时保留草稿",
+          "precondition": "存在未保存的草稿"
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": "复现条件不完整"
+  }
+]

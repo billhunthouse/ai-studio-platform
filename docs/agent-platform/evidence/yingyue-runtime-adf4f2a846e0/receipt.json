@@ -1,0 +1,23 @@
+{
+  "target": "/Users/imac/Downloads/yingyue-cloud",
+  "status": "passed-for-declared-scope",
+  "checks": [
+    {
+      "name": "access-controls",
+      "runId": "QX-4501fc2b5eb3487f81c2e65048e34480",
+      "expectedVerdict": "pass",
+      "status": "completed",
+      "actualVerdict": "pass",
+      "error": ""
+    },
+    {
+      "name": "intentional-wrong-code",
+      "runId": "QX-04ce6b48b64c48ab8dde71661cb82d41",
+      "expectedVerdict": "block",
+      "status": "completed",
+      "actualVerdict": "block",
+      "error": ""
+    }
+  ],
+  "scope": "Anonymous tenant non-disclosure and unauthenticated order denial; not complete commerce acceptance"
+}

@@ -16,6 +16,14 @@ type TagColor = "green" | "red" | "amber" | "gray" | "blue";
 const CLUSTER_COLOR: Record<string, TagColor> = {
   鉴权: "amber", 路由: "amber", 请求参数: "blue", 服务端: "red", 网络: "red", 断言: "gray",
 };
+const CLUSTER_HINT: Record<string, string> = {
+  网络: "请求未发出或连接失败，检查环境地址与网络连通性",
+  鉴权: "401/403 或未授权业务码，检查令牌、角色与登录态",
+  路由: "404，接口不存在或路径发生漂移",
+  服务端: "5xx，目标服务内部异常，查看服务端日志与 traceId",
+  请求参数: "4xx，参数校验或请求格式不合法",
+  断言: "请求成功但业务码、字段或数据一致性判定不符",
+};
 
 /** 执行记录详情：通过率、聚类、三分法、AI 归因与逐条请求/响应/断言。 */
 export function ExecutionDetailDrawer({ report, open, onClose, analyzing = false, onAnalyze, onRetriage, onFileDraft, readOnly = false }: {
@@ -60,12 +68,41 @@ export function ExecutionDetailDrawer({ report, open, onClose, analyzing = false
           </div>
         </div>
 
+        {report.coverage && (
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-xs font-medium">代码覆盖率</div>
+              <Tag t={report.coverage.scope} c="blue" dot={false} />
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+              <div><div className="text-ink-400">状态</div><div className="mt-0.5 font-medium">{report.coverage.status}</div></div>
+              <div><div className="text-ink-400">行覆盖</div><div className="mt-0.5 font-medium">{report.coverage.linePercent}%</div></div>
+              <div><div className="text-ink-400">方法覆盖</div><div className="mt-0.5 font-medium">{report.coverage.methodPercent}%</div></div>
+              <div><div className="text-ink-400">接口链路</div><div className="mt-0.5 font-medium">{report.coverage.endpointsCovered}/{report.coverage.endpointsTotal}</div></div>
+            </div>
+            <div className="mt-2 text-[10px] text-ink-400">
+              {report.coverage.targetName} · 采集 {report.coverage.collectedAt} · 探针 {report.coverage.probeVersion || "—"}
+              {report.coverageRunId ? ` · 运行 ${report.coverageRunId}` : ""}
+            </div>
+            <div className="mt-1 text-[10px] text-ink-500">{report.coverage.note}</div>
+          </div>
+        )}
+
         {report.clusters && Object.keys(report.clusters).length > 0 && (
           <div>
-            <div className="mb-2 text-xs font-medium">失败聚类（规则判定）</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-xs font-medium">失败分类原因</div>
+              <span className="text-[10px] text-ink-400">规则判定，点击执行明细中的分类可筛选</span>
+            </div>
+            <div className="grid gap-1.5 sm:grid-cols-2">
               {Object.entries(report.clusters).map(([category, count]) => (
-                <Tag key={category} t={`${category} ${count}`} c={CLUSTER_COLOR[category] ?? "gray"} dot={false} />
+                <div key={category} className={category === "服务端" ? "rounded-md border border-rose-100 bg-rose-50/50 px-2.5 py-1.5" : "rounded-md border border-line bg-ink-50/50 px-2.5 py-1.5"}>
+                  <div className="flex items-center gap-2">
+                    <Tag t={category} c={CLUSTER_COLOR[category] ?? "gray"} dot={false} />
+                    <span className="text-[10px] text-ink-500">{count} 条</span>
+                  </div>
+                  <div className="mt-0.5 text-[10px] leading-4 text-ink-500">{CLUSTER_HINT[category] || "失败原因待确认"}</div>
+                </div>
               ))}
             </div>
           </div>

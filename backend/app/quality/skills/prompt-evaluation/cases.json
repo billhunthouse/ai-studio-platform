@@ -1,0 +1,32 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "samples": [
+        {
+          "response": "提供重试入口",
+          "required": [
+            "重试"
+          ]
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "samples": [
+        {
+          "response": "操作完毕",
+          "required": [
+            "重试"
+          ]
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { knowledgeApi } from "@/api";
 import type { KbDocument, KnowledgeBase } from "@/api/types";
@@ -9,11 +9,13 @@ import { Btn, Card, Drawer, Field, Modal, Select, Table, Tag, Toolbar } from "@/
 
 export function Documents() {
   const [params] = useSearchParams();
+  const { addTask, toast, projectId, projectRole, isAdmin } = useApp();
+  const canEdit = isAdmin || projectRole === "管理员" || projectRole === "开发者";
   const { data, setData } = useAsync(async () => {
     const [kbs, docs] = await Promise.all([knowledgeApi.list(), knowledgeApi.docs()]);
     return { kbs, docs };
-  }, [], { kbs: [] as KnowledgeBase[], docs: [] as KbDocument[] });
-  const [kbId, setKbId] = useState(params.get("kb") ?? "全部知识库");
+  }, [projectId], { kbs: [] as KnowledgeBase[], docs: [] as KbDocument[] });
+  const [kbId, setKbId] = useState(params.get("kb") ?? "");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -22,10 +24,10 @@ export function Documents() {
   const [chunkTitle, setChunkTitle] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const { addTask, toast } = useApp();
+  useEffect(() => { setKbId(params.get("kb") ?? ""); setChunks([]); }, [projectId, params]);
 
   const kbName = (id: string) => data.kbs.find((k) => k.id === id)?.name ?? id;
-  const list = data.docs.filter((d) => (kbId === "全部知识库" || kbName(d.kbId) === kbId) && (!query || d.filename.includes(query)));
+  const list = data.docs.filter((d) => (!kbId || d.kbId === kbId) && (!query || d.filename.includes(query)));
 
   const upload = async () => {
     if (!uploadKb || !file) { toast("请选择知识库与文件"); return; }
@@ -42,10 +44,12 @@ export function Documents() {
 
   const reparse = async (doc: KbDocument) => {
     setBusy(doc.id);
-    await addTask(`文档重新解析 · ${doc.filename}`, "解析", () => knowledgeApi.reparse(doc.id));
-    setData({ ...data, docs: await knowledgeApi.docs(), kbs: await knowledgeApi.list() });
-    setBusy(null);
-    toast("解析完成，切片已写入向量库");
+    try {
+      await addTask(`文档重新解析 · ${doc.filename}`, "解析", () => knowledgeApi.reparse(doc.id));
+      setData({ ...data, docs: await knowledgeApi.docs(), kbs: await knowledgeApi.list() });
+      toast("文本分块已更新，请重新建立向量索引");
+    } catch (err) { toast(err instanceof Error ? err.message : "解析失败"); }
+    finally { setBusy(null); }
   };
 
   const viewChunks = async (doc: KbDocument) => {
@@ -64,8 +68,8 @@ export function Documents() {
   return (
     <>
       <Card>
-        <Toolbar placeholder="搜索文档名称" onSearch={setQuery} filters={<Select opts={["全部知识库", ...data.kbs.map((k) => k.name)]} value={kbId} onChange={(e) => setKbId(e.target.value)} />}>
-          <Btn onClick={() => { setUploadKb(data.kbs[0]?.id ?? ""); setOpen(true); }}>+ 上传文档</Btn>
+        <Toolbar placeholder="搜索文档名称" onSearch={setQuery} filters={<Select opts={[{ label: "全部知识库", value: "" }, ...data.kbs.map((k) => ({ label: k.name, value: k.id }))]} value={kbId} onChange={(e) => setKbId(e.target.value)} />}>
+          <Btn disabled={!canEdit} onClick={() => { setUploadKb(kbId || data.kbs[0]?.id || ""); setOpen(true); }}>+ 上传文档</Btn>
         </Toolbar>
         <Table
           cols={["文档", "所属知识库", "大小", "解析状态", "切片数", "上传时间"]}
@@ -73,8 +77,8 @@ export function Documents() {
           actions={(i) => (
             <>
               <Btn v="ghost" onClick={() => viewChunks(list[i])}>查看分段</Btn>
-              <Btn v="ghost" disabled={busy === list[i].id} onClick={() => reparse(list[i])}>{busy === list[i].id ? "解析中…" : "重新解析"}</Btn>
-              <Btn v="danger" onClick={() => remove(list[i].id)}>删除</Btn>
+              <Btn v="ghost" disabled={!canEdit || busy === list[i].id} onClick={() => reparse(list[i])}>{busy === list[i].id ? "解析中…" : "重新解析"}</Btn>
+              <Btn v="danger" disabled={!canEdit} onClick={() => remove(list[i].id)}>删除</Btn>
             </>
           )}
         />
@@ -82,7 +86,7 @@ export function Documents() {
 
       <Modal open={open} title="上传文档" onClose={() => setOpen(false)} footer={<><Btn v="ghost" onClick={() => setOpen(false)}>取消</Btn><Btn onClick={upload}>上传</Btn></>}>
         <div className="space-y-3">
-          <Field label="目标知识库"><Select opts={data.kbs.map((k) => k.name)} className="w-full" value={kbName(uploadKb)} onChange={(e) => setUploadKb(data.kbs.find((k) => k.name === e.target.value)?.id ?? "")} /></Field>
+          <Field label="目标知识库"><Select opts={data.kbs.map((k) => ({ label: k.name, value: k.id }))} className="w-full" value={uploadKb} onChange={(e) => setUploadKb(e.target.value)} /></Field>
           <div className="border border-dashed border-ink-300 rounded-lg p-6 text-center text-xs text-ink-500">
             <div className="mb-2">支持 PDF / Word / Markdown / TXT</div>
             <Btn v="ghost" onClick={() => fileRef.current?.click()}>选择文件</Btn>
@@ -92,11 +96,11 @@ export function Documents() {
         </div>
       </Modal>
 
-      <Drawer open={chunks.length > 0} title={`文档分段 · ${chunkTitle}`} onClose={() => setChunks([])} width="w-[560px]">
+      <Drawer open={chunks.length > 0} title={`文档分段 · ${chunkTitle}`} onClose={() => setChunks([])} width="w-[560px] max-w-full">
         <div className="space-y-3">
           {chunks.map((c) => (
             <div key={c.index} className="border rounded-md p-3 text-xs">
-              <div className="flex justify-between mb-1"><span className="text-ink-500">段落 {c.index}</span><Tag t="已嵌入" c="green" /></div>
+              <div className="flex justify-between mb-1"><span className="text-ink-500">段落 {c.index}</span><Tag t="文本分块" /></div>
               <div className="text-ink-700 leading-relaxed">{c.content}</div>
             </div>
           ))}

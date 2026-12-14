@@ -27,10 +27,10 @@ export function setActiveProjectId(projectId: string | null) {
   activeProjectId = projectId;
 }
 
-function authHeaders(): Record<string, string> {
+function authHeaders(projectId: string | null = activeProjectId): Record<string, string> {
   const headers: Record<string, string> = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  if (activeProjectId) headers["X-Project-Id"] = activeProjectId;
+  if (projectId) headers["X-Project-Id"] = projectId;
   return headers;
 }
 
@@ -68,14 +68,14 @@ async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, retry = true, projectId?: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(BASE + path, {
       method,
       credentials: "include",
       headers: {
-        ...authHeaders(),
+        ...authHeaders(projectId),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -85,10 +85,18 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
   }
   if (response.status === 401 && retry && !path.startsWith("/auth/")) {
     const token = await refreshAccessToken();
-    if (token) return request<T>(method, path, body, false);
+    if (token) return request<T>(method, path, body, false, projectId);
     window.dispatchEvent(new Event("auth:expired"));
   }
   return parse<T>(response);
+}
+
+export function projectHttp(projectId: string) {
+  return {
+    get: <T>(path: string) => request<T>("GET", path, undefined, true, projectId),
+    post: <T>(path: string, body: unknown = {}) => request<T>("POST", path, body, true, projectId),
+    put: <T>(path: string, body: unknown) => request<T>("PUT", path, body, true, projectId),
+  };
 }
 
 export const get = <T>(path: string) => request<T>("GET", path);
@@ -113,11 +121,11 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   return parse<T>(response);
 }
 
-export async function download(path: string): Promise<Blob> {
-  let response = await fetch(BASE + path, { credentials: "include", headers: authHeaders() });
+export async function download(path: string, projectId: string | null = activeProjectId): Promise<Blob> {
+  let response = await fetch(BASE + path, { credentials: "include", headers: authHeaders(projectId) });
   if (response.status === 401) {
     const token = await refreshAccessToken();
-    if (token) response = await fetch(BASE + path, { credentials: "include", headers: authHeaders() });
+    if (token) response = await fetch(BASE + path, { credentials: "include", headers: authHeaders(projectId) });
   }
   if (!response.ok) throw new Error(`下载失败：HTTP ${response.status}`);
   return response.blob();

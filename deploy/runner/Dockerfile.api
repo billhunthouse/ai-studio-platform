@@ -1,0 +1,7 @@
+FROM python:3.12-alpine
+RUN pip install --no-cache-dir pytest==8.4.2
+COPY harness.py /opt/quality/harness.py
+ENV PYTHONPATH=/opt/quality PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+USER 1000:1000
+WORKDIR /tmp
+ENTRYPOINT ["python", "-m", "pytest", "-p", "no:cacheprovider", "/input/test_generated.py", "--junitxml=/output/junit.xml", "-q"]

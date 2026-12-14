@@ -85,8 +85,9 @@ def do_sync(reg: dict[str, Any], actor: str) -> dict[str, Any]:
     detail = ""
     url = reg["baseUrl"].rstrip("/")
     try:
-        resp = httpx.get(url, timeout=4.0, follow_redirects=True,
-                         headers={"Accept": "application/json", "User-Agent": "AI-Test-Platform/1.0"})
+        from ..net_policy import checked_get
+        resp = checked_get(url, timeout=4.0,
+                           headers={"Accept": "application/json", "User-Agent": "AI-Test-Platform/1.0"})
         ctype = resp.headers.get("content-type", "")
         if resp.status_code == 200 and "json" in ctype.lower():
             payload = resp.json()

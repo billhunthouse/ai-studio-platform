@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.044" timestamp="2026-12-07T16:20:58.766930+00:00" hostname="c4db0c6e5da4"><testcase classname="test_generated" name="test_api[case-1]" time="0.013"><failure message="AssertionError: data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]">case = {'assertions': [{'expected': 200, 'operator': 'equals', 'path': 'code'}, {'expected': [], 'operator': 'equals', 'path': 'data.voList'}], 'body': None, 'captures': {}, 'headers': {}, ...}
+
+    @pytest.mark.parametrize('case', json.loads('[{"id": "case-1", "body": null, "path": "/auth/tenant/list", "title": "租户列表获取", "method": "GET", "status": 200, "headers": {}, "captures": {}, "assertions": [{"path": "code", "expected": 200, "operator": "equals"}, {"path": "data.voList", "expected": [], "operator": "equals"}]}]'), ids=lambda c: c['id'])
+    def test_api(case):
+&gt;       api(case)
+
+/input/test_generated.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+case = {'assertions': [{'expected': 200, 'operator': 'equals', 'path': 'code'}, {'expected': [], 'operator': 'equals', 'path': 'data.voList'}], 'body': None, 'captures': {}, 'headers': {}, ...}
+
+    def api(case):
+        started=time.perf_counter(); result={'id':case['id'],'title':case['title'],'kind':'api','outcome':'passed','assertions':0}
+        try:
+            case=substitute(case)
+            body=json.dumps(case['body']).encode() if case.get('body') is not None else None
+            req=Request(os.environ['API_TARGET']+case['path'],data=body,method=case['method'],headers={'Content-Type':'application/json',**case.get('headers',{})})
+            try: response=build_opener(NoRedirect).open(req,timeout=15)
+            except HTTPError as exc: response=exc
+            with response:
+                result['httpStatus']=response.status
+                raw=response.read(2*1024*1024+1)
+                assert len(raw)&lt;=2*1024*1024,'response exceeds limit'
+            assert result['httpStatus']==case['status'],f"HTTP {result['httpStatus']} != {case['status']}"
+            parsed=json.loads(raw)
+            for rule in case['assertions']:
+                assertion(parsed,rule);result['assertions']+=1
+            for key,path in case.get('captures',{}).items(): VALUES[key]=resolve(parsed,path)
+            result['responseKeys']=list(parsed)[:30] if isinstance(parsed,dict) else ['array']
+        except AssertionError as exc: result.update(outcome='failed',error=str(exc)[:800])
+        except Exception as exc: result.update(outcome='error',error=type(exc).__name__+': '+str(exc)[:400])
+        result['durationMs']=round((time.perf_counter()-started)*1000,2)
+        record(result)
+&gt;       assert result['outcome']=='passed',result.get('error')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: data.voList: expected [], got [{'tenantId': 'synthetic-leak'}]
+
+/opt/quality/harness.py:61: AssertionError</failure></testcase></testsuite></testsuites>

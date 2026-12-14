@@ -1,0 +1,86 @@
+{
+  "id": "QR-7bdd4e312f8841aab78d81513425c9af",
+  "projectId": "ecommerce",
+  "skill": "quality-report-generation",
+  "agent": "governance",
+  "version": "1.1.0",
+  "engine": "deterministic",
+  "skillSnapshot": {
+    "id": "quality-report-generation",
+    "version": "1.1.0",
+    "sha256": "3cdc0b3573a14005593cdf37a34d80195f00a873455fe3cea06378cfe23ecf28"
+  },
+  "input": {
+    "executions": [
+      {
+        "id": "QX-9e127d06b82a49779f56eef1b53b7044:api:products",
+        "outcome": "failed"
+      },
+      {
+        "id": "QX-9e127d06b82a49779f56eef1b53b7044:api:orders_unauthenticated",
+        "outcome": "passed"
+      }
+    ]
+  },
+  "provenance": {
+    "origin": "platform-execution",
+    "verified": true,
+    "executionRunIds": [
+      "QX-9e127d06b82a49779f56eef1b53b7044"
+    ]
+  },
+  "result": {
+    "summary": "汇总 2 条执行记录：通过 1、失败 1、错误 0、跳过 0。",
+    "status": "block",
+    "findings": [
+      {
+        "rule": "执行失败",
+        "evidence": "QX-9e127d06b82a49779f56eef1b53b7044:api:products",
+        "action": "关联失败诊断与缺陷。",
+        "severity": "warning"
+      },
+      {
+        "rule": "execution-integrity",
+        "severity": "critical",
+        "evidence": "真实运行存在质量阻断：QX-9e127d06b82a49779f56eef1b53b7044",
+        "action": "查看运行完整性检查、未执行项与执行器退出码；修复后创建新运行"
+      }
+    ],
+    "artifacts": [
+      {
+        "name": "质量报告.json",
+        "content": {
+          "total": 2,
+          "planned": 2,
+          "executed": 2,
+          "passed": 1,
+          "failed": [
+            "QX-9e127d06b82a49779f56eef1b53b7044:api:products"
+          ],
+          "errors": [],
+          "skipped": [],
+          "counts": {
+            "planned": 2,
+            "executed": 2,
+            "passed": 1,
+            "failed": 1,
+            "error": 0,
+            "skipped": 0
+          },
+          "pass_rate": 50.0,
+          "executed_pass_rate": 50.0,
+          "execution_rate": 100.0,
+          "skip_rate": 0.0
+        },
+        "media_type": "application/json"
+      }
+    ]
+  },
+  "evidenceIds": [],
+  "evidenceRefs": [],
+  "upstreamIds": [],
+  "createdAt": "2026-12-06T06:41:00.864369+00:00",
+  "createdBy": "张伟",
+  "createdById": "U-001",
+  "review": "pending"
+}

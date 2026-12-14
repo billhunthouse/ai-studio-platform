@@ -1,0 +1,102 @@
+{
+  "recordedJarSha256": "8dc94187a722e73255c8c2d8ea57aef1601fa56fec8c3b53783eaef18a126a75",
+  "actualJarSha256": "8dc94187a722e73255c8c2d8ea57aef1601fa56fec8c3b53783eaef18a126a75",
+  "mountedFrozenJarMatches": true,
+  "readOnlyMount": true,
+  "compiledEvidence": [
+    {
+      "class": "YyBookingPolicy",
+      "classSha256": "287bcc46ac967b8d641fd54cd666528636dea986222a332fd084a5fe557af60e",
+      "missingDbFieldsPresentInBytecode": [
+        "id",
+        "channelType",
+        "scopeType",
+        "storeId",
+        "productId",
+        "draftConfigJson",
+        "publishedConfigJson",
+        "status",
+        "version",
+        "publishedVersion",
+        "publishedAt"
+      ]
+    },
+    {
+      "class": "YyBookingPolicyPublishRequest",
+      "classSha256": "6b2710e2be4cc47e0d5a9356706644a9c0211668cae3e962db43b6764b3b9493",
+      "missingDbFieldsPresentInBytecode": [
+        "id",
+        "clientRequestId",
+        "policyId",
+        "payloadDigest",
+        "status",
+        "resultVersion",
+        "errorCode"
+      ]
+    },
+    {
+      "class": "YyBookingPolicyVersion",
+      "classSha256": "68566f638b2ceeceb1b23eba6c339cf918af510b3a1e598a3609c7d6c8e33e4e",
+      "missingDbFieldsPresentInBytecode": [
+        "id",
+        "policyId",
+        "publishedVersion",
+        "configJson",
+        "configDigest",
+        "publishedBy",
+        "publishedAt"
+      ]
+    },
+    {
+      "class": "YyOrder",
+      "classSha256": "52330eb35d9f699b9e0cedd63ba62a222a034e2da3a9299064473863d00e7612",
+      "missingDbFieldsPresentInBytecode": [
+        "placedWechatOpenDigest",
+        "placedWechatKeyVersion",
+        "deliveryMethod",
+        "receiverName",
+        "receiverPhone",
+        "receiverAddress",
+        "mailFeeCent",
+        "printStage",
+        "cardInstanceId"
+      ]
+    },
+    {
+      "class": "YyPhotoSelectionRound",
+      "classSha256": "1c3fca32a26cc067ca95c82d3829f1e17b55fcd89276b05fbd89419cc86d0e6c",
+      "missingDbFieldsPresentInBytecode": [
+        "priceAdjustAppliedCent",
+        "priceAdjustAppliedAt"
+      ]
+    },
+    {
+      "class": "YyProduct",
+      "classSha256": "73782b1878880d7b2f6a2e176f2b56df3aedb25f6fdf2c1874102b93a28b0dae",
+      "missingDbFieldsPresentInBytecode": [
+        "serviceSubCategoryId",
+        "cardConfigJson",
+        "personScope"
+      ]
+    },
+    {
+      "class": "YyProductCategory",
+      "classSha256": "dbd5413c046f4d7e4937cd735efc3278c00e75b6d1bdf49e825aea357d60cd0d",
+      "missingDbFieldsPresentInBytecode": [
+        "parentId"
+      ]
+    }
+  ],
+  "mapperComparison": [
+    {
+      "file": "YyProductMapper.xml",
+      "matchesCurrentSource": true
+    },
+    {
+      "file": "YyOrderMapper.xml",
+      "matchesCurrentSource": true
+    }
+  ],
+  "currentStatusHashMatchesBuild": true,
+  "limitation": "HEAD/status hash plus selected bytecode identifiers are not a full reproducible source-to-build proof."
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "Given 已登录 When 点击保存 Then 显示已保存"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "Given 已登录 When 点击保存"
+    },
+    "expected_status": "review",
+    "finding": "可观测判据"
+  },
+  {
+    "name": "验收条款混入历史结果",
+    "input": {
+      "text": "Given 有商品 When 查询 Then 期望结果被截断，实际全量返回"
+    },
+    "expected_status": "review",
+    "finding": "预期混入实测"
+  }
+]

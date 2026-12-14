@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-06",
+  "backend": {
+    "passed": 389,
+    "skipped": 1,
+    "warnings": 10,
+    "seconds": 33.08
+  },
+  "frontend": {
+    "passed": 45,
+    "files": 5
+  },
+  "typescript": "passed",
+  "productionBuild": "passed",
+  "diffWhitespaceCheck": "passed",
+  "knownWarnings": [
+    "后端依赖弃用和既有ORM删除计数警告",
+    "Monaco编辑器构建包超过500kB提示"
+  ],
+  "scope": "Automated regression; distinct from live acceptance"
+}

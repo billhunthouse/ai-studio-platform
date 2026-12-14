@@ -1,0 +1,16 @@
+{
+  "status": "measurement-complete",
+  "scope": "Real local model on fixed synthetic semantic cases; no target HTTP execution",
+  "runId": "QX-ca90f0caa6b241cead58bcfe8e9dfe81",
+  "modelVerdict": "block",
+  "metrics": {
+    "scenarioPassRate": 0.5
+  },
+  "usage": {
+    "calls": 12,
+    "inputTokens": 4146,
+    "outputTokens": 1661
+  },
+  "browserErrors": [],
+  "downloadVerified": true
+}

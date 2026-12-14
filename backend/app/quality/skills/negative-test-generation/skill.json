@@ -1,0 +1,16 @@
+{
+  "id": "negative-test-generation",
+  "title": "负向用例生成",
+  "agent": "cases",
+  "version": "1.1.0",
+  "tool": "negative-test-generation",
+  "description": "依据来源编号生成可追溯草案，保留前置条件、有序操作、无效输入和可观测预期。缺少复现条件须复核。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

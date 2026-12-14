@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TestCaseDesignerInput",
+  "type": "object",
+  "required": ["feature", "requirement"],
+  "additionalProperties": true,
+  "properties": {
+    "feature": { "type": "string", "minLength": 1 },
+    "projectId": { "type": "string" },
+    "requirement": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "priority": { "type": "string" },
+        "version": { "type": "string" },
+        "points": { "type": "array", "items": { "type": "string" } },
+        "acceptance": { "type": "array", "items": { "type": "string" } },
+        "businessRules": { "type": "array", "items": { "type": "string" } },
+        "nfr": { "type": "array", "items": { "type": "string" } },
+        "exceptions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "apis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["method", "path"],
+        "properties": {
+          "id": { "type": "string" },
+          "method": { "type": "string" },
+          "path": { "type": "string" },
+          "summary": { "type": "string" },
+          "auth": { "type": "string" },
+          "params": { "type": "array", "items": { "type": "object" } },
+          "bodyFields": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    },
+    "tables": { "type": "array", "items": { "type": "object" } },
+    "existingCases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" }
+        }
+      }
+    }
+  }
+}

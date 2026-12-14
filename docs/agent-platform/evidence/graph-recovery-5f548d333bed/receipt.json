@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "failedRunId": "QX-19e9843a7e834338bbd5fd760efce085",
+  "retryRunId": "QX-a16b5c7f757a45a7bc9f38a0e4d77642",
+  "checks": [
+    "real Worker SIGKILL in browser Graph",
+    "lease failure and resource cleanup",
+    "no automatic side-effect replay",
+    "explicit new run requires new approval",
+    "six browser cases passed after retry",
+    "old failure retained"
+  ],
+  "remainingContainers": [],
+  "remainingNetworks": [],
+  "remainingInputDirectories": []
+}

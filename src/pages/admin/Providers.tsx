@@ -56,7 +56,7 @@ export function Providers() {
             p.name,
             p.models,
             <code key="u" className="text-[11px]">{p.baseUrl}</code>,
-            <code key="k" className="text-[11px]">{p.apiKey}</code>,
+            <code key="k" className="text-[11px]">{p.hasApiKey ? "已加密保存" : "未配置"}</code>,
             p.status,
           ])}
           actions={(i) => (

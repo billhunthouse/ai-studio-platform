@@ -1,0 +1,16 @@
+{
+  "id": "release-readiness-check",
+  "title": "发布就绪检查",
+  "agent": "governance",
+  "version": "1.1.0",
+  "tool": "release-readiness-check",
+  "description": "依据关联证据中的计划通过率、执行覆盖率、人工审批、开放关键问题和配置阈值计算门禁；上游报告须唯一、已审批且自身非阻断。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

@@ -84,44 +84,16 @@ def test_compat_matrix_and_heal_suggestion():
     assert suggestion["candidates"][0]["confidence"] >= 0.9
 
 
-def test_executor_produces_steps_and_evidence(monkeypatch):
-    import tempfile
-    from pathlib import Path
-
-    from app import app_events, app_executor
-
-    tmp = Path(tempfile.mkdtemp(prefix="app-exec-test-"))
-    monkeypatch.setattr(app_media, "MEDIA_ROOT", tmp)
+def test_executor_requires_real_adapter(monkeypatch):
+    import pytest
+    from app import app_executor
     fake = FakeStore()
+    fake.put("appRuns", "RUN-TEST", {"id": "RUN-TEST"})
     monkeypatch.setattr(app_executor, "store", fake)
-    monkeypatch.setattr(app_governance, "store", fake)
-    monkeypatch.setattr(app_executor.task_runner, "is_cancelled", lambda _: False)
-    monkeypatch.setattr(app_executor, "adapter_mode", lambda *a, **k: "模拟")
-    fake.put("devices", "D-TEST", {"id": "D-TEST", "name": "测试机", "status": "在线", "occupancy": "空闲"})
-    fake.put("appRuns", "RUN-TEST", {
-        "id": "RUN-TEST", "flow": "登录冒烟", "device": "测试机", "result": "排队中",
-        "steps": [], "evidence": {},
-    })
-    task = {"id": "T-TEST", "payload": {
-        "runId": "RUN-TEST", "caseId": "FC-TEST", "deviceId": "D-TEST",
-        "irSteps": [
-            {"keyword": "click", "args": {"value": "id=login", "locatorStrategy": "语义定位"}, "raw": "点击登录"},
-            {"keyword": "assert", "args": {"expected": "首页"}, "raw": "断言首页"},
-        ],
-    }}
-    progress = []
-    message = app_executor.execute(task, lambda p, m=None: progress.append(p))
-    run = fake.get("appRuns", "RUN-TEST")
-    assert "成功" in message
-    assert run["result"] == "成功"
-    assert len(run["steps"]) == 2
-    assert len(run["evidence"]["screenshots"]) == 2
-    assert len(run["evidence"]["hierarchy"]) == 2
-    assert run["evidence"]["adapter"] == "模拟"
-    assert run["evidence"]["compatibility"]["resolution"]
-    assert fake.get("devices", "D-TEST")["occupancy"] == "空闲"
-    assert progress and max(progress) >= 90
-    assert [e["type"] for e in app_events.history("RUN-TEST")][-1] == "done"
+    monkeypatch.setattr(app_executor, "mode_for_device", lambda _: "未配置")
+    with pytest.raises(RuntimeError, match="未配置真实"):
+        app_executor.execute({"id": "T", "payload": {"runId": "RUN-TEST"}}, lambda *a: None)
+    assert "steps" not in fake.get("appRuns", "RUN-TEST")
 
 
 def test_real_evidence_uses_driver_payload_not_placeholder(monkeypatch):
@@ -157,16 +129,16 @@ def test_real_evidence_uses_driver_payload_not_placeholder(monkeypatch):
     assert "GET /api/real" in app_media.file_path("RUN-EVID", "step_01_trace.json").read_text()
 
 
-def test_media_placeholder_png_and_path_traversal(monkeypatch):
+def test_media_bytes_and_path_traversal(monkeypatch):
     import tempfile
     from pathlib import Path
 
     tmp_path = Path(tempfile.mkdtemp(prefix="app-media-test-"))
     monkeypatch.setattr(app_media, "MEDIA_ROOT", tmp_path)
-    url = app_media.write_bytes("RUN-1", "step_01.png", app_media.placeholder_png(1))
+    url = app_media.write_bytes("RUN-1", "step_01.png", b"test-upload-bytes")
     assert "/api/v1/app/media/RUN-1/step_01.png?k=" in url
     assert app_media.file_path("RUN-1", "../secret") is None
-    assert app_media.file_path("RUN-1", "step_01.png").read_bytes().startswith(b"\x89PNG")
+    assert app_media.file_path("RUN-1", "step_01.png").read_bytes() == b"test-upload-bytes"
 
 
 def test_app_run_media_urls_are_resigned_on_read():

@@ -1,0 +1,29 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "changed": [
+        "上传"
+      ],
+      "covered": [
+        "上传"
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "changed": [
+        "上传",
+        "下载"
+      ],
+      "covered": [
+        "上传"
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

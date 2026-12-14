@@ -1,0 +1,1 @@
+{"id": "product-list-001", "title": "商品列表接口返回 200 状态码", "kind": "api", "outcome": "passed", "assertions": 1, "httpStatus": 200, "responseKeys": ["code", "data", "msg", "traceId"], "durationMs": 59.62}

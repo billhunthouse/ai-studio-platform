@@ -1,0 +1,1274 @@
+{
+  "id": "QX-a45d19d6ed9e4b948c7501c332ef6d3c",
+  "taskId": "QT-e5fdbaea928d436bbced479aa9dab7a1",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "feedback",
+  "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "本地验收：核对GET用例、指定商城和冻结脚本哈希；管理员自审留痕",
+    "decision": "approved",
+    "reviewedAt": "2026-12-05T18:04:27.992301+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+  },
+  "output": {
+    "counts": {
+      "passed": 4
+    },
+    "source": "platform-executor",
+    "planned": 4,
+    "results": [
+      {
+        "id": "products",
+        "kind": "api",
+        "title": "商品列表业务成功",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 48.74,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "orders_unauthenticated",
+        "kind": "api",
+        "title": "未登录拒绝订单查询",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 10.07,
+        "httpStatus": 401,
+        "responseKeys": [
+          "code",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "performance",
+        "kind": "performance",
+        "p95Ms": 41.74502065,
+        "title": "k6 受控负载",
+        "outcome": "passed",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-k6",
+          "image": "grafana/k6:latest",
+          "imageId": "sha256:e66db15b860113878fa74670e31f5e274830b7b6e42c8bff28b2f2d86a257603",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "requests": 10,
+        "errorRate": 0,
+        "thresholds": {
+          "maxP95Ms": 1500,
+          "maxErrorRate": 0
+        }
+      },
+      {
+        "id": "security",
+        "kind": "security",
+        "scope": "本次生成的Python脚本；不代表完整渗透测试或Java依赖漏洞扫描",
+        "title": "生成脚本静态安全检查",
+        "outcome": "passed",
+        "findings": 0,
+        "unexecuted": [
+          "Java SAST/CVE",
+          "第三方服务渗透",
+          "生产安全认证"
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "executed": 4,
+    "passRate": 100.0,
+    "diagnosis": [],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "products",
+          "kind": "api"
+        },
+        {
+          "id": "orders_unauthenticated",
+          "kind": "api"
+        },
+        {
+          "id": "performance",
+          "kind": "performance"
+        },
+        {
+          "id": "security",
+          "kind": "security"
+        }
+      ]
+    },
+    "modelCalls": [],
+    "unverified": [],
+    "capabilities": [
+      "api",
+      "performance",
+      "security"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d",
+    "executionRate": 100.0,
+    "integrityIssues": []
+  },
+  "error": "",
+  "createdAt": "2026-12-05T18:04:26.881915+00:00",
+  "finishedAt": "2026-12-05T18:04:32.308240+00:00",
+  "steps": [
+    {
+      "id": "QS-7d9b0cd843db41a7ae6eceab652219d1",
+      "name": "intake",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "商品列表业务码为0；未登录查询订单必须被拒绝。本次只读检查，不操作支付或用户数据。",
+              "sha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+            }
+          ],
+          "requirementSha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+        }
+      },
+      "startedAt": "2026-12-05T18:04:27.474238+00:00",
+      "finishedAt": "2026-12-05T18:04:27.488840+00:00"
+    },
+    {
+      "id": "QS-34f6ef12370d41fb895ab41164bd07f5",
+      "name": "requirement",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "商品列表业务码为0；未登录查询订单必须被拒绝。本次只读检查，不操作支付或用户数据。"
+          ],
+          "summary": "依据提交材料建立规则清单，未执行模型语义推理。",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:04:27.495458+00:00",
+      "finishedAt": "2026-12-05T18:04:27.504932+00:00"
+    },
+    {
+      "id": "QS-ba7cc867c9794bc7aebb00aa679c70a4",
+      "name": "plan",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误"
+          ],
+          "capabilities": [
+            "api",
+            "performance",
+            "security"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-05T18:04:27.511383+00:00",
+      "finishedAt": "2026-12-05T18:04:27.522116+00:00"
+    },
+    {
+      "id": "QS-dd31f3bbd1f444dca45d7682a69ca770",
+      "name": "design",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [
+            {
+              "id": "products",
+              "body": null,
+              "path": "/api/products",
+              "title": "商品列表业务成功",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "orders_unauthenticated",
+              "body": null,
+              "path": "/api/orders",
+              "title": "未登录拒绝订单查询",
+              "method": "GET",
+              "status": 401,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 40100,
+                  "operator": "equals"
+                }
+              ]
+            }
+          ],
+          "webCases": [],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:04:27.528229+00:00",
+      "finishedAt": "2026-12-05T18:04:27.535842+00:00"
+    },
+    {
+      "id": "QS-895251c805d34ce2a9d755625c76f2d7",
+      "name": "review",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-05T18:04:27.542136+00:00",
+      "finishedAt": "2026-12-05T18:04:27.553052+00:00"
+    },
+    {
+      "id": "QS-cd7e674941914956853ce33507c0def4",
+      "name": "script",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"products\", \"body\": null, \"path\": \"/api/products\", \"title\": \"商品列表业务成功\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"orders_unauthenticated\", \"body\": null, \"path\": \"/api/orders\", \"title\": \"未登录拒绝订单查询\", \"method\": \"GET\", \"status\": 401, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 40100, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "scriptHash": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+      },
+      "startedAt": "2026-12-05T18:04:27.558011+00:00",
+      "finishedAt": "2026-12-05T18:04:27.567251+00:00"
+    },
+    {
+      "id": "QS-f79d4fb7baf9400d90dac0aa1173f6d1",
+      "name": "execute",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "execution": {
+          "metrics": null,
+          "results": [
+            {
+              "id": "products",
+              "kind": "api",
+              "title": "商品列表业务成功",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 48.74,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "orders_unauthenticated",
+              "kind": "api",
+              "title": "未登录拒绝订单查询",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 10.07,
+              "httpStatus": 401,
+              "responseKeys": [
+                "code",
+                "msg",
+                "traceId"
+              ]
+            }
+          ],
+          "executor": {
+            "cpus": 1.5,
+            "kind": "docker-pytest",
+            "image": "ai-quality-api-runner:1",
+            "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+            "network": "internal-fixed-proxy",
+            "memoryMiB": 1536,
+            "timeoutSeconds": 180
+          },
+          "exitCode": 0,
+          "durationSeconds": 1.36
+        }
+      },
+      "startedAt": "2026-12-05T18:04:28.622007+00:00",
+      "finishedAt": "2026-12-05T18:04:30.348932+00:00"
+    },
+    {
+      "id": "QS-680502b4b3ea435aa4198a7e76d6411d",
+      "name": "tools",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "toolResults": [
+          {
+            "id": "performance",
+            "kind": "performance",
+            "p95Ms": 41.74502065,
+            "title": "k6 受控负载",
+            "outcome": "passed",
+            "executor": {
+              "cpus": 1.5,
+              "kind": "docker-k6",
+              "image": "grafana/k6:latest",
+              "imageId": "sha256:e66db15b860113878fa74670e31f5e274830b7b6e42c8bff28b2f2d86a257603",
+              "network": "internal-fixed-proxy",
+              "memoryMiB": 1536,
+              "timeoutSeconds": 180
+            },
+            "requests": 10,
+            "errorRate": 0,
+            "thresholds": {
+              "maxP95Ms": 1500,
+              "maxErrorRate": 0
+            }
+          },
+          {
+            "id": "security",
+            "kind": "security",
+            "scope": "本次生成的Python脚本；不代表完整渗透测试或Java依赖漏洞扫描",
+            "title": "生成脚本静态安全检查",
+            "outcome": "passed",
+            "findings": 0,
+            "unexecuted": [
+              "Java SAST/CVE",
+              "第三方服务渗透",
+              "生产安全认证"
+            ]
+          }
+        ]
+      },
+      "startedAt": "2026-12-05T18:04:30.354188+00:00",
+      "finishedAt": "2026-12-05T18:04:32.262810+00:00"
+    },
+    {
+      "id": "QS-d30d4c5ca89b42a99b31bc364493db64",
+      "name": "diagnose",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "diagnosis": []
+      },
+      "startedAt": "2026-12-05T18:04:32.269451+00:00",
+      "finishedAt": "2026-12-05T18:04:32.277007+00:00"
+    },
+    {
+      "id": "QS-f24033de51a54656a6f2a98e2a633505",
+      "name": "report",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "report": {
+          "counts": {
+            "passed": 4
+          },
+          "source": "platform-executor",
+          "planned": 4,
+          "results": [
+            {
+              "id": "products",
+              "kind": "api",
+              "title": "商品列表业务成功",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 48.74,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "orders_unauthenticated",
+              "kind": "api",
+              "title": "未登录拒绝订单查询",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 10.07,
+              "httpStatus": 401,
+              "responseKeys": [
+                "code",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "performance",
+              "kind": "performance",
+              "p95Ms": 41.74502065,
+              "title": "k6 受控负载",
+              "outcome": "passed",
+              "executor": {
+                "cpus": 1.5,
+                "kind": "docker-k6",
+                "image": "grafana/k6:latest",
+                "imageId": "sha256:e66db15b860113878fa74670e31f5e274830b7b6e42c8bff28b2f2d86a257603",
+                "network": "internal-fixed-proxy",
+                "memoryMiB": 1536,
+                "timeoutSeconds": 180
+              },
+              "requests": 10,
+              "errorRate": 0,
+              "thresholds": {
+                "maxP95Ms": 1500,
+                "maxErrorRate": 0
+              }
+            },
+            {
+              "id": "security",
+              "kind": "security",
+              "scope": "本次生成的Python脚本；不代表完整渗透测试或Java依赖漏洞扫描",
+              "title": "生成脚本静态安全检查",
+              "outcome": "passed",
+              "findings": 0,
+              "unexecuted": [
+                "Java SAST/CVE",
+                "第三方服务渗透",
+                "生产安全认证"
+              ]
+            }
+          ],
+          "verdict": "pass",
+          "executed": 4,
+          "passRate": 100.0,
+          "diagnosis": [],
+          "evaluation": {
+            "version": "evidence-contract-v1",
+            "expected": [
+              {
+                "id": "products",
+                "kind": "api"
+              },
+              {
+                "id": "orders_unauthenticated",
+                "kind": "api"
+              },
+              {
+                "id": "performance",
+                "kind": "performance"
+              },
+              {
+                "id": "security",
+                "kind": "security"
+              }
+            ]
+          },
+          "modelCalls": [],
+          "unverified": [],
+          "capabilities": [
+            "api",
+            "performance",
+            "security"
+          ],
+          "designReview": {
+            "checks": [
+              "Schema",
+              "唯一ID",
+              "必要断言",
+              "写授权",
+              "能力输入完整性"
+            ],
+            "issues": [],
+            "status": "pass"
+          },
+          "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d",
+          "executionRate": 100.0,
+          "integrityIssues": []
+        }
+      },
+      "startedAt": "2026-12-05T18:04:32.283251+00:00",
+      "finishedAt": "2026-12-05T18:04:32.294227+00:00"
+    },
+    {
+      "id": "QS-4851f844735441029fc597609692d235",
+      "name": "feedback",
+      "version": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "feedback": {
+          "id": "QX-a45d19d6ed9e4b948c7501c332ef6d3c",
+          "kind": "regression-priority",
+          "runId": "QX-a45d19d6ed9e4b948c7501c332ef6d3c",
+          "status": "pending_review",
+          "summary": "0条断言失败，0条环境错误",
+          "projectId": "ecommerce",
+          "recommendations": [],
+          "automaticModification": false
+        }
+      },
+      "startedAt": "2026-12-05T18:04:32.296756+00:00",
+      "finishedAt": "2026-12-05T18:04:32.304902+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-f30a988a1c0645f58fbaa567db7946df",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "17a9f4eda4c26ed9cd8c736508c97db24852a2d6b3b7daf9c049d70f33cdf982",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "商品列表业务码为0；未登录查询订单必须被拒绝。本次只读检查，不操作支付或用户数据。",
+            "sha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+          }
+        ],
+        "requirementSha256": "56b19e66eb86a518679a19502a84b36d09b03aee1d90b6ba77ea6ec59aa3a9aa"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-90626330cf224d83b5b54e078ab97204",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-4ed77638346f408799d7a25ba9afab51",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "ed59c78408eed803320fcd5832c545677dbd39bf00d50cd3efd1ad727aab382c",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04",
+        "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"products\", \"body\": null, \"path\": \"/api/products\", \"title\": \"商品列表业务成功\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"orders_unauthenticated\", \"body\": null, \"path\": \"/api/orders\", \"title\": \"未登录拒绝订单查询\", \"method\": \"GET\", \"status\": 401, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 40100, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-31765a92f4de4fe48bde15cb33440dbc",
+      "name": ".exit-code",
+      "kind": "executor-evidence",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-0afbc00aa249486799a23999ab6e0d68",
+      "name": "junit.xml",
+      "kind": "executor-evidence",
+      "sha256": "1cfca4c2b0934605167e9c249409f02491e65cb7aff9282614de197e94020237",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-d8b6a883499e4ee6976cbe50ae348d03",
+      "name": "results.jsonl",
+      "kind": "executor-evidence",
+      "sha256": "533d05379f4e8aa59d2a8529bef27c7c32eb0c19977a50e45732e3e3d68e979e",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-b3953ff267714ef2b072decb6d5c7029",
+      "name": "runner.log",
+      "kind": "executor-evidence",
+      "sha256": "f372cfcb9b98746b9bd56186b203a14d162f0209509a17ccc978fd54ac50555e",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-358ef5ee616a432eaf4e36043fbc2548",
+      "name": "execution.json",
+      "kind": "execution",
+      "sha256": "9e23cb6c2bed9f869444f08e7a955ad0d8137980a8b21509ef77689b9e5f1ec6",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "products",
+            "kind": "api",
+            "title": "商品列表业务成功",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 48.74,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "orders_unauthenticated",
+            "kind": "api",
+            "title": "未登录拒绝订单查询",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 10.07,
+            "httpStatus": 401,
+            "responseKeys": [
+              "code",
+              "msg",
+              "traceId"
+            ]
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "exitCode": 0,
+        "durationSeconds": 1.36
+      },
+      "download": false
+    },
+    {
+      "id": "QA-98a266d6176043c1b01b13314b33c163",
+      "name": "performance.js",
+      "kind": "script",
+      "sha256": "865cf5db3305a4d3bc6cd38ac3d66413a4f8e25cd51966dd0eb60def26cb9918",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {
+        "source": "import http from 'k6/http';\nimport {check} from 'k6';\nexport const options = {\"vus\": 1, \"iterations\": 10, \"thresholds\": {\"http_req_duration\": [\"p(95)<=1500\"], \"http_req_failed\": [\"rate<=0\"], \"checks\": [\"rate==1\"]}};\nexport default function() { const r=http.get(__ENV.API_TARGET+\"/api/products\"); check(r, {'HTTP status': r=>r.status===200 }); }\n"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-d41f2b882130467181ff668df8638c41",
+      "name": "performance/.exit-code",
+      "kind": "performance-evidence",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-k6",
+          "image": "grafana/k6:latest",
+          "imageId": "sha256:e66db15b860113878fa74670e31f5e274830b7b6e42c8bff28b2f2d86a257603",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-42adbc24724c400e84f879da3fe6f939",
+      "name": "performance/k6.json",
+      "kind": "performance-evidence",
+      "sha256": "8c624e64c3a9378f36a3f342becdf19fe5ce5087a55db354ff4b175781023452",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-k6",
+          "image": "grafana/k6:latest",
+          "imageId": "sha256:e66db15b860113878fa74670e31f5e274830b7b6e42c8bff28b2f2d86a257603",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-620c8c20c1b04b77b59d37ab33e9fd6a",
+      "name": "performance/runner.log",
+      "kind": "performance-evidence",
+      "sha256": "429d16bba81f8be2ca9a772f78526ed9874e939431f56214837293cb98033749",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-k6",
+          "image": "grafana/k6:latest",
+          "imageId": "sha256:e66db15b860113878fa74670e31f5e274830b7b6e42c8bff28b2f2d86a257603",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-a2cf36b4fa834df79646f3157fd0e3d6",
+      "name": "security-report.json",
+      "kind": "security",
+      "sha256": "6251b261d2642c161c2a1751e225e1822e0ccad64072eb9d1e05555df60570f9",
+      "provenance": {
+        "origin": "platform-scanner",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {
+        "scope": "本次生成的Python脚本；不代表完整渗透测试或Java依赖漏洞扫描",
+        "metrics": {
+          "_totals": {
+            "loc": 6,
+            "nosec": 0,
+            "SEVERITY.LOW": 0,
+            "SEVERITY.HIGH": 0,
+            "skipped_tests": 0,
+            "CONFIDENCE.LOW": 0,
+            "CONFIDENCE.HIGH": 0,
+            "SEVERITY.MEDIUM": 0,
+            "CONFIDENCE.MEDIUM": 0,
+            "SEVERITY.UNDEFINED": 0,
+            "CONFIDENCE.UNDEFINED": 0
+          },
+          "/var/folders/k_/3z91_6ks5ts5b7mc64930ysc0000gn/T/quality-scan-csy4vssa/test_generated.py": {
+            "loc": 6,
+            "nosec": 0,
+            "SEVERITY.LOW": 0,
+            "SEVERITY.HIGH": 0,
+            "skipped_tests": 0,
+            "CONFIDENCE.LOW": 0,
+            "CONFIDENCE.HIGH": 0,
+            "SEVERITY.MEDIUM": 0,
+            "CONFIDENCE.MEDIUM": 0,
+            "SEVERITY.UNDEFINED": 0,
+            "CONFIDENCE.UNDEFINED": 0
+          }
+        },
+        "scanner": "bandit",
+        "findings": [],
+        "unexecuted": [
+          "Java SAST/CVE",
+          "第三方服务渗透",
+          "生产安全认证"
+        ]
+      },
+      "download": false
+    },
+    {
+      "id": "QA-138336f191f546c9aeed5d24507ca48a",
+      "name": "quality-report.json",
+      "kind": "report",
+      "sha256": "4ba6824aaab57b601cd9bf7a0264a11c599a3d580295030ed47d0762c0edc2a9",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {
+        "counts": {
+          "passed": 4
+        },
+        "source": "platform-executor",
+        "planned": 4,
+        "results": [
+          {
+            "id": "products",
+            "kind": "api",
+            "title": "商品列表业务成功",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 48.74,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "orders_unauthenticated",
+            "kind": "api",
+            "title": "未登录拒绝订单查询",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 10.07,
+            "httpStatus": 401,
+            "responseKeys": [
+              "code",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "performance",
+            "kind": "performance",
+            "p95Ms": 41.74502065,
+            "title": "k6 受控负载",
+            "outcome": "passed",
+            "executor": {
+              "cpus": 1.5,
+              "kind": "docker-k6",
+              "image": "grafana/k6:latest",
+              "imageId": "sha256:e66db15b860113878fa74670e31f5e274830b7b6e42c8bff28b2f2d86a257603",
+              "network": "internal-fixed-proxy",
+              "memoryMiB": 1536,
+              "timeoutSeconds": 180
+            },
+            "requests": 10,
+            "errorRate": 0,
+            "thresholds": {
+              "maxP95Ms": 1500,
+              "maxErrorRate": 0
+            }
+          },
+          {
+            "id": "security",
+            "kind": "security",
+            "scope": "本次生成的Python脚本；不代表完整渗透测试或Java依赖漏洞扫描",
+            "title": "生成脚本静态安全检查",
+            "outcome": "passed",
+            "findings": 0,
+            "unexecuted": [
+              "Java SAST/CVE",
+              "第三方服务渗透",
+              "生产安全认证"
+            ]
+          }
+        ],
+        "verdict": "pass",
+        "executed": 4,
+        "passRate": 100.0,
+        "diagnosis": [],
+        "evaluation": {
+          "version": "evidence-contract-v1",
+          "expected": [
+            {
+              "id": "products",
+              "kind": "api"
+            },
+            {
+              "id": "orders_unauthenticated",
+              "kind": "api"
+            },
+            {
+              "id": "performance",
+              "kind": "performance"
+            },
+            {
+              "id": "security",
+              "kind": "security"
+            }
+          ]
+        },
+        "modelCalls": [],
+        "unverified": [],
+        "capabilities": [
+          "api",
+          "performance",
+          "security"
+        ],
+        "designReview": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        },
+        "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d",
+        "executionRate": 100.0,
+        "integrityIssues": []
+      },
+      "download": false
+    },
+    {
+      "id": "QA-18d922b3bfa64032976c2747981eb067",
+      "name": "feedback-proposal.json",
+      "kind": "feedback",
+      "sha256": "1619eadd2f5d65d75a2e27b27ad24f715dad47cb0651ee753c6852f2667f63e3",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cf3a6b9b00c8ae8ef5789ddb3e4575117c2a65a05fa913d5f65355aaec983b04"
+      },
+      "content": {
+        "id": "QX-a45d19d6ed9e4b948c7501c332ef6d3c",
+        "kind": "regression-priority",
+        "runId": "QX-a45d19d6ed9e4b948c7501c332ef6d3c",
+        "status": "pending_review",
+        "summary": "0条断言失败，0条环境错误",
+        "projectId": "ecommerce",
+        "recommendations": [],
+        "automaticModification": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 97,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "f284e9219eb9be6b70ac21cf4aae433d65dfef5ca95e8faf8554dc536f512797"
+      },
+      "createdAt": "2026-12-05T18:04:26.881915+00:00"
+    },
+    {
+      "id": 98,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-05847730dafe410e"
+      },
+      "createdAt": "2026-12-05T18:04:27.419019+00:00"
+    },
+    {
+      "id": 99,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:04:27.474238+00:00"
+    },
+    {
+      "id": 100,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:04:27.486775+00:00"
+    },
+    {
+      "id": 101,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:04:27.495458+00:00"
+    },
+    {
+      "id": 102,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:04:27.503025+00:00"
+    },
+    {
+      "id": 103,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:04:27.511383+00:00"
+    },
+    {
+      "id": 104,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:04:27.520264+00:00"
+    },
+    {
+      "id": 105,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:04:27.528229+00:00"
+    },
+    {
+      "id": 106,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:04:27.534013+00:00"
+    },
+    {
+      "id": 107,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:04:27.542136+00:00"
+    },
+    {
+      "id": 108,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:04:27.551326+00:00"
+    },
+    {
+      "id": 109,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:04:27.558011+00:00"
+    },
+    {
+      "id": 110,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:04:27.565676+00:00"
+    },
+    {
+      "id": 111,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-05T18:04:27.572315+00:00"
+    },
+    {
+      "id": 112,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "本地验收：核对GET用例、指定商城和冻结脚本哈希；管理员自审留痕",
+        "decision": "approved",
+        "reviewedAt": "2026-12-05T18:04:27.992301+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "df332caa7ed3ebd8ab6a25dd8f6db12fb64e0795eaebddb688adf8bc8b49f07d"
+      },
+      "createdAt": "2026-12-05T18:04:27.982554+00:00"
+    },
+    {
+      "id": 113,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-05847730dafe410e"
+      },
+      "createdAt": "2026-12-05T18:04:28.588125+00:00"
+    },
+    {
+      "id": 114,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:04:28.622007+00:00"
+    },
+    {
+      "id": 115,
+      "kind": "node_completed",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:04:30.347275+00:00"
+    },
+    {
+      "id": 116,
+      "kind": "node_started",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:04:30.354188+00:00"
+    },
+    {
+      "id": 117,
+      "kind": "node_completed",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:04:32.261097+00:00"
+    },
+    {
+      "id": 118,
+      "kind": "node_started",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:04:32.269451+00:00"
+    },
+    {
+      "id": 119,
+      "kind": "node_completed",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:04:32.274967+00:00"
+    },
+    {
+      "id": 120,
+      "kind": "node_started",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:04:32.283251+00:00"
+    },
+    {
+      "id": 121,
+      "kind": "node_completed",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:04:32.292455+00:00"
+    },
+    {
+      "id": 122,
+      "kind": "node_started",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:04:32.296756+00:00"
+    },
+    {
+      "id": 123,
+      "kind": "node_completed",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:04:32.303527+00:00"
+    },
+    {
+      "id": 124,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-05T18:04:32.306812+00:00"
+    }
+  ]
+}

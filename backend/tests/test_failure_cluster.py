@@ -35,6 +35,7 @@ def test_summarize_counts_and_annotates() -> None:
     counts = failure_cluster.summarize(results)
     assert counts == {"鉴权": 2, "网络": 1, "断言": 1}
     assert results[0]["category"] == "鉴权"
+    assert "令牌" in results[0]["categoryHint"]
     assert "category" not in results[4]  # 通过项不打类别
 
 

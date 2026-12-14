@@ -35,6 +35,29 @@ def validate_sql(sql: str) -> str:
     return text
 
 
+def dialect_of(db_url: str) -> str:
+    """按连接串识别数据库方言；只支持 PostgreSQL / MySQL。"""
+    value = str(db_url or "").lower()
+    if value.startswith(("postgresql://", "postgresql+psycopg://", "postgres://")):
+        return "postgres"
+    if value.startswith(("mysql://", "mysql+pymysql://")):
+        return "mysql"
+    return ""
+
+
+def _mysql_connect(db_url: str):
+    import pymysql
+    from sqlalchemy.engine import make_url
+
+    url = make_url(db_url)
+    return pymysql.connect(
+        host=url.host or "127.0.0.1", port=int(url.port or 3306),
+        user=url.username or "", password=url.password or "",
+        database=url.database or "", connect_timeout=5, read_timeout=5,
+        charset="utf8mb4", autocommit=False,
+    )
+
+
 def run_check(db_url: str, sql: str) -> dict[str, Any]:
     """执行只读校验，返回 {ok, rows, rowCount, error, sql}。"""
     try:
@@ -42,7 +65,28 @@ def run_check(db_url: str, sql: str) -> dict[str, Any]:
     except ValueError as exc:
         return {"ok": False, "rows": [], "rowCount": 0, "error": str(exc), "sql": sql}
 
+    dialect = dialect_of(db_url)
+    if dialect not in {"postgres", "mysql"}:
+        return {"ok": False, "sql": sql, "rows": [], "rowCount": 0,
+                "error": f"不支持的数据库协议：{db_url.split(':', 1)[0] if db_url else '空'}"}
     try:
+        if dialect == "mysql":
+            conn = _mysql_connect(db_url)
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(f"SET SESSION MAX_EXECUTION_TIME = {_TIMEOUT_MS}")
+                    cur.execute("START TRANSACTION READ ONLY")
+                    cur.execute(clean)
+                    cols = [d[0] for d in (cur.description or [])]
+                    rows = cur.fetchmany(_MAX_ROWS)
+                    conn.rollback()
+            finally:
+                conn.close()
+            return {
+                "ok": True, "sql": clean, "columns": cols,
+                "rows": [[str(v) if v is not None else None for v in row] for row in rows],
+                "rowCount": len(rows), "error": "",
+            }
         import psycopg
 
         with psycopg.connect(db_url.replace("postgresql+psycopg://", "postgresql://"),
@@ -377,13 +421,38 @@ def _count_assertions(verify: dict[str, Any], response_data: Any, result: dict[s
 def table_columns(db_url: str, table: str) -> tuple[str, ...]:
     """读取表列名（带缓存）；用于软删除、排序与 query 参数映射。"""
     schema, _, name = table.rpartition(".")
-    schema = schema or "public"
+    safe_table = re.sub(r"[^A-Za-z0-9_]", "", name)
+    if dialect_of(db_url) == "mysql":
+        safe_schema = re.sub(r"[^A-Za-z0-9_]", "", schema)
+        where = (f"table_schema = '{safe_schema}'" if safe_schema else "table_schema = DATABASE()")
+    else:
+        where = f"table_schema = '{re.sub(r'[^A-Za-z0-9_]', '', schema or 'public')}'"
     sql = ("SELECT column_name FROM information_schema.columns "
-           f"WHERE table_schema = '{schema}' AND table_name = '{name}' ORDER BY ordinal_position")
+           f"WHERE {where} AND table_name = '{safe_table}' ORDER BY ordinal_position")
     result = run_check(db_url, sql)
     if not result.get("ok"):
         return ()
     return tuple(str(row[0]) for row in result.get("rows") or [] if row)
+
+
+def _query_filter_clause(query_params: dict[str, Any], columns: tuple[str, ...],
+                         dialect: str = "postgres") -> str:
+    """把 query 参数映射到同名列：page/size 之外的条件参与 SQL 过滤。"""
+    column_set = set(columns)
+    clauses: list[str] = []
+    for key, value in query_params.items():
+        if key in ("page", "size") or value in (None, ""):
+            continue
+        column = _snake_name(key)
+        if column not in column_set:
+            continue
+        text = str(value).replace("'", "''")
+        if column in ("name", "title", "subtitle"):
+            op = "LIKE" if dialect == "mysql" else "ILIKE"
+            clauses.append(f"AND {column} {op} '%{text}%'")
+        else:
+            clauses.append(f"AND {column} = '{text}'")
+    return " ".join(clauses)
 
 
 def _soft_delete_clause(columns: tuple[str, ...]) -> str:
@@ -408,22 +477,6 @@ def _snake_name(name: str) -> str:
     return re.sub(r"([a-z])([A-Z])", r"\1_\2", name).lower()
 
 
-def _query_filter_clause(query_params: dict[str, Any], columns: tuple[str, ...]) -> str:
-    """把 query 参数映射到同名列：page/size 之外的条件参与 SQL 过滤。"""
-    column_set = set(columns)
-    clauses: list[str] = []
-    for key, value in query_params.items():
-        if key in ("page", "size") or value in (None, ""):
-            continue
-        column = _snake_name(key)
-        if column not in column_set:
-            continue
-        text = str(value).replace("'", "''")
-        if column in ("name", "title", "subtitle"):
-            clauses.append(f"AND {column} ILIKE '%{text}%'")
-        else:
-            clauses.append(f"AND {column} = '{text}'")
-    return " ".join(clauses)
 
 
 def run_full(case: dict[str, Any], env_db_url: str,
@@ -452,7 +505,7 @@ def run_full(case: dict[str, Any], env_db_url: str,
         columns = table_columns(env_db_url, table) if table else ()
         sql = sql.replace("{{soft_delete}}", _soft_delete_clause(columns))
         sql = sql.replace("{{order_by}}", _order_clause(columns))
-        sql = sql.replace("{{query_filters}}", _query_filter_clause(query_params, columns))
+        sql = sql.replace("{{query_filters}}", _query_filter_clause(query_params, columns, dialect_of(env_db_url)))
         query_params.setdefault("page", "1")
         query_params.setdefault("size", "10")
     rendered = _render_sql(sql, request_body, response_data, path_params, query_params)

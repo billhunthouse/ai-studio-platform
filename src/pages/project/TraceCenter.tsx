@@ -5,7 +5,7 @@ import type { Requirement } from "@/api/types";
 import type { RelationMeta } from "@/api/trace";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
-import { Card, Stat, Table, Tag, Btn, Icon } from "@/components/ui";
+import { Card, Table, Tag, Btn, Icon, Input, Select, Stat } from "@/components/ui";
 import { traceHref } from "@/lib/traceLinks";
 
 type Tab = "overview" | "chain" | "pending" | "matrix" | "semantics";
@@ -15,8 +15,10 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "chain", label: "关联链路" },
   { key: "pending", label: "待确认" },
   { key: "matrix", label: "追踪矩阵" },
-  { key: "semantics", label: "关系语义" },
+  { key: "semantics", label: "关系说明" },
 ];
+const STATUS_OPTIONS = ["全部状态", "待解析", "解析中", "已解析", "待评审", "已完成", "已驳回"];
+const PRIORITY_OPTIONS = ["全部优先级", "P0", "P1", "P2"];
 
 function initialTab(): Tab {
   const t = new URLSearchParams(window.location.search).get("tab");
@@ -37,6 +39,10 @@ export function TraceCenter() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [selectedReq, setSelectedReq] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("全部状态");
+  const [priority, setPriority] = useState("全部优先级");
+  const [owner, setOwner] = useState("全部负责人");
   const [hop, setHop] = useState(0); // 0 = 全部层级
   const [toast, setToast] = useState("");
 
@@ -65,6 +71,18 @@ export function TraceCenter() {
   }, [matrix]);
 
   const mainReqs = useMemo(() => (reqList ?? []).filter((r) => !r.parentId), [reqList]);
+  const ownerOptions = useMemo(
+    () => ["全部负责人", ...Array.from(new Set(mainReqs.map((r) => r.owner).filter(Boolean))).sort()],
+    [mainReqs],
+  );
+  const filteredMainReqs = useMemo(() => mainReqs.filter((r) => {
+    const normalized = query.trim().toLowerCase();
+    return (!normalized || r.id.toLowerCase().includes(normalized) || r.title.toLowerCase().includes(normalized))
+      && (status === "全部状态" || r.status === status)
+      && (priority === "全部优先级" || r.priority === priority)
+      && (owner === "全部负责人" || r.owner === owner);
+  }), [mainReqs, query, status, priority, owner]);
+  const activeTraceFilterCount = [status !== "全部状态", priority !== "全部优先级", owner !== "全部负责人"].filter(Boolean).length;
   const subCount = useMemo(() => {
     const c: Record<string, number> = {};
     (reqList ?? []).forEach((r) => {
@@ -110,16 +128,24 @@ export function TraceCenter() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-1 overflow-x-auto border-b border-line">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
+        <div>
+          <div className="text-[11px] font-medium text-ink-500">需求管理 / 需求追踪</div>
+          <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.025em] text-ink-950">需求追踪</h1>
+          <p className="mt-1 text-[13px] text-ink-500">确认需求如何落到页面、接口、代码和数据。</p>
+        </div>
+        <div className="text-right text-[11px] text-ink-500">{overview?.requirementTotal ?? "—"} 条需求 · {overview ? `${Math.round(overview.linkedRate * 100)}%` : "—"} 已关联</div>
+      </header>
+      <nav className="flex gap-5 overflow-x-auto border-b border-line" aria-label="需求追踪视图">
         {TABS.map((t) => (
           <button key={t.key} onClick={() => setTab(t.key)}
-            className={`whitespace-nowrap px-4 py-2 text-xs font-semibold border-b-2 -mb-px ${
-              tab === t.key ? "border-brand-500 text-brand-500" : "border-transparent text-ink-500"}`}>
+            className={`whitespace-nowrap border-b-2 px-0 py-3 text-xs font-medium transition-colors ${
+              tab === t.key ? "border-brand-500 text-brand-600" : "border-transparent text-ink-500 hover:text-ink-800"}`}>
             {t.label}
           </button>
         ))}
-      </div>
+      </nav>
 
       {tab === "overview" && (
         <>
@@ -129,11 +155,24 @@ export function TraceCenter() {
             <Stat label="待确认" value={overview?.pendingRelationCount ?? "--"} tip="口径：扫描自动建链、状态为 proposed 的关联条数。说明：需人工确认后才计入正式追溯链，到「待确认」页签处理。" />
             <Stat label="待复核 stale" value={overview?.staleRelationCount ?? "--"} tip="口径：代码变更后失效、状态为 stale 的关联条数。说明：需人工复核后确认保留或驳回。" />
           </div>
-          <Card title="需求字段列表"
-            extra={<span className="text-[11px] text-ink-400">仅主需求（功能点子需求在需求详情查看）· 点击任意行进入需求详情</span>}>
+          <Card title="需求关联总览"
+            extra={<span className="text-[11px] text-ink-400">{filteredMainReqs.length} / {mainReqs.length} 条 · 子需求在详情中展开</span>}>
+            <div className="mb-4 border-b border-line pb-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input aria-label="搜索追踪需求" className="w-full sm:w-72" placeholder="搜索编号或需求名称" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <Select aria-label="筛选追踪状态" opts={STATUS_OPTIONS} value={status} onChange={(e) => setStatus(e.target.value)} />
+                <Select aria-label="筛选追踪优先级" opts={PRIORITY_OPTIONS} value={priority} onChange={(e) => setPriority(e.target.value)} />
+                <Select aria-label="筛选追踪负责人" opts={ownerOptions} value={owner} onChange={(e) => setOwner(e.target.value)} />
+                {(query || activeTraceFilterCount > 0) && <Btn v="ghost" size="sm" onClick={() => { setQuery(""); setStatus("全部状态"); setPriority("全部优先级"); setOwner("全部负责人"); }}>清除筛选</Btn>}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
+                <span>{activeTraceFilterCount ? `跨字段按 AND 组合，当前 ${activeTraceFilterCount} 个条件生效` : "可按状态、优先级和负责人组合筛选"}</span>
+                <span>点击需求查看详情</span>
+              </div>
+            </div>
             <Table
               cols={["标题", "优先级", "状态", "负责人", "版本", "页面", "接口", "代码", "表"]}
-              rows={(mainReqs ?? []).map((r) => {
+              rows={(filteredMainReqs ?? []).map((r) => {
                 const m = matrixMap[r.id];
                 return [
                   <span className="inline-flex items-center gap-1.5">
@@ -150,7 +189,7 @@ export function TraceCenter() {
                 ];
               })}
               onRowClick={(i) => {
-                const r = mainReqs?.[i];
+                const r = filteredMainReqs?.[i];
                 if (r) navigate(`/project/${projectId}/requirements/${r.id}`);
               }}
               emptyGuide={{
@@ -256,10 +295,10 @@ export function TraceCenter() {
       )}
 
       {tab === "pending" && (
-        <Card title={`待确认关联 · proposed ${pending?.total ?? 0} / stale ${pending?.staleCount ?? 0}`}
-          extra={<button onClick={batch} className="text-xs px-3 py-1.5 rounded-md bg-brand-500 text-white">批量确认</button>}>
+          <Card title={`待确认关联 · ${pending?.total ?? 0} 条 proposed · ${pending?.staleCount ?? 0} 条需复核`}
+          extra={<button onClick={batch} className="rounded-md bg-brand-500 px-3 py-1.5 text-xs text-white">批量确认</button>}>
           {!pending?.items.length ? (
-            <div className="text-xs text-ink-400 py-6 text-center">暂无待确认关联</div>
+            <div className="py-6 text-center text-xs text-ink-400">暂无待确认关联</div>
           ) : (
             <Table cols={["关系", "源 → 目标", "来源", "置信度", "操作"]}
               rows={pending.items.map((r) => [
@@ -270,19 +309,17 @@ export function TraceCenter() {
                 `${r.src.id} → ${r.dst.id}`,
                 r.source,
                 `${r.confidence}%`,
-                r.status === "stale" ? "需复核" : "确认 / 驳回",
+                r.status === "stale" ? (
+                  <span className="text-[11px] text-amber-700">需复核来源</span>
+                ) : (
+                  <span className="flex flex-wrap gap-2">
+                    <button onClick={() => confirm(r.relationId)} className="font-semibold text-brand-600 hover:underline">确认</button>
+                    <button onClick={() => reject(r.relationId)} className="font-semibold text-rose-600 hover:underline">驳回</button>
+                  </span>
+                ),
               ])}
             />
           )}
-          <div className="mt-3 flex gap-2 flex-wrap">
-            {pending?.items.slice(0, 8).map((r) => (
-              <div key={r.relationId} className="border border-line rounded px-2 py-1 text-[10px] flex items-center gap-2">
-                <span className="font-mono text-ink-500">{r.src.id.slice(0, 28)}</span>
-                <button onClick={() => confirm(r.relationId)} className="text-brand-500 font-semibold">确认</button>
-                <button onClick={() => reject(r.relationId)} className="text-rose-600 font-semibold">驳回</button>
-              </div>
-            ))}
-          </div>
         </Card>
       )}
 

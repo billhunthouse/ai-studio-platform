@@ -1,7 +1,14 @@
 """App 用例从手测清单生成可执行步骤的回归测试。"""
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+
 from app import app_case_steps, app_executor, app_nl_ir
+
+# 环境依赖夹具：真实仓库不存在时明确 skip，而不是误报为功能失败（2026-12-05 评审整改 Q-29）
+REAL_REPO = "data/repos/P-learningback/learningback"
 
 
 def test_nav_chain_to_click_steps():
@@ -34,8 +41,9 @@ def test_untranslatable_keeps_design_check():
 
 
 def test_build_features_from_real_repo():
-    repo = "data/repos/P-learningback/learningback"
-    built = app_case_steps.build_app_case_features(repo, "词书", limit=6)
+    if not Path(REAL_REPO).is_dir():
+        pytest.skip(f"环境依赖测试：缺少真实仓库夹具 {REAL_REPO}（需克隆 learningback 到 backend/data/repos）")
+    built = app_case_steps.build_app_case_features(REAL_REPO, "词书", limit=6)
     assert built["features"], "真实工程应能提取手测步骤"
     for feature in built["features"]:
         exec_steps = [s for s in feature["steps"] if s["keyword"] != "design_check"]

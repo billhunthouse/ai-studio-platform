@@ -1,0 +1,18 @@
+[
+  {
+    "name": "完整输入",
+    "input": {
+      "text": "用户角色为会员。当已登录会员在到期日续费成功，则有效期延长 30 天，否则保留原到期日。Given 会员已登录 When 点击续费并完成支付 Then 页面显示原到期日加 30 天。"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "缺少复现条件或评审依据",
+    "input": {
+      "text": "需要尽快完成页面。"
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

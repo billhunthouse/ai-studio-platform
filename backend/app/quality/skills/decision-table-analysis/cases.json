@@ -1,0 +1,44 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "conditions": [
+        "已授权"
+      ],
+      "rows": [
+        {
+          "when": [
+            true
+          ],
+          "then": "允许"
+        },
+        {
+          "when": [
+            false
+          ],
+          "then": "拒绝"
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "conditions": [
+        "已授权"
+      ],
+      "rows": [
+        {
+          "when": [
+            true
+          ],
+          "then": "允许"
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

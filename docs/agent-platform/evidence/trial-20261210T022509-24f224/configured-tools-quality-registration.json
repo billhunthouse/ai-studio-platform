@@ -1,0 +1,79 @@
+{
+  "id": "QR-3022003d8c774ee89d2ff26aac3cb6da",
+  "projectId": "ecommerce",
+  "skill": "quality-report-generation",
+  "agent": "governance",
+  "version": "1.1.0",
+  "engine": "deterministic",
+  "skillSnapshot": {
+    "id": "quality-report-generation",
+    "version": "1.1.0",
+    "sha256": "3cdc0b3573a14005593cdf37a34d80195f00a873455fe3cea06378cfe23ecf28"
+  },
+  "input": {
+    "executions": [
+      {
+        "id": "QX-fdbb78a686d448c5b2dc0835bb807d22:api:products",
+        "outcome": "passed"
+      },
+      {
+        "id": "QX-fdbb78a686d448c5b2dc0835bb807d22:api:orders_unauthenticated",
+        "outcome": "passed"
+      },
+      {
+        "id": "QX-fdbb78a686d448c5b2dc0835bb807d22:performance:performance",
+        "outcome": "passed"
+      },
+      {
+        "id": "QX-fdbb78a686d448c5b2dc0835bb807d22:security:security",
+        "outcome": "passed"
+      }
+    ]
+  },
+  "provenance": {
+    "origin": "platform-execution",
+    "verified": true,
+    "executionRunIds": [
+      "QX-fdbb78a686d448c5b2dc0835bb807d22"
+    ]
+  },
+  "result": {
+    "summary": "汇总 4 条执行记录：通过 4、失败 0、错误 0、跳过 0。",
+    "status": "pass",
+    "findings": [],
+    "artifacts": [
+      {
+        "name": "质量报告.json",
+        "content": {
+          "total": 4,
+          "planned": 4,
+          "executed": 4,
+          "passed": 4,
+          "failed": [],
+          "errors": [],
+          "skipped": [],
+          "counts": {
+            "planned": 4,
+            "executed": 4,
+            "passed": 4,
+            "failed": 0,
+            "error": 0,
+            "skipped": 0
+          },
+          "pass_rate": 100.0,
+          "executed_pass_rate": 100.0,
+          "execution_rate": 100.0,
+          "skip_rate": 0.0
+        },
+        "media_type": "application/json"
+      }
+    ]
+  },
+  "evidenceIds": [],
+  "evidenceRefs": [],
+  "upstreamIds": [],
+  "createdAt": "2026-12-10T02:25:27.147400+00:00",
+  "createdBy": "张伟",
+  "createdById": "U-001",
+  "review": "pending"
+}

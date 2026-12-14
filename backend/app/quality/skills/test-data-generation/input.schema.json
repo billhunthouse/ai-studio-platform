@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "prefix": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^[A-Za-z][A-Za-z0-9]{0,15}$"
+    }
+  },
+  "required": [
+    "count",
+    "prefix"
+  ],
+  "additionalProperties": false
+}

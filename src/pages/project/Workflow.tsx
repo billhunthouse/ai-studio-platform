@@ -5,11 +5,11 @@ import type { WorkflowDef, WorkflowNode } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { MODELS } from "@/config/constants";
-import { Btn, Card, Field, Input, Select } from "@/components/ui";
+import { Btn, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { cx } from "@/lib/cx";
 
 const NODE_TYPES: [string, string][] = [["LLM 调用", "bg-brand-500"], ["工具/Skill", "bg-amber-500"], ["知识库检索", "bg-emerald-500"], ["条件分支", "bg-violet-500"], ["代码节点", "bg-ink-600"]];
-const STATE_TEXT: Record<string, string> = { pending: "待执行", running: "执行中", success: "成功" };
+const STATE_TEXT: Record<string, string> = { pending: "待执行", running: "执行中", success: "成功", failed: "失败" };
 
 export function Workflow() {
   const [params] = useSearchParams();
@@ -17,16 +17,16 @@ export function Workflow() {
   const { data: saved } = useAsync(() => workflowApi.list(), [], [] as WorkflowDef[]);
   const [nodes, setNodes] = useState<WorkflowNode[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
-  const [states, setStates] = useState<Record<number, "pending" | "running" | "success">>({});
+  const [states, setStates] = useState<Record<number, "pending" | "running" | "success" | "failed">>({});
   const [running, setRunning] = useState(false);
   const [name, setName] = useState("需求→原型");
-  const { addTask, toast } = useApp();
+  const { toast } = useApp();
 
   useEffect(() => {
     const base = WORKFLOW_TEMPLATES["需求→原型"].map((n) => ({ ...n, config: { ...n.config } }));
     const initial = skill ? [...base, { id: Date.now(), type: "工具/Skill", label: skill, x: 410, y: 240, config: {} }] : base;
     setNodes(initial);
-    const stateMap: Record<number, "pending" | "running" | "success"> = {};
+    const stateMap: Record<number, "pending" | "running" | "success" | "failed"> = {};
     initial.forEach((n) => { stateMap[n.id] = "pending"; });
     setStates(stateMap);
   }, [skill]);
@@ -57,14 +57,13 @@ export function Workflow() {
     if (nodes.length === 0) return;
     setRunning(true);
     setStates(Object.fromEntries(nodes.map((n) => [n.id, "pending"])));
-    for (const n of nodes) {
-      setStates((s) => ({ ...s, [n.id]: "running" }));
-      await new Promise((r) => setTimeout(r, 380));
-      setStates((s) => ({ ...s, [n.id]: "success" }));
-    }
-    await addTask(`工作流试运行 · ${name}`, "工作流", () => workflowApi.run(name, nodes));
-    setRunning(false);
-    toast("试运行完成，所有节点执行成功");
+    try {
+      const result = await workflowApi.run(name, nodes);
+      setStates(Object.fromEntries(Object.entries(result.nodeStates).map(([id, state]) => [Number(id), state])));
+      toast(result.status === "已完成" ? "工作流已实际执行完成" : result.logs[result.logs.length - 1] ?? "工作流执行失败");
+    } catch (error) { toast(error instanceof Error ? error.message : "执行请求失败"); }
+    finally { setRunning(false); }
+
   };
 
   return (
@@ -128,7 +127,12 @@ export function Workflow() {
               </>
             )}
             {current.type === "工具/Skill" && <div className="text-[11px] text-ink-500">已插入技能：{current.label}，参数在运行前由上游变量填充。</div>}
-            <Field label="超时（秒）"><Input defaultValue="120" className="w-full" /></Field>
+            <Field label="完整节点配置（JSON）" hint="开始节点填 input；工具填 skillId/input；校验填 schema。">
+              <Textarea rows={7} className="w-full font-mono" key={current.id} defaultValue={JSON.stringify(current.config, null, 2)} onBlur={e => {
+                try { const config = JSON.parse(e.target.value); setNodes(nodes.map(n => n.id === current.id ? { ...n, config } : n)); }
+                catch { toast("节点配置不是有效JSON"); }
+              }} />
+            </Field>
             <Btn v="danger" onClick={() => { setNodes(nodes.filter((n) => n.id !== current.id)); setSelected(null); }}>删除节点</Btn>
           </div>
         ) : (

@@ -1,0 +1,16 @@
+{
+  "id": "flaky-test-analysis",
+  "title": "波动测试识别",
+  "agent": "execution",
+  "version": "1.0.0",
+  "tool": "flaky-test-analysis",
+  "description": "在同一版本和环境下，同一用例有通过也有失败时标记波动。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

@@ -1,0 +1,531 @@
+{
+  "id": "QX-6024f6c599f44a8c877c3a5f843b5af8",
+  "taskId": "QT-ce005632937342ff8515a8e595646313",
+  "projectId": "ecommerce",
+  "status": "failed",
+  "stage": "execute",
+  "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "仅本地商城首页只读浏览器用例；核对脚本、镜像ID及目标，验收Worker强杀恢复",
+    "decision": "approved",
+    "reviewedAt": "2026-12-06T06:51:01.052446+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+    "manifestSha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5"
+  },
+  "output": {},
+  "error": "执行Worker租约过期，需核对副作用后显式重跑",
+  "createdAt": "2026-12-06T06:51:00.597564+00:00",
+  "finishedAt": "2026-12-06T06:51:47.789038+00:00",
+  "steps": [
+    {
+      "id": "QS-995cfd56216743f79d6447b64867104c",
+      "name": "intake",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "隔离商城首页显示尚品汇；验证真实Graph执行中Worker强杀后的失败和显式新运行恢复，不产生业务写入。",
+              "sha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+            }
+          ],
+          "requirementSha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+        }
+      },
+      "startedAt": "2026-12-06T06:51:00.704296+00:00",
+      "finishedAt": "2026-12-06T06:51:00.713817+00:00"
+    },
+    {
+      "id": "QS-884a2072351a4c83bd8a827c23295e26",
+      "name": "requirement",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "隔离商城首页显示尚品汇；验证真实Graph执行中Worker强杀后的失败和显式新运行恢复，不产生业务写入。"
+          ],
+          "summary": "依据提交材料建立规则清单，未执行模型语义推理。",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-06T06:51:00.717086+00:00",
+      "finishedAt": "2026-12-06T06:51:00.721323+00:00"
+    },
+    {
+      "id": "QS-5a13f7a1e62346d0ae00c9a83ff9e119",
+      "name": "plan",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，1条环境错误",
+            "0条断言失败，0条环境错误",
+            "2条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误"
+          ],
+          "capabilities": [
+            "web"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-06T06:51:00.724592+00:00",
+      "finishedAt": "2026-12-06T06:51:00.730554+00:00"
+    },
+    {
+      "id": "QS-5a804f70c87e4f438d7490fc94485ca8",
+      "name": "design",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [],
+          "webCases": [
+            {
+              "id": "recovery-0",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查0",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-1",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查1",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-2",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查2",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-3",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查3",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-4",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查4",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "recovery-5",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "首页只读恢复检查5",
+              "browser": "chromium",
+              "viewport": "desktop"
+            }
+          ],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-06T06:51:00.733433+00:00",
+      "finishedAt": "2026-12-06T06:51:00.737450+00:00"
+    },
+    {
+      "id": "QS-377724ca72b444399c98449c2c701998",
+      "name": "review",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-06T06:51:00.742246+00:00",
+      "finishedAt": "2026-12-06T06:51:00.749117+00:00"
+    },
+    {
+      "id": "QS-9a851e350fda4c8c91ae9dec8a8384cc",
+      "name": "script",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"recovery-0\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查0\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-1\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查1\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-2\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查2\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-3\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查3\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-4\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查4\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-5\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查5\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "scriptHash": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+        "manifestHash": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5",
+        "executionManifest": {
+          "tools": {},
+          "policy": {
+            "cpus": 1.5,
+            "user": "1000:1000",
+            "network": "internal-fixed-proxy",
+            "version": 1,
+            "readOnly": true,
+            "memoryMiB": 1536,
+            "pidsLimit": 256,
+            "timeoutSeconds": 180,
+            "outputLimitBytes": 33554432
+          },
+          "scripts": {
+            "test_generated.py": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128"
+          },
+          "executors": {
+            "pytest": {
+              "kind": "pytest",
+              "image": "ai-quality-runner:1",
+              "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+              "proxyImage": "nginx:1.28-alpine",
+              "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+            }
+          },
+          "allowWrites": false,
+          "environment": {
+            "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+            "name": "shang-pivot 本地只读验收",
+            "apiUrl": "http://127.0.0.1:8086",
+            "webUrl": "http://127.0.0.1:5274",
+            "approvedBy": "U-001"
+          },
+          "capabilities": [
+            "web"
+          ],
+          "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+          "schemaVersion": 1
+        },
+        "performanceScript": null
+      },
+      "startedAt": "2026-12-06T06:51:00.752228+00:00",
+      "finishedAt": "2026-12-06T06:51:00.847477+00:00"
+    },
+    {
+      "id": "QS-01fe33b0b61e4638a70c466eb2025d1a",
+      "name": "execute",
+      "version": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+      "mode": "deterministic",
+      "status": "running",
+      "output": {},
+      "startedAt": "2026-12-06T06:51:01.918663+00:00",
+      "finishedAt": null
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-6af6516e8eb848078e22cda6caa70e2a",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "b1ef1cb9065fc834a07a7c792041e90f0e5bfaaf8decb1f0ee90ff3fbf79a43d",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "隔离商城首页显示尚品汇；验证真实Graph执行中Worker强杀后的失败和显式新运行恢复，不产生业务写入。",
+            "sha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+          }
+        ],
+        "requirementSha256": "a76cab1926ed5bde25aa889c90c57cac435542536ed99e68153b78ec6f824db9"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-b67e01fa5fd94cd2bcfc87a8ee431bf8",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-3a32fbea9ce24bc3b07c1386c4a0c24c",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "995e2229de2b57d14b7173b0dab956efefd8a34e9fa1c2df6095cf89b9661334",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+        "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"recovery-0\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查0\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-1\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查1\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-2\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查2\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-3\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查3\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-4\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查4\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"recovery-5\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"首页只读恢复检查5\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-b7a26dbf7d1e4370857f7f342f615894",
+      "name": "execution-manifest.json",
+      "kind": "execution-manifest",
+      "sha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e"
+      },
+      "content": {
+        "tools": {},
+        "policy": {
+          "cpus": 1.5,
+          "user": "1000:1000",
+          "network": "internal-fixed-proxy",
+          "version": 1,
+          "readOnly": true,
+          "memoryMiB": 1536,
+          "pidsLimit": 256,
+          "timeoutSeconds": 180,
+          "outputLimitBytes": 33554432
+        },
+        "scripts": {
+          "test_generated.py": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128"
+        },
+        "executors": {
+          "pytest": {
+            "kind": "pytest",
+            "image": "ai-quality-runner:1",
+            "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+            "proxyImage": "nginx:1.28-alpine",
+            "proxyImageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+          }
+        },
+        "allowWrites": false,
+        "environment": {
+          "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+          "name": "shang-pivot 本地只读验收",
+          "apiUrl": "http://127.0.0.1:8086",
+          "webUrl": "http://127.0.0.1:5274",
+          "approvedBy": "U-001"
+        },
+        "capabilities": [
+          "web"
+        ],
+        "graphVersion": "508173d876bafd495906d0b3519dd709fb282f0b6bb511ab4c427db1460fef3e",
+        "schemaVersion": 1
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 493,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "85368e575e1c8776a59cb8058c7f716eb9b71b01ae3e3b7e47dd44c4b03f9839"
+      },
+      "createdAt": "2026-12-06T06:51:00.597564+00:00"
+    },
+    {
+      "id": 494,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-612e5d69eb3f4957"
+      },
+      "createdAt": "2026-12-06T06:51:00.666813+00:00"
+    },
+    {
+      "id": 495,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-06T06:51:00.704296+00:00"
+    },
+    {
+      "id": 496,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-06T06:51:00.712769+00:00"
+    },
+    {
+      "id": 497,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-06T06:51:00.717086+00:00"
+    },
+    {
+      "id": 498,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-06T06:51:00.720322+00:00"
+    },
+    {
+      "id": 499,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-06T06:51:00.724592+00:00"
+    },
+    {
+      "id": 500,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-06T06:51:00.729562+00:00"
+    },
+    {
+      "id": 501,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-06T06:51:00.733433+00:00"
+    },
+    {
+      "id": 502,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-06T06:51:00.736458+00:00"
+    },
+    {
+      "id": 503,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-06T06:51:00.742246+00:00"
+    },
+    {
+      "id": 504,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-06T06:51:00.748129+00:00"
+    },
+    {
+      "id": 505,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-06T06:51:00.752228+00:00"
+    },
+    {
+      "id": 506,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-06T06:51:00.846311+00:00"
+    },
+    {
+      "id": 507,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-06T06:51:00.852555+00:00"
+    },
+    {
+      "id": 508,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "仅本地商城首页只读浏览器用例；核对脚本、镜像ID及目标，验收Worker强杀恢复",
+        "decision": "approved",
+        "reviewedAt": "2026-12-06T06:51:01.052446+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "0e5daa30d33b8acc5dfe2f11407db2dd8b32d6baf198dcf021f8018d34382128",
+        "manifestSha256": "28ddf29831ceece57a7cf7b2eae6a53bfc86edc57a0a5c8336e882e2d041c4c5"
+      },
+      "createdAt": "2026-12-06T06:51:01.044949+00:00"
+    },
+    {
+      "id": 509,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-612e5d69eb3f4957"
+      },
+      "createdAt": "2026-12-06T06:51:01.863210+00:00"
+    },
+    {
+      "id": 510,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-06T06:51:01.918663+00:00"
+    },
+    {
+      "id": 511,
+      "kind": "worker_lost",
+      "detail": {
+        "worker": "worker-612e5d69eb3f4957"
+      },
+      "createdAt": "2026-12-06T06:51:47.785847+00:00"
+    }
+  ]
+}

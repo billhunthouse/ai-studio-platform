@@ -1,9 +1,9 @@
-import { del, get, post } from "./http";
+import { del, get, post, projectHttp } from "./http";
 import type { Task, VersionSnapshot } from "./types";
 
 export const tasksApi = {
   /** 运行时任务（真实记录，新→旧） */
-  list: () => get<Task[]>("/tasks"),
+  list: (projectId: string) => projectHttp(projectId).get<Task[]>("/tasks"),
   /** 历史演示数据（taskHistory 种子，只读，将逐步退役） */
   history: () => get<Task[]>("/tasks/history"),
   get: (id: string) => get<Task>(`/tasks/${encodeURIComponent(id)}`),

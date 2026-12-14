@@ -15,6 +15,7 @@ backend/.pytest_*/
 .planning/
 backend/uploads/
 backend/data/repos/
+backend/data/coverage-runtime/
 .DS_Store
 .vite/
 vite.config.*.timestamp-*
@@ -40,3 +41,6 @@ package-lock.json
 
 # Maven / sidecar 构建产物
 sidecar/**/target/
+
+# 本机环境与账号速查（含明文口令，禁止提交）
+/环境与账号配置.md

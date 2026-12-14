@@ -1,0 +1,16 @@
+{
+  "target": "/Users/imac/Downloads/yingyue-cloud",
+  "status": "failed",
+  "checks": [
+    {
+      "name": "access-controls",
+      "runId": "QX-87fd4fbfd0d84053959444ab42cdb805",
+      "expectedVerdict": "pass",
+      "status": "completed",
+      "actualVerdict": "pass",
+      "error": ""
+    }
+  ],
+  "scope": "Anonymous tenant non-disclosure and unauthenticated order denial; not complete commerce acceptance",
+  "errorType": "KeyError"
+}

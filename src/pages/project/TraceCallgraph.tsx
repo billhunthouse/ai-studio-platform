@@ -23,7 +23,7 @@ export function TraceCallgraph() {
   const [repo, setRepo] = useState("");
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<(ChainResult & ApiChainRow) | null>(null);
-  // 从「热点 / 星图」页跳转携带 ?repoId=，定位到对应仓库
+  // 从「热点 / 代码依赖图」页跳转携带 ?repoId=，定位到对应仓库
   const [searchParams] = useSearchParams();
   const targetRepoId = searchParams.get("repoId") ?? "";
   // 覆盖估算（按仓库）与符号详情抽屉
@@ -41,7 +41,7 @@ export function TraceCallgraph() {
     if (boundRepoPath && !repo) setRepo(boundRepoPath);
   }, [boundRepoPath]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 携带 ?repoId= 跳转时，优先定位到该仓库，保证「热点/星图 → 调用链」关联正确
+  // 携带 ?repoId= 跳转时，优先定位到该仓库，保证「热点/代码依赖图 → 调用链」关联正确
   useEffect(() => {
     if (!targetRepoId) return;
     const target = repos.find((r) => r.id === targetRepoId);

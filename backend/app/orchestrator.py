@@ -180,11 +180,13 @@ def run_orchestration(task: str, max_skills: int = 3) -> dict[str, Any]:
         model_info={"route_way": route_way},
         input_summary=f"编排任务：{task[:80]}",
         result_summary=f"选中 {len(skill_ids)} 个 Skill：{', '.join(skill_ids)}",
-        status="ok",
+        status="planned",
         human_review_status="pending",
     )
 
     return {
+        "status": "planned",
+        "executionStarted": False,
         "routeWay": route_way,
         "selectedSkills": skill_ids,
         "plan": plan,

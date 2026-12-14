@@ -1,0 +1,14 @@
+{
+  "experiment": "commerce-read-only-v1",
+  "startedAt": "2026-12-05T18:01:43.216919+00:00",
+  "checks": [
+    {
+      "name": "commerce-pass",
+      "runId": "QX-517686c3a16b4f8490d23b1a61297f47",
+      "status": "failed",
+      "expectedVerdict": "pass",
+      "actualVerdict": null,
+      "error": "RuntimeError: 执行器没有输出用例结果：..                                                                       [100%]\n-------------------- generated xml file: /output/junit.xml ---------------------\n2 passed in 0.09s"
+    }
+  ]
+}

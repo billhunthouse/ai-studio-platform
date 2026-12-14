@@ -1,0 +1,16 @@
+{
+  "id": "prompt-evaluation",
+  "title": "提示词评测",
+  "agent": "evaluation",
+  "version": "1.0.0",
+  "tool": "prompt-evaluation",
+  "description": "以参考答案包含项为判据，对已采集输出进行规范化子串匹配。",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": []
+}

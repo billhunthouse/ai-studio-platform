@@ -26,7 +26,11 @@ from fastapi.testclient import TestClient
 def prepare_database():
     import app.models  # noqa: F401 - registers tables on Base.metadata
     import app.trace_models  # noqa: F401 - 追溯表（变更影响/追溯测试需要）
+    import app.requirement_recovery_models  # noqa: F401 - 候选需求证据层
+    import app.runtime.models  # Register all FK dependents even in a single-file test invocation.
+    import app.knowledge_jobs
     from app.db import Base, engine
+    assert engine.url.database == "ai_test_platform_test", "Refuse to reset a non-test database"
     from sqlalchemy import text
     # requirement_prd 不在 ORM 元数据中，先删（外键依赖 requirements，否则 drop_all 失败）
     with engine.begin() as conn:
@@ -104,6 +108,12 @@ def fake_llm(monkeypatch):
         return f"测试模型回答：{user[:60]}", {"prompt": 100, "completion": 40}
 
     monkeypatch.setattr("app.routers.ai.chat_text", fake_text)
+    def fake_artifact(system, payload, schema):
+        return {"flow": payload["title"], "pages": [
+            {"name": payload["title"] + "概览", "sections": [{"name": "需求", "items": [payload.get("description", "")]}]},
+            {"name": payload["title"] + "明细", "sections": []},
+        ]}, {"model": "unit-fixture", "promptVersion": "test"}
+    monkeypatch.setattr("app.artifact_generation.call", fake_artifact)
     return fake_chat
 
 

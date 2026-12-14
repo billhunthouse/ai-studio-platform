@@ -1,0 +1,983 @@
+{
+  "id": "QX-50bdc6eb46b24641a8148d5a8e1e6c27",
+  "taskId": "QT-641bbbc1b67541b6bdf97d64746aabb0",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "feedback",
+  "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "本地验收：核对GET用例、指定商城和冻结脚本哈希；管理员自审留痕",
+    "decision": "approved",
+    "reviewedAt": "2026-12-05T18:12:04.873572+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "99e11a68efb7214a5081c271bfbd203273f36d999e7ebd8167d8fc08c113ea30"
+  },
+  "output": {
+    "counts": {
+      "passed": 1
+    },
+    "source": "platform-executor",
+    "planned": 1,
+    "results": [
+      {
+        "id": "product-list-200",
+        "kind": "api",
+        "title": "商品列表接口返回 200 状态码",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 56.78,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "executed": 1,
+    "passRate": 100.0,
+    "diagnosis": [],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "product-list-200",
+          "kind": "api"
+        }
+      ]
+    },
+    "modelCalls": [
+      {
+        "model": "qwen3:1.7b",
+        "billing": "local-compute-no-token-invoice",
+        "provider": "ollama-local",
+        "durationMs": 62789,
+        "inputTokens": 237,
+        "outputTokens": 162,
+        "promptSha256": "76eebbbcf46f029ec51545e1e8f202e069ec01de6efd947d2b1f0557315d7461",
+        "promptVersion": "quality-design-2"
+      },
+      {
+        "model": "qwen3:1.7b",
+        "billing": "local-compute-no-token-invoice",
+        "provider": "ollama-local",
+        "durationMs": 64251,
+        "inputTokens": 458,
+        "outputTokens": 126,
+        "promptSha256": "b4216350a08dc36e7a70eee65934f37f8546111d3ecd8319b39d90013410f86b",
+        "promptVersion": "quality-design-2"
+      }
+    ],
+    "unverified": [],
+    "capabilities": [
+      "api"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "99e11a68efb7214a5081c271bfbd203273f36d999e7ebd8167d8fc08c113ea30",
+    "executionRate": 100.0,
+    "integrityIssues": []
+  },
+  "error": "",
+  "createdAt": "2026-12-05T18:09:56.093936+00:00",
+  "finishedAt": "2026-12-05T18:12:06.905493+00:00",
+  "steps": [
+    {
+      "id": "QS-fc745cf3b34e4245bb861afc5063abdb",
+      "name": "intake",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "只测试商品列表。GET /api/products 应返回 HTTP 200，JSON 根字段 code 等于数字 0。设计一条只读API用例。不要测试其他接口。",
+              "sha256": "8bebfd77d2417304c4f52f577f6d177ced058ac589e140c1b0827131e4947f41"
+            }
+          ],
+          "requirementSha256": "8bebfd77d2417304c4f52f577f6d177ced058ac589e140c1b0827131e4947f41"
+        }
+      },
+      "startedAt": "2026-12-05T18:09:56.880488+00:00",
+      "finishedAt": "2026-12-05T18:09:56.896747+00:00"
+    },
+    {
+      "id": "QS-cdc48df02bf74414b648e97abaf8386f",
+      "name": "requirement",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "model",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [
+            "未考虑商品列表可能为空的情况",
+            "未考虑商品列表可能包含错误数据的情况",
+            "未考虑商品列表可能返回非 200 状态码的情况"
+          ],
+          "rules": [
+            "GET /api/products 应返回 HTTP 200 状态码",
+            "返回的 JSON 根字段 code 等于数字 0"
+          ],
+          "summary": "提取可验证业务规则、风险及待确认项",
+          "questions": [
+            "商品列表是否包含所有预期的商品？",
+            "商品列表是否按预期顺序排列？",
+            "商品列表是否包含所有字段？",
+            "商品列表是否包含分页信息？"
+          ]
+        },
+        "modelCalls": [
+          {
+            "model": "qwen3:1.7b",
+            "billing": "local-compute-no-token-invoice",
+            "provider": "ollama-local",
+            "durationMs": 62789,
+            "inputTokens": 237,
+            "outputTokens": 162,
+            "promptSha256": "76eebbbcf46f029ec51545e1e8f202e069ec01de6efd947d2b1f0557315d7461",
+            "promptVersion": "quality-design-2"
+          }
+        ]
+      },
+      "startedAt": "2026-12-05T18:09:56.905097+00:00",
+      "finishedAt": "2026-12-05T18:10:59.703885+00:00"
+    },
+    {
+      "id": "QS-1915eef057bd4ffe8938a434feb5f4ec",
+      "name": "plan",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，1条环境错误"
+          ],
+          "capabilities": [
+            "api"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-05T18:10:59.719945+00:00",
+      "finishedAt": "2026-12-05T18:10:59.734925+00:00"
+    },
+    {
+      "id": "QS-fdc2ec334b6f4818b7e6ed33c3c07051",
+      "name": "design",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "model",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [
+            {
+              "id": "product-list-200",
+              "body": null,
+              "path": "/api/products",
+              "title": "商品列表接口返回 200 状态码",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            }
+          ],
+          "webCases": [],
+          "rationale": "根据需求设计只读API用例，验证商品列表接口返回 HTTP 200 状态码且根字段 code 等于 0。"
+        },
+        "modelCalls": [
+          {
+            "model": "qwen3:1.7b",
+            "billing": "local-compute-no-token-invoice",
+            "provider": "ollama-local",
+            "durationMs": 62789,
+            "inputTokens": 237,
+            "outputTokens": 162,
+            "promptSha256": "76eebbbcf46f029ec51545e1e8f202e069ec01de6efd947d2b1f0557315d7461",
+            "promptVersion": "quality-design-2"
+          },
+          {
+            "model": "qwen3:1.7b",
+            "billing": "local-compute-no-token-invoice",
+            "provider": "ollama-local",
+            "durationMs": 64251,
+            "inputTokens": 458,
+            "outputTokens": 126,
+            "promptSha256": "b4216350a08dc36e7a70eee65934f37f8546111d3ecd8319b39d90013410f86b",
+            "promptVersion": "quality-design-2"
+          }
+        ]
+      },
+      "startedAt": "2026-12-05T18:10:59.739503+00:00",
+      "finishedAt": "2026-12-05T18:12:04.002671+00:00"
+    },
+    {
+      "id": "QS-478e01fc8c144d59b391abe16461194f",
+      "name": "review",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-05T18:12:04.011995+00:00",
+      "finishedAt": "2026-12-05T18:12:04.021435+00:00"
+    },
+    {
+      "id": "QS-b30041e3b4e04067bae6e49a6d3d7614",
+      "name": "script",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"product-list-200\", \"title\": \"商品列表接口返回 200 状态码\", \"method\": \"GET\", \"path\": \"/api/products\", \"status\": 200, \"body\": null, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"operator\": \"equals\", \"expected\": 0}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "scriptHash": "99e11a68efb7214a5081c271bfbd203273f36d999e7ebd8167d8fc08c113ea30"
+      },
+      "startedAt": "2026-12-05T18:12:04.026625+00:00",
+      "finishedAt": "2026-12-05T18:12:04.037125+00:00"
+    },
+    {
+      "id": "QS-0f22e7dae8084b9d84e93a921f673acf",
+      "name": "execute",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "execution": {
+          "metrics": null,
+          "results": [
+            {
+              "id": "product-list-200",
+              "kind": "api",
+              "title": "商品列表接口返回 200 状态码",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 56.78,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            }
+          ],
+          "executor": {
+            "cpus": 1.5,
+            "kind": "docker-pytest",
+            "image": "ai-quality-api-runner:1",
+            "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+            "network": "internal-fixed-proxy",
+            "memoryMiB": 1536,
+            "timeoutSeconds": 180
+          },
+          "exitCode": 0,
+          "durationSeconds": 1.32
+        }
+      },
+      "startedAt": "2026-12-05T18:12:05.106511+00:00",
+      "finishedAt": "2026-12-05T18:12:06.808246+00:00"
+    },
+    {
+      "id": "QS-c3519c43d40b431bb2e3b5ac813dbd4b",
+      "name": "tools",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "toolResults": []
+      },
+      "startedAt": "2026-12-05T18:12:06.815192+00:00",
+      "finishedAt": "2026-12-05T18:12:06.837053+00:00"
+    },
+    {
+      "id": "QS-8c33e97c867442218f7a1c5e78ccb213",
+      "name": "diagnose",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "diagnosis": []
+      },
+      "startedAt": "2026-12-05T18:12:06.847883+00:00",
+      "finishedAt": "2026-12-05T18:12:06.856189+00:00"
+    },
+    {
+      "id": "QS-352135230d6641c5a8ba5ac4da1465e9",
+      "name": "report",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "report": {
+          "counts": {
+            "passed": 1
+          },
+          "source": "platform-executor",
+          "planned": 1,
+          "results": [
+            {
+              "id": "product-list-200",
+              "kind": "api",
+              "title": "商品列表接口返回 200 状态码",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 56.78,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            }
+          ],
+          "verdict": "pass",
+          "executed": 1,
+          "passRate": 100.0,
+          "diagnosis": [],
+          "evaluation": {
+            "version": "evidence-contract-v1",
+            "expected": [
+              {
+                "id": "product-list-200",
+                "kind": "api"
+              }
+            ]
+          },
+          "modelCalls": [
+            {
+              "model": "qwen3:1.7b",
+              "billing": "local-compute-no-token-invoice",
+              "provider": "ollama-local",
+              "durationMs": 62789,
+              "inputTokens": 237,
+              "outputTokens": 162,
+              "promptSha256": "76eebbbcf46f029ec51545e1e8f202e069ec01de6efd947d2b1f0557315d7461",
+              "promptVersion": "quality-design-2"
+            },
+            {
+              "model": "qwen3:1.7b",
+              "billing": "local-compute-no-token-invoice",
+              "provider": "ollama-local",
+              "durationMs": 64251,
+              "inputTokens": 458,
+              "outputTokens": 126,
+              "promptSha256": "b4216350a08dc36e7a70eee65934f37f8546111d3ecd8319b39d90013410f86b",
+              "promptVersion": "quality-design-2"
+            }
+          ],
+          "unverified": [],
+          "capabilities": [
+            "api"
+          ],
+          "designReview": {
+            "checks": [
+              "Schema",
+              "唯一ID",
+              "必要断言",
+              "写授权",
+              "能力输入完整性"
+            ],
+            "issues": [],
+            "status": "pass"
+          },
+          "scriptSha256": "99e11a68efb7214a5081c271bfbd203273f36d999e7ebd8167d8fc08c113ea30",
+          "executionRate": 100.0,
+          "integrityIssues": []
+        }
+      },
+      "startedAt": "2026-12-05T18:12:06.862740+00:00",
+      "finishedAt": "2026-12-05T18:12:06.874204+00:00"
+    },
+    {
+      "id": "QS-74321247016b46a7a4414cefe1ae5997",
+      "name": "feedback",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "feedback": {
+          "id": "QX-50bdc6eb46b24641a8148d5a8e1e6c27",
+          "kind": "regression-priority",
+          "runId": "QX-50bdc6eb46b24641a8148d5a8e1e6c27",
+          "status": "pending_review",
+          "summary": "0条断言失败，0条环境错误",
+          "projectId": "ecommerce",
+          "recommendations": [],
+          "automaticModification": false
+        }
+      },
+      "startedAt": "2026-12-05T18:12:06.880843+00:00",
+      "finishedAt": "2026-12-05T18:12:06.898203+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-26b82a673dd8499b8ca131eae7636777",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "ed02170ff7a1109b943ca090d036f3b1dd641d4b3388afca8ce170eeb73d12b9",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "只测试商品列表。GET /api/products 应返回 HTTP 200，JSON 根字段 code 等于数字 0。设计一条只读API用例。不要测试其他接口。",
+            "sha256": "8bebfd77d2417304c4f52f577f6d177ced058ac589e140c1b0827131e4947f41"
+          }
+        ],
+        "requirementSha256": "8bebfd77d2417304c4f52f577f6d177ced058ac589e140c1b0827131e4947f41"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-36d68026b8684f4687be38e7758ed01f",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-65d3edab1a434b8db4a3d30b4aff621e",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "20c6824ac11b49737614a993a96a9c091643b376c7c0cca3086c1614284a4d87",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+        "scriptSha256": "99e11a68efb7214a5081c271bfbd203273f36d999e7ebd8167d8fc08c113ea30"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"product-list-200\", \"title\": \"商品列表接口返回 200 状态码\", \"method\": \"GET\", \"path\": \"/api/products\", \"status\": 200, \"body\": null, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"operator\": \"equals\", \"expected\": 0}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-662b3023bc5c4b65918d78480e2a8e9f",
+      "name": ".exit-code",
+      "kind": "executor-evidence",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-9cca179f7b9e4890b379126647fcda8e",
+      "name": "junit.xml",
+      "kind": "executor-evidence",
+      "sha256": "351266003497fa2edef1dff68327754c939eca0f4e06c73d392685b9a14eaaa4",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-4d7900488c134e90838c2ffbbb456d70",
+      "name": "results.jsonl",
+      "kind": "executor-evidence",
+      "sha256": "fac7750c81082cc95edc3fc9fa0ca7c7c3130088ac2045389cd2ba99794ad2a1",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-b98c38027d764f428bc7d98f928df0c7",
+      "name": "runner.log",
+      "kind": "executor-evidence",
+      "sha256": "290ee90ce4ff05d44b258fe03c3fa9c8871e651fc40307c7622fc0171a11f8b7",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-efef7e8b3c1d465bb659453190811091",
+      "name": "execution.json",
+      "kind": "execution",
+      "sha256": "675c73a9f5b2a0b63fbdca1337b026654e6fa4c43a5f5f7d21597e709b9a5a08",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "product-list-200",
+            "kind": "api",
+            "title": "商品列表接口返回 200 状态码",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 56.78,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "exitCode": 0,
+        "durationSeconds": 1.32
+      },
+      "download": false
+    },
+    {
+      "id": "QA-ab576c59b4dc4f56ae8e81f8388c09a7",
+      "name": "quality-report.json",
+      "kind": "report",
+      "sha256": "48932a5a6821e49854f0a359ef14ee21ad4686fffa1c5fe92492dd0b46a17b83",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "counts": {
+          "passed": 1
+        },
+        "source": "platform-executor",
+        "planned": 1,
+        "results": [
+          {
+            "id": "product-list-200",
+            "kind": "api",
+            "title": "商品列表接口返回 200 状态码",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 56.78,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          }
+        ],
+        "verdict": "pass",
+        "executed": 1,
+        "passRate": 100.0,
+        "diagnosis": [],
+        "evaluation": {
+          "version": "evidence-contract-v1",
+          "expected": [
+            {
+              "id": "product-list-200",
+              "kind": "api"
+            }
+          ]
+        },
+        "modelCalls": [
+          {
+            "model": "qwen3:1.7b",
+            "billing": "local-compute-no-token-invoice",
+            "provider": "ollama-local",
+            "durationMs": 62789,
+            "inputTokens": 237,
+            "outputTokens": 162,
+            "promptSha256": "76eebbbcf46f029ec51545e1e8f202e069ec01de6efd947d2b1f0557315d7461",
+            "promptVersion": "quality-design-2"
+          },
+          {
+            "model": "qwen3:1.7b",
+            "billing": "local-compute-no-token-invoice",
+            "provider": "ollama-local",
+            "durationMs": 64251,
+            "inputTokens": 458,
+            "outputTokens": 126,
+            "promptSha256": "b4216350a08dc36e7a70eee65934f37f8546111d3ecd8319b39d90013410f86b",
+            "promptVersion": "quality-design-2"
+          }
+        ],
+        "unverified": [],
+        "capabilities": [
+          "api"
+        ],
+        "designReview": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        },
+        "scriptSha256": "99e11a68efb7214a5081c271bfbd203273f36d999e7ebd8167d8fc08c113ea30",
+        "executionRate": 100.0,
+        "integrityIssues": []
+      },
+      "download": false
+    },
+    {
+      "id": "QA-c978e67db104493fadf66e48df7ef138",
+      "name": "feedback-proposal.json",
+      "kind": "feedback",
+      "sha256": "a82f6f7151e812f95fb2699d00c224576f0afb510d5dc545cc96db976e8648f4",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "id": "QX-50bdc6eb46b24641a8148d5a8e1e6c27",
+        "kind": "regression-priority",
+        "runId": "QX-50bdc6eb46b24641a8148d5a8e1e6c27",
+        "status": "pending_review",
+        "summary": "0条断言失败，0条环境错误",
+        "projectId": "ecommerce",
+        "recommendations": [],
+        "automaticModification": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 153,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "18f829ba2acc79903a8986a1a9d6ddaf49913d7aa63d78b8ab7fccc73ca6eca6"
+      },
+      "createdAt": "2026-12-05T18:09:56.093936+00:00"
+    },
+    {
+      "id": 154,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-b3b0483151014ac1"
+      },
+      "createdAt": "2026-12-05T18:09:56.805919+00:00"
+    },
+    {
+      "id": 155,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:09:56.880488+00:00"
+    },
+    {
+      "id": 156,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:09:56.895237+00:00"
+    },
+    {
+      "id": 157,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:09:56.905097+00:00"
+    },
+    {
+      "id": 158,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:10:59.702287+00:00"
+    },
+    {
+      "id": 159,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:10:59.719945+00:00"
+    },
+    {
+      "id": 160,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:10:59.733848+00:00"
+    },
+    {
+      "id": 161,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:10:59.739503+00:00"
+    },
+    {
+      "id": 162,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:12:04.000919+00:00"
+    },
+    {
+      "id": 163,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:12:04.011995+00:00"
+    },
+    {
+      "id": 164,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:12:04.020410+00:00"
+    },
+    {
+      "id": 165,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:12:04.026625+00:00"
+    },
+    {
+      "id": 166,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:12:04.036166+00:00"
+    },
+    {
+      "id": 167,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-05T18:12:04.044737+00:00"
+    },
+    {
+      "id": 168,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "本地验收：核对GET用例、指定商城和冻结脚本哈希；管理员自审留痕",
+        "decision": "approved",
+        "reviewedAt": "2026-12-05T18:12:04.873572+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "99e11a68efb7214a5081c271bfbd203273f36d999e7ebd8167d8fc08c113ea30"
+      },
+      "createdAt": "2026-12-05T18:12:04.860107+00:00"
+    },
+    {
+      "id": 169,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-b3b0483151014ac1"
+      },
+      "createdAt": "2026-12-05T18:12:05.057032+00:00"
+    },
+    {
+      "id": 170,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:12:05.106511+00:00"
+    },
+    {
+      "id": 171,
+      "kind": "node_completed",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:12:06.806643+00:00"
+    },
+    {
+      "id": 172,
+      "kind": "node_started",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:12:06.815192+00:00"
+    },
+    {
+      "id": 173,
+      "kind": "node_completed",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:12:06.835551+00:00"
+    },
+    {
+      "id": 174,
+      "kind": "node_started",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:12:06.847883+00:00"
+    },
+    {
+      "id": 175,
+      "kind": "node_completed",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:12:06.854701+00:00"
+    },
+    {
+      "id": 176,
+      "kind": "node_started",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:12:06.862740+00:00"
+    },
+    {
+      "id": 177,
+      "kind": "node_completed",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:12:06.872957+00:00"
+    },
+    {
+      "id": 178,
+      "kind": "node_started",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:12:06.880843+00:00"
+    },
+    {
+      "id": 179,
+      "kind": "node_completed",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:12:06.897145+00:00"
+    },
+    {
+      "id": 180,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-05T18:12:06.903830+00:00"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "contractVersion": "quality-ci-v1",
+  "action": "inspect",
+  "exitCode": 2,
+  "reason": "需要QUALITY_API_TOKEN和项目ID"
+}

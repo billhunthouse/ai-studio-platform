@@ -1,0 +1,40 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "samples": [
+        {
+          "expected_tools": [
+            "读取"
+          ],
+          "observed_tools": [
+            "读取"
+          ],
+          "goal_met": true
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "samples": [
+        {
+          "expected_tools": [
+            "读取",
+            "汇总"
+          ],
+          "observed_tools": [
+            "汇总",
+            "读取"
+          ],
+          "goal_met": true
+        }
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

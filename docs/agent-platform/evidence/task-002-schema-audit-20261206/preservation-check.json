@@ -1,0 +1,5 @@
+{
+  "schemaUnchangedDuringAudit": true,
+  "aggregateCountsUnchanged": true,
+  "transactionReadOnly": "on"
+}
