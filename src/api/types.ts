@@ -303,8 +303,56 @@ export interface ApiEndpoint {
   stale?: boolean;
   lockedFields?: string[];
   specIds?: string[];
+  /** 人工维护的业务目录：业务域/模块 */
+  catalogPath?: string;
+  /** 合并后保留的旧路径别名 */
+  aliases?: string[];
+  /** 已合并到主接口时记录目标 id */
+  mergedInto?: string;
   /** 手工新建命中已有接口时返回合并结果 */
   merged?: boolean;
+}
+
+export interface ApiDuplicateItem {
+  id: string;
+  method: string;
+  path: string;
+  summary: string;
+  catalogPath?: string;
+  service?: string;
+  sources?: ApiSourceRef[];
+}
+
+export interface ApiDuplicateGroup {
+  method: string;
+  signature: string;
+  items: ApiDuplicateItem[];
+}
+
+export interface ApiDuplicateResult {
+  total: number;
+  groups: ApiDuplicateGroup[];
+}
+
+export interface ApiCatalog {
+  id: string;
+  path: string;
+  order?: number;
+  createdAt?: string;
+}
+
+export interface ApiCatalogAutoItem {
+  id: string;
+  method: string;
+  path: string;
+  summary: string;
+  from: string;
+  to: string;
+}
+
+export interface ApiCatalogAutoPreview {
+  total: number;
+  items: ApiCatalogAutoItem[];
 }
 
 export type ApiSpecStatus = "待处理" | "处理中" | "处理完成" | "处理失败";

@@ -2,8 +2,9 @@ import { del, get, patch, post, put, upload } from "./http";
 import type {
   AiAnalysis, ApiDefinitionInput, ApiEndpoint, ApiExecution, ApiReport, ApiResponse, ApiSpec,
   ApiSuite, ApiSyncApplyResult, ApiSyncPreview, Assertion, AssertionResult, CaseSyncApplyResult,
-  CaseSyncPreview, HttpMethod, ApiScenario, ScenarioDebugResult, ScenarioGenerationResult, ScenarioLinkResult,
-  ScenarioRepairResult, ScenarioResourceCandidate, ScenarioStep, ScenarioVariable, SmartScenarioDraft,
+  ApiCatalog, ApiCatalogAutoPreview, ApiDuplicateResult, CaseSyncPreview, HttpMethod, ApiScenario,
+  ScenarioDebugResult, ScenarioGenerationResult,
+  ScenarioLinkResult, ScenarioRepairResult, ScenarioResourceCandidate, ScenarioStep, ScenarioVariable, SmartScenarioDraft,
   SpecGenerationResult, Task,
 } from "./types";
 
@@ -32,6 +33,24 @@ export const apiTestApi = {
   }>("/api-defs/sync-trace"),
   /** 同步预览：只计算差异，不写回 */
   syncPreview: () => post<ApiSyncPreview>("/api-defs/sync-preview"),
+  /** 业务目录列表/新建（支持空目录） */
+  catalogs: () => get<ApiCatalog[]>("/api-catalogs"),
+  createCatalog: (path: string) => post<ApiCatalog>("/api-catalogs", { path }),
+  /** 保存目录手工拖拽顺序 */
+  reorderCatalogs: (items: Array<{ path: string; order: number }>) =>
+    post<{ updated: number }>("/api-catalogs/order", { items }),
+  /** 重命名/合并人工业务目录 */
+  renameCatalog: (fromPath: string, toPath: string) =>
+    post<{ updated: number; catalogUpdated: number; from: string; to: string }>(
+      "/api-defs/catalog/rename", { fromPath, toPath }),
+  /** 自动生成业务目录：预览与应用 */
+  autoCatalogPreview: () => post<ApiCatalogAutoPreview>("/api-defs/catalog/auto-preview", {}),
+  autoCatalogApply: () => post<{ updated: number }>("/api-defs/catalog/auto-apply", {}),
+  /** 跨来源疑似重复接口 */
+  duplicates: () => get<ApiDuplicateResult>("/api-defs/duplicates"),
+  /** 将重复接口合并到主接口 */
+  mergeDuplicates: (targetId: string, sourceId: string) =>
+    post<{ target: ApiEndpoint; sourceId: string }>("/api-defs/duplicates/merge", { targetId, sourceId }),
   /** 应用同步：add_only / merge_contract / apply_all */
   syncApply: (policy: "add_only" | "merge_contract" | "apply_all") =>
     post<ApiSyncApplyResult>("/api-defs/sync-apply", { policy }),

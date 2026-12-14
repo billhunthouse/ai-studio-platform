@@ -2202,6 +2202,8 @@ def list_api_defs(pid: str = Depends(project_scope), db: Session = Depends(get_d
     by_id, by_key = _trace_api_evidence(pid, db)
     result: list[dict[str, Any]] = []
     for item in items:
+        if item.get("mergedInto"):
+            continue
         doc = _lazy_backfill_api_def(item, by_id, by_key)
         if doc != item:
             store.put("apiDefs", doc["id"], doc)
@@ -2213,7 +2215,8 @@ def list_api_defs(pid: str = Depends(project_scope), db: Session = Depends(get_d
 def create_api_def(body: ApiDefCreate, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
     key = api_assets.endpoint_key(body.method, body.path)
     existing = next((doc for doc in store.all("apiDefs", pid)
-                     if api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")) == key), None)
+                     if not doc.get("mergedInto")
+                     and api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")) == key), None)
     if existing:
         item, changes = api_assets.merge_endpoint(existing, {
             "method": body.method, "path": body.path, "summary": body.name, "status": "启用",
@@ -2226,11 +2229,200 @@ def create_api_def(body: ApiDefCreate, pid: str = Depends(project_editor_scope))
     item, _ = api_assets.merge_endpoint(None, {
         "id": api_id, "projectId": pid, "method": body.method, "path": body.path,
         "summary": body.name, "status": "启用", "source": "手工", "module": body.module,
-        "service": body.module, "creator": "", "sourceType": "HUMAN",
+        "catalogPath": body.module, "service": body.module, "creator": "", "sourceType": "HUMAN",
         "sources": [api_assets.make_source_ref("HUMAN", ref_id=api_id, label="手工")],
     })
     store.put("apiDefs", api_id, item)
     return ok({**item, "merged": False, "changes": []})
+
+
+class CatalogRenameRequest(BaseModel):
+    fromPath: str = ""
+    toPath: str = ""
+
+
+class ApiCatalogCreate(BaseModel):
+    path: str = ""
+
+
+class ApiCatalogOrderItem(BaseModel):
+    path: str = ""
+    order: int = 0
+
+
+class ApiCatalogOrderRequest(BaseModel):
+    items: list[ApiCatalogOrderItem] = []
+
+
+class DuplicateMergeRequest(BaseModel):
+    targetId: str = ""
+    sourceId: str = ""
+
+
+def _normalize_catalog(value: str) -> str:
+    parts = [part.strip() for part in str(value or "").replace(" / ", "/").split("/") if part.strip()]
+    return "/".join(parts)
+
+
+def _ensure_catalog(pid: str, path: str) -> dict[str, Any]:
+    """确保目录及所有父目录存在，空目录也能在树中展示。"""
+    normalized = _normalize_catalog(path)
+    if not normalized:
+        raise HTTPException(400, "目录不能为空")
+    existing = next((item for item in store.all("apiCatalogs", pid)
+                     if item.get("path") == normalized), None)
+    if existing:
+        return existing
+    parts = normalized.split("/")
+    for index in range(1, len(parts) + 1):
+        current = "/".join(parts[:index])
+        if not any(item.get("path") == current for item in store.all("apiCatalogs", pid)):
+            doc = {"id": uid("CAT"), "projectId": pid, "path": current,
+                   "order": index, "createdAt": now_label()}
+            store.put("apiCatalogs", doc["id"], doc)
+    return next(item for item in store.all("apiCatalogs", pid) if item.get("path") == normalized)
+
+
+@router.get("/api-catalogs")
+def list_api_catalogs(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    items = store.all("apiCatalogs", pid)
+    items.sort(key=lambda item: (int(item.get("order") or 0), str(item.get("path") or "")))
+    return ok(items)
+
+
+@router.post("/api-catalogs")
+def create_api_catalog(body: ApiCatalogCreate, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    return ok(_ensure_catalog(pid, body.path))
+
+
+@router.post("/api-catalogs/order")
+def reorder_api_catalogs(
+    body: ApiCatalogOrderRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    """保存目录手工顺序；同一层级由前端传入 order。"""
+    updated = 0
+    for item in body.items:
+        if not item.path.strip():
+            continue
+        doc = _ensure_catalog(pid, item.path)
+        doc["order"] = int(item.order)
+        store.put("apiCatalogs", doc["id"], doc)
+        updated += 1
+    return ok({"updated": updated})
+
+
+@router.post("/api-defs/catalog/rename")
+def rename_api_catalog(
+    body: CatalogRenameRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    """重命名/合并人工目录；同步代码来源不会覆盖 catalogPath。"""
+    source = _normalize_catalog(body.fromPath)
+    target = _normalize_catalog(body.toPath)
+    if not source or not target:
+        raise HTTPException(400, "源目录与目标目录不能为空")
+    if source == target:
+        return ok({"updated": 0, "from": source, "to": target})
+    updated = 0
+    for item in store.all("apiDefs", pid):
+        if item.get("mergedInto"):
+            continue
+        catalog = _normalize_catalog(str(item.get("catalogPath") or item.get("module") or "未归类"))
+        if catalog != source and not catalog.startswith(source + "/"):
+            continue
+        item["catalogPath"] = target + catalog[len(source):]
+        item.setdefault("fieldSources", {})["catalogPath"] = "HUMAN"
+        item["updatedAt"] = now_label()
+        store.put("apiDefs", item["id"], item)
+        updated += 1
+    catalog_updated = 0
+    for item in store.all("apiCatalogs", pid):
+        path = _normalize_catalog(str(item.get("path") or ""))
+        if path == source or path.startswith(source + "/"):
+            item["path"] = target + path[len(source):]
+            store.put("apiCatalogs", item["id"], item)
+            catalog_updated += 1
+    _ensure_catalog(pid, target)
+    return ok({"updated": updated, "catalogUpdated": catalog_updated, "from": source, "to": target})
+
+
+@router.get("/api-defs/duplicates")
+def list_api_duplicates(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    docs = [doc for doc in store.all("apiDefs", pid) if not doc.get("mergedInto")]
+    groups = api_assets.duplicate_groups(docs)
+    items = []
+    for group in groups:
+        items.append({
+            "method": group["method"], "signature": group["signature"],
+            "items": [{
+                "id": doc.get("id"), "method": doc.get("method"), "path": doc.get("path"),
+                "summary": doc.get("summary"), "catalogPath": doc.get("catalogPath") or doc.get("module"),
+                "service": doc.get("service"), "sources": doc.get("sources") or [],
+            } for doc in group["items"]],
+        })
+    return ok({"total": len(items), "groups": items})
+
+
+@router.post("/api-defs/duplicates/merge")
+def merge_api_duplicates(
+    body: DuplicateMergeRequest,
+    pid: str = Depends(project_editor_scope),
+) -> dict[str, Any]:
+    if not body.targetId or not body.sourceId or body.targetId == body.sourceId:
+        raise HTTPException(400, "请选择两个不同的接口")
+    target = must_doc("apiDefs", body.targetId, pid)
+    source = must_doc("apiDefs", body.sourceId, pid)
+    if target.get("mergedInto") or source.get("mergedInto"):
+        raise HTTPException(400, "接口已合并，不能重复操作")
+    merged, changes = api_assets.merge_endpoint(target, source, policy="merge_contract")
+    merged["sources"] = api_assets.merge_sources(target.get("sources"), source.get("sources"))
+    aliases = list(dict.fromkeys([
+        *(target.get("aliases") or []), source.get("path"), *(source.get("aliases") or []),
+    ]))
+    merged["aliases"] = [alias for alias in aliases if alias and alias != merged.get("path")]
+    merged["updatedAt"] = now_label()
+    store.put("apiDefs", target["id"], merged)
+    source["mergedInto"] = target["id"]
+    source["status"] = "已合并"
+    source["updatedAt"] = now_label()
+    store.put("apiDefs", source["id"], source)
+    return ok({"target": merged, "sourceId": source["id"], "changes": changes})
+
+
+@router.post("/api-defs/catalog/auto-preview")
+def preview_auto_catalog(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    items = []
+    for doc in store.all("apiDefs", pid):
+        if doc.get("mergedInto"):
+            continue
+        current = _normalize_catalog(str(doc.get("catalogPath") or doc.get("module") or ""))
+        suggested = api_assets.suggest_catalog(doc)
+        if suggested and suggested != current:
+            items.append({
+                "id": doc.get("id"), "method": doc.get("method"), "path": doc.get("path"),
+                "summary": doc.get("summary") or "", "from": current, "to": suggested,
+            })
+    return ok({"total": len(items), "items": items})
+
+
+@router.post("/api-defs/catalog/auto-apply")
+def apply_auto_catalog(pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    updated = 0
+    for doc in store.all("apiDefs", pid):
+        if doc.get("mergedInto"):
+            continue
+        current = _normalize_catalog(str(doc.get("catalogPath") or doc.get("module") or ""))
+        suggested = api_assets.suggest_catalog(doc)
+        if not suggested or suggested == current:
+            continue
+        doc["catalogPath"] = suggested
+        doc.setdefault("fieldSources", {})["catalogPath"] = "AUTO"
+        doc["updatedAt"] = now_label()
+        store.put("apiDefs", doc["id"], doc)
+        _ensure_catalog(pid, suggested)
+        updated += 1
+    return ok({"updated": updated})
 
 
 class ApiSyncRequest(BaseModel):
@@ -2262,7 +2454,7 @@ def _scan_incoming(row: TraceApi) -> dict[str, Any]:
 
 def _sync_plan(pid: str, db: Session) -> list[dict[str, Any]]:
     """计算扫描证据与台账的差异，不写回。"""
-    docs = store.all("apiDefs", pid)
+    docs = [doc for doc in store.all("apiDefs", pid) if not doc.get("mergedInto")]
     by_key = {
         api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")): doc
         for doc in docs
@@ -2390,7 +2582,7 @@ def import_api_defs(body: ImportYaml, pid: str = Depends(project_editor_scope)) 
     parsed = parse_openapi(body.yaml)
     if not parsed:
         raise HTTPException(400, "未从 YAML 中解析到接口定义")
-    docs = store.all("apiDefs", pid)
+    docs = [doc for doc in store.all("apiDefs", pid) if not doc.get("mergedInto")]
     by_key = {
         api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")): doc
         for doc in docs
@@ -2475,7 +2667,7 @@ def get_api_spec(spec_id: str, pid: str = Depends(project_scope)) -> dict[str, A
 
 def _merge_spec_endpoints(pid: str, spec: dict[str, Any]) -> tuple[int, int]:
     """把规范端点合并进接口台账；同一规范重复解析不产生重复接口。"""
-    docs = store.all("apiDefs", pid)
+    docs = [doc for doc in store.all("apiDefs", pid) if not doc.get("mergedInto")]
     by_key = {
         api_assets.endpoint_key(str(doc.get("method") or ""), str(doc.get("path") or "")): doc
         for doc in docs
