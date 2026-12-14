@@ -1,0 +1,30 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "defects": [
+        {
+          "id": "D1",
+          "severity": "critical",
+          "resolved": true
+        }
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "defects": [
+        {
+          "id": "D1",
+          "severity": "critical",
+          "resolved": false
+        }
+      ]
+    },
+    "expected_status": "block",
+    "finding": ""
+  }
+]

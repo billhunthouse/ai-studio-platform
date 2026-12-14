@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^/(?!/)[A-Za-z0-9/_-]*$"
+    },
+    "expected_status": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599
+    }
+  },
+  "required": [
+    "path",
+    "expected_status"
+  ],
+  "additionalProperties": false
+}

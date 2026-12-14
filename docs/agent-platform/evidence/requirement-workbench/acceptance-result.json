@@ -1,0 +1,32 @@
+{
+  "target": "http://127.0.0.1:8444",
+  "pages": [
+    "/project/ecommerce/requirements-workbench",
+    "/project/ecommerce/trace?tab=pending",
+    "/project/ecommerce/trace/galaxy"
+  ],
+  "viewports": [
+    {"name": "desktop", "width": 1440, "height": 1000, "pageErrors": [], "scrollWidth": 1440, "clientWidth": 1440},
+    {"name": "mobile", "width": 390, "height": 844, "pageErrors": [], "scrollWidth": 390, "clientWidth": 390}
+  ],
+  "assertions": {
+    "workbench_removes_page_boundary": true,
+    "workbench_removes_current_result": true,
+    "workbench_owner_filter_visible": true,
+    "trace_pending_panel_visible": true,
+    "trace_renames_relation_semantics": true,
+    "trace_removes_field_list_label": true,
+    "dependency_graph_renamed": true,
+    "galaxy_label_removed": true,
+    "screenshots_saved": true
+  },
+  "status": "passed",
+  "evidence": [
+    "workbench-desktop-optimized.png",
+    "workbench-mobile-optimized.png",
+    "trace-desktop-optimized.png",
+    "trace-mobile-optimized.png",
+    "code-dependency-desktop-optimized.png",
+    "code-dependency-mobile-optimized.png"
+  ]
+}

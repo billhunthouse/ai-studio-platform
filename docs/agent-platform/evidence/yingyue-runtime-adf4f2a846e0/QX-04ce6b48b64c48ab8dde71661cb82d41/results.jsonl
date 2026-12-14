@@ -1,0 +1,2 @@
+{"id": "tenant_privacy", "title": "匿名租户列表不泄露目录", "kind": "api", "outcome": "failed", "assertions": 0, "httpStatus": 200, "error": "code: expected -999, got 200", "durationMs": 19.4}
+{"id": "orders_denied", "title": "未登录管理订单拒绝", "kind": "api", "outcome": "passed", "assertions": 2, "httpStatus": 200, "responseKeys": ["code", "data", "msg"], "durationMs": 11.41}

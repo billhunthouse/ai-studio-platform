@@ -1,0 +1,94 @@
+{
+  "datasetVersion": "commerce-rules-synthetic-v1",
+  "kbId": "KB-8MNMLB",
+  "index": {
+    "indexed": 3,
+    "model": "qwen3-embedding:0.6b",
+    "collection": "quality_knowledge_abfcff456d21"
+  },
+  "samples": [
+    {
+      "query": "取消未发货订单如何处理库存",
+      "expectedDocId": "DOC-KTQC1V",
+      "rank": 1,
+      "durationMs": 140,
+      "hits": [
+        {
+          "docId": "DOC-KTQC1V",
+          "id": "CH-NMBTGA",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0b19fd935f44988cfb2a2ef50d71f226f9625461aa2977e14286933bb1652f31"
+        },
+        {
+          "docId": "DOC-SD9CN6",
+          "id": "CH-JLTJLK",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "4c9abd2879be23883baf3deae57a0384511625ae2b6200b32b1c763f1f0f79b6"
+        },
+        {
+          "docId": "DOC-VLELNR",
+          "id": "CH-8YQ75L",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0dd3683dc34f6696f8e17597752fffa5a1016d984cab827e30a3307fe3446e56"
+        }
+      ]
+    },
+    {
+      "query": "已经发货是否允许直接取消",
+      "expectedDocId": "DOC-SD9CN6",
+      "rank": 1,
+      "durationMs": 181,
+      "hits": [
+        {
+          "docId": "DOC-SD9CN6",
+          "id": "CH-JLTJLK",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "4c9abd2879be23883baf3deae57a0384511625ae2b6200b32b1c763f1f0f79b6"
+        },
+        {
+          "docId": "DOC-KTQC1V",
+          "id": "CH-NMBTGA",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0b19fd935f44988cfb2a2ef50d71f226f9625461aa2977e14286933bb1652f31"
+        },
+        {
+          "docId": "DOC-VLELNR",
+          "id": "CH-8YQ75L",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0dd3683dc34f6696f8e17597752fffa5a1016d984cab827e30a3307fe3446e56"
+        }
+      ]
+    },
+    {
+      "query": "未登录查询订单会怎样",
+      "expectedDocId": "DOC-VLELNR",
+      "rank": 1,
+      "durationMs": 111,
+      "hits": [
+        {
+          "docId": "DOC-VLELNR",
+          "id": "CH-8YQ75L",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0dd3683dc34f6696f8e17597752fffa5a1016d984cab827e30a3307fe3446e56"
+        },
+        {
+          "docId": "DOC-KTQC1V",
+          "id": "CH-NMBTGA",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "0b19fd935f44988cfb2a2ef50d71f226f9625461aa2977e14286933bb1652f31"
+        },
+        {
+          "docId": "DOC-SD9CN6",
+          "id": "CH-JLTJLK",
+          "scoreType": "reciprocal-rank-fusion",
+          "sourceSha256": "4c9abd2879be23883baf3deae57a0384511625ae2b6200b32b1c763f1f0f79b6"
+        }
+      ]
+    }
+  ],
+  "scope": "3条合成规则的检索冒烟实验；非生产准确率",
+  "crossProjectIsolation": "passed",
+  "deletedSourceExcluded": "passed",
+  "recallAt3": 1.0,
+  "mrrAt3": 1.0
+}

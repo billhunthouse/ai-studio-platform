@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "scope": "Product retrieval evaluation using real local embeddings and vector service",
+  "kbId": "KB-EVAL-c3839d5468a3b0d63de3f2f2",
+  "indexTaskId": "KI-5064f78a58b944c49066a2d8cc882602",
+  "runId": "QX-5bbf2d1664c74fdcbc6cbb7928fbe195",
+  "browserErrors": [],
+  "metrics": {
+    "mrrAtK": 1.0,
+    "recallAtK": 1.0
+  },
+  "downloadVerified": true,
+  "staleSourceBlocked": true
+}

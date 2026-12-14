@@ -1,0 +1,31 @@
+{
+  "experiment": "commerce-read-only-v1",
+  "startedAt": "2026-12-06T06:49:35.216510+00:00",
+  "checks": [
+    {
+      "name": "commerce-pass",
+      "runId": "QX-b10ecadb13db49979d8d34df7aeb7f6d",
+      "status": "completed",
+      "expectedVerdict": "pass",
+      "actualVerdict": "pass",
+      "error": ""
+    },
+    {
+      "name": "commerce-intentional-failure",
+      "runId": "QX-4a888c7e372e425dbb9143cd52e3853d",
+      "status": "completed",
+      "expectedVerdict": "block",
+      "actualVerdict": "block",
+      "error": ""
+    },
+    {
+      "name": "commerce-tools",
+      "runId": "QX-cde797abe27743e1b66917a61898dc33",
+      "status": "completed",
+      "expectedVerdict": "pass",
+      "actualVerdict": "pass",
+      "error": ""
+    }
+  ],
+  "finishedAt": "2026-12-06T06:49:52.366946+00:00"
+}

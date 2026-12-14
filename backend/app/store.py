@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from typing import Any
+from contextlib import contextmanager
+from sqlalchemy.orm import Session
 
 from sqlalchemy import func, select
 
@@ -11,8 +13,23 @@ from .models import Document
 class Store:
     """JSONB document store for flexible domain data. Relational data lives in models.py."""
 
+    def __init__(self, session: Session | None = None):
+        self.session = session
+
+    @contextmanager
+    def _session(self, *, write=False):
+        if self.session is not None:
+            yield self.session
+            if write:
+                self.session.flush()
+        else:
+            with SessionLocal() as db:
+                yield db
+                if write:
+                    db.commit()
+
     def all(self, collection: str, project_id: str | None = None) -> list[dict[str, Any]]:
-        with SessionLocal() as db:
+        with self._session() as db:
             rows = db.scalars(
                 select(Document).where(Document.collection == collection).order_by(Document.seq)
             ).all()
@@ -22,7 +39,7 @@ class Store:
         return items
 
     def get(self, collection: str, doc_id: str, project_id: str | None = None) -> dict[str, Any] | None:
-        with SessionLocal() as db:
+        with self._session() as db:
             row = db.get(Document, (collection, str(doc_id)))
         if not row:
             return None
@@ -31,7 +48,7 @@ class Store:
         return row.data
 
     def put(self, collection: str, doc_id: str, data: dict[str, Any]) -> dict[str, Any]:
-        with SessionLocal() as db:
+        with self._session(write=True) as db:
             row = db.get(Document, (collection, str(doc_id)))
             if row:
                 row.data = data
@@ -40,15 +57,13 @@ class Store:
                     select(func.coalesce(func.max(Document.seq), 0)).where(Document.collection == collection)
                 )
                 db.add(Document(collection=collection, doc_id=str(doc_id), seq=int(max_seq or 0) + 1, data=data))
-            db.commit()
         return data
 
     def delete(self, collection: str, doc_id: str) -> None:
-        with SessionLocal() as db:
+        with self._session(write=True) as db:
             row = db.get(Document, (collection, str(doc_id)))
             if row:
                 db.delete(row)
-                db.commit()
 
     def count(self, collection: str, project_id: str | None = None) -> int:
         return len(self.all(collection, project_id))
@@ -60,12 +75,11 @@ class Store:
         id_key: str = "id",
         project_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        with SessionLocal() as db:
+        with self._session(write=True) as db:
             rows = db.scalars(select(Document).where(Document.collection == collection)).all()
             for row in rows:
                 if project_id is None or row.data.get("projectId") == project_id:
                     db.delete(row)
-            db.commit()
         for index, item in enumerate(items, start=1):
             if project_id is not None:
                 item.setdefault("projectId", project_id)

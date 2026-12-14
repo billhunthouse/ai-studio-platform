@@ -29,7 +29,9 @@ const ProfileSecurity = page(() => import("@/pages/global/ProfileSecurity"), "Pr
 const ProfileAssets = page(() => import("@/pages/global/ProfileAssets"), "ProfileAssets");
 const ProfileKeys = page(() => import("@/pages/global/ProfileKeys"), "ProfileKeys");
 const ProfileLLM = page(() => import("@/pages/global/ProfileLLM"), "ProfileLLM");
+const Quality = page(() => import("@/pages/project/Quality"), "Quality");
 const Overview = page(() => import("@/pages/project/Overview"), "Overview");
+const RequirementWorkbench = page(() => import("@/pages/project/RequirementWorkbench"), "RequirementWorkbench");
 const RequirementList = page(() => import("@/pages/project/RequirementList"), "RequirementList");
 const RequirementDetail = page(() => import("@/pages/project/RequirementDetail"), "RequirementDetail");
 const RequirementCoverage = page(() => import("@/pages/project/RequirementCoverage"), "RequirementCoverage");
@@ -37,6 +39,7 @@ const RequirementRegressionPlan = page(() => import("@/pages/project/Requirement
 const TraceCenter = page(() => import("@/pages/project/TraceCenter"), "TraceCenter");
 const TraceEntity = page(() => import("@/pages/project/TraceEntity"), "TraceEntity");
 const TraceImpact = page(() => import("@/pages/project/TraceImpact"), "TraceImpact");
+const TraceReleases = page(() => import("@/pages/project/TraceReleases"), "TraceReleases");
 const TraceCallgraph = page(() => import("@/pages/project/TraceCallgraph"), "TraceCallgraph");
 const TraceSecurity = page(() => import("@/pages/project/TraceSecurity"), "TraceSecurity");
 const TraceFiles = page(() => import("@/pages/project/TraceFiles"), "TraceFiles");
@@ -88,6 +91,7 @@ const FlowDashboard = page(() => import("@/pages/project/FlowDashboard"), "FlowD
 const KnowledgeList = page(() => import("@/pages/project/KnowledgeList"), "KnowledgeList");
 const Documents = page(() => import("@/pages/project/Documents"), "Documents");
 const Recall = page(() => import("@/pages/project/Recall"), "Recall");
+const LearningCenter = page(() => import("@/pages/project/LearningCenter"), "LearningCenter");
 const Contradictions = page(() => import("@/pages/project/Contradictions"), "Contradictions");
 const TaskList = page(() => import("@/pages/project/TaskList"), "TaskList");
 const Defects = page(() => import("@/pages/project/Defects"), "Defects");
@@ -144,6 +148,8 @@ export function AppRouter() {
         <Route path="/project/:pid" element={<Auth><ProjectLayout /></Auth>}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="overview" element={<Overview />} />
+          <Route path="quality/:qualityTab?" element={<Quality />} />
+          <Route path="requirements-workbench" element={<RequirementWorkbench />} />
           <Route path="requirements" element={<RequirementList />} />
           <Route path="requirements/:rid" element={<RequirementDetail />} />
           <Route path="requirements-coverage" element={<RequirementCoverage />} />
@@ -154,6 +160,7 @@ export function AppRouter() {
           <Route path="trace/graph" element={<GraphCanvasPage />} />
           <Route path="trace/entity" element={<TraceEntity />} />
           <Route path="trace/impact" element={<TraceImpact />} />
+          <Route path="trace/releases" element={<TraceReleases />} />
           <Route path="trace/callgraph" element={<TraceCallgraph />} />
           <Route path="trace/security" element={<TraceSecurity />} />
           <Route path="trace/files" element={<TraceFiles />} />
@@ -201,6 +208,7 @@ export function AppRouter() {
           <Route path="knowledge/documents" element={<Documents />} />
           <Route path="knowledge/recall" element={<Recall />} />
           <Route path="knowledge/contradictions" element={<Contradictions />} />
+          <Route path="knowledge/learning" element={<LearningCenter />} />
           <Route path="tasks" element={<TaskList />} />
           <Route path="tasks/defects" element={<Defects />} />
           <Route path="repos" element={<Repos />} />

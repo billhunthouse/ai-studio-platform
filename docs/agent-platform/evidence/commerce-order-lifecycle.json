@@ -1,0 +1,1853 @@
+{
+  "id": "QX-b52d4d7ad5454dbfa1725a22b07de815",
+  "taskId": "QT-b2de33bd10124d1b9a8b62c658d47f11",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "feedback",
+  "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "本任务授权的隔离商城验收；确认12条合成数据用例，无支付、退款或外部通知；管理员自审留痕",
+    "decision": "approved",
+    "reviewedAt": "2026-12-05T18:16:06.610014+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "90ac0eb6b9e9fee864e72b3fe8db4613a7f2fd8d2afde3957ddde063a5893095"
+  },
+  "output": {
+    "counts": {
+      "failed": 2,
+      "passed": 6
+    },
+    "source": "platform-executor",
+    "planned": 12,
+    "results": [
+      {
+        "id": "login",
+        "kind": "api",
+        "title": "合成用户A演示验证码登录",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 34.29,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "product",
+        "kind": "api",
+        "title": "记录测试SKU与初始库存",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 32.87,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "address",
+        "kind": "api",
+        "title": "创建本地合成收货地址",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 105.23,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "cart",
+        "kind": "api",
+        "title": "加入一件商品到购物车",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 30.43,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "submit",
+        "kind": "api",
+        "error": "HTTP 500 != 200",
+        "title": "提交本地待付款订单",
+        "outcome": "failed",
+        "assertions": 0,
+        "durationMs": 24.78,
+        "httpStatus": 500
+      },
+      {
+        "id": "login_b",
+        "kind": "api",
+        "title": "合成用户B演示验证码登录",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 11.18,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "restock",
+        "kind": "api",
+        "title": "取消订单后库存恢复初值",
+        "outcome": "passed",
+        "assertions": 2,
+        "durationMs": 10.14,
+        "httpStatus": 200,
+        "responseKeys": [
+          "code",
+          "data",
+          "msg",
+          "traceId"
+        ]
+      },
+      {
+        "id": "cleanup_address",
+        "kind": "api",
+        "error": "HTTP 500 != 200",
+        "title": "删除本次创建的合成地址",
+        "outcome": "failed",
+        "assertions": 0,
+        "durationMs": 11.47,
+        "httpStatus": 500
+      }
+    ],
+    "verdict": "block",
+    "executed": 8,
+    "passRate": 50.0,
+    "diagnosis": [
+      {
+        "fact": "HTTP 500 != 200",
+        "caseId": "submit",
+        "category": "业务断言不符",
+        "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+        "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+      },
+      {
+        "fact": "HTTP 500 != 200",
+        "caseId": "cleanup_address",
+        "category": "业务断言不符",
+        "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+        "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+      }
+    ],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "login",
+          "kind": "api"
+        },
+        {
+          "id": "product",
+          "kind": "api"
+        },
+        {
+          "id": "address",
+          "kind": "api"
+        },
+        {
+          "id": "cart",
+          "kind": "api"
+        },
+        {
+          "id": "submit",
+          "kind": "api"
+        },
+        {
+          "id": "duplicate",
+          "kind": "api"
+        },
+        {
+          "id": "login_b",
+          "kind": "api"
+        },
+        {
+          "id": "ownership",
+          "kind": "api"
+        },
+        {
+          "id": "cancel",
+          "kind": "api"
+        },
+        {
+          "id": "closed",
+          "kind": "api"
+        },
+        {
+          "id": "restock",
+          "kind": "api"
+        },
+        {
+          "id": "cleanup_address",
+          "kind": "api"
+        }
+      ]
+    },
+    "modelCalls": [],
+    "unverified": [],
+    "capabilities": [
+      "api"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "90ac0eb6b9e9fee864e72b3fe8db4613a7f2fd8d2afde3957ddde063a5893095",
+    "executionRate": 66.67,
+    "integrityIssues": [
+      "执行结果与计划不一致（缺失、重复、未知ID或类型）",
+      "执行器未正常退出",
+      "存在未通过或未执行的检查"
+    ]
+  },
+  "error": "",
+  "createdAt": "2026-12-05T18:16:04.490078+00:00",
+  "finishedAt": "2026-12-05T18:16:08.403311+00:00",
+  "steps": [
+    {
+      "id": "QS-0f0f61b1b51a4f13bea79151676490e5",
+      "name": "intake",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "隔离本地商城订单闭环：演示验证码登录、购物车、地址、下单、幂等、跨用户读取拒绝、取消、库存恢复。不调用支付/通知。",
+              "sha256": "5d02af440f5ed8cf59d75705cf58f829994c1bacdec46eabd8940d5854ec7283"
+            }
+          ],
+          "requirementSha256": "5d02af440f5ed8cf59d75705cf58f829994c1bacdec46eabd8940d5854ec7283"
+        }
+      },
+      "startedAt": "2026-12-05T18:16:05.544370+00:00",
+      "finishedAt": "2026-12-05T18:16:05.555989+00:00"
+    },
+    {
+      "id": "QS-766c2402bce348cdb7741db763d1cd7b",
+      "name": "requirement",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "隔离本地商城订单闭环：演示验证码登录、购物车、地址、下单、幂等、跨用户读取拒绝、取消、库存恢复。不调用支付/通知。"
+          ],
+          "summary": "依据提交材料建立规则清单，未执行模型语义推理。",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:16:05.560781+00:00",
+      "finishedAt": "2026-12-05T18:16:05.568035+00:00"
+    },
+    {
+      "id": "QS-91a3f563d9cc4dfda0e6672f987f2109",
+      "name": "plan",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": true,
+          "riskSignals": [
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，1条环境错误",
+            "0条断言失败，0条环境错误"
+          ],
+          "capabilities": [
+            "api"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-05T18:16:05.572701+00:00",
+      "finishedAt": "2026-12-05T18:16:05.581745+00:00"
+    },
+    {
+      "id": "QS-dccead8f78e24e00aa14cfd099a62acf",
+      "name": "design",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [
+            {
+              "id": "login",
+              "body": {
+                "code": "123456",
+                "phone": "19900000101",
+                "clientType": "web"
+              },
+              "path": "/api/auth/phone",
+              "title": "合成用户A演示验证码登录",
+              "method": "POST",
+              "status": 200,
+              "headers": {},
+              "captures": {
+                "tokenA": "data.accessToken"
+              },
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "product",
+              "body": null,
+              "path": "/api/products/246",
+              "title": "记录测试SKU与初始库存",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {
+                "sku": "data.skus.0.skuId",
+                "stock": "data.skus.0.availableStock"
+              },
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "address",
+              "body": {
+                "city": "测试市",
+                "name": "自动验收合成人员",
+                "phone": "19900000101",
+                "detail": "隔离环境不配送地址",
+                "district": "测试区",
+                "province": "测试省",
+                "isDefault": false
+              },
+              "path": "/api/addresses",
+              "title": "创建本地合成收货地址",
+              "method": "POST",
+              "status": 200,
+              "headers": {
+                "Authorization": "Bearer {{tokenA}}"
+              },
+              "captures": {
+                "address": "data"
+              },
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "cart",
+              "body": {
+                "skuId": "{{sku}}",
+                "quantity": 1
+              },
+              "path": "/api/cart/items",
+              "title": "加入一件商品到购物车",
+              "method": "POST",
+              "status": 200,
+              "headers": {
+                "Authorization": "Bearer {{tokenA}}"
+              },
+              "captures": {
+                "cart": "data.cartItemId"
+              },
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "submit",
+              "body": {
+                "addressId": "{{address}}",
+                "cartItemIds": [
+                  "{{cart}}"
+                ],
+                "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"
+              },
+              "path": "/api/orders",
+              "title": "提交本地待付款订单",
+              "method": "POST",
+              "status": 200,
+              "headers": {
+                "Authorization": "Bearer {{tokenA}}"
+              },
+              "captures": {
+                "order": "data.orderId"
+              },
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "duplicate",
+              "body": {
+                "addressId": "{{address}}",
+                "cartItemIds": [
+                  "{{cart}}"
+                ],
+                "idempotentKey": "course-3e65840e1fa74276a29e140278b2eae6"
+              },
+              "path": "/api/orders",
+              "title": "同一幂等键返回同一订单",
+              "method": "POST",
+              "status": 200,
+              "headers": {
+                "Authorization": "Bearer {{tokenA}}"
+              },
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                },
+                {
+                  "path": "data.orderId",
+                  "expected": "{{order}}",
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "login_b",
+              "body": {
+                "code": "123456",
+                "phone": "19900000102",
+                "clientType": "web"
+              },
+              "path": "/api/auth/phone",
+              "title": "合成用户B演示验证码登录",
+              "method": "POST",
+              "status": 200,
+              "headers": {},
+              "captures": {
+                "tokenB": "data.accessToken"
+              },
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "ownership",
+              "body": null,
+              "path": "/api/orders/{{order}}",
+              "title": "另一用户不能读取订单",
+              "method": "GET",
+              "status": 404,
+              "headers": {
+                "Authorization": "Bearer {{tokenB}}"
+              },
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 40400,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "cancel",
+              "body": null,
+              "path": "/api/orders/{{order}}/cancel",
+              "title": "取消本次创建的未支付订单",
+              "method": "POST",
+              "status": 200,
+              "headers": {
+                "Authorization": "Bearer {{tokenA}}"
+              },
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "closed",
+              "body": null,
+              "path": "/api/orders/{{order}}",
+              "title": "订单状态变为CLOSED",
+              "method": "GET",
+              "status": 200,
+              "headers": {
+                "Authorization": "Bearer {{tokenA}}"
+              },
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                },
+                {
+                  "path": "data.order.status",
+                  "expected": "CLOSED",
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "restock",
+              "body": null,
+              "path": "/api/products/246",
+              "title": "取消订单后库存恢复初值",
+              "method": "GET",
+              "status": 200,
+              "headers": {},
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                },
+                {
+                  "path": "data.skus.0.availableStock",
+                  "expected": "{{stock}}",
+                  "operator": "equals"
+                }
+              ]
+            },
+            {
+              "id": "cleanup_address",
+              "body": null,
+              "path": "/api/addresses/{{address}}",
+              "title": "删除本次创建的合成地址",
+              "method": "DELETE",
+              "status": 200,
+              "headers": {
+                "Authorization": "Bearer {{tokenA}}"
+              },
+              "captures": {},
+              "assertions": [
+                {
+                  "path": "code",
+                  "expected": 0,
+                  "operator": "equals"
+                }
+              ]
+            }
+          ],
+          "webCases": [],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:16:05.586244+00:00",
+      "finishedAt": "2026-12-05T18:16:05.592112+00:00"
+    },
+    {
+      "id": "QS-1ccd4252d8d3494cac9a49b87ee5bcbf",
+      "name": "review",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-05T18:16:05.596480+00:00",
+      "finishedAt": "2026-12-05T18:16:05.607019+00:00"
+    },
+    {
+      "id": "QS-80d42a5ac45240bbba6ffca7e900e1fb",
+      "name": "script",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"login\", \"body\": {\"code\": \"123456\", \"phone\": \"19900000101\", \"clientType\": \"web\"}, \"path\": \"/api/auth/phone\", \"title\": \"合成用户A演示验证码登录\", \"method\": \"POST\", \"status\": 200, \"headers\": {}, \"captures\": {\"tokenA\": \"data.accessToken\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"product\", \"body\": null, \"path\": \"/api/products/246\", \"title\": \"记录测试SKU与初始库存\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {\"sku\": \"data.skus.0.skuId\", \"stock\": \"data.skus.0.availableStock\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"address\", \"body\": {\"city\": \"测试市\", \"name\": \"自动验收合成人员\", \"phone\": \"19900000101\", \"detail\": \"隔离环境不配送地址\", \"district\": \"测试区\", \"province\": \"测试省\", \"isDefault\": false}, \"path\": \"/api/addresses\", \"title\": \"创建本地合成收货地址\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {\"address\": \"data\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"cart\", \"body\": {\"skuId\": \"{{sku}}\", \"quantity\": 1}, \"path\": \"/api/cart/items\", \"title\": \"加入一件商品到购物车\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {\"cart\": \"data.cartItemId\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"submit\", \"body\": {\"addressId\": \"{{address}}\", \"cartItemIds\": [\"{{cart}}\"], \"idempotentKey\": \"course-3e65840e1fa74276a29e140278b2eae6\"}, \"path\": \"/api/orders\", \"title\": \"提交本地待付款订单\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {\"order\": \"data.orderId\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"duplicate\", \"body\": {\"addressId\": \"{{address}}\", \"cartItemIds\": [\"{{cart}}\"], \"idempotentKey\": \"course-3e65840e1fa74276a29e140278b2eae6\"}, \"path\": \"/api/orders\", \"title\": \"同一幂等键返回同一订单\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}, {\"path\": \"data.orderId\", \"expected\": \"{{order}}\", \"operator\": \"equals\"}]}, {\"id\": \"login_b\", \"body\": {\"code\": \"123456\", \"phone\": \"19900000102\", \"clientType\": \"web\"}, \"path\": \"/api/auth/phone\", \"title\": \"合成用户B演示验证码登录\", \"method\": \"POST\", \"status\": 200, \"headers\": {}, \"captures\": {\"tokenB\": \"data.accessToken\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"ownership\", \"body\": null, \"path\": \"/api/orders/{{order}}\", \"title\": \"另一用户不能读取订单\", \"method\": \"GET\", \"status\": 404, \"headers\": {\"Authorization\": \"Bearer {{tokenB}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 40400, \"operator\": \"equals\"}]}, {\"id\": \"cancel\", \"body\": null, \"path\": \"/api/orders/{{order}}/cancel\", \"title\": \"取消本次创建的未支付订单\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"closed\", \"body\": null, \"path\": \"/api/orders/{{order}}\", \"title\": \"订单状态变为CLOSED\", \"method\": \"GET\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}, {\"path\": \"data.order.status\", \"expected\": \"CLOSED\", \"operator\": \"equals\"}]}, {\"id\": \"restock\", \"body\": null, \"path\": \"/api/products/246\", \"title\": \"取消订单后库存恢复初值\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}, {\"path\": \"data.skus.0.availableStock\", \"expected\": \"{{stock}}\", \"operator\": \"equals\"}]}, {\"id\": \"cleanup_address\", \"body\": null, \"path\": \"/api/addresses/{{address}}\", \"title\": \"删除本次创建的合成地址\", \"method\": \"DELETE\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "scriptHash": "90ac0eb6b9e9fee864e72b3fe8db4613a7f2fd8d2afde3957ddde063a5893095"
+      },
+      "startedAt": "2026-12-05T18:16:05.611797+00:00",
+      "finishedAt": "2026-12-05T18:16:05.619722+00:00"
+    },
+    {
+      "id": "QS-dc81957408604bb493f51c9e5a1d143e",
+      "name": "execute",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "execution": {
+          "metrics": null,
+          "results": [
+            {
+              "id": "login",
+              "kind": "api",
+              "title": "合成用户A演示验证码登录",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 34.29,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "product",
+              "kind": "api",
+              "title": "记录测试SKU与初始库存",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 32.87,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "address",
+              "kind": "api",
+              "title": "创建本地合成收货地址",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 105.23,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "cart",
+              "kind": "api",
+              "title": "加入一件商品到购物车",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 30.43,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "submit",
+              "kind": "api",
+              "error": "HTTP 500 != 200",
+              "title": "提交本地待付款订单",
+              "outcome": "failed",
+              "assertions": 0,
+              "durationMs": 24.78,
+              "httpStatus": 500
+            },
+            {
+              "id": "login_b",
+              "kind": "api",
+              "title": "合成用户B演示验证码登录",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 11.18,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "restock",
+              "kind": "api",
+              "title": "取消订单后库存恢复初值",
+              "outcome": "passed",
+              "assertions": 2,
+              "durationMs": 10.14,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "cleanup_address",
+              "kind": "api",
+              "error": "HTTP 500 != 200",
+              "title": "删除本次创建的合成地址",
+              "outcome": "failed",
+              "assertions": 0,
+              "durationMs": 11.47,
+              "httpStatus": 500
+            }
+          ],
+          "executor": {
+            "cpus": 1.5,
+            "kind": "docker-pytest",
+            "image": "ai-quality-api-runner:1",
+            "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+            "network": "internal-fixed-proxy",
+            "memoryMiB": 1536,
+            "timeoutSeconds": 180
+          },
+          "exitCode": 1,
+          "durationSeconds": 1.2
+        }
+      },
+      "startedAt": "2026-12-05T18:16:06.667908+00:00",
+      "finishedAt": "2026-12-05T18:16:08.247117+00:00"
+    },
+    {
+      "id": "QS-e4237aeedf644d87af8c2b39e715d3f2",
+      "name": "tools",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "toolResults": []
+      },
+      "startedAt": "2026-12-05T18:16:08.253856+00:00",
+      "finishedAt": "2026-12-05T18:16:08.261255+00:00"
+    },
+    {
+      "id": "QS-554d73ffd7b54b8988b83269791a4a82",
+      "name": "diagnose",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "diagnosis": [
+          {
+            "fact": "HTTP 500 != 200",
+            "caseId": "submit",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          },
+          {
+            "fact": "HTTP 500 != 200",
+            "caseId": "cleanup_address",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          }
+        ]
+      },
+      "startedAt": "2026-12-05T18:16:08.266786+00:00",
+      "finishedAt": "2026-12-05T18:16:08.296679+00:00"
+    },
+    {
+      "id": "QS-581c86a7798141e581cb498ec45a9c6b",
+      "name": "report",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "report": {
+          "counts": {
+            "failed": 2,
+            "passed": 6
+          },
+          "source": "platform-executor",
+          "planned": 12,
+          "results": [
+            {
+              "id": "login",
+              "kind": "api",
+              "title": "合成用户A演示验证码登录",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 34.29,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "product",
+              "kind": "api",
+              "title": "记录测试SKU与初始库存",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 32.87,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "address",
+              "kind": "api",
+              "title": "创建本地合成收货地址",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 105.23,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "cart",
+              "kind": "api",
+              "title": "加入一件商品到购物车",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 30.43,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "submit",
+              "kind": "api",
+              "error": "HTTP 500 != 200",
+              "title": "提交本地待付款订单",
+              "outcome": "failed",
+              "assertions": 0,
+              "durationMs": 24.78,
+              "httpStatus": 500
+            },
+            {
+              "id": "login_b",
+              "kind": "api",
+              "title": "合成用户B演示验证码登录",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 11.18,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "restock",
+              "kind": "api",
+              "title": "取消订单后库存恢复初值",
+              "outcome": "passed",
+              "assertions": 2,
+              "durationMs": 10.14,
+              "httpStatus": 200,
+              "responseKeys": [
+                "code",
+                "data",
+                "msg",
+                "traceId"
+              ]
+            },
+            {
+              "id": "cleanup_address",
+              "kind": "api",
+              "error": "HTTP 500 != 200",
+              "title": "删除本次创建的合成地址",
+              "outcome": "failed",
+              "assertions": 0,
+              "durationMs": 11.47,
+              "httpStatus": 500
+            }
+          ],
+          "verdict": "block",
+          "executed": 8,
+          "passRate": 50.0,
+          "diagnosis": [
+            {
+              "fact": "HTTP 500 != 200",
+              "caseId": "submit",
+              "category": "业务断言不符",
+              "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+              "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+            },
+            {
+              "fact": "HTTP 500 != 200",
+              "caseId": "cleanup_address",
+              "category": "业务断言不符",
+              "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+              "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+            }
+          ],
+          "evaluation": {
+            "version": "evidence-contract-v1",
+            "expected": [
+              {
+                "id": "login",
+                "kind": "api"
+              },
+              {
+                "id": "product",
+                "kind": "api"
+              },
+              {
+                "id": "address",
+                "kind": "api"
+              },
+              {
+                "id": "cart",
+                "kind": "api"
+              },
+              {
+                "id": "submit",
+                "kind": "api"
+              },
+              {
+                "id": "duplicate",
+                "kind": "api"
+              },
+              {
+                "id": "login_b",
+                "kind": "api"
+              },
+              {
+                "id": "ownership",
+                "kind": "api"
+              },
+              {
+                "id": "cancel",
+                "kind": "api"
+              },
+              {
+                "id": "closed",
+                "kind": "api"
+              },
+              {
+                "id": "restock",
+                "kind": "api"
+              },
+              {
+                "id": "cleanup_address",
+                "kind": "api"
+              }
+            ]
+          },
+          "modelCalls": [],
+          "unverified": [],
+          "capabilities": [
+            "api"
+          ],
+          "designReview": {
+            "checks": [
+              "Schema",
+              "唯一ID",
+              "必要断言",
+              "写授权",
+              "能力输入完整性"
+            ],
+            "issues": [],
+            "status": "pass"
+          },
+          "scriptSha256": "90ac0eb6b9e9fee864e72b3fe8db4613a7f2fd8d2afde3957ddde063a5893095",
+          "executionRate": 66.67,
+          "integrityIssues": [
+            "执行结果与计划不一致（缺失、重复、未知ID或类型）",
+            "执行器未正常退出",
+            "存在未通过或未执行的检查"
+          ]
+        }
+      },
+      "startedAt": "2026-12-05T18:16:08.303955+00:00",
+      "finishedAt": "2026-12-05T18:16:08.318421+00:00"
+    },
+    {
+      "id": "QS-8ea844f361b448708922244ac0b48a82",
+      "name": "feedback",
+      "version": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "feedback": {
+          "id": "QX-b52d4d7ad5454dbfa1725a22b07de815",
+          "kind": "regression-priority",
+          "runId": "QX-b52d4d7ad5454dbfa1725a22b07de815",
+          "status": "pending_review",
+          "summary": "2条断言失败，0条环境错误",
+          "projectId": "ecommerce",
+          "recommendations": [
+            {
+              "fact": "HTTP 500 != 200",
+              "caseId": "submit",
+              "category": "业务断言不符",
+              "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+              "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+            },
+            {
+              "fact": "HTTP 500 != 200",
+              "caseId": "cleanup_address",
+              "category": "业务断言不符",
+              "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+              "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+            }
+          ],
+          "automaticModification": false
+        }
+      },
+      "startedAt": "2026-12-05T18:16:08.335317+00:00",
+      "finishedAt": "2026-12-05T18:16:08.371846+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-33a7bf1ccb8042279e9c56998a752801",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "3423ace4c64e72179193db08ab97d13bd32ae5cd5a8572189805fd0acd9f1a59",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "隔离本地商城订单闭环：演示验证码登录、购物车、地址、下单、幂等、跨用户读取拒绝、取消、库存恢复。不调用支付/通知。",
+            "sha256": "5d02af440f5ed8cf59d75705cf58f829994c1bacdec46eabd8940d5854ec7283"
+          }
+        ],
+        "requirementSha256": "5d02af440f5ed8cf59d75705cf58f829994c1bacdec46eabd8940d5854ec7283"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-e9404154f9a84d319673548adb4d9e17",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-ccc66e1426ff4d7f858e4809229acb08",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "f0544ee8efcef23cf4ad80bf0f6afa4e534c3488e677ce7ca6ab2cf82d741ea2",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0",
+        "scriptSha256": "90ac0eb6b9e9fee864e72b3fe8db4613a7f2fd8d2afde3957ddde063a5893095"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"login\", \"body\": {\"code\": \"123456\", \"phone\": \"19900000101\", \"clientType\": \"web\"}, \"path\": \"/api/auth/phone\", \"title\": \"合成用户A演示验证码登录\", \"method\": \"POST\", \"status\": 200, \"headers\": {}, \"captures\": {\"tokenA\": \"data.accessToken\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"product\", \"body\": null, \"path\": \"/api/products/246\", \"title\": \"记录测试SKU与初始库存\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {\"sku\": \"data.skus.0.skuId\", \"stock\": \"data.skus.0.availableStock\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"address\", \"body\": {\"city\": \"测试市\", \"name\": \"自动验收合成人员\", \"phone\": \"19900000101\", \"detail\": \"隔离环境不配送地址\", \"district\": \"测试区\", \"province\": \"测试省\", \"isDefault\": false}, \"path\": \"/api/addresses\", \"title\": \"创建本地合成收货地址\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {\"address\": \"data\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"cart\", \"body\": {\"skuId\": \"{{sku}}\", \"quantity\": 1}, \"path\": \"/api/cart/items\", \"title\": \"加入一件商品到购物车\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {\"cart\": \"data.cartItemId\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"submit\", \"body\": {\"addressId\": \"{{address}}\", \"cartItemIds\": [\"{{cart}}\"], \"idempotentKey\": \"course-3e65840e1fa74276a29e140278b2eae6\"}, \"path\": \"/api/orders\", \"title\": \"提交本地待付款订单\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {\"order\": \"data.orderId\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"duplicate\", \"body\": {\"addressId\": \"{{address}}\", \"cartItemIds\": [\"{{cart}}\"], \"idempotentKey\": \"course-3e65840e1fa74276a29e140278b2eae6\"}, \"path\": \"/api/orders\", \"title\": \"同一幂等键返回同一订单\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}, {\"path\": \"data.orderId\", \"expected\": \"{{order}}\", \"operator\": \"equals\"}]}, {\"id\": \"login_b\", \"body\": {\"code\": \"123456\", \"phone\": \"19900000102\", \"clientType\": \"web\"}, \"path\": \"/api/auth/phone\", \"title\": \"合成用户B演示验证码登录\", \"method\": \"POST\", \"status\": 200, \"headers\": {}, \"captures\": {\"tokenB\": \"data.accessToken\"}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"ownership\", \"body\": null, \"path\": \"/api/orders/{{order}}\", \"title\": \"另一用户不能读取订单\", \"method\": \"GET\", \"status\": 404, \"headers\": {\"Authorization\": \"Bearer {{tokenB}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 40400, \"operator\": \"equals\"}]}, {\"id\": \"cancel\", \"body\": null, \"path\": \"/api/orders/{{order}}/cancel\", \"title\": \"取消本次创建的未支付订单\", \"method\": \"POST\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}, {\"id\": \"closed\", \"body\": null, \"path\": \"/api/orders/{{order}}\", \"title\": \"订单状态变为CLOSED\", \"method\": \"GET\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}, {\"path\": \"data.order.status\", \"expected\": \"CLOSED\", \"operator\": \"equals\"}]}, {\"id\": \"restock\", \"body\": null, \"path\": \"/api/products/246\", \"title\": \"取消订单后库存恢复初值\", \"method\": \"GET\", \"status\": 200, \"headers\": {}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}, {\"path\": \"data.skus.0.availableStock\", \"expected\": \"{{stock}}\", \"operator\": \"equals\"}]}, {\"id\": \"cleanup_address\", \"body\": null, \"path\": \"/api/addresses/{{address}}\", \"title\": \"删除本次创建的合成地址\", \"method\": \"DELETE\", \"status\": 200, \"headers\": {\"Authorization\": \"Bearer {{tokenA}}\"}, \"captures\": {}, \"assertions\": [{\"path\": \"code\", \"expected\": 0, \"operator\": \"equals\"}]}]'), ids=lambda c: c['id'])\ndef test_api(case):\n    api(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-a3273134d9964fd5b79145d21baa4cbc",
+      "name": ".exit-code",
+      "kind": "executor-evidence",
+      "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-536be1132f664bd789d1c0bbe60df932",
+      "name": "junit.xml",
+      "kind": "executor-evidence",
+      "sha256": "5f1324d5178aadf000fc5d5230f5f4698116470e3e96a5b20885a358f45ed033",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-06a3ad5d6c9145869f7c588c101d4eea",
+      "name": "results.jsonl",
+      "kind": "executor-evidence",
+      "sha256": "77bc23ff5a5491bec6c71ce5f78f65bc68035b5c8c0ce7bf8c21b5804b97b480",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-aeb1294909e24c049ff176096d3ca74e",
+      "name": "runner.log",
+      "kind": "executor-evidence",
+      "sha256": "7ba99000dc8f76d691fc050a87d8a9a0a1c17fb49ea8261996e8c85ae61d3d99",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-d98853abb2234cc1b09e4bda08034dbe",
+      "name": "execution.json",
+      "kind": "execution",
+      "sha256": "584a94ddd1c84402b8250f43ba02d6000ee57459400737a23277493031f3182e",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "login",
+            "kind": "api",
+            "title": "合成用户A演示验证码登录",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 34.29,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "product",
+            "kind": "api",
+            "title": "记录测试SKU与初始库存",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 32.87,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "address",
+            "kind": "api",
+            "title": "创建本地合成收货地址",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 105.23,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "cart",
+            "kind": "api",
+            "title": "加入一件商品到购物车",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 30.43,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "submit",
+            "kind": "api",
+            "error": "HTTP 500 != 200",
+            "title": "提交本地待付款订单",
+            "outcome": "failed",
+            "assertions": 0,
+            "durationMs": 24.78,
+            "httpStatus": 500
+          },
+          {
+            "id": "login_b",
+            "kind": "api",
+            "title": "合成用户B演示验证码登录",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 11.18,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "restock",
+            "kind": "api",
+            "title": "取消订单后库存恢复初值",
+            "outcome": "passed",
+            "assertions": 2,
+            "durationMs": 10.14,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "cleanup_address",
+            "kind": "api",
+            "error": "HTTP 500 != 200",
+            "title": "删除本次创建的合成地址",
+            "outcome": "failed",
+            "assertions": 0,
+            "durationMs": 11.47,
+            "httpStatus": 500
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-api-runner:1",
+          "imageId": "sha256:e091834cc5e86dc4413bf08a20c33be34658a80d6743f874bc9519e1bc22311d",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "exitCode": 1,
+        "durationSeconds": 1.2
+      },
+      "download": false
+    },
+    {
+      "id": "QA-ed527844dda2420dafd7a24ad55b00b2",
+      "name": "quality-report.json",
+      "kind": "report",
+      "sha256": "ed4e35b8a2f13958646d605230b27586f1407cda119cb9f3c61daaf5703cf5b2",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "counts": {
+          "failed": 2,
+          "passed": 6
+        },
+        "source": "platform-executor",
+        "planned": 12,
+        "results": [
+          {
+            "id": "login",
+            "kind": "api",
+            "title": "合成用户A演示验证码登录",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 34.29,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "product",
+            "kind": "api",
+            "title": "记录测试SKU与初始库存",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 32.87,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "address",
+            "kind": "api",
+            "title": "创建本地合成收货地址",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 105.23,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "cart",
+            "kind": "api",
+            "title": "加入一件商品到购物车",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 30.43,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "submit",
+            "kind": "api",
+            "error": "HTTP 500 != 200",
+            "title": "提交本地待付款订单",
+            "outcome": "failed",
+            "assertions": 0,
+            "durationMs": 24.78,
+            "httpStatus": 500
+          },
+          {
+            "id": "login_b",
+            "kind": "api",
+            "title": "合成用户B演示验证码登录",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 11.18,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "restock",
+            "kind": "api",
+            "title": "取消订单后库存恢复初值",
+            "outcome": "passed",
+            "assertions": 2,
+            "durationMs": 10.14,
+            "httpStatus": 200,
+            "responseKeys": [
+              "code",
+              "data",
+              "msg",
+              "traceId"
+            ]
+          },
+          {
+            "id": "cleanup_address",
+            "kind": "api",
+            "error": "HTTP 500 != 200",
+            "title": "删除本次创建的合成地址",
+            "outcome": "failed",
+            "assertions": 0,
+            "durationMs": 11.47,
+            "httpStatus": 500
+          }
+        ],
+        "verdict": "block",
+        "executed": 8,
+        "passRate": 50.0,
+        "diagnosis": [
+          {
+            "fact": "HTTP 500 != 200",
+            "caseId": "submit",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          },
+          {
+            "fact": "HTTP 500 != 200",
+            "caseId": "cleanup_address",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          }
+        ],
+        "evaluation": {
+          "version": "evidence-contract-v1",
+          "expected": [
+            {
+              "id": "login",
+              "kind": "api"
+            },
+            {
+              "id": "product",
+              "kind": "api"
+            },
+            {
+              "id": "address",
+              "kind": "api"
+            },
+            {
+              "id": "cart",
+              "kind": "api"
+            },
+            {
+              "id": "submit",
+              "kind": "api"
+            },
+            {
+              "id": "duplicate",
+              "kind": "api"
+            },
+            {
+              "id": "login_b",
+              "kind": "api"
+            },
+            {
+              "id": "ownership",
+              "kind": "api"
+            },
+            {
+              "id": "cancel",
+              "kind": "api"
+            },
+            {
+              "id": "closed",
+              "kind": "api"
+            },
+            {
+              "id": "restock",
+              "kind": "api"
+            },
+            {
+              "id": "cleanup_address",
+              "kind": "api"
+            }
+          ]
+        },
+        "modelCalls": [],
+        "unverified": [],
+        "capabilities": [
+          "api"
+        ],
+        "designReview": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        },
+        "scriptSha256": "90ac0eb6b9e9fee864e72b3fe8db4613a7f2fd8d2afde3957ddde063a5893095",
+        "executionRate": 66.67,
+        "integrityIssues": [
+          "执行结果与计划不一致（缺失、重复、未知ID或类型）",
+          "执行器未正常退出",
+          "存在未通过或未执行的检查"
+        ]
+      },
+      "download": false
+    },
+    {
+      "id": "QA-d75f2d092cc543a58300cec20f1331cd",
+      "name": "feedback-proposal.json",
+      "kind": "feedback",
+      "sha256": "1ad97de05d0d056f2b363379859d48480294a8321c81179f32d9134305d96066",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "cd367ea5cea948fc57fbb643df5d32de796f7f4fbdebeff04a2c16a3403f9ce0"
+      },
+      "content": {
+        "id": "QX-b52d4d7ad5454dbfa1725a22b07de815",
+        "kind": "regression-priority",
+        "runId": "QX-b52d4d7ad5454dbfa1725a22b07de815",
+        "status": "pending_review",
+        "summary": "2条断言失败，0条环境错误",
+        "projectId": "ecommerce",
+        "recommendations": [
+          {
+            "fact": "HTTP 500 != 200",
+            "caseId": "submit",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          },
+          {
+            "fact": "HTTP 500 != 200",
+            "caseId": "cleanup_address",
+            "category": "业务断言不符",
+            "hypothesis": "需结合请求、截图和源码复核，不能仅凭失败断言判定产品缺陷",
+            "repairProposal": "核对预期与业务规则；修订用例或应用后创建新运行验证，不自动放宽断言"
+          }
+        ],
+        "automaticModification": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 181,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "45b90e0073c9a2d939ce8771467fa6c2bf1282bf5c71ca3760ea215e53371e80"
+      },
+      "createdAt": "2026-12-05T18:16:04.490078+00:00"
+    },
+    {
+      "id": 182,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-b3b0483151014ac1"
+      },
+      "createdAt": "2026-12-05T18:16:05.489061+00:00"
+    },
+    {
+      "id": 183,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:16:05.544370+00:00"
+    },
+    {
+      "id": 184,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:16:05.554218+00:00"
+    },
+    {
+      "id": 185,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:16:05.560781+00:00"
+    },
+    {
+      "id": 186,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:16:05.566233+00:00"
+    },
+    {
+      "id": 187,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:16:05.572701+00:00"
+    },
+    {
+      "id": 188,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:16:05.579926+00:00"
+    },
+    {
+      "id": 189,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:16:05.586244+00:00"
+    },
+    {
+      "id": 190,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:16:05.590422+00:00"
+    },
+    {
+      "id": 191,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:16:05.596480+00:00"
+    },
+    {
+      "id": 192,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:16:05.605328+00:00"
+    },
+    {
+      "id": 193,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:16:05.611797+00:00"
+    },
+    {
+      "id": 194,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:16:05.618187+00:00"
+    },
+    {
+      "id": 195,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-05T18:16:05.623378+00:00"
+    },
+    {
+      "id": 196,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "本任务授权的隔离商城验收；确认12条合成数据用例，无支付、退款或外部通知；管理员自审留痕",
+        "decision": "approved",
+        "reviewedAt": "2026-12-05T18:16:06.610014+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "90ac0eb6b9e9fee864e72b3fe8db4613a7f2fd8d2afde3957ddde063a5893095"
+      },
+      "createdAt": "2026-12-05T18:16:06.600986+00:00"
+    },
+    {
+      "id": 197,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-b3b0483151014ac1"
+      },
+      "createdAt": "2026-12-05T18:16:06.633375+00:00"
+    },
+    {
+      "id": 198,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:16:06.667908+00:00"
+    },
+    {
+      "id": 199,
+      "kind": "node_completed",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:16:08.245258+00:00"
+    },
+    {
+      "id": 200,
+      "kind": "node_started",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:16:08.253856+00:00"
+    },
+    {
+      "id": 201,
+      "kind": "node_completed",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:16:08.259305+00:00"
+    },
+    {
+      "id": 202,
+      "kind": "node_started",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:16:08.266786+00:00"
+    },
+    {
+      "id": 203,
+      "kind": "node_completed",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:16:08.294603+00:00"
+    },
+    {
+      "id": 204,
+      "kind": "node_started",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:16:08.303955+00:00"
+    },
+    {
+      "id": 205,
+      "kind": "node_completed",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:16:08.316673+00:00"
+    },
+    {
+      "id": 206,
+      "kind": "node_started",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:16:08.335317+00:00"
+    },
+    {
+      "id": 207,
+      "kind": "node_completed",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:16:08.369566+00:00"
+    },
+    {
+      "id": 208,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-05T18:16:08.400752+00:00"
+    }
+  ]
+}

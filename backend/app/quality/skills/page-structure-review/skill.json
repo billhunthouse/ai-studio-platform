@@ -1,0 +1,35 @@
+{
+  "id": "page-structure-review",
+  "title": "页面结构评审",
+  "agent": "design",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查主操作与空态、错误态是否显式定义",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "主操作",
+      "pattern": "主操作|主要操作|primary action",
+      "action": "明确页面主操作",
+      "on_match": false
+    },
+    {
+      "id": "空态",
+      "pattern": "空态|无数据|empty state",
+      "action": "补充首次访问或无结果状态",
+      "on_match": false
+    },
+    {
+      "id": "错误态",
+      "pattern": "错误态|加载失败|error state",
+      "action": "说明失败反馈及恢复入口",
+      "on_match": false
+    }
+  ]
+}

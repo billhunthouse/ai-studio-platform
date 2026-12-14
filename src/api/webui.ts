@@ -174,7 +174,7 @@ export const webuiApi = {
     post<{
       stats: { total: number; ready: number; partial: number; blocked: number };
       created: number; skipped: number;
-      details: Array<{ caseId: string; title: string; total: number; executable: number; unknown: number; ready: boolean }>;
+      details: Array<{ caseId: string; title: string; total: number; executable: number; unknown: number; ready: boolean; blockers: string[] }>;
     }>("/ui/compile", input),
   compiledCase: (caseId: string) => get<Record<string, unknown>>(`/ui/compile/${encodeURIComponent(caseId)}`),
   /** 共享浏览器池真实执行（步骤间默认 300ms 节流） */

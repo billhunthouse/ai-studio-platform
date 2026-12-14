@@ -1,0 +1,35 @@
+{
+  "id": "interaction-flow-review",
+  "title": "交互流程评审",
+  "agent": "design",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查入口、退出与异常恢复路径",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "入口",
+      "pattern": "入口|entry",
+      "action": "标注起始页面和前置状态",
+      "on_match": false
+    },
+    {
+      "id": "退出",
+      "pattern": "返回|取消|退出|cancel",
+      "action": "补充退出与数据保留行为",
+      "on_match": false
+    },
+    {
+      "id": "恢复",
+      "pattern": "重试|恢复|retry",
+      "action": "说明失败后的恢复路径",
+      "on_match": false
+    }
+  ]
+}

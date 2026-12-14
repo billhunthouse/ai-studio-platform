@@ -17,7 +17,7 @@ export function useTaskPolling(projectId: string) {
       return;
     }
     try {
-      setTasks(await tasksApi.list());
+      setTasks(await tasksApi.list(projectId));
     } catch {
       /* 网络波动时保留旧数据，下一轮再试 */
     }

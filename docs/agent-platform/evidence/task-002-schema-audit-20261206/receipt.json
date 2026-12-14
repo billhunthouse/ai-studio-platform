@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-06",
+  "auditStatus": "complete",
+  "businessSchemaReadiness": "blocked",
+  "mode": "read-only",
+  "manifestFiles": 39,
+  "manifestHashMismatches": 0,
+  "publicYyTables": 102,
+  "publicYyColumns": 1984,
+  "coreMissingColumns": 15,
+  "missingBookingPolicyTables": 3,
+  "staticScreen": {
+    "entities": 135,
+    "missingTables": 55,
+    "existingTablesWithMissingDirectFields": 14,
+    "missingDirectFieldsInExistingTables": 28,
+    "limitations": "direct mapped fields only; no comprehensive inherited fields/dynamic SQL/type/constraint verification"
+  },
+  "zeroRowProbeExpectedErrors": {
+    "undefinedColumn": 3,
+    "undefinedTable": 1
+  },
+  "zeroRowControlPass": 1,
+  "targetWorktreeUnchanged": true,
+  "platformProductionCodeUnchanged": true,
+  "schemaUnchangedDuringAudit": true,
+  "aggregateCountsUnchanged": true,
+  "projectsStarted": false,
+  "ddlOrDmlExecuted": false,
+  "businessApiCalled": false,
+  "productionAccess": false,
+  "nextStageStarted": false
+}

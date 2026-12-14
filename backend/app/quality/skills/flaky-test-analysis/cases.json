@@ -1,0 +1,30 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "revision": "sha1",
+      "environment": "test",
+      "test_id": "TC-1",
+      "outcomes": [
+        "passed",
+        "passed"
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "revision": "sha1",
+      "environment": "test",
+      "test_id": "TC-1",
+      "outcomes": [
+        "passed",
+        "failed"
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "主键 id，约束 email 唯一，索引覆盖查询"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "主键 id，索引覆盖查询"
+    },
+    "expected_status": "review",
+    "finding": "约束"
+  }
+]

@@ -1,0 +1,28 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "valid": [
+        "PDF"
+      ],
+      "invalid": [
+        "EXE"
+      ]
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "valid": [
+        "PDF"
+      ],
+      "invalid": [
+        "PDF"
+      ]
+    },
+    "expected_status": "review",
+    "finding": ""
+  }
+]

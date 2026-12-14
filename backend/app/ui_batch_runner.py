@@ -71,20 +71,107 @@ def round_robin(compiled: list[dict]) -> list[dict]:
     return out
 
 
-def compile_and_store(project_id: str) -> dict:
-    """编译全部功能用例并落库 uiScripts，返回统计。"""
-    cases = _functional_cases(project_id)
+def _compile_blockers(ir_case: dict) -> list[str]:
+    """把编译摘要转换成可展示、可追踪的自动化缺口。"""
+    summary = ir_case["summary"]
+    binding = summary.get("binding") or {}
+    blockers: list[str] = []
+    risk = binding.get("risk")
+    if risk == "blocked_no_po":
+        blockers.append("已绑定页面缺少 Page Object")
+    elif risk == "blocked_ambiguous":
+        blockers.append("页面绑定存在歧义，需人工确认")
+    elif risk == "stale_po":
+        blockers.append("已绑定的 Page Object 已失效")
+    if summary.get("designChecks"):
+        blockers.append(f"{summary['designChecks']} 个步骤仍需人工设计或非 UI 校验")
+    if summary.get("unknown"):
+        blockers.append(f"{summary['unknown']} 个步骤无法识别")
+    if not summary.get("pageObject") and not summary.get("executable"):
+        blockers.append("缺少可执行步骤或可复用 Page Object")
+    return list(dict.fromkeys(blockers))
+
+
+def _sync_case_automation(project_id: str, case: dict, ir_case: dict, updated_at: str) -> None:
+    """同步自动化三轴；编译只证明脚本已生成，不伪造真实运行结果。"""
+    summary = ir_case["summary"]
+    blockers = _compile_blockers(ir_case)
+    previous_verification = case.get("automationVerification")
+    if summary["ready"]:
+        implementation = "executable"
+        verification = "stale" if previous_verification in ("passed", "failed") else "never_run"
+    elif summary.get("uiRunnable"):
+        implementation = "implemented_unverified"
+        verification = "blocked"
+    else:
+        implementation = "skeleton"
+        verification = "blocked"
+
+    case.update({
+        "automationFeasibility": "feasible" if summary.get("uiRunnable") else "needs_assessment",
+        "automationImplementation": implementation,
+        "automationVerification": verification,
+        "automationScriptId": f"US-{ir_case['caseId']}",
+        "automationBlockers": blockers,
+        "automationCompileSummary": {
+            "total": summary["total"],
+            "executable": summary["executable"],
+            "designChecks": summary.get("designChecks", 0),
+            "unknown": summary["unknown"],
+            "ready": summary["ready"],
+            "uiRunnable": summary.get("uiRunnable", False),
+            "pageObject": summary.get("pageObject", ""),
+            "binding": summary.get("binding") or {},
+            "compiledAt": updated_at,
+        },
+        "updatedAt": updated_at,
+    })
+    case["projectId"] = project_id
+    store.put("testCases", case["id"], case)
+
+
+def compile_and_store(
+    project_id: str,
+    cases: list[dict] | None = None,
+    *,
+    overwrite: bool = True,
+) -> dict:
+    """纯编译并同步脚本资产与测试用例状态；不会启动浏览器或访问业务系统。"""
+    cases = cases if cases is not None else _functional_cases(project_id)
     result = compile_batch(cases)
+    case_by_id = {c.get("id"): c for c in cases}
+    existing = {s.get("caseId") for s in store.all("uiScripts", project_id) if s.get("caseId")}
+    created = 0
+    skipped = 0
     for ir_case in result["compiled"]:
-        store.put("uiScripts", f"US-{ir_case['caseId']}", {
-            "id": f"US-{ir_case['caseId']}", "projectId": project_id,
-            "caseId": ir_case["caseId"], "caseTitle": ir_case["caseTitle"],
-            "name": ir_case["caseTitle"][:80], "framework": "Playwright · 关键字驱动",
-            "content": to_playwright_script(ir_case), "ir": ir_case,
-            "status": "启用" if ir_case["summary"]["ready"] else "部分可执行",
-            "updatedAt": time.strftime("%Y/%m/%d %H:%M:%S"),
-        })
-    return {"stats": result["stats"], "compiled": result["compiled"]}
+        updated_at = time.strftime("%Y/%m/%d %H:%M:%S")
+        if ir_case["caseId"] in existing and not overwrite:
+            skipped += 1
+        else:
+            summary = ir_case["summary"]
+            store.put("uiScripts", f"US-{ir_case['caseId']}", {
+                "id": f"US-{ir_case['caseId']}", "projectId": project_id,
+                "caseId": ir_case["caseId"], "caseTitle": ir_case["caseTitle"],
+                "name": ir_case["caseTitle"][:80], "framework": "Playwright · 关键字驱动",
+                "content": to_playwright_script(ir_case), "ir": ir_case,
+                "compileSummary": summary,
+                "status": "启用" if summary["ready"]
+                          else ("部分可执行" if summary.get("uiRunnable") else "待补全"),
+                "updatedAt": updated_at,
+            })
+            created += 1
+        case = case_by_id.get(ir_case["caseId"])
+        if case:
+            _sync_case_automation(project_id, case, ir_case, updated_at)
+    return {
+        "stats": result["stats"], "compiled": result["compiled"],
+        "created": created, "skipped": skipped,
+        "details": [
+            {"caseId": c["caseId"], "title": c["caseTitle"], **c["summary"],
+             "blockers": _compile_blockers(c)}
+            for c in result["compiled"]
+        ],
+    }
 
 
 def execute_batch(

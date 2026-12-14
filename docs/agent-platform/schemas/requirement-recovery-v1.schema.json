@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-studio.local/schemas/requirement-recovery-v1.schema.json",
+  "title": "Code-to-Requirement Recovery Exchange Protocol v1",
+  "type": "object",
+  "required": ["protocolVersion", "snapshot", "candidates", "claims", "evidence", "capabilities"],
+  "properties": {
+    "protocolVersion": {"const": "1.0"},
+    "snapshot": {"$ref": "#/$defs/snapshot"},
+    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}},
+    "claims": {"type": "array", "items": {"$ref": "#/$defs/claim"}},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "capabilities": {"$ref": "#/$defs/capabilities"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "semanticStatus": {"enum": ["observed", "inferred", "unknown", "conflict"]},
+    "reviewStatus": {"enum": ["pending", "approved", "rejected", "needs_changes"]},
+    "lifecycleStatus": {"enum": ["active", "unchanged", "added", "modified", "removed", "stale"]},
+    "sourceKind": {
+      "enum": [
+        "CODE_OBSERVED", "RUNTIME_OBSERVED", "DOC_OBSERVED", "HUMAN_ASSERTED",
+        "RULE_DERIVED", "MODEL_INFERRED", "TEMPLATE_DEFAULT", "UNKNOWN"
+      ]
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["id", "repository", "commit", "createdAt"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "repository": {"type": "string"},
+        "commit": {"type": "string"},
+        "scanRunId": {"type": ["string", "null"]},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": false
+    },
+    "candidate": {
+      "type": "object",
+      "required": ["id", "snapshotId", "stableKey", "title", "kind", "semanticStatus", "reviewStatus", "lifecycleStatus"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "snapshotId": {"type": "string", "minLength": 1},
+        "stableKey": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "minLength": 1},
+        "semanticStatus": {"$ref": "#/$defs/semanticStatus"},
+        "reviewStatus": {"$ref": "#/$defs/reviewStatus"},
+        "lifecycleStatus": {"$ref": "#/$defs/lifecycleStatus"},
+        "summary": {"type": "string"},
+        "attributes": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "claim": {
+      "type": "object",
+      "required": ["id", "candidateId", "fieldPath", "value", "sourceKind", "semanticStatus", "reviewStatus", "lifecycleStatus", "confidence", "evidenceRefs"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "candidateId": {"type": "string", "minLength": 1},
+        "fieldPath": {"type": "string", "minLength": 1},
+        "value": {},
+        "sourceKind": {"$ref": "#/$defs/sourceKind"},
+        "semanticStatus": {"$ref": "#/$defs/semanticStatus"},
+        "reviewStatus": {"$ref": "#/$defs/reviewStatus"},
+        "lifecycleStatus": {"$ref": "#/$defs/lifecycleStatus"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "inferenceMethod": {"type": "string"},
+        "evidenceRefs": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["id", "snapshotId", "evidenceType", "sourceKind", "observation", "repository", "commit", "filePath", "symbol", "startLine", "endLine"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "snapshotId": {"type": "string", "minLength": 1},
+        "evidenceType": {"enum": ["route", "api_schema", "auth_guard", "code_branch", "db_constraint", "table_mapping", "page_route", "api_literal", "ui_control", "config", "test_assertion", "runtime_trace", "document", "human_note"]},
+        "sourceKind": {"$ref": "#/$defs/sourceKind"},
+        "observation": {"type": "string", "minLength": 1},
+        "repository": {"type": "string"},
+        "commit": {"type": "string"},
+        "filePath": {"type": "string"},
+        "symbol": {"type": "string"},
+        "startLine": {"type": "integer", "minimum": 0},
+        "endLine": {"type": "integer", "minimum": 0},
+        "payload": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "capabilities": {
+      "type": "object",
+      "required": ["extractors", "limitations"],
+      "properties": {
+        "extractors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["status", "observations"],
+            "properties": {
+              "status": {"enum": ["supported", "detection_only", "unsupported"]},
+              "observations": {"type": "array", "items": {"type": "string"}}
+            },
+            "additionalProperties": false
+          }
+        },
+        "limitations": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    }
+  }
+}

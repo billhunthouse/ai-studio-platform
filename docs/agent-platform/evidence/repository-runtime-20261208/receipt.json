@@ -1,0 +1,88 @@
+{
+  "status": "passed",
+  "scope": "yingyue committed auth tenant module; read-only API; no application changes",
+  "sourceCommit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+  "repositoryId": "REPO-1",
+  "profileRunId": "QX-a123c84909664bc4a1b8db9b7a457cc3",
+  "designRunId": "QX-40f01e32c07542f59a86f1fe00ab8e85",
+  "rejectedDesignRunId": "QX-aa960b6c3803401f80334c86bfed6dee",
+  "environmentId": "QE-9b4e4143fcf04cc194fa2805ecf85221",
+  "executionRunId": "QX-705d863b8f084344ad5bff692e7f89ca",
+  "negativeRunId": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+  "browserErrors": [],
+  "historicalFailure": {
+    "phase": "redesign",
+    "error": "AssertionError: ['用例端点不在所选源码识别的接口中', 'S-69688aa5c927：断言根字段不在来源响应契约中：response.data', 'S-69688aa5c927：断言根字段不在来源响应契约中：response.code', 'S-69688aa5c927：断言根字段不在来源响应契约中：response.msg', 'S-69688aa5c927：断言根字段不在来源响应契约中：response.data.voList', 'S-69688aa5c927：断言根字段不在来源响应契约中：response.code', 'S-69688aa5c927：断言根字段不在来源响应契约中：response.msg', '用例ID重复']"
+  },
+  "downloadedEvidence": [
+    {
+      "runId": "QX-705d863b8f084344ad5bff692e7f89ca",
+      "name": ".exit-code",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "runId": "QX-705d863b8f084344ad5bff692e7f89ca",
+      "name": "junit.xml",
+      "sha256": "f9fe10065283188fcd2be994f82de773ddf08d0799acfb1d579c4da6d892da1d"
+    },
+    {
+      "runId": "QX-705d863b8f084344ad5bff692e7f89ca",
+      "name": "results.jsonl",
+      "sha256": "6f7baa5f3613145708c47bfb2b6633a563711058e73b6c2637b2977540ac6620"
+    },
+    {
+      "runId": "QX-705d863b8f084344ad5bff692e7f89ca",
+      "name": "runner.log",
+      "sha256": "d31334829dc919a92beffb91cd9c2ba2ee0da9f30254cce28ec88ee23bb94d81"
+    },
+    {
+      "runId": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+      "name": ".exit-code",
+      "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+    },
+    {
+      "runId": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+      "name": "junit.xml",
+      "sha256": "6ecb3849553ceac2cd860583bad800af91c23dc9535b5ade2549a1532b60cea6"
+    },
+    {
+      "runId": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+      "name": "results.jsonl",
+      "sha256": "5a4156c2bf7ec25d73ee04a2bf18d4bc834e0ee6a7e03b1f0ef7612218a14c09"
+    },
+    {
+      "runId": "QX-8bfc0d44950d48c0926c6bd70b67a82b",
+      "name": "runner.log",
+      "sha256": "10acbd2b9a827fc3f6ed27771f6db40cdd4c11d7f8475160241d71789e27ad7a"
+    }
+  ],
+  "checks": {
+    "positive": "pass",
+    "syntheticNegative": "block",
+    "identicalScript": true,
+    "targetBuildMatchesCommit": "unverified",
+    "originalTargetModified": false
+  },
+  "tests": {
+    "backend": "556 passed, 1 skipped, 10 warnings",
+    "frontend": "45 passed",
+    "types": "passed",
+    "build": "passed"
+  },
+  "limitations": [
+    "单模块无凭据GET",
+    "管理员自审验收例外",
+    "模型曾输出错误并已保留驳回",
+    "不代表目标部署版本与源码已验证一致"
+  ],
+  "historicalFailures": [
+    {
+      "runId": "QX-d59399570a3840a68085bfc0b4baee82",
+      "reason": "不存在的response.body字段、错误数组类型、臆造布尔预期；审核驳回，未执行"
+    },
+    {
+      "runId": "QX-aa960b6c3803401f80334c86bfed6dee",
+      "reason": "端点、根字段、重复用例ID不符合契约；校验阻断，审核驳回"
+    }
+  ]
+}

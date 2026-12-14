@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { useApp } from "@/store/app";
 import { useMemo, useState } from "react";
 import { agentsApi } from "@/api";
 import type { BuiltinSkill } from "@/api/types";
@@ -21,13 +23,14 @@ const SEVERITY_CN: Record<string, string> = { blocker: "阻断", major: "中危"
 const SEVERITY_TONE: Record<string, "red" | "amber" | "gray"> = { blocker: "red", major: "amber", minor: "gray" };
 
 export function BuiltinSkills() {
+  const { projectId } = useApp();
   const { data } = useAsync(() => agentsApi.builtinSkills(), [], [] as BuiltinSkill[]);
   const [cat, setCat] = useState<string>("全部");
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<BuiltinSkill | null>(null);
 
   const categories = useMemo(() => ["全部", ...Object.keys(CATEGORY_LABEL)], []);
-  const list = data.filter((s) => (cat === "全部" || s.category === cat) && (!query || s.name.includes(query) || s.id.includes(query)));
+  const list = data.filter((s) => (cat === "全部" || s.category === cat || (cat === "test-analysis" && s.id === "case-suite-generation")) && (!query || s.name.includes(query) || s.id.includes(query) || s.description.includes(query)));
 
   return (
     <div>
@@ -58,6 +61,7 @@ export function BuiltinSkills() {
                   <Tag t={CATEGORY_LABEL[skill.category] ?? skill.category} c="blue" />
                   <span>{skill.rules?.length ?? 0} 规则 · {skill.tools?.length ?? 0} 工具</span>
                 </div>
+                {skill.id === "case-suite-generation" && projectId && <Link className="text-xs text-brand-600" to={`/project/${projectId}/quality?skill=${skill.id}`}>在项目中运行</Link>}
                 <Btn v="ghost" onClick={() => setDetail(skill)}>详情</Btn>
               </div>
             </Card>

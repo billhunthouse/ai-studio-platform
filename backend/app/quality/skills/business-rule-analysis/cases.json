@@ -1,0 +1,18 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "当会员续费，则延长 30 天；否则保持原状态"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "当会员续费，则延期"
+    },
+    "expected_status": "review",
+    "finding": "例外"
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "记录审计；定义角色授权；敏感数据脱敏"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "记录审计；敏感数据脱敏"
+    },
+    "expected_status": "review",
+    "finding": "授权"
+  }
+]

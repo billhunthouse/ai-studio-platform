@@ -1,0 +1,1176 @@
+{
+  "id": "QX-9c9deffbe2d049378a7f37d4c045dfa1",
+  "taskId": "QT-1352285a9f664912bbf76eda1d984025",
+  "projectId": "ecommerce",
+  "status": "completed",
+  "stage": "feedback",
+  "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+  "environment": {
+    "id": "QE-2befa3fd16e04e668697e84cb0d499a8",
+    "name": "shang-pivot 本地只读验收",
+    "apiUrl": "http://127.0.0.1:8086",
+    "webUrl": "http://127.0.0.1:5274",
+    "approvedBy": "U-001"
+  },
+  "approval": {
+    "mode": "admin-self-override",
+    "note": "核对三个浏览器/视口只读首页用例及本地目标，批准真实截图验收",
+    "decision": "approved",
+    "reviewedAt": "2026-12-05T18:24:35.743167+00:00",
+    "reviewerId": "U-001",
+    "scriptSha256": "648a353b171e212ae37fadaf7cfe163dae392970654f603a141890c37f36fb0f"
+  },
+  "output": {
+    "counts": {
+      "passed": 3
+    },
+    "source": "platform-executor",
+    "planned": 3,
+    "results": [
+      {
+        "id": "desktop",
+        "kind": "web",
+        "title": "Chromium桌面",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 2469.83,
+        "screenshot": "desktop.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "mobile",
+        "kind": "web",
+        "title": "Chromium移动视口",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 1830.74,
+        "screenshot": "mobile.png",
+        "consoleErrors": []
+      },
+      {
+        "id": "firefox",
+        "kind": "web",
+        "title": "Firefox桌面",
+        "outcome": "passed",
+        "assertions": 1,
+        "durationMs": 4247.97,
+        "screenshot": "firefox.png",
+        "consoleErrors": []
+      }
+    ],
+    "verdict": "pass",
+    "executed": 3,
+    "passRate": 100.0,
+    "diagnosis": [],
+    "evaluation": {
+      "version": "evidence-contract-v1",
+      "expected": [
+        {
+          "id": "desktop",
+          "kind": "web"
+        },
+        {
+          "id": "mobile",
+          "kind": "web"
+        },
+        {
+          "id": "firefox",
+          "kind": "web"
+        }
+      ]
+    },
+    "modelCalls": [],
+    "unverified": [],
+    "capabilities": [
+      "web"
+    ],
+    "designReview": {
+      "checks": [
+        "Schema",
+        "唯一ID",
+        "必要断言",
+        "写授权",
+        "能力输入完整性"
+      ],
+      "issues": [],
+      "status": "pass"
+    },
+    "scriptSha256": "648a353b171e212ae37fadaf7cfe163dae392970654f603a141890c37f36fb0f",
+    "executionRate": 100.0,
+    "integrityIssues": []
+  },
+  "error": "",
+  "createdAt": "2026-12-05T18:24:34.631807+00:00",
+  "finishedAt": "2026-12-05T18:24:46.818176+00:00",
+  "steps": [
+    {
+      "id": "QS-36b34b3f665e4991bb49fbdae3619faa",
+      "name": "intake",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "evidence": {
+          "sources": [
+            {
+              "kind": "submitted-requirement",
+              "text": "本地商城首页在Chromium桌面、移动视口和Firefox显示尚品汇，无页面脚本异常。",
+              "sha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+            }
+          ],
+          "requirementSha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+        }
+      },
+      "startedAt": "2026-12-05T18:24:35.155105+00:00",
+      "finishedAt": "2026-12-05T18:24:35.173663+00:00"
+    },
+    {
+      "id": "QS-0438424f5d6e49f18fa87fa2a0203290",
+      "name": "requirement",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "analysis": {
+          "risks": [],
+          "rules": [
+            "本地商城首页在Chromium桌面、移动视口和Firefox显示尚品汇，无页面脚本异常。"
+          ],
+          "summary": "依据提交材料建立规则清单，未执行模型语义推理。",
+          "questions": []
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:24:35.182117+00:00",
+      "finishedAt": "2026-12-05T18:24:35.189572+00:00"
+    },
+    {
+      "id": "QS-2c439840c93c472f8f0f53b10766c84a",
+      "name": "plan",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "plan": {
+          "strategy": "先验证功能契约，再验证非功能门槛",
+          "allowWrites": false,
+          "riskSignals": [
+            "0条断言失败，0条环境错误",
+            "1条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误",
+            "0条断言失败，1条环境错误",
+            "0条断言失败，0条环境错误",
+            "2条断言失败，0条环境错误",
+            "0条断言失败，0条环境错误"
+          ],
+          "capabilities": [
+            "web"
+          ],
+          "requiresApproval": true
+        }
+      },
+      "startedAt": "2026-12-05T18:24:35.194473+00:00",
+      "finishedAt": "2026-12-05T18:24:35.204605+00:00"
+    },
+    {
+      "id": "QS-69aaaae0bdea4c11b5ca62a71e8c1a21",
+      "name": "design",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "rules",
+      "status": "completed",
+      "output": {
+        "design": {
+          "apiCases": [],
+          "webCases": [
+            {
+              "id": "desktop",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "Chromium桌面",
+              "browser": "chromium",
+              "viewport": "desktop"
+            },
+            {
+              "id": "mobile",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "Chromium移动视口",
+              "browser": "chromium",
+              "viewport": "mobile"
+            },
+            {
+              "id": "firefox",
+              "path": "/",
+              "text": "尚品汇",
+              "title": "Firefox桌面",
+              "browser": "firefox",
+              "viewport": "desktop"
+            }
+          ],
+          "rationale": "采用显式提交的结构化用例；不把模板映射描述为模型推理。"
+        },
+        "modelCalls": []
+      },
+      "startedAt": "2026-12-05T18:24:35.208656+00:00",
+      "finishedAt": "2026-12-05T18:24:35.214575+00:00"
+    },
+    {
+      "id": "QS-2fd9935ec22f46008b350d1739d8ec6c",
+      "name": "review",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "review": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        }
+      },
+      "startedAt": "2026-12-05T18:24:35.235711+00:00",
+      "finishedAt": "2026-12-05T18:24:35.259544+00:00"
+    },
+    {
+      "id": "QS-6faebc00f93f4a35891effa1d16a6ccc",
+      "name": "script",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "script": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"desktop\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium桌面\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"mobile\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium移动视口\", \"browser\": \"chromium\", \"viewport\": \"mobile\"}, {\"id\": \"firefox\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Firefox桌面\", \"browser\": \"firefox\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "scriptHash": "648a353b171e212ae37fadaf7cfe163dae392970654f603a141890c37f36fb0f"
+      },
+      "startedAt": "2026-12-05T18:24:35.263611+00:00",
+      "finishedAt": "2026-12-05T18:24:35.270351+00:00"
+    },
+    {
+      "id": "QS-9b9fe249ab4a42a0a75ac5c0717b1e9a",
+      "name": "execute",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "execution": {
+          "metrics": null,
+          "results": [
+            {
+              "id": "desktop",
+              "kind": "web",
+              "title": "Chromium桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2469.83,
+              "screenshot": "desktop.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "mobile",
+              "kind": "web",
+              "title": "Chromium移动视口",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1830.74,
+              "screenshot": "mobile.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "firefox",
+              "kind": "web",
+              "title": "Firefox桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 4247.97,
+              "screenshot": "firefox.png",
+              "consoleErrors": []
+            }
+          ],
+          "executor": {
+            "cpus": 1.5,
+            "kind": "docker-pytest",
+            "image": "ai-quality-runner:1",
+            "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+            "network": "internal-fixed-proxy",
+            "memoryMiB": 1536,
+            "timeoutSeconds": 180
+          },
+          "exitCode": 0,
+          "durationSeconds": 9.78
+        }
+      },
+      "startedAt": "2026-12-05T18:24:36.350451+00:00",
+      "finishedAt": "2026-12-05T18:24:46.690511+00:00"
+    },
+    {
+      "id": "QS-ba89a144a4a14f1d989c2c9dab6b3f9f",
+      "name": "tools",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "toolResults": []
+      },
+      "startedAt": "2026-12-05T18:24:46.706611+00:00",
+      "finishedAt": "2026-12-05T18:24:46.740506+00:00"
+    },
+    {
+      "id": "QS-da7b3f9f98fd4dd5941c445ec77f2c97",
+      "name": "diagnose",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "diagnosis": []
+      },
+      "startedAt": "2026-12-05T18:24:46.746863+00:00",
+      "finishedAt": "2026-12-05T18:24:46.754307+00:00"
+    },
+    {
+      "id": "QS-fc1c53eca163419a9c83acebbe183591",
+      "name": "report",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "report": {
+          "counts": {
+            "passed": 3
+          },
+          "source": "platform-executor",
+          "planned": 3,
+          "results": [
+            {
+              "id": "desktop",
+              "kind": "web",
+              "title": "Chromium桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 2469.83,
+              "screenshot": "desktop.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "mobile",
+              "kind": "web",
+              "title": "Chromium移动视口",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 1830.74,
+              "screenshot": "mobile.png",
+              "consoleErrors": []
+            },
+            {
+              "id": "firefox",
+              "kind": "web",
+              "title": "Firefox桌面",
+              "outcome": "passed",
+              "assertions": 1,
+              "durationMs": 4247.97,
+              "screenshot": "firefox.png",
+              "consoleErrors": []
+            }
+          ],
+          "verdict": "pass",
+          "executed": 3,
+          "passRate": 100.0,
+          "diagnosis": [],
+          "evaluation": {
+            "version": "evidence-contract-v1",
+            "expected": [
+              {
+                "id": "desktop",
+                "kind": "web"
+              },
+              {
+                "id": "mobile",
+                "kind": "web"
+              },
+              {
+                "id": "firefox",
+                "kind": "web"
+              }
+            ]
+          },
+          "modelCalls": [],
+          "unverified": [],
+          "capabilities": [
+            "web"
+          ],
+          "designReview": {
+            "checks": [
+              "Schema",
+              "唯一ID",
+              "必要断言",
+              "写授权",
+              "能力输入完整性"
+            ],
+            "issues": [],
+            "status": "pass"
+          },
+          "scriptSha256": "648a353b171e212ae37fadaf7cfe163dae392970654f603a141890c37f36fb0f",
+          "executionRate": 100.0,
+          "integrityIssues": []
+        }
+      },
+      "startedAt": "2026-12-05T18:24:46.760557+00:00",
+      "finishedAt": "2026-12-05T18:24:46.771349+00:00"
+    },
+    {
+      "id": "QS-56d453a89e9845798f7c38d3c367c9b6",
+      "name": "feedback",
+      "version": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+      "mode": "deterministic",
+      "status": "completed",
+      "output": {
+        "feedback": {
+          "id": "QX-9c9deffbe2d049378a7f37d4c045dfa1",
+          "kind": "regression-priority",
+          "runId": "QX-9c9deffbe2d049378a7f37d4c045dfa1",
+          "status": "pending_review",
+          "summary": "0条断言失败，0条环境错误",
+          "projectId": "ecommerce",
+          "recommendations": [],
+          "automaticModification": false
+        }
+      },
+      "startedAt": "2026-12-05T18:24:46.797575+00:00",
+      "finishedAt": "2026-12-05T18:24:46.814051+00:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "QA-093561054a9e43e39aa4923d629fcf61",
+      "name": "input-evidence.json",
+      "kind": "source",
+      "sha256": "ccbca4ba650bcc702be895981d63fd395350a0558d783d19b187fb771dc0b37f",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "sources": [
+          {
+            "kind": "submitted-requirement",
+            "text": "本地商城首页在Chromium桌面、移动视口和Firefox显示尚品汇，无页面脚本异常。",
+            "sha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+          }
+        ],
+        "requirementSha256": "10c1fc283a5c0df4f37d12706aca116584ece23023c6102111e4cfbe5153aaef"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-64417523c8fb4f32a9bbdd438b24e28b",
+      "name": "design-review.json",
+      "kind": "review",
+      "sha256": "c7660cd925415af43fe8ac79bfc14a43027243c3f951d99ffabb46561404c585",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "checks": [
+          "Schema",
+          "唯一ID",
+          "必要断言",
+          "写授权",
+          "能力输入完整性"
+        ],
+        "issues": [],
+        "status": "pass"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-5c15f01473c54197a3def7462452f8d8",
+      "name": "test_generated.py",
+      "kind": "script",
+      "sha256": "fca07e9299d949b0ac9bd4d5d7b3d804d29ba752e626b16717b60fb2f77adde0",
+      "provenance": {
+        "origin": "platform",
+        "source": "structured-cases",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607",
+        "scriptSha256": "648a353b171e212ae37fadaf7cfe163dae392970654f603a141890c37f36fb0f"
+      },
+      "content": {
+        "source": "import json\nimport pytest\nfrom harness import api, web\n\n@pytest.mark.parametrize('case', json.loads('[{\"id\": \"desktop\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium桌面\", \"browser\": \"chromium\", \"viewport\": \"desktop\"}, {\"id\": \"mobile\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Chromium移动视口\", \"browser\": \"chromium\", \"viewport\": \"mobile\"}, {\"id\": \"firefox\", \"path\": \"/\", \"text\": \"尚品汇\", \"title\": \"Firefox桌面\", \"browser\": \"firefox\", \"viewport\": \"desktop\"}]'), ids=lambda c: c['id'])\ndef test_web(case):\n    web(case)\n\n",
+        "status": "needs_review"
+      },
+      "download": false
+    },
+    {
+      "id": "QA-8b69a05188154e6ab26700c76965502a",
+      "name": ".exit-code",
+      "kind": "executor-evidence",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-ae7a829d02394ba6b9050622ff051173",
+      "name": "junit.xml",
+      "kind": "executor-evidence",
+      "sha256": "40753fa45d66f8f9089a0f436c54ddb74fcbbfac2648159db340715ca0a7c23b",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-a5260fed5af34594946256abd667471f",
+      "name": "firefox-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "b5b3fefd1651518333e1f9343c3a29856a9afa55d2b0f8971bb924cefa369d12",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-42edb0e2fc61471495e066ecf99464c4",
+      "name": "firefox.png",
+      "kind": "executor-evidence",
+      "sha256": "b194efa1ead807df4f82e05f9f8610e9104cee319892a755f66c7f166b6abce9",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-e37cd3d8d087496fa726225a8c60d9bb",
+      "name": "mobile-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "48f6bc37eb801b20a7a2b4aad87e10f4dea38f2b4223b27e7022555c5bdca6a1",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-5a4a370c55ce40d1b0a8e779cfccfcba",
+      "name": "mobile.png",
+      "kind": "executor-evidence",
+      "sha256": "88c6e9bf3e03724b296011f7541654a708d082319979a452964067eb047cefb4",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-4709d4249d604987b3db99c8a0ca5b53",
+      "name": "results.jsonl",
+      "kind": "executor-evidence",
+      "sha256": "7d28b464e88e63f9d024c33cd2cbf3826d487341ff193f0cf83a982638f11e6c",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-0c97a3370e474751a92ea46f30085ae8",
+      "name": "desktop-trace.zip",
+      "kind": "executor-evidence",
+      "sha256": "52527a2d54aa8dcfbfe7e3d3f0cda60bccc41e1c77fcfa57fdbe388d14401b6c",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-67be5236fd1745f0804b18c8b24e52b7",
+      "name": "desktop.png",
+      "kind": "executor-evidence",
+      "sha256": "e2e118aa2bdd3d85e32232cb5184a5e00a0b4009f1304c3915e0a23497aa0dd4",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-4441c8c7b971443f95224882fcbc9278",
+      "name": "video/page@c0ac712133bab10d374464644f87f508.webm",
+      "kind": "executor-evidence",
+      "sha256": "90c7325d6d6819e8693b431e5d672141fd4fcdd5d35142c53e91d4b17d13878d",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-eee86c70990d4b8b885bc9be837b6ebb",
+      "name": "video/page@b17ba064b070b77f724b6137fe7b2adc.webm",
+      "kind": "executor-evidence",
+      "sha256": "beb6131f575ad45ce59467532d60548d903896179ddb027fa93bc5b1906a4784",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-0ba639606a444057878f89b871490a0a",
+      "name": "video/page@09f77c834dfcfc34ca395a5e72068cc2.webm",
+      "kind": "executor-evidence",
+      "sha256": "43339e0e56400aef80277117dc3a8a828eaa645011aa8e7fdf51e0842f169511",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-6e02b852d0c94d72b4a604b0b34515ae",
+      "name": "runner.log",
+      "kind": "executor-evidence",
+      "sha256": "d009f873e60b62890b5f5eba7bad0057326134240c1c79c63e05c2bb65cff530",
+      "provenance": {
+        "origin": "platform-executor",
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {},
+      "download": true
+    },
+    {
+      "id": "QA-417d18deea3047f2aa31eedbd37a8eb2",
+      "name": "execution.json",
+      "kind": "execution",
+      "sha256": "c145625e0c7b79f2bb2b0aa96aff44d8d6f60a53c26459a4b5e3e312c78ca59d",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "metrics": null,
+        "results": [
+          {
+            "id": "desktop",
+            "kind": "web",
+            "title": "Chromium桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2469.83,
+            "screenshot": "desktop.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "mobile",
+            "kind": "web",
+            "title": "Chromium移动视口",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1830.74,
+            "screenshot": "mobile.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "firefox",
+            "kind": "web",
+            "title": "Firefox桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 4247.97,
+            "screenshot": "firefox.png",
+            "consoleErrors": []
+          }
+        ],
+        "executor": {
+          "cpus": 1.5,
+          "kind": "docker-pytest",
+          "image": "ai-quality-runner:1",
+          "imageId": "sha256:1318b0725712132591e8d4fcaf85c0077ebc3abfad61239fdf150d9a077a6723",
+          "network": "internal-fixed-proxy",
+          "memoryMiB": 1536,
+          "timeoutSeconds": 180
+        },
+        "exitCode": 0,
+        "durationSeconds": 9.78
+      },
+      "download": false
+    },
+    {
+      "id": "QA-e6543378c558487aa4bc3d476b887381",
+      "name": "quality-report.json",
+      "kind": "report",
+      "sha256": "bd692a0c85c0fe08e2f653f4eff90c841a7675fef289dac10eb975848187c912",
+      "provenance": {
+        "origin": "platform-executor",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "counts": {
+          "passed": 3
+        },
+        "source": "platform-executor",
+        "planned": 3,
+        "results": [
+          {
+            "id": "desktop",
+            "kind": "web",
+            "title": "Chromium桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 2469.83,
+            "screenshot": "desktop.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "mobile",
+            "kind": "web",
+            "title": "Chromium移动视口",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 1830.74,
+            "screenshot": "mobile.png",
+            "consoleErrors": []
+          },
+          {
+            "id": "firefox",
+            "kind": "web",
+            "title": "Firefox桌面",
+            "outcome": "passed",
+            "assertions": 1,
+            "durationMs": 4247.97,
+            "screenshot": "firefox.png",
+            "consoleErrors": []
+          }
+        ],
+        "verdict": "pass",
+        "executed": 3,
+        "passRate": 100.0,
+        "diagnosis": [],
+        "evaluation": {
+          "version": "evidence-contract-v1",
+          "expected": [
+            {
+              "id": "desktop",
+              "kind": "web"
+            },
+            {
+              "id": "mobile",
+              "kind": "web"
+            },
+            {
+              "id": "firefox",
+              "kind": "web"
+            }
+          ]
+        },
+        "modelCalls": [],
+        "unverified": [],
+        "capabilities": [
+          "web"
+        ],
+        "designReview": {
+          "checks": [
+            "Schema",
+            "唯一ID",
+            "必要断言",
+            "写授权",
+            "能力输入完整性"
+          ],
+          "issues": [],
+          "status": "pass"
+        },
+        "scriptSha256": "648a353b171e212ae37fadaf7cfe163dae392970654f603a141890c37f36fb0f",
+        "executionRate": 100.0,
+        "integrityIssues": []
+      },
+      "download": false
+    },
+    {
+      "id": "QA-9ae73008aa3340c98ab20624217e0c32",
+      "name": "feedback-proposal.json",
+      "kind": "feedback",
+      "sha256": "42a8ef2b60fa304ba6dc30c9a99c3768ae0d38f36d1aa3bd73eb5b001a336652",
+      "provenance": {
+        "origin": "platform",
+        "graphVersion": "2eafe51dfa97ebbb09443e5650b99173fbe3af66f26b8fef687ff1b43c154607"
+      },
+      "content": {
+        "id": "QX-9c9deffbe2d049378a7f37d4c045dfa1",
+        "kind": "regression-priority",
+        "runId": "QX-9c9deffbe2d049378a7f37d4c045dfa1",
+        "status": "pending_review",
+        "summary": "0条断言失败，0条环境错误",
+        "projectId": "ecommerce",
+        "recommendations": [],
+        "automaticModification": false
+      },
+      "download": false
+    }
+  ],
+  "events": [
+    {
+      "id": 237,
+      "kind": "submitted",
+      "detail": {
+        "actor": "U-001",
+        "requestHash": "dc4838b25b102e875d065518dd1f4b7352e38189053e596faefc601f9baf7cac"
+      },
+      "createdAt": "2026-12-05T18:24:34.631807+00:00"
+    },
+    {
+      "id": 238,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-8cf92ed2b1ec4373"
+      },
+      "createdAt": "2026-12-05T18:24:35.078318+00:00"
+    },
+    {
+      "id": 239,
+      "kind": "node_started",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:24:35.155105+00:00"
+    },
+    {
+      "id": 240,
+      "kind": "node_completed",
+      "detail": {
+        "node": "intake"
+      },
+      "createdAt": "2026-12-05T18:24:35.172042+00:00"
+    },
+    {
+      "id": 241,
+      "kind": "node_started",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:24:35.182117+00:00"
+    },
+    {
+      "id": 242,
+      "kind": "node_completed",
+      "detail": {
+        "node": "requirement"
+      },
+      "createdAt": "2026-12-05T18:24:35.188037+00:00"
+    },
+    {
+      "id": 243,
+      "kind": "node_started",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:24:35.194473+00:00"
+    },
+    {
+      "id": 244,
+      "kind": "node_completed",
+      "detail": {
+        "node": "plan"
+      },
+      "createdAt": "2026-12-05T18:24:35.203076+00:00"
+    },
+    {
+      "id": 245,
+      "kind": "node_started",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:24:35.208656+00:00"
+    },
+    {
+      "id": 246,
+      "kind": "node_completed",
+      "detail": {
+        "node": "design"
+      },
+      "createdAt": "2026-12-05T18:24:35.213102+00:00"
+    },
+    {
+      "id": 247,
+      "kind": "node_started",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:24:35.235711+00:00"
+    },
+    {
+      "id": 248,
+      "kind": "node_completed",
+      "detail": {
+        "node": "review"
+      },
+      "createdAt": "2026-12-05T18:24:35.258124+00:00"
+    },
+    {
+      "id": 249,
+      "kind": "node_started",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:24:35.263611+00:00"
+    },
+    {
+      "id": 250,
+      "kind": "node_completed",
+      "detail": {
+        "node": "script"
+      },
+      "createdAt": "2026-12-05T18:24:35.269071+00:00"
+    },
+    {
+      "id": 251,
+      "kind": "waiting_approval",
+      "detail": {},
+      "createdAt": "2026-12-05T18:24:35.281132+00:00"
+    },
+    {
+      "id": 252,
+      "kind": "reviewed",
+      "detail": {
+        "mode": "admin-self-override",
+        "note": "核对三个浏览器/视口只读首页用例及本地目标，批准真实截图验收",
+        "decision": "approved",
+        "reviewedAt": "2026-12-05T18:24:35.743167+00:00",
+        "reviewerId": "U-001",
+        "scriptSha256": "648a353b171e212ae37fadaf7cfe163dae392970654f603a141890c37f36fb0f"
+      },
+      "createdAt": "2026-12-05T18:24:35.730901+00:00"
+    },
+    {
+      "id": 253,
+      "kind": "claimed",
+      "detail": {
+        "worker": "worker-8cf92ed2b1ec4373"
+      },
+      "createdAt": "2026-12-05T18:24:36.291536+00:00"
+    },
+    {
+      "id": 254,
+      "kind": "node_started",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:24:36.350451+00:00"
+    },
+    {
+      "id": 255,
+      "kind": "node_completed",
+      "detail": {
+        "node": "execute"
+      },
+      "createdAt": "2026-12-05T18:24:46.688381+00:00"
+    },
+    {
+      "id": 256,
+      "kind": "node_started",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:24:46.706611+00:00"
+    },
+    {
+      "id": 257,
+      "kind": "node_completed",
+      "detail": {
+        "node": "tools"
+      },
+      "createdAt": "2026-12-05T18:24:46.738616+00:00"
+    },
+    {
+      "id": 258,
+      "kind": "node_started",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:24:46.746863+00:00"
+    },
+    {
+      "id": 259,
+      "kind": "node_completed",
+      "detail": {
+        "node": "diagnose"
+      },
+      "createdAt": "2026-12-05T18:24:46.752674+00:00"
+    },
+    {
+      "id": 260,
+      "kind": "node_started",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:24:46.760557+00:00"
+    },
+    {
+      "id": 261,
+      "kind": "node_completed",
+      "detail": {
+        "node": "report"
+      },
+      "createdAt": "2026-12-05T18:24:46.770231+00:00"
+    },
+    {
+      "id": 262,
+      "kind": "node_started",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:24:46.797575+00:00"
+    },
+    {
+      "id": 263,
+      "kind": "node_completed",
+      "detail": {
+        "node": "feedback"
+      },
+      "createdAt": "2026-12-05T18:24:46.812919+00:00"
+    },
+    {
+      "id": 264,
+      "kind": "completed",
+      "detail": {},
+      "createdAt": "2026-12-05T18:24:46.816978+00:00"
+    }
+  ]
+}

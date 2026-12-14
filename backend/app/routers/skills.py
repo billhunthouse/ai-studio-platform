@@ -6,9 +6,11 @@ from typing import Any
 import yaml
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
-from ..auth import ROLE_ADMIN, ROLE_DEVELOPER, require_roles
+from ..auth import ROLE_ADMIN, ROLE_DEVELOPER, get_current_user, require_roles
 from ..config import settings
+from ..quality.engine import CATALOG
 from ..response import ok
+from ..skills.registry import registry as skill_registry
 from ..store import store
 
 router = APIRouter()
@@ -77,7 +79,17 @@ def delete_skill(
     skill_id: str,
     _=Depends(require_roles(ROLE_ADMIN, ROLE_DEVELOPER)),
 ) -> dict[str, Any]:
+    if skill_id in CATALOG:
+        raise HTTPException(409, "内置质量 Skill 由项目注册表维护")
     if not store.get("skills", skill_id):
         raise HTTPException(404, "技能不存在")
     store.delete("skills", skill_id)
     return ok(None)
+
+
+@router.get("/skills-registry")
+def skill_registry_health(
+    _: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """只读查看随仓库分发的平台 Skill 与内置质量 Skill 加载状态。"""
+    return ok(skill_registry.health())

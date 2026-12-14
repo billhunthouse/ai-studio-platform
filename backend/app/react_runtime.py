@@ -93,7 +93,13 @@ def _schema(properties: dict[str, Any], required: list[str] | None = None) -> di
     }
 
 
-def registry_from_agent_tools(pid: str, operator: str, approval_mode: bool = True) -> "ToolRegistry":
+def registry_from_agent_tools(
+    pid: str,
+    operator: str,
+    approval_mode: bool = True,
+    *,
+    role: str | None = None,
+) -> "ToolRegistry":
     """把平台内建工具集（agent_tools.TOOLS）适配为通用 ReAct 的 ToolRegistry。
 
     agent_tools 的 handler 签名为 (pid, operator, args)，这里把 pid/operator
@@ -113,7 +119,10 @@ def registry_from_agent_tools(pid: str, operator: str, approval_mode: bool = Tru
         }
 
     registry = ToolRegistry()
+    from .auth import ROLE_ADMIN, ROLE_DEVELOPER, ROLE_REVIEWER
     for tool in agent_tools.TOOLS.values():
+        if tool.scope == "write" and role is not None and role not in {ROLE_ADMIN, ROLE_DEVELOPER}:
+            continue
         if approval_mode and tool.scope == "write":
             registry.register(
                 tool.name,
@@ -126,7 +135,9 @@ def registry_from_agent_tools(pid: str, operator: str, approval_mode: bool = Tru
             tool.name,
             tool.description,
             tool.parameters,
-            lambda args, _t=tool: _t.handler(pid, operator, args),
+            lambda args, _t=tool: agent_tools.execute(
+                _t.name, pid, operator, args, role=role or ROLE_REVIEWER
+            ),
         )
     return registry
 

@@ -1,0 +1,76 @@
+# Baseline 2026-12-05 18:27:09
+
+## HEAD
+bb412b357890e7f1860e22c31afcdfb538b9f4bb
+
+## Branch
+main
+
+## Status
+ M .gitignore
+ M backend/app/agent_registry.py
+ M backend/app/config.py
+ M backend/app/main.py
+ M backend/app/routers/core.py
+ M backend/app/routers/skills.py
+ M backend/requirements.txt
+ M "docs/\345\211\215\347\253\257\346\250\241\345\235\227\346\270\205\345\215\225.md"
+ M src/api/http.ts
+ M src/api/profile.ts
+ M src/api/tasks.ts
+ M src/api/types.ts
+ M src/config/menu.ts
+ M src/hooks/useTaskPolling.ts
+ M src/layouts/AppShell.tsx
+ M src/pages/global/BuiltinSkills.tsx
+ M src/pages/global/Dashboard.tsx
+ M src/pages/global/SkillMarket.tsx
+ M src/pages/global/Skills.tsx
+ M src/pages/project/DataFactory.tsx
+ M src/pages/project/Overview.tsx
+ M src/pages/project/TaskList.tsx
+ M src/router.tsx
+?? backend/app/codex_quota.py
+?? backend/app/quality/
+?? backend/app/routers/quality.py
+?? backend/tests/test_codex_quota.py
+?? backend/tests/test_quality.py
+?? "docs/ChatGPT\346\226\271\346\241\210\350\220\275\345\234\260\346\270\205\345\215\225.md"
+?? "docs/ChatGPT\350\257\204\345\256\241\344\272\244\346\216\245\345\214\205.md"
+?? docs/review-baseline/
+?? "docs/\346\265\213\345\274\2002.5\345\221\250\345\255\246\344\271\240\350\256\241\345\210\222.xmind"
+?? "docs/\347\224\265\345\225\206\346\220\234\347\264\242\351\252\214\346\224\266\346\274\224\347\244\272/"
+?? "docs/\350\264\250\351\207\217\345\267\245\344\275\234\345\217\260-\345\274\200\345\217\221\344\270\216\345\276\205\345\274\200\345\217\221\346\270\205\345\215\225.md"
+?? "docs/\351\234\200\346\261\202\345\233\236\345\275\222\350\256\241\345\210\222-\346\210\252\345\233\276/08-\345\271\263\345\217\260\351\246\226\351\241\265.png"
+?? scripts/chatgpt_review.py
+?? src/api/quality.ts
+?? src/components/business/MarketList.tsx
+?? src/pages/global/SubscriptionQuota.tsx
+?? src/pages/project/Quality.tsx
+?? src/pages/project/quality/
+
+## Diff stat
+ .gitignore                                         |   3 +
+ backend/app/agent_registry.py                      |  19 ++-
+ backend/app/config.py                              |   5 +-
+ backend/app/main.py                                |   3 +-
+ backend/app/routers/core.py                        |  32 +++-
+ backend/app/routers/skills.py                      |   3 +
+ backend/requirements.txt                           |   1 +
+ ...250\241\345\235\227\346\270\205\345\215\225.md" |   1 +
+ src/api/http.ts                                    |  18 ++-
+ src/api/profile.ts                                 |   3 +-
+ src/api/tasks.ts                                   |   4 +-
+ src/api/types.ts                                   | 105 ++++++++++++-
+ src/config/menu.ts                                 |   6 +
+ src/hooks/useTaskPolling.ts                        |   2 +-
+ src/layouts/AppShell.tsx                           |   4 +-
+ src/pages/global/BuiltinSkills.tsx                 |   6 +-
+ src/pages/global/Dashboard.tsx                     |   6 +-
+ src/pages/global/SkillMarket.tsx                   |  60 +++++---
+ src/pages/global/Skills.tsx                        | 165 +--------------------
+ src/pages/project/DataFactory.tsx                  |   2 +-
+ src/pages/project/Overview.tsx                     |   2 +-
+ src/pages/project/TaskList.tsx                     |  11 +-
+ src/router.tsx                                     |   2 +
+ 23 files changed, 259 insertions(+), 204 deletions(-)

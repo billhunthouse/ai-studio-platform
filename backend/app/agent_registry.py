@@ -153,9 +153,24 @@ def get_agent(agent_id: str, _: User = Depends(get_current_user)) -> dict[str, A
     return ok(agent)
 
 
+def case_design_entry():
+    from .quality.engine import CATALOG, OUTPUT
+
+    skill = CATALOG["case-suite-generation"]
+    return {"id": skill["id"], "name": skill["title"], "category": "case-gen",
+            "description": skill["description"], "version": skill["version"], "skill_md": skill["guide"],
+            "schema": {"input": skill["schema"], "output": OUTPUT}, "tools": skill["members"],
+            "quality_checks": skill["checks"],
+            "examples": {"positive": [s["input"] for s in skill["examples"] if s["expected_status"] == "pass"],
+                         "negative": [s["input"] for s in skill["examples"] if s["expected_status"] != "pass"]}}
+
+
 @router.get("/builtin-skills")
 def list_builtin_skills(category: str | None = None, _: User = Depends(get_current_user)) -> dict[str, Any]:
-    skills = store.all(BUILTIN_SKILLS_COLLECTION)
+    suite = case_design_entry()
+    skills = [item for item in store.all(BUILTIN_SKILLS_COLLECTION) if item["id"] not in suite["tools"]]
+    if category in (None, "test-analysis", "case-gen"):
+        skills.append({**suite, "category": category or suite["category"]})
     if category:
         skills = [s for s in skills if s.get("category") == category]
     return ok(skills)
@@ -163,6 +178,8 @@ def list_builtin_skills(category: str | None = None, _: User = Depends(get_curre
 
 @router.get("/builtin-skills/{skill_id}")
 def get_builtin_skill(skill_id: str, _: User = Depends(get_current_user)) -> dict[str, Any]:
+    if skill_id == "case-suite-generation":
+        return ok(case_design_entry())
     skill = store.get(BUILTIN_SKILLS_COLLECTION, skill_id)
     if not skill:
         raise HTTPException(404, f"Skill 不存在: {skill_id}")

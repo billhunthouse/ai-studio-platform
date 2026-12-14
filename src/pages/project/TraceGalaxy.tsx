@@ -9,7 +9,7 @@ import { CallgraphSymbol } from "@/components/business";
 import { ForceGraph } from "./codefiles/ForceGraph";
 import { ModuleGraph } from "./codefiles/ModuleGraph";
 
-/** 星图与模块依赖（对照代码分析手册 3.6）。 */
+/** 代码依赖图：用于查看函数调用关系、模块依赖和循环依赖。 */
 export function TraceGalaxy() {
   const { toast, projectId } = useApp();
   const navigate = useNavigate();
@@ -41,12 +41,12 @@ export function TraceGalaxy() {
 
   return (
     <div className="space-y-4">
-      <Card title="星图与模块依赖" extra={
+      <Card title="代码依赖图" extra={
         <div className="flex items-center gap-2">
           <Select className="w-52" opts={readyRepos.map((r) => r.system || r.name)}
             value={readyRepos.find((r) => r.id === repoId)?.system || ""}
             onChange={(e) => setRepoId(readyRepos.find((r) => (r.system || r.name) === e.target.value)?.id ?? "")} />
-          <Btn v={view === "galaxy" ? "primary" : "ghost"} size="sm" onClick={() => setView("galaxy")}>星图</Btn>
+          <Btn v={view === "galaxy" ? "primary" : "ghost"} size="sm" onClick={() => setView("galaxy")}>调用关系</Btn>
           <Btn v={view === "modules" ? "primary" : "ghost"} size="sm" onClick={() => setView("modules")}>模块依赖</Btn>
         </div>
       }>
@@ -110,7 +110,7 @@ export function TraceGalaxy() {
             >
               调用链
             </button>
-            页扫描该仓库，再查看星图/模块依赖
+            页扫描该仓库，再查看调用关系与模块依赖。
           </div>
         )}
       </Card>

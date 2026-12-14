@@ -1,0 +1,35 @@
+{
+  "id": "database-design-review",
+  "title": "数据库设计评审",
+  "agent": "architecture",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "检查主键、约束和访问路径是否可验证",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "主键",
+      "pattern": "主键|primary key",
+      "action": "声明主键策略",
+      "on_match": false
+    },
+    {
+      "id": "约束",
+      "pattern": "约束|唯一|constraint",
+      "action": "声明完整性约束",
+      "on_match": false
+    },
+    {
+      "id": "索引",
+      "pattern": "索引|index",
+      "action": "说明查询路径和索引",
+      "on_match": false
+    }
+  ]
+}

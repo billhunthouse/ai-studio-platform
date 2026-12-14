@@ -1,0 +1,7 @@
+{
+  "status": "failed",
+  "sourceRunId": "QX-9a5e3dc184ca453b813fbf87d40ea001",
+  "applicationCodeModified": false,
+  "proposalId": "RP-98e698d12b494c25be8a0f22e27e89af",
+  "error": "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"region\", name=\"测试契约修订\").locator(\"div.border-t\").filter(has_text=\"RP-98e698d12b494c25be8a0f22e27e89af\").get_by_role(\"button\", name=\"批准契约修订\", exact=True)\n    - locator resolved to <button disabled class=\"inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-9 px-3.5 text-[13px] border border-line bg-white text-ink-700 shadow-sm hover:border-brand-300 hover:text-brand-600\">批准契约修订</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 100ms\n    58 × waiting for element to be visible, enabled and stable\n       - element is not enabled\n     - retrying click action\n       - waiting 500ms\n"
+}

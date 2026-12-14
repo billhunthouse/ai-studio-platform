@@ -1,0 +1,35 @@
+{
+  "id": "security-design-review",
+  "title": "安全设计评审",
+  "agent": "security-performance",
+  "version": "1.0.0",
+  "tool": "text_review",
+  "description": "审视授权、审计及敏感数据的防护设计",
+  "input_schema": "input.schema.json",
+  "output_schema": "../output.schema.json",
+  "checks": [
+    "输入符合契约",
+    "发现须含证据和建议",
+    "制品须符合公共契约"
+  ],
+  "rules": [
+    {
+      "id": "授权",
+      "pattern": "授权|鉴权|authorization",
+      "action": "明确资源归属与权限判定",
+      "on_match": false
+    },
+    {
+      "id": "审计",
+      "pattern": "审计|audit",
+      "action": "记录审计事件和留存方式",
+      "on_match": false
+    },
+    {
+      "id": "数据保护",
+      "pattern": "脱敏|加密|最小化|redact",
+      "action": "标记敏感数据流和保护要求",
+      "on_match": false
+    }
+  ]
+}

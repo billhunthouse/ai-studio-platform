@@ -1,0 +1,6 @@
+{
+  "status": "acceptance-error",
+  "scope": "Real local model on fixed synthetic semantic cases; no target HTTP execution",
+  "runId": "QX-6b90060c4f0546df9810cd3874a84ac6",
+  "error": "AssertionError: ReadTimeout: timed out"
+}

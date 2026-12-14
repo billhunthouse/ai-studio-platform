@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "environment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "test_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed"
+        ]
+      },
+      "minItems": 2,
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "revision",
+    "environment",
+    "test_id",
+    "outcomes"
+  ],
+  "additionalProperties": false
+}

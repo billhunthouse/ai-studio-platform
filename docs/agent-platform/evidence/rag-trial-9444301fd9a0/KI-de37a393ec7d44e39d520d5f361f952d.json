@@ -1,0 +1,53 @@
+{
+  "task": {
+    "id": "KI-de37a393ec7d44e39d520d5f361f952d",
+    "projectId": "ecommerce",
+    "kbId": "KB-TJS9NF",
+    "name": "索引：检索实验-bbb784",
+    "type": "知识索引",
+    "kind": "knowledge-index",
+    "status": "已完成",
+    "progress": 100,
+    "trigger": "U-001",
+    "startedAt": "2026-12-06T06:31:41.409846+00:00",
+    "finishedAt": "2026-12-06T06:31:43.133199+00:00",
+    "logs": [
+      "2026-12-06T06:31:41.420640+00:00 已入队，共 2 个分块；完成前不发布新索引",
+      "2026-12-06T06:31:42.066352+00:00 独立Worker已领取",
+      "2026-12-06T06:31:43.125977+00:00 已建立 2/2 个分块，尚未发布",
+      "2026-12-06T06:31:43.133211+00:00 全部分块核验完成，已原子发布新索引",
+      "2026-12-06T06:31:43.172845+00:00 已清理不可见索引代 KI-1c1b189dc85f40e79d1a9d4c311dfaf6"
+    ],
+    "result": "索引已发布",
+    "output": {
+      "model": "qwen3-embedding:0.6b",
+      "indexId": "KI-de37a393ec7d44e39d520d5f361f952d",
+      "indexed": 2,
+      "collection": "quality_knowledge_abfcff456d21",
+      "sourceHash": "9836a7105cdb72877891475f2f86e78ee2f2b857a5c9eacb742d53386909cc35"
+    },
+    "runtime": {
+      "status": "completed",
+      "statusLabel": "索引已发布",
+      "processed": 2,
+      "total": 2,
+      "sourceHash": "9836a7105cdb72877891475f2f86e78ee2f2b857a5c9eacb742d53386909cc35",
+      "model": "qwen3-embedding:0.6b",
+      "kbId": "KB-TJS9NF"
+    }
+  },
+  "observations": [
+    {
+      "status": "queued",
+      "processed": 0
+    },
+    {
+      "status": "running",
+      "processed": 0
+    },
+    {
+      "status": "completed",
+      "processed": 2
+    }
+  ]
+}

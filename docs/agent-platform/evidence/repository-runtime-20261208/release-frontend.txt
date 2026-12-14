@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v5.0.5 /Users/imac/Desktop/AI_Studio/方案交互页面设计
+
+
+ Test Files  5 passed (5)
+      Tests  45 passed (45)
+   Start at  00:18:10
+   Duration  580ms (transform 65%, import 25%, worker 6%, tests 4%)
+

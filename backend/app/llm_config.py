@@ -71,7 +71,11 @@ def get_user_config(user_id: str | None) -> dict[str, Any] | None:
     """读取用户级 LLM 配置（解密后的明文，仅后端内部使用）。"""
     if not user_id:
         return None
-    return store.get(CONFIG_COLLECTION, str(user_id))
+    stored = store.get(CONFIG_COLLECTION, str(user_id))
+    if not stored:
+        return None
+    return {"userId": stored["userId"], "model": stored.get("model", ""), "baseUrl": stored.get("baseUrl", ""),
+            "apiKey": decrypt_secret(stored.get("apiKeyEncrypted", ""))}
 
 
 def get_user_config_public(user_id: str | None) -> dict[str, Any] | None:
@@ -114,7 +118,7 @@ def save_user_config(
     cfg = {
         "userId": user_id,
         "model": cfg.get("model", ""),
-        "apiKey": cfg.get("apiKey", ""),
+        "apiKeyEncrypted": encrypt_secret(cfg.get("apiKey", "")),
         "baseUrl": cfg.get("baseUrl", ""),
     }
     store.put(CONFIG_COLLECTION, str(user_id), cfg)

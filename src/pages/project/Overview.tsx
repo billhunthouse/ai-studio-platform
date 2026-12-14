@@ -9,7 +9,7 @@ export function Overview() {
   const { projectId } = useApp();
   const navigate = useNavigate();
   const { data: project } = useAsync<Project | null>(() => projectsApi.get(projectId).then((p) => p ?? null), [projectId], null);
-  const { data: tasks } = useAsync(() => tasksApi.list(), [], []);
+  const { data: tasks } = useAsync(() => tasksApi.list(projectId), [projectId], []);
 
   if (!project) return <div className="h-40 grid place-items-center text-xs text-ink-500">加载中…</div>;
 

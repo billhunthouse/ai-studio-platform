@@ -1,10 +1,25 @@
 import { download, get, patch, post, put } from "./http";
+import type { RequirementLifecycleStatus, RequirementSemanticStatus, RequirementSourceKind } from "./types";
+
+export interface PrdFieldProvenance {
+  sourceKind: RequirementSourceKind;
+  evidenceRefs: string[];
+  confidence: number;
+  inferenceMethod: string;
+  scanRunId?: string | null;
+  snapshotCommit?: string;
+  semanticStatus: RequirementSemanticStatus;
+  conflictStatus?: string;
+  driftStatus?: RequirementLifecycleStatus;
+}
 
 /** 产品文档 AGENT 还原出的 PRD（10 章节） */
 export interface PrdDoc {
   schemaVersion: string;
   generatedBy: string;
   generatedAt: string;
+  /** 字段路径到来源信息的映射；缺失表示旧版文档尚未提供字段级来源。 */
+  provenance?: Record<string, PrdFieldProvenance>;
   sections: {
     overview: {
       id: string; title: string; module: string; priority: string; status: string;

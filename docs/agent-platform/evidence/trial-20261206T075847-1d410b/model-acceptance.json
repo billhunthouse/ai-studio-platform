@@ -1,0 +1,15 @@
+{
+  "experiment": "commerce-read-only-v1",
+  "startedAt": "2026-12-06T07:58:47.958990+00:00",
+  "checks": [
+    {
+      "name": "commerce-model",
+      "runId": "QX-4c402a2838724a1e8b9b610faad5c135",
+      "status": "completed",
+      "expectedVerdict": "pass",
+      "actualVerdict": "pass",
+      "error": ""
+    }
+  ],
+  "finishedAt": "2026-12-06T07:59:12.906211+00:00"
+}

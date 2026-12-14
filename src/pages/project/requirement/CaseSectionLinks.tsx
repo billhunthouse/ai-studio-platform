@@ -13,13 +13,15 @@ const SECTIONS: Array<{ key: SectionKey; label: string; hint: string }> = [
 ];
 
 /** 需求详情右栏：三组章节入口单独成组，点击精准跳转「本需求 + 本章节」的用例列表。 */
-export function CaseSectionLinks({ prd, cases, requirementId }: {
+export function CaseSectionLinks({ prd, cases, requirementId, requirementScope }: {
   prd: PrdResponse | null;
   cases: TestCase[];
   requirementId: string;
+  requirementScope?: "current" | "descendants";
 }) {
   const { projectId } = useApp();
   const navigate = useNavigate();
+  const effectiveScope = requirementScope ?? "current";
   const s = prd?.doc.sections;
 
   const docCounts: Record<SectionKey, number> = {
@@ -39,7 +41,7 @@ export function CaseSectionLinks({ prd, cases, requirementId }: {
       <div className="space-y-1.5">
         {SECTIONS.map((item) => (
           <button key={item.key}
-            onClick={() => navigate(`/project/${projectId}/testcases?requirement=${encodeURIComponent(requirementId)}&section=${item.key}`)}
+            onClick={() => navigate(`/project/${projectId}/testcases?requirement=${encodeURIComponent(requirementId)}&requirementScope=${effectiveScope}&section=${item.key}`)}
             className="flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left transition-colors hover:border-brand-300 hover:bg-brand-50/40">
             <span className="min-w-0 flex-1">
               <span className="block text-[12px] font-medium text-ink-800">{item.label}</span>

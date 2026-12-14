@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "product-person-scope-schema-release/v1",
+  "status": "DRY_RUN_ZERO_PRODUCTION_ACCESS",
+  "commit": "2145fc5aa5f143daa67d6d5235867ec8317b4866",
+  "taskRef": "refs/heads/codex/release-cross-computer-guangzhou-20260908",
+  "releaseId": "gz-product-person-scope-contract-20260908",
+  "runId": "product-person-scope-contract",
+  "attemptId": "attempt-contract",
+  "target": "GUANGZHOU_PRODUCTION",
+  "database": "yingyue_cloud",
+  "migration": {
+    "path": "backend/script/sql/postgres/postgres_yy_product_person_scope_v1_20260906.sql",
+    "sha256": "b672bf4621da717b0805f60204a7e635bd277fa42506aa37d629cd3bb3406a7d",
+    "allowedColumn": "public.yy_product.person_scope",
+    "businessDataBackfill": false
+  },
+  "productionMutation": false,
+  "protectedBusinessWrites": false,
+  "backup": null,
+  "verification": null,
+  "failure": null
+}

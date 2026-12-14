@@ -318,6 +318,9 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
                     f"该用例正在执行中（任务 {first.get('id', '')}{hint}），请勿重复提交；可在执行进度面板查看",
                 )
 
+        if app_executor.mode_for_device(device) not in {"Appium", "Maestro"}:
+            raise HTTPException(409, "未配置真实 App 执行器，请配置 Appium 或配对 Maestro 节点")
+
         run_id = f"AR-{int(__import__('time').time() * 1000)}"
         run = {
             "id": run_id, "projectId": pid, "flow": flow, "device": device.get("name") or body.deviceId,
@@ -353,7 +356,9 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
 
 
 @router.get("/runs/{run_id}/events")
-async def run_events(run_id: str, _: str = Depends(project_scope)) -> StreamingResponse:
+async def run_events(run_id: str, pid: str = Depends(project_scope)) -> StreamingResponse:
+    if not store.get("appRuns", run_id, pid):
+        raise HTTPException(404, "项目内未找到执行记录")
     async def generate():
         yield "retry: 3000\n\n"
         async for event in app_events.stream(run_id):

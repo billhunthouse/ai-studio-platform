@@ -1,0 +1,1 @@
+{"phase": "ui", "status": "passed", "state": "/tmp/ai-studio-repository-acceptance/state.json"}

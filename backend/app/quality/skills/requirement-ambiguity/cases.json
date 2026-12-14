@@ -1,0 +1,18 @@
+[
+  {
+    "name": "正例",
+    "input": {
+      "text": "列表 P95 小于 500 ms"
+    },
+    "expected_status": "pass",
+    "finding": ""
+  },
+  {
+    "name": "反例",
+    "input": {
+      "text": "列表应尽快加载"
+    },
+    "expected_status": "review",
+    "finding": "模糊表述"
+  }
+]
