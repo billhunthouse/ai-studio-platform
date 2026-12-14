@@ -227,3 +227,75 @@ def test_normalize_task_concurrency_defaults_and_bounds() -> None:
     assert normalize_task_concurrency({"concurrency": 0}) == 1
     assert normalize_task_concurrency({"concurrency": 16}) == MAX_CONCURRENCY
     assert normalize_task_concurrency({"concurrency": "bad"}) == 4
+
+
+def test_execute_api_cases_pytest_xdist_mode() -> None:
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from app.api_execution import execute_api_cases, normalize_execution_mode
+    from app.case_runner import Env
+    from app.store import store
+
+    assert normalize_execution_mode({}) == "native"
+    assert normalize_execution_mode({"executionMode": "pytest-xdist"}) == "pytest-xdist"
+    assert normalize_execution_mode({"executionMode": "bad"}) == "native"
+
+    from app.pytest_xdist_runner import xdist_available
+    if not xdist_available()[0]:
+        import pytest
+        pytest.skip("pytest-xdist not installed")
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            return
+
+        def _json(self, body: dict) -> None:
+            raw = json.dumps(body).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            if length:
+                self.rfile.read(length)
+            self._json({"code": 0, "data": {"accessToken": "pytest-token"}})
+
+        def do_GET(self):
+            if self.path.startswith("/hello"):
+                self._json({"code": 0, "data": {"ok": True}})
+            else:
+                self._json({"code": 0, "data": {}})
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    case_ids = ["TC-XD-1", "TC-XD-2"]
+    for case_id in case_ids:
+        store.put("testCases", case_id, {
+            "id": case_id, "projectId": "payment", "title": f"xdist {case_id}",
+            "relatedApi": "GET /hello", "caseType": "api", "archived": False,
+            "assertions": [{"type": "状态码", "expression": "-", "expected": "200"}],
+        })
+    env = Env(base_url=f"http://127.0.0.1:{port}", admin_user="admin", admin_pass="pw",
+              c_phone="", c_sms="")
+    try:
+        execution = execute_api_cases(
+            "payment", [store.get("testCases", case_id) for case_id in case_ids], env,
+            concurrency=2, execution_mode="pytest-xdist",
+        )
+        assert execution["executionMode"] == "pytest-xdist"
+        assert execution["passed"] == 2 and execution["failed"] == 0
+        assert [item["caseId"] for item in execution["results"]] == case_ids
+        assert all(item["verdict"] == "通过" for item in execution["results"])
+        assert execution["pytest"]["workers"] == 2
+    finally:
+        server.shutdown()
+        server.server_close()
+        for case_id in case_ids:
+            store.delete("testCases", case_id)

@@ -10,7 +10,7 @@ from typing import Any, Callable
 from sqlalchemy import select
 
 from . import protocols
-from .case_runner import attach_db_field_limits, run_case as run_api_case
+from .case_runner import Env, attach_db_field_limits, run_case as run_api_case
 from .db import SessionLocal
 from .logic import now_label
 from .store import store
@@ -48,6 +48,13 @@ def refresh_stale_db_check(pid: str, case: dict[str, Any], db) -> dict[str, Any]
 
 DEFAULT_CONCURRENCY = 4
 MAX_CONCURRENCY = 8
+DEFAULT_EXECUTION_MODE = "native"
+EXECUTION_MODES = ("native", "pytest-xdist")
+
+
+def normalize_execution_mode(payload: dict[str, Any] | None) -> str:
+    raw = str((payload or {}).get("executionMode") or DEFAULT_EXECUTION_MODE).strip().lower()
+    return raw if raw in EXECUTION_MODES else DEFAULT_EXECUTION_MODE
 
 
 def normalize_task_concurrency(payload: dict[str, Any] | None) -> int:
@@ -71,6 +78,93 @@ def _worker_count(concurrency: int | None, total: int) -> int:
     return min(value, max(1, total))
 
 
+def execute_one_case(
+    pid: str,
+    case: dict[str, Any],
+    env: Any,
+    *,
+    timeout_seconds: int | None = None,
+    retries: int = 0,
+    on_retry: Callable[[dict[str, Any], int], None] | None = None,
+) -> dict[str, Any]:
+    """执行单条 API 用例（共享给原生并发与 pytest-xdist worker）。"""
+    from .executors import registry
+    from .task_runner import TaskCancelled
+
+    with SessionLocal() as db:
+        def schema_lookup(path: str, method: str) -> dict[str, Any] | None:
+            try:
+                row = db.scalar(
+                    select(TraceApi).where(
+                        TraceApi.project_id == pid, TraceApi.path == path, TraceApi.method == method)
+                )
+                return attach_db_field_limits((row.request_schema or None) if row else None, pid, db)
+            except Exception:  # noqa: BLE001 —— 契约缺失不应让整批执行失败
+                db.rollback()
+                return None
+
+        case = refresh_stale_db_check(pid, case, db)
+        protocol = str(case.get("protocol") or "http").lower()
+        plugin = registry.for_case(case) if protocol == "http" else None
+        outcome: dict[str, Any] = {}
+        attempts = 0
+        try:
+            for attempt in range(1 + max(0, retries)):
+                attempts = attempt + 1
+                if protocol != "http":
+                    outcome = protocols.invoke(case, env=env, timeout=timeout_seconds)
+                elif plugin and plugin.key != "api":
+                    try:
+                        outcome = plugin.run(case, env=env)
+                    except Exception as exc:  # noqa: BLE001
+                        outcome = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
+                else:
+                    outcome = run_api_case(
+                        case, schema_lookup=schema_lookup, force=False, env=env,
+                        timeout=timeout_seconds,
+                    )
+                if str(outcome.get("verdict", "")) in ("通过", "已执行", "跳过", "不支持"):
+                    break
+                if attempt < retries and on_retry:
+                    on_retry(case, attempts)
+        except TaskCancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001 —— 单条异常隔离为无法执行，不中断其他 worker
+            outcome = {"verdict": "无法执行", "detail": f"{type(exc).__name__}: {exc}"}
+        verdict = str(outcome.get("verdict", ""))
+        http_status = (outcome.get("actual") or {}).get("http")
+        result = {
+            "caseId": case["id"], "title": case.get("title", ""), "verdict": verdict,
+            "endpoint": case.get("relatedApi") or case.get("target") or "",
+            "protocol": case.get("protocol") or "http",
+            "detail": outcome.get("detail", ""), "http": http_status,
+            "code": (outcome.get("actual") or {}).get("code"),
+            "attempts": attempts,
+            "request": outcome.get("request"), "response": outcome.get("response"),
+            "assertions": outcome.get("assertionResults") or [],
+            "execLog": outcome.get("execLog") or [],
+            "elapsedMs": int(outcome.get("elapsedMs") or 0),
+            "review": outcome.get("review"),
+            "middlewareResults": outcome.get("middlewareResults") or [],
+            "dbResult": outcome.get("dbResult"),
+        }
+        case["lastRun"] = {
+            "at": now_label(), "mode": protocol, "verdict": verdict,
+            "detail": outcome.get("detail", ""), "http": http_status,
+            "review": outcome.get("review"),
+        }
+        store.put("testCases", case["id"], case)
+        return result
+
+
+def run_case_for_pytest(pid: str, case: dict[str, Any], env_payload: dict[str, Any],
+                        *, timeout_seconds: int | None = None, retries: int = 0) -> dict[str, Any]:
+    """pytest-xdist worker 入口：从序列化环境重建 Env 并执行单条用例。"""
+    env = Env(**{key: value for key, value in (env_payload or {}).items()
+                 if key in Env.__dataclass_fields__})
+    return execute_one_case(pid, case, env, timeout_seconds=timeout_seconds, retries=retries)
+
+
 def execute_api_cases(
     pid: str,
     cases: list[dict[str, Any]],
@@ -79,16 +173,26 @@ def execute_api_cases(
     timeout_seconds: int | None = None,
     retries: int = 0,
     concurrency: int = 1,
+    execution_mode: str = DEFAULT_EXECUTION_MODE,
     on_progress: Callable[[int, int, dict[str, Any], dict[str, Any]], None] | None = None,
     on_retry: Callable[[int, int, dict[str, Any], int], None] | None = None,
 ) -> dict[str, Any]:
-    """执行 API 用例，返回 results/计数/耗时；支持多线程并发且结果保持原用例顺序。
+    """执行 API 用例；支持原生线程池并发与 pytest-xdist 可选执行模式。
 
-    每条用例使用独立数据库 Session，避免并发共享 SQLAlchemy Session；任务取消由
-    主线程的 on_progress 检查点统一抛出 TaskCancelled，worker 不再继续派发。
+    pytest-xdist 模式通过临时 pytest 用例文件（每条用例独立文件，loadscope 分发）
+    在独立进程执行，结果通过每用例 JSON + JUnit XML 回收，仍保持原用例顺序。
     """
-    from .executors import registry
     from .task_runner import TaskCancelled
+
+    mode = str(execution_mode or DEFAULT_EXECUTION_MODE).strip().lower()
+    if mode not in EXECUTION_MODES:
+        mode = DEFAULT_EXECUTION_MODE
+    if mode == "pytest-xdist":
+        from . import pytest_xdist_runner
+        return pytest_xdist_runner.execute_api_cases_xdist(
+            pid, cases, env, timeout_seconds=timeout_seconds, retries=retries,
+            concurrency=concurrency, on_progress=on_progress, on_retry=on_retry,
+        )
 
     started = time.perf_counter()
     total = len(cases)
@@ -96,71 +200,14 @@ def execute_api_cases(
     callback_lock = threading.Lock()
 
     def run_one(index: int, case: dict[str, Any]) -> dict[str, Any]:
-        with SessionLocal() as db:
-            def schema_lookup(path: str, method: str) -> dict[str, Any] | None:
-                try:
-                    row = db.scalar(
-                        select(TraceApi).where(
-                            TraceApi.project_id == pid, TraceApi.path == path, TraceApi.method == method)
-                    )
-                    return attach_db_field_limits((row.request_schema or None) if row else None, pid, db)
-                except Exception:  # noqa: BLE001 —— 契约缺失不应让整批执行失败
-                    db.rollback()
-                    return None
-
-            case = refresh_stale_db_check(pid, case, db)
-            protocol = str(case.get("protocol") or "http").lower()
-            plugin = registry.for_case(case) if protocol == "http" else None
-            outcome: dict[str, Any] = {}
-            attempts = 0
-            try:
-                for attempt in range(1 + max(0, retries)):
-                    attempts = attempt + 1
-                    if protocol != "http":
-                        outcome = protocols.invoke(case, env=env, timeout=timeout_seconds)
-                    elif plugin and plugin.key != "api":
-                        try:
-                            outcome = plugin.run(case, env=env)
-                        except Exception as exc:  # noqa: BLE001
-                            outcome = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
-                    else:
-                        outcome = run_api_case(
-                            case, schema_lookup=schema_lookup, force=False, env=env,
-                            timeout=timeout_seconds,
-                        )
-                    if str(outcome.get("verdict", "")) in ("通过", "已执行", "跳过", "不支持"):
-                        break
-                    if attempt < retries and on_retry:
-                        with callback_lock:
-                            on_retry(index, total, case, attempts)
-            except TaskCancelled:
-                raise
-            except Exception as exc:  # noqa: BLE001 —— 单条异常隔离为无法执行，不中断其他 worker
-                outcome = {"verdict": "无法执行", "detail": f"{type(exc).__name__}: {exc}"}
-            verdict = str(outcome.get("verdict", ""))
-            http_status = (outcome.get("actual") or {}).get("http")
-            result = {
-                "caseId": case["id"], "title": case.get("title", ""), "verdict": verdict,
-                "endpoint": case.get("relatedApi") or case.get("target") or "",
-                "protocol": case.get("protocol") or "http",
-                "detail": outcome.get("detail", ""), "http": http_status,
-                "code": (outcome.get("actual") or {}).get("code"),
-                "attempts": attempts,
-                "request": outcome.get("request"), "response": outcome.get("response"),
-                "assertions": outcome.get("assertionResults") or [],
-                "execLog": outcome.get("execLog") or [],
-                "elapsedMs": int(outcome.get("elapsedMs") or 0),
-                "review": outcome.get("review"),
-                "middlewareResults": outcome.get("middlewareResults") or [],
-                "dbResult": outcome.get("dbResult"),
-            }
-            case["lastRun"] = {
-                "at": now_label(), "mode": protocol, "verdict": verdict,
-                "detail": outcome.get("detail", ""), "http": http_status,
-                "review": outcome.get("review"),
-            }
-            store.put("testCases", case["id"], case)
-            return result
+        def retry_cb(target_case: dict[str, Any], attempts: int) -> None:
+            if on_retry:
+                with callback_lock:
+                    on_retry(index, total, target_case, attempts)
+        return execute_one_case(
+            pid, case, env, timeout_seconds=timeout_seconds, retries=retries,
+            on_retry=retry_cb if on_retry else None,
+        )
 
     def count_results(results: list[dict[str, Any]]) -> tuple[int, int, int]:
         passed = failed = skipped = 0
@@ -208,5 +255,5 @@ def execute_api_cases(
     return {
         "results": results, "passed": passed, "failed": failed, "skipped": skipped,
         "elapsedMs": int((time.perf_counter() - started) * 1000),
-        "concurrency": workers,
+        "concurrency": workers, "executionMode": "native",
     }

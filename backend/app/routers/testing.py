@@ -23,7 +23,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .. import api_assets, api_scenario, api_versions, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
-from ..api_execution import execute_api_cases, normalize_task_concurrency, refresh_stale_db_check
+from ..api_execution import execute_api_cases, normalize_execution_mode, normalize_task_concurrency, refresh_stale_db_check
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -3990,6 +3990,7 @@ class SuiteRunRequest(BaseModel):
     timeoutSeconds: int = 0
     retries: int = 0
     concurrency: int = 4
+    executionMode: str = "native"
 
 
 @router.post("/api-suites/batch-delete")
@@ -4067,15 +4068,17 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
     timeout_seconds = int(payload.get("timeoutSeconds") or 0) or None
     retries = max(0, int(payload.get("retries") or 0))
     concurrency = normalize_task_concurrency(payload)
+    execution_mode = normalize_execution_mode(payload)
+    mode_text = "pytest-xdist" if execution_mode == "pytest-xdist" else "原生并发"
     env = (environments.get_env_by_id(pid, env_id) if env_id else None) or environments.get_env(pid)
-    report(10, f"目标环境 {env.base_url}，共 {total} 条用例，并发 {concurrency}"
+    report(10, f"目标环境 {env.base_url}，共 {total} 条用例，{mode_text}，并发 {concurrency}"
                + (f"；超时 {timeout_seconds}s，重试 {retries} 次" if timeout_seconds or retries else ""))
     execution = execute_api_cases(
         pid, cases, env, timeout_seconds=timeout_seconds, retries=retries,
-        concurrency=concurrency,
+        concurrency=concurrency, execution_mode=execution_mode,
         on_progress=lambda index, total, case, result: report(
             10 + int(89 * index / total),
-            f"已执行 {index}/{total} · 并发 {concurrency} · {case['id']} {result['verdict']}"),
+            f"已执行 {index}/{total} · {mode_text} · 并发 {concurrency} · {case['id']} {result['verdict']}"),
         on_retry=lambda index, total, case, attempts: report(
             10 + int(89 * index / total), f"用例 {case['id']} 第 {attempts} 次未通过，重试"),
     )
@@ -4156,6 +4159,7 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         "startedAt": now_label(),
         "durationMs": int(elapsed * 1000),
         "executionConcurrency": concurrency,
+        "executionMode": execution_mode,
     }
     store.put("reports", report_doc["id"], report_doc)
     for scenario_doc in scenario_runs:
@@ -4208,6 +4212,7 @@ def run_suite(
             "timeoutSeconds": max(0, body.timeoutSeconds),
             "retries": max(0, body.retries),
             "concurrency": normalize_task_concurrency({"concurrency": body.concurrency}),
+            "executionMode": normalize_execution_mode({"executionMode": body.executionMode}),
         })
     task = task_runner.dispatch(
         pid,

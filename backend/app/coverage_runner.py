@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from . import code_coverage, coverage_runtime, environments, failure_cluster, task_runner, tasks as task_service
-from .api_execution import execute_api_cases, normalize_task_concurrency
+from .api_execution import execute_api_cases, normalize_execution_mode, normalize_task_concurrency
 from .case_runner import Env
 from .logic import now_label, uid
 from .store import store
@@ -99,6 +99,7 @@ def _create_api_report(pid: str, task: dict[str, Any], run: dict[str, Any],
         "targetName": run["targetSnapshot"].get("name", ""), "startedAt": run.get("startedAt") or now_label(),
         "durationMs": duration_ms, "coverageRunId": run["id"], "coverageScope": scope,
         "executionConcurrency": run.get("concurrency", 1),
+        "executionMode": run.get("executionMode", "native"),
         "coverage": coverage,
     }
     store.put("reports", doc["id"], doc)
@@ -133,6 +134,7 @@ def run_coverage(task: dict[str, Any], report) -> str | None:
     timeout_seconds = int(payload.get("timeoutSeconds") or 0) or None
     retries = max(0, int(payload.get("retries") or 0))
     concurrency = normalize_task_concurrency(payload)
+    execution_mode = normalize_execution_mode(payload)
     run_id = uid("CVR")
     started = time.perf_counter()
     run: dict[str, Any] = {
@@ -140,7 +142,7 @@ def run_coverage(task: dict[str, Any], report) -> str | None:
         "targetSnapshot": _target_snapshot(target, pid), "scope": scope,
         "status": "构建中", "phase": "准备隔离环境", "caseIds": [c["id"] for c in cases],
         "caseCount": len(cases), "passed": 0, "failed": 0, "skipped": 0, "envId": env_id,
-        "concurrency": concurrency,
+        "concurrency": concurrency, "executionMode": execution_mode,
         "startedAt": now_label(), "finishedAt": "", "durationMs": 0,
         "build": {}, "runtime": {}, "probe": {}, "overall": {},
         "endpoints": [], "reportId": "", "baselineEligible": False,
@@ -192,13 +194,14 @@ def run_coverage(task: dict[str, Any], report) -> str | None:
         run["probe"] = service.get("probe") or {}
         run["status"] = "用例执行中"
         env = _run_env(pid, env_id, service, deps)
-        progress(55, f"在隔离环境执行 {len(cases)} 条 API 用例（并发 {concurrency}）")
+        mode_text = "pytest-xdist" if execution_mode == "pytest-xdist" else "原生并发"
+        progress(55, f"在隔离环境执行 {len(cases)} 条 API 用例（{mode_text} · 并发 {concurrency}）")
         execution = execute_api_cases(
             pid, cases, env, timeout_seconds=timeout_seconds, retries=retries,
-            concurrency=concurrency,
+            concurrency=concurrency, execution_mode=execution_mode,
             on_progress=lambda index, total, case, result: progress(
                 55 + int(25 * index / max(1, total)),
-                f"已执行 {index}/{total} · 并发 {concurrency} · {case['id']} {result['verdict']}"),
+                f"已执行 {index}/{total} · {mode_text} · 并发 {concurrency} · {case['id']} {result['verdict']}"),
         )
         results = execution["results"]
         counts = {"passed": execution["passed"], "failed": execution["failed"],

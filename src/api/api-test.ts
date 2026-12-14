@@ -153,7 +153,7 @@ export const apiTestApi = {
   runScenario: (id: string) =>
     post<Task>(`/api-scenarios/${encodeURIComponent(id)}/run`, {}),
   /** 真实执行套件：后台任务驱动，可带环境/超时/重试 */
-  runSuite: (id: string, opts?: { envId?: string; timeoutSeconds?: number; retries?: number; concurrency?: number }) =>
+  runSuite: (id: string, opts?: { envId?: string; timeoutSeconds?: number; retries?: number; concurrency?: number; executionMode?: "native" | "pytest-xdist" }) =>
     post<Task>(`/api-suites/${encodeURIComponent(id)}/run`, opts ?? {}),
   reports: (filters?: {
     executionType?: string; status?: string; trigger?: string;

@@ -10,9 +10,14 @@ export interface CoverageRunOptions {
   timeoutSeconds: number;
   retries: number;
   concurrency: number;
+  executionMode: "native" | "pytest-xdist";
 }
 
 const CONCURRENCY_OPTIONS = [1, 2, 4, 8];
+const EXECUTION_MODES = [
+  { label: "原生并发（默认）", value: "native" },
+  { label: "pytest-xdist（进程级并行）", value: "pytest-xdist" },
+];
 
 /** 覆盖率运行参数：选目标隔离服务、环境与超时；scope 由调用方决定。 */
 export function CoverageRunModal({ open, targets, scope, onClose, onStart }: {
@@ -29,12 +34,14 @@ export function CoverageRunModal({ open, targets, scope, onClose, onStart }: {
   const [timeoutSeconds, setTimeoutSeconds] = useState("300");
   const [retries, setRetries] = useState("0");
   const [concurrency, setConcurrency] = useState("4");
+  const [executionMode, setExecutionMode] = useState<"native" | "pytest-xdist">("native");
   const enabled = targets.filter((item) => item.enabled);
   useEffect(() => {
     if (!open) return;
     setTargetId(enabled[0]?.id ?? "");
     setEnvId("");
     setConcurrency("4");
+    setExecutionMode("native");
     dataFactoryApi.environments().then((list) => {
       setEnvs(list);
       setEnvId(list[0]?.id ?? "");
@@ -48,6 +55,7 @@ export function CoverageRunModal({ open, targets, scope, onClose, onStart }: {
           targetId, envId, timeoutSeconds: Math.max(0, Number(timeoutSeconds) || 0),
           retries: Math.max(0, Number(retries) || 0),
           concurrency: Math.max(1, Math.min(8, Number(concurrency) || 4)),
+          executionMode,
         })}>确认运行</Btn>
       </>}>
       <div className="space-y-3">
@@ -69,13 +77,18 @@ export function CoverageRunModal({ open, targets, scope, onClose, onStart }: {
             value={envId}
             onChange={(e) => setEnvId(e.target.value)} />
         </Field>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <Field label="单用例超时（秒）"><Input className="w-full" value={timeoutSeconds} onChange={(e) => setTimeoutSeconds(e.target.value)} /></Field>
           <Field label="重试次数"><Input className="w-full" value={retries} onChange={(e) => setRetries(e.target.value)} /></Field>
           <Field label="并发数" hint="仅 API 用例并行；默认 4，场景步骤保持串行">
             <Select className="w-full" value={concurrency}
               opts={CONCURRENCY_OPTIONS.map((value) => ({ label: value === 1 ? "1（串行）" : String(value), value: String(value) }))}
               onChange={(e) => setConcurrency(e.target.value)} />
+          </Field>
+          <Field label="执行模式" hint="pytest-xdist 需安装对应依赖；每条用例生成独立临时 pytest 文件">
+            <Select className="w-full" value={executionMode}
+              opts={EXECUTION_MODES}
+              onChange={(e) => setExecutionMode(e.target.value as "native" | "pytest-xdist")} />
           </Field>
         </div>
         <div className="text-[10px] text-ink-400">并发执行可能让有状态写接口互相影响；如出现数据冲突可降低并发数或改为串行。</div>

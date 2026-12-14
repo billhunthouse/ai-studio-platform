@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .. import api_assets, callgraph as cg, case_origin, code_coverage, coverage_runner, task_runner
-from ..api_execution import normalize_task_concurrency
+from ..api_execution import normalize_execution_mode, normalize_task_concurrency
 from ..auth import project_editor_scope, project_scope
 from ..logic import next_numeric_id, now_label
 from ..response import ok
@@ -47,6 +47,7 @@ class RunBody(BaseModel):
     timeoutSeconds: int = 0
     retries: int = 0
     concurrency: int = 4
+    executionMode: str = "native"
 
 
 class SupplementBody(BaseModel):
@@ -364,6 +365,7 @@ def start_run(body: RunBody, pid: str = Depends(project_editor_scope)) -> dict[s
         payload={"targetId": body.targetId, "scope": body.scope, "caseIds": body.caseIds,
                  "envId": body.envId, "timeoutSeconds": max(0, body.timeoutSeconds),
                  "retries": max(0, body.retries),
-                 "concurrency": normalize_task_concurrency({"concurrency": body.concurrency})},
+                 "concurrency": normalize_task_concurrency({"concurrency": body.concurrency}),
+                 "executionMode": normalize_execution_mode({"executionMode": body.executionMode})},
     )
     return ok(task)

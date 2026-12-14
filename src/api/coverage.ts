@@ -55,6 +55,6 @@ export const coverageApi = {
     `/coverage/runs/${enc(id)}/suggestions?apiId=${enc(apiId)}`),
   supplementCases: (id: string, apiId: string) => post<{ created: number; skipped?: number; cases: unknown[]; message: string }>(
     `/coverage/runs/${enc(id)}/supplement-cases`, { apiId }),
-  start: (input: { targetId: string; scope: "full" | "partial"; caseIds?: string[]; envId?: string; timeoutSeconds?: number; retries?: number; concurrency?: number }) =>
+  start: (input: { targetId: string; scope: "full" | "partial"; caseIds?: string[]; envId?: string; timeoutSeconds?: number; retries?: number; concurrency?: number; executionMode?: "native" | "pytest-xdist" }) =>
     post<Task>("/coverage/run", input),
 };
