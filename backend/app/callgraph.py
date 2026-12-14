@@ -163,13 +163,32 @@ def parse_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
 
 def _parse_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
     """优先 tree-sitter AST（scanners/java_ast：精确方法边界、注释/字符串免疫）；
-    依赖缺失或解析失败时回退正则实现。"""
+    依赖缺失或解析失败时回退正则实现。Python 文件使用 py_graph 的 AST 解析。"""
+    if rel_path.endswith(".py"):
+        return _parse_python_methods(text, rel_path)
     try:
         from scanners import java_ast
         parsed = java_ast.parse_methods(text, rel_path) if java_ast.available() else None
     except ImportError:
         parsed = None
     return parsed if parsed is not None else parse_methods(text, rel_path)
+
+
+def _parse_python_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
+    """Python 文件方法边界（与 py_graph 的 文件::qualname 方法 ID 对齐）。"""
+    import ast as _ast
+    try:
+        tree = _ast.parse(text)
+    except SyntaxError:
+        return []
+    from . import py_graph
+    result: list[dict[str, Any]] = []
+    for item in py_graph._functions(tree, rel_path):
+        item = {k: v for k, v in item.items() if k != "body"}
+        item["line"] = int(item.get("line") or 0)
+        item["endLine"] = int(item.get("endLine") or item.get("line") or 0)
+        result.append(item)
+    return result
 
 
 def _java_files(root: Path, include_tests: bool) -> list[Path]:
@@ -503,7 +522,7 @@ def _git(*args: str, timeout: int = 60) -> str:
 def _hunks(repo: Path, base_ref: str, head_ref: str) -> dict[str, dict[str, set[int]]]:
     """git diff -U0 → {文件: {"new": 变更新行, "old": 删除的旧行}}。"""
     span = f"{base_ref}..{head_ref}" if head_ref else base_ref
-    out = _git("-C", str(repo), "diff", "-U0", "--no-color", "--no-ext-diff", span, "--", "*.java")
+    out = _git("-C", str(repo), "diff", "-U0", "--no-color", "--no-ext-diff", span)
     result: dict[str, dict[str, set[int]]] = {}
     current = ""
     for line in out.splitlines():

@@ -129,6 +129,25 @@ def test_changed_methods_by_line_hunks(tmp_path: Path, java_repo: Path) -> None:
     assert "OrderService#getOrder" not in ids
 
 
+def test_changed_methods_for_python_repo(tmp_path: Path) -> None:
+    from app import callgraph
+
+    repo = tmp_path / "py"
+    repo.mkdir()
+    target = repo / "service.py"
+    target.write_text("def alpha():\n    return 1\n\ndef beta():\n    return 2\n", encoding="utf-8")
+    _git("init", "-b", "main", cwd=repo)
+    _git("add", ".", cwd=repo)
+    _git("commit", "-m", "init", cwd=repo)
+    target.write_text("def alpha():\n    return 3\n\ndef beta():\n    return 2\n", encoding="utf-8")
+    _git("commit", "-am", "change alpha", cwd=repo)
+
+    diff = callgraph.changed_methods(repo, "HEAD~1", "HEAD")
+    ids = [m["id"] for m in diff["methods"]]
+    assert "service.py::alpha" in ids
+    assert "service.py::beta" not in ids
+
+
 # ---------------------------------------------------------------- API
 def _seed_api(pid: str, api_id: str, path: str, entry: str) -> None:
     from app.db import SessionLocal

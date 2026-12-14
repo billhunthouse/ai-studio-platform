@@ -204,3 +204,11 @@ def test_bad_inputs(app_client, admin_headers, tmp_path: Path) -> None:
                               json={"mode": "git", "repo": str(tmp_path)})
     assert not_git.status_code == 400
     assert "快照对比" in not_git.json()["message"]
+
+def test_method_level_hit_matches_prefixed_changed_path(tmp_path: Path) -> None:
+    from app import impact
+    from app.store import store
+
+    # 单元验证路径归一：图文件路径无 backend/ 前缀时，变更文件仍不算未匹配
+    assert impact._file_matches("backend/shang-commerce/src/main/java/A.java",
+                                "shang-commerce/src/main/java/A.java") is True

@@ -218,9 +218,15 @@ def method_entries(pid: str, changed_ids: list[str], graph: dict[str, Any],
         if not api_id:
             continue
         method = methods.get(method_id) or {}
+        path_files = sorted({
+            str((methods.get(mid) or {}).get("file") or "")
+            for mid in (info.get("path") or [])
+            if (methods.get(mid) or {}).get("file")
+        })
         hits.setdefault(api_id, []).append({
             "method": method_id,
             "file": method.get("file", ""),
+            "pathFiles": path_files,
             "depth": info["minDepth"],
             "path": info["path"],
         })
@@ -275,9 +281,16 @@ def analyze(pid: str, changed: list[dict[str, str]], db: Session, *,
             entry_points[api_id] = min(items, key=lambda item: item.get("depth", 99))["method"]
         files = by_api.setdefault(api_id, set())
         for item in items:
-            if item.get("file"):
-                files.add(item["file"])
-                matched_files.add(item["file"])
+            hit_files = [item.get("file"), *(item.get("pathFiles") or [])]
+            for hit_file in dict.fromkeys(f for f in hit_files if f):
+                # 图里的文件路径可能是仓库内相对路径（无 backend/ 前缀），
+                # 需按目录后缀匹配回实际变更文件，避免已命中的文件误进「未匹配」。
+                matched_changed = {
+                    change["path"] for change in changed
+                    if _file_matches(change["path"], hit_file)
+                }
+                files.update(matched_changed or {hit_file})
+                matched_files.update(matched_changed)
 
     # 用例：relatedApi → 接口 key
     cases_by_key: dict[str, list[dict[str, Any]]] = {}
