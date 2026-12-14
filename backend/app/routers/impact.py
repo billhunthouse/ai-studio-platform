@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import callgraph, impact, linkage, radar, repos as repos_service
+from .. import callgraph, impact, impact_ai, linkage, radar, repos as repos_service
 from ..auth import get_current_user, project_editor_scope, project_scope
 from ..db import get_db
 from ..logic import now_label
@@ -92,6 +92,7 @@ def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> di
     method_hits: dict[str, list[dict[str, Any]]] | None = None
     changed_methods: list[dict[str, Any]] | None = None
     method_note = ""
+    code_diff: dict[str, Any] | None = None
 
     if body.mode == "function":
         if not body.repoId or not body.methodId:
@@ -114,6 +115,12 @@ def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> di
     elif body.mode == "git":
         changed = impact.git_changes(repo, body.baseRef.strip(), body.headRef.strip())
         label = f"{body.baseRef or '工作区'} → {body.headRef or 'HEAD'}"
+        try:
+            code_diff = impact.build_code_diff(repo, body.baseRef.strip(), body.headRef.strip(), changed, "git")
+        except Exception as exc:  # noqa: BLE001 —— diff 展示失败不阻断影响分析
+            code_diff = {"mode": "git", "files": [], "summary": {"files": len(changed), "additions": 0,
+                         "deletions": 0, "shownFiles": 0, "truncated": False}, "truncated": False,
+                         "note": f"代码 diff 读取失败：{exc}"}
         graph = (callgraph.get_graph(pid, analyzed_repo["id"]) if analyzed_repo
                  else callgraph.get_graph(pid))
         if graph:
@@ -152,6 +159,7 @@ def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> di
             + [{"path": p, "status": "D"} for p in diff["deleted"]]
         )
         label = f"{snapshot['label']} → 当前目录"
+        code_diff = impact.build_code_diff(None, "", "", changed, "snapshot")
         method_note = "快照模式没有旧文件内容，无法做方法级 diff；需要方法级请使用 git 提交对比模式"
 
     result = impact.analyze(
@@ -218,6 +226,7 @@ def _analyze_core(body: AnalyzeRequest, pid: str, user: User, db: Session) -> di
         "mode": body.mode,
         "label": label,
         "repo": str(repo),
+        "codeDiff": code_diff,
         "generatedAt": now_label(),
         "boundaries": [
             "只分析 trace_code_artifacts 已登记的源码文件；未登记文件列入「未匹配文件」",
@@ -270,3 +279,23 @@ def get_run(run_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
 @router.get("/impact/runs")
 def list_runs(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(list(reversed(store.all(impact.RUNS, pid))))
+
+class AiSummaryBody(BaseModel):
+    withAi: bool = True
+
+
+@router.post("/impact/runs/{run_id}/ai-summary")
+def impact_ai_summary(run_id: str, body: AiSummaryBody | None = None,
+                      pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """生成/刷新单条分析记录的 AI 影响解读；只读结构化结果，不改影响清单。"""
+    run = store.get(impact.RUNS, run_id, pid)
+    if not run:
+        raise HTTPException(404, "分析记录不存在")
+    result = run.get("result")
+    if not result:
+        raise HTTPException(400, "该历史记录只有摘要，请重新执行分析")
+    ai = impact_ai.summarize_impact("code", result, with_ai=bool((body or AiSummaryBody()).withAi))
+    result["aiSummary"] = ai
+    run["result"] = result
+    store.put(impact.RUNS, run_id, run)
+    return ok(ai)

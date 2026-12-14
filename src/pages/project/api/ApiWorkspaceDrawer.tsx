@@ -10,9 +10,10 @@ import { ApiCaseRunModal } from "./ApiCaseRunModal";
 import { ExecutionHistoryModal } from "./ExecutionHistoryModal";
 import { ExecutionDetailDrawer } from "./ExecutionDetailDrawer";
 import { CoverageInspectPanel } from "./coverage/CoverageInspectPanel";
+import { ApiVersionPanel } from "./versions/ApiVersionPanel";
 import { endpointKey, normalizedEndpointKey } from "./endpoint";
 
-type WorkspaceTab = "overview" | "cases" | "coverage";
+type WorkspaceTab = "overview" | "cases" | "coverage" | "versions";
 
 interface ObligationItem {
   type?: string;
@@ -201,6 +202,7 @@ export function ApiWorkspaceDrawer({ open, apiId = "", method, path, initialTab 
                 ["overview", "概览"],
                 ["cases", `用例 ${endpointCases.length}`],
                 ["coverage", "代码覆盖率"],
+                ["versions", "版本"],
               ] as Array<[WorkspaceTab, string]>).map(([key, label]) => (
                 <button key={key} onClick={() => setTab(key)}
                   className={`rounded-md px-3 py-1.5 text-[12px] font-medium ${tab === key ? "bg-brand-50 text-brand-700" : "text-ink-500 hover:bg-ink-50"}`}>
@@ -282,6 +284,8 @@ export function ApiWorkspaceDrawer({ open, apiId = "", method, path, initialTab 
                 />
               </div>
             )}
+
+            {tab === "versions" && <ApiVersionPanel apiId={summary.api.id} />}
 
             {tab === "coverage" && (
               summary.selectedRun ? (

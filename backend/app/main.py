@@ -14,7 +14,7 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, coverage, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace, requirement_recovery, webui_auth
+from .routers import admin, agent_eval, agent_tools, ai, api_versions, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, coverage, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace, requirement_recovery, webui_auth
 from .seed import seed_all
 from .routers import runtime as quality_runtime
 from .runtime import service as runtime_service
@@ -138,6 +138,7 @@ for router in (
     projects.router,
     testing.router,
     coverage.router,
+    api_versions.router,
     app_generate.router,
     app_nodes.router,
     app_runner.router,

@@ -30,4 +30,7 @@ export const impactApi = {
   runs: () => get<ImpactRun[]>("/trace/impact/runs"),
   /** 单条记录全量回看（存量记录可能只有摘要，full=false） */
   run: (id: string) => get<ImpactRun>(`/trace/impact/runs/${encodeURIComponent(id)}`),
+  /** 生成/刷新 AI 影响解读（确定性结果不变） */
+  aiSummary: (runId: string, withAi = true) =>
+    post<import("./types").ImpactAiSummary>(`/trace/impact/runs/${encodeURIComponent(runId)}/ai-summary`, { withAi }),
 };

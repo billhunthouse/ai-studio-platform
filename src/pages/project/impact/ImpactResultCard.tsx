@@ -1,6 +1,8 @@
 import type { ImpactResult } from "@/api/types";
 import { Card, Stat, Table, Tag } from "@/components/ui";
 import { ImpactCodeLinkedNote, ImpactLinkageSections, ImpactUntestedMethods } from "./ImpactSections";
+import { CodeDiffViewer } from "./CodeDiffViewer";
+import { ImpactAiSection } from "./ImpactAiSection";
 import { RadarChangeGroupSection, RadarFeatureSection, RadarNotifySection, RadarRegressionSection, RadarRequirementChangesSection } from "./RadarSections";
 
 const RISK_COLOR: Record<string, "green" | "gray" | "amber" | "red"> = {
@@ -33,6 +35,8 @@ export function ImpactResultCard({ result }: { result: ImpactResult }) {
         {result.methodLevelNote && (
           <div className="mb-3 rounded-lg bg-ink-50 px-3 py-2 text-[11px] text-ink-600">{result.methodLevelNote}</div>
         )}
+        <ImpactAiSection result={result} />
+        {result.codeDiff && <div className="mb-4"><CodeDiffViewer diff={result.codeDiff} /></div>}
 
         {/* 雷达报告四区块（老 analyze 结果无 radar 字段时不渲染，向后兼容） */}
         {result.radar && (

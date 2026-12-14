@@ -1768,6 +1768,64 @@ export interface ImpactResult {
   }>;
   /** 雷达报告（POST /trace/impact/radar 或全量 run 回看时存在） */
   radar?: RadarReport;
+  /** 代码 diff 展示（git 模式含 hunks；快照模式仅文件清单） */
+  codeDiff?: CodeDiffPayload;
+  /** AI 影响解读（按需生成） */
+  aiSummary?: ImpactAiSummary;
+}
+
+export interface CodeDiffLine {
+  type: "add" | "del" | "ctx";
+  oldNo?: number;
+  newNo?: number;
+  text: string;
+}
+
+export interface CodeDiffHunk {
+  header: string;
+  oldStart: number;
+  oldLines: number;
+  newStart: number;
+  newLines: number;
+  section?: string;
+  lines: CodeDiffLine[];
+}
+
+export interface CodeDiffFile {
+  path: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  hunks: CodeDiffHunk[];
+  binary?: boolean;
+  truncated?: boolean;
+  note?: string;
+}
+
+export interface CodeDiffPayload {
+  mode: "git" | "snapshot";
+  refs?: { base: string; head: string };
+  files: CodeDiffFile[];
+  summary: {
+    files: number;
+    shownFiles: number;
+    additions: number;
+    deletions: number;
+    truncated: boolean;
+  };
+  truncated: boolean;
+  note?: string;
+}
+
+export interface ImpactAiSummary {
+  status: "ok" | "fallback";
+  engine: "ai" | "rule";
+  generatedAt: string;
+  reason?: string;
+  summary: string;
+  points: Array<{ text: string; evidence?: string[] }>;
+  testFocus: string[];
+  riskExplanation: string[];
 }
 
 /** 变更影响雷达报告：受影响功能点 / 技术变更分类 / 回归分层建议 / 通知清单 */
@@ -3210,4 +3268,108 @@ export interface CoverageEndpointWorkspace {
   selectedRun: CoverageWorkspaceRun | null;
   baselineRunId: string;
   runs: CoverageWorkspaceRun[];
+}
+
+
+/* ============ 接口版本与变更影响 ============ */
+export interface ApiVersionDiffItem {
+  field: string;
+  area: string;
+  change: "added" | "removed" | "modified";
+  before: unknown;
+  after: unknown;
+  breaking: "breaking" | "review" | "compatible";
+  reason: string;
+}
+
+export interface ApiVersionDiffCounts {
+  total: number;
+  breaking: number;
+  review: number;
+  compatible: number;
+}
+
+export interface ApiVersionRecord {
+  id: string;
+  projectId?: string;
+  apiId: string;
+  version: number;
+  method?: string;
+  path?: string;
+  summary?: string;
+  capturedAt: string;
+  actor?: string;
+  trigger?: string;
+  previousVersionId?: string;
+  contractHash?: string;
+  diff?: ApiVersionDiffItem[];
+  diffCounts?: ApiVersionDiffCounts;
+  changeSummary?: string;
+  snapshot?: Record<string, unknown>;
+}
+
+export interface ApiVersionSummaryItem {
+  apiId: string;
+  method: string;
+  path: string;
+  summary: string;
+  service: string;
+  catalogPath: string;
+  currentVersion: number;
+  versionId: string;
+  capturedAt: string;
+  trigger?: string;
+  changeSummary: string;
+  diffCounts: ApiVersionDiffCounts;
+  hasBreaking: boolean;
+  updatedAt: string;
+  snapshot?: Record<string, unknown>;
+}
+
+export interface ApiVersionListResponse {
+  total: number;
+  items: ApiVersionSummaryItem[];
+}
+
+export interface ApiVersionDiffResponse {
+  api: { id: string; method: string; path: string; summary: string };
+  from: ApiVersionRecord;
+  to: ApiVersionRecord;
+  diff: ApiVersionDiffItem[];
+  counts: ApiVersionDiffCounts;
+}
+
+export interface ApiVersionImpactCase {
+  caseId: string;
+  title: string;
+  priority: string;
+  status?: string;
+  relatedApi: string;
+  action: "update" | "review" | "regression";
+  reasons: string[];
+}
+
+export interface ApiVersionImpact {
+  diffCounts: ApiVersionDiffCounts;
+  risk: { level: "low" | "medium" | "high"; reasons: string[] };
+  consumers: {
+    frontend: LinkageLink[];
+    callers: LinkageLink[];
+    requirements: Array<{ id: string; title: string; owner: string; priority: string; status: string; apiIds: string[]; features: Array<{ id: string; name: string }> }>;
+    pages: Array<{ id: string; name: string; owner: string; apiIds: string[] }>;
+    topology: Array<{ systemId: string; name: string; kind: string; owner: string; linkType: string; contract: string; direction: string }>;
+    scenarios: Array<{ id: string; name: string }>;
+  };
+  cases: ApiVersionImpactCase[];
+  gaps: Array<{ field: string; kind: string; suggestion: string }>;
+  caseCount: number;
+}
+
+export interface ApiVersionImpactResponse {
+  api: { id: string; method: string; path: string; summary: string };
+  fromVersion: ApiVersionRecord;
+  toVersion: ApiVersionRecord;
+  diff: ApiVersionDiffItem[];
+  impact: ApiVersionImpact;
+  ai: ImpactAiSummary;
 }

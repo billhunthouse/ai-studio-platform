@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from .. import api_assets, api_scenario, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
+from .. import api_assets, api_scenario, api_versions, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
 from ..api_execution import execute_api_cases, normalize_task_concurrency, refresh_stale_db_check
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
@@ -2224,6 +2224,7 @@ def create_api_def(body: ApiDefCreate, pid: str = Depends(project_editor_scope))
             "sources": [api_assets.make_source_ref("HUMAN", ref_id=existing.get("id", ""), label="手工")],
         }, policy="apply_all")
         store.put("apiDefs", item["id"], item)
+        api_versions.record_version(pid, item, trigger="manual_edit")
         return ok({**item, "merged": True, "changes": changes})
     api_id = uid("API")
     item, _ = api_assets.merge_endpoint(None, {
@@ -2233,6 +2234,7 @@ def create_api_def(body: ApiDefCreate, pid: str = Depends(project_editor_scope))
         "sources": [api_assets.make_source_ref("HUMAN", ref_id=api_id, label="手工")],
     })
     store.put("apiDefs", api_id, item)
+    api_versions.record_version(pid, item, trigger="manual_edit")
     return ok({**item, "merged": False, "changes": []})
 
 
@@ -2383,6 +2385,7 @@ def merge_api_duplicates(
     merged["aliases"] = [alias for alias in aliases if alias and alias != merged.get("path")]
     merged["updatedAt"] = now_label()
     store.put("apiDefs", target["id"], merged)
+    api_versions.record_version(pid, merged, trigger="merge")
     source["mergedInto"] = target["id"]
     source["status"] = "已合并"
     source["updatedAt"] = now_label()
@@ -2512,6 +2515,7 @@ def _apply_sync(pid: str, plan: list[dict[str, Any]], policy: str) -> dict[str, 
             if code_ref.get("refId"):
                 doc["traceId"] = code_ref["refId"]
             store.put("apiDefs", api_id, doc)
+            api_versions.record_version(pid, doc, trigger="code_sync")
             counts["created"] += 1
             applied.append({"key": item["key"], "status": status, "id": api_id})
             continue
@@ -2531,6 +2535,7 @@ def _apply_sync(pid: str, plan: list[dict[str, Any]], policy: str) -> dict[str, 
             merged["traceId"] = code_ref["refId"]
         if merged != existing:
             store.put("apiDefs", merged["id"], merged)
+            api_versions.record_version(pid, merged, trigger="code_sync")
         counts[status if status in counts else "updated"] += 1
         applied.append({"key": item["key"], "status": status, "id": merged.get("id")})
     return {**counts, "total": len(plan), "items": applied}
@@ -2572,7 +2577,9 @@ def apply_api_defs_sync(
 
 @router.delete("/api-defs/{api_id}")
 def delete_api_def(api_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
-    must_doc("apiDefs", api_id, pid)
+    doc = must_doc("apiDefs", api_id, pid)
+    deleted = {**doc, "status": "已删除"}
+    api_versions.record_version(pid, deleted, trigger="delete", force_initial=True)
     store.delete("apiDefs", api_id)
     return ok(None)
 
@@ -2597,6 +2604,9 @@ def import_api_defs(body: ImportYaml, pid: str = Depends(project_editor_scope)) 
             "summary": item["summary"] or "导入接口", "status": "待调试",
             "source": "OpenAPI 导入", "sourceType": "SPEC",
             "module": body.module, "service": body.module,
+            "requestSchema": item.get("requestSchema") or item.get("request_schema") or {},
+            "responseSchema": item.get("responseSchema") or item.get("response_schema") or {},
+            "authRequirement": item.get("authRequirement") or item.get("auth_requirement") or "",
             "sources": [api_assets.make_source_ref(
                 "SPEC", ref_id=ref_id, label=f"OpenAPI 粘贴 · {body.module}", version=ref_id)],
         }
@@ -2605,12 +2615,14 @@ def import_api_defs(body: ImportYaml, pid: str = Depends(project_editor_scope)) 
         if existing:
             doc, changes = api_assets.merge_endpoint(existing, incoming, "merge_contract")
             store.put("apiDefs", doc["id"], doc)
+            api_versions.record_version(pid, doc, trigger="spec_import")
             merged.append({**doc, "changes": changes})
         else:
             record, _ = api_assets.merge_endpoint(None, {
                 **incoming, "id": uid("API"), "projectId": pid, "creator": "",
             })
             store.put("apiDefs", record["id"], record)
+            api_versions.record_version(pid, record, trigger="spec_import")
             by_key[key] = record
             created.append(record)
     return ok({
@@ -2698,6 +2710,7 @@ def _merge_spec_endpoints(pid: str, spec: dict[str, Any]) -> tuple[int, int]:
             doc, _ = api_assets.merge_endpoint(existing, incoming, "merge_contract")
             doc["specIds"] = list(dict.fromkeys([*(doc.get("specIds") or []), spec_id]))
             store.put("apiDefs", doc["id"], doc)
+            api_versions.record_version(pid, doc, trigger="spec_import")
             merged += 1
         else:
             doc, _ = api_assets.merge_endpoint(None, {
@@ -2705,6 +2718,7 @@ def _merge_spec_endpoints(pid: str, spec: dict[str, Any]) -> tuple[int, int]:
             })
             doc["specIds"] = [spec_id]
             store.put("apiDefs", doc["id"], doc)
+            api_versions.record_version(pid, doc, trigger="spec_import")
             by_key[key] = doc
             created += 1
     return created, merged

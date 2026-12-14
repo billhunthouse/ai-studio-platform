@@ -44,4 +44,5 @@ export { usageApi } from "./usage";
 export type { UsageSummary } from "./usage";
 export { dataToolsApi } from "./data-tools";
 export { coverageApi } from "./coverage";
+export { apiVersionsApi } from "./api-versions";
 export type { CoverageTargetInput } from "./coverage";

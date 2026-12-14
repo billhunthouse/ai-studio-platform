@@ -375,3 +375,164 @@ def save_run(pid: str, payload: dict[str, Any], result: dict[str, Any], actor: s
     }
     store.put(RUNS, doc["id"], doc)
     return doc
+
+
+# ---------------------------------------------------------------- 代码 diff 展示
+_HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$")
+
+
+def _run_git(repo: Path, args: list[str], timeout: int = 30) -> str:
+    try:
+        proc = subprocess.run(["git", "-C", str(repo), *args],
+                              capture_output=True, text=True, timeout=timeout)
+        if proc.returncode != 0:
+            return ""
+        return proc.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def _parse_file_patch(text: str, max_lines: int = 400) -> dict[str, Any]:
+    """解析单文件 unified diff 为前端可直接渲染的 hunks。"""
+    hunks: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    old_line = new_line = 0
+    seen = 0
+    truncated = False
+    binary = False
+    for line in text.splitlines():
+        if line.startswith("Binary files ") or line.startswith("GIT binary patch"):
+            binary = True
+            continue
+        m = _HUNK_RE.match(line)
+        if m:
+            old_line = int(m.group(1))
+            new_line = int(m.group(3))
+            current = {
+                "header": line,
+                "oldStart": old_line, "oldLines": int(m.group(2) or 1),
+                "newStart": new_line, "newLines": int(m.group(4) or 1),
+                "section": (m.group(5) or "").strip(),
+                "lines": [],
+            }
+            hunks.append(current)
+            continue
+        if current is None or line.startswith("\\ No newline"):
+            continue
+        if line.startswith("diff --git ") or line.startswith("--- ") or line.startswith("+++ "):
+            continue
+        if not line:
+            continue
+        if seen >= max_lines:
+            truncated = True
+            break
+        marker = line[0]
+        content = line[1:] if marker in " +-" else line
+        if marker == "+":
+            item = {"type": "add", "newNo": new_line, "text": content}
+            new_line += 1
+        elif marker == "-":
+            item = {"type": "del", "oldNo": old_line, "text": content}
+            old_line += 1
+        else:
+            item = {"type": "ctx", "oldNo": old_line, "newNo": new_line, "text": content}
+            old_line += 1
+            new_line += 1
+        current["lines"].append(item)
+        seen += 1
+    additions = sum(1 for h in hunks for l in h["lines"] if l["type"] == "add")
+    deletions = sum(1 for h in hunks for l in h["lines"] if l["type"] == "del")
+    return {"hunks": hunks, "additions": additions, "deletions": deletions,
+            "binary": binary, "truncated": truncated}
+
+
+def _added_file_hunk(repo: Path, path: str, max_lines: int = 280) -> dict[str, Any]:
+    full = repo / path
+    if not full.is_file():
+        return {"hunks": [], "additions": 0, "deletions": 0, "binary": False, "truncated": False}
+    try:
+        raw = full.read_bytes()
+    except OSError:
+        return {"hunks": [], "additions": 0, "deletions": 0, "binary": False, "truncated": False}
+    if b"\x00" in raw[:4096]:
+        return {"hunks": [], "additions": 0, "deletions": 0, "binary": True, "truncated": False}
+    lines = raw.decode("utf-8", errors="ignore").splitlines()
+    truncated = len(lines) > max_lines
+    shown = lines[:max_lines]
+    hunk = {
+        "header": f"@@ -0,0 +1,{len(shown)} @@", "oldStart": 0, "oldLines": 0,
+        "newStart": 1, "newLines": len(shown), "section": "",
+        "lines": [{"type": "add", "newNo": i, "text": line} for i, line in enumerate(shown, start=1)],
+    }
+    return {"hunks": [hunk], "additions": len(shown), "deletions": 0,
+            "binary": False, "truncated": truncated}
+
+
+def build_code_diff(repo: Path | None, base_ref: str, head_ref: str,
+                    changed: list[dict[str, str]], mode: str = "git",
+                    max_files: int = 80, max_total_lines: int = 3000) -> dict[str, Any]:
+    """为变更文件生成可展示 diff。git 模式读取真实补丁；快照模式仅返回文件清单。"""
+    files: list[dict[str, Any]] = []
+    total_lines = 0
+    truncated = False
+    if mode != "git" or repo is None:
+        for change in changed[:max_files]:
+            files.append({"path": change["path"], "status": change.get("status", "M"),
+                          "additions": 0, "deletions": 0, "hunks": [],
+                          "binary": False, "truncated": False,
+                          "note": "快照模式仅提供文件级变更，无法展示代码内容 diff"})
+        return {
+            "mode": "snapshot",
+            "files": files,
+            "summary": {
+                "files": len(changed), "additions": 0, "deletions": 0,
+                "shownFiles": len(files), "truncated": len(changed) > max_files,
+            },
+            "truncated": len(changed) > max_files,
+            "note": "快照对比没有旧文件内容；需要逐行代码 diff 请使用 git 提交对比模式",
+        }
+    base = (base_ref or "").strip()
+    head = (head_ref or "").strip()
+    span = f"{base}..{head}" if base and head else base
+    for change in changed[:max_files]:
+        path = change["path"]
+        status = change.get("status", "M")
+        if status == "A" and not base:
+            parsed = _added_file_hunk(repo, path)
+        else:
+            args = ["diff", "--no-color", "--unified=3", "--find-renames"]
+            if span:
+                args.append(span)
+            args.extend(["--", path])
+            text = _run_git(repo, args)
+            if not text and status == "A":
+                parsed = _added_file_hunk(repo, path)
+            else:
+                parsed = _parse_file_patch(text)
+        line_count = sum(len(h["lines"]) for h in parsed["hunks"])
+        if line_count + total_lines > max_total_lines:
+            parsed["truncated"] = True
+            truncated = True
+        total_lines += line_count
+        files.append({
+            "path": path, "status": status,
+            "additions": parsed["additions"], "deletions": parsed["deletions"],
+            "hunks": parsed["hunks"], "binary": parsed["binary"],
+            "truncated": parsed["truncated"],
+            **({"note": "二进制文件不展示内容"} if parsed["binary"] else {}),
+        })
+    if len(changed) > max_files:
+        truncated = True
+    return {
+        "mode": "git",
+        "refs": {"base": base, "head": head or "工作区"},
+        "files": files,
+        "summary": {
+            "files": len(changed), "shownFiles": len(files),
+            "additions": sum(f["additions"] for f in files),
+            "deletions": sum(f["deletions"] for f in files),
+            "truncated": truncated,
+        },
+        "truncated": truncated,
+        "note": "仅展示源码/配置变更；超限文件已截断" if truncated else "",
+    }
