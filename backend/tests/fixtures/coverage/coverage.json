@@ -1,0 +1,15 @@
+{
+  "meta": {"version": "7.6.0"},
+  "totals": {"num_statements": 8, "covered_lines": 5, "missing_lines": 3, "percent_covered": 62.5},
+  "files": {
+    "src/order.py": {
+      "executed_lines": [1, 2, 10, 11, 20],
+      "missing_lines": [12, 21, 30],
+      "summary": {"num_statements": 8, "covered_lines": 5, "percent_covered": 62.5},
+      "functions": {
+        "create_order": {"executed_lines": [10, 11], "missing_lines": [12], "summary": {"num_statements": 3, "covered_lines": 2}},
+        "cancel_order": {"executed_lines": [], "missing_lines": [21, 30], "summary": {"num_statements": 2, "covered_lines": 0}}
+      }
+    }
+  }
+}

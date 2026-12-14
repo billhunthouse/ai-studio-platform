@@ -828,6 +828,9 @@ export interface ApiReport {
   aiAnalysis?: AiAnalysis;
   /** 执行记录扩展（阶段一） */
   executionType?: "单用例" | "场景" | "套件";
+  coverageRunId?: string;
+  coverageScope?: "全量" | "部分";
+  coverage?: CoverageReportSummary;
   trigger?: string;
   status?: "待执行" | "执行中" | "通过" | "失败" | "错误" | "已停止";
   targetName?: string;
@@ -2874,4 +2877,226 @@ export interface WebuiAuthState {
   createdBy: string;
   createdAt: string;
   expiredAt: string;
+}
+
+/* ============ 代码覆盖率（隔离运行） ============ */
+export type CoverageLanguage = "java" | "python";
+export type CoverageDependencyKind = "postgres" | "mysql" | "redis" | "rabbitmq" | "kafka";
+
+export interface CoverageEnvVar {
+  key: string;
+  value: string;
+  secret: boolean;
+  hasValue?: boolean;
+}
+
+export interface CoverageDataDependency {
+  id: string;
+  kind: CoverageDependencyKind;
+  database?: string;
+  initSqlFiles: string[];
+  topics: string[];
+  image?: string;
+}
+
+export interface CoverageTarget {
+  id: string;
+  projectId?: string;
+  name: string;
+  service: string;
+  repoId: string;
+  repoName?: string;
+  language: CoverageLanguage;
+  dockerfile: string;
+  context: string;
+  startCommand: string[];
+  containerPort: number;
+  healthPath: string;
+  readyTimeoutSeconds: number;
+  buildTimeoutSeconds: number;
+  sourceRoot: string;
+  classFilesPath: string;
+  env: CoverageEnvVar[];
+  dataDependencies: CoverageDataDependency[];
+  enabled: boolean;
+  hasSecrets?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  lastRun?: Record<string, unknown>;
+}
+
+export interface CoverageDockerStatus {
+  available: boolean;
+  version: string;
+  error: string;
+}
+
+export interface CoverageEndpoint {
+  apiId: string;
+  method: string;
+  path: string;
+  service: string;
+  module: string;
+  entryMethod: string;
+  entryFile?: string;
+  entryLine?: number;
+  entryCovered: boolean;
+  entryStatus?: "covered" | "partial" | "uncovered" | string;
+  chainCovered: number;
+  chainPartial?: number;
+  chainHit?: number;
+  chainTotal: number;
+  chainRatio: number;
+  chainTruncated: boolean;
+  uncoveredMethods: Array<{ id: string; name: string; file: string; line: number }>;
+  partialMethods?: Array<{ id: string; name: string; file: string; line: number }>;
+  status: string;
+  missingReason: string;
+}
+
+export interface CoverageRunProbe {
+  type?: string;
+  version?: string;
+  reportPath?: string;
+  error?: string;
+  warnings?: string[];
+}
+
+export interface CoverageRun {
+  id: string;
+  projectId?: string;
+  taskId?: string;
+  targetId: string;
+  targetSnapshot: { id?: string; name?: string; service?: string; language?: string; repoId?: string; repoName?: string; commit?: string };
+  scope: "full" | "partial";
+  status: string;
+  phase: string;
+  progress?: number;
+  caseIds: string[];
+  caseCount: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  envId?: string;
+  startedAt: string;
+  finishedAt?: string;
+  durationMs: number;
+  build: { image?: string; durationMs?: number; logTail?: string };
+  runtime: { network?: string; serviceContainer?: string; hostPort?: number; dependencies?: Array<Record<string, unknown>>; serviceLogTail?: string };
+  probe: CoverageRunProbe;
+  overall: { lines?: { covered: number; total: number; ratio: number }; methods?: { covered: number; total: number; ratio: number }; services?: number };
+  endpoints: CoverageEndpoint[];
+  reportId?: string;
+  baselineEligible?: boolean;
+  baselineId?: string;
+  cleanup: { status: string; error: string };
+  error?: string;
+}
+
+export interface CoverageBaseline {
+  id: string;
+  projectId: string;
+  runId: string;
+  targetId?: string;
+  targetName?: string;
+  service?: string;
+  image?: string;
+  commit?: string;
+  capturedAt: string;
+  overall: CoverageRun["overall"];
+  probe?: CoverageRunProbe;
+}
+
+export interface CoverageOverview {
+  docker: CoverageDockerStatus;
+  targets: CoverageTarget[];
+  baseline: CoverageBaseline | null;
+  latestRun: CoverageRun | null;
+  runs: CoverageRun[];
+  endpoints: CoverageEndpoint[];
+}
+
+export interface CoverageChainNode {
+  id: string;
+  name: string;
+  klass: string;
+  file: string;
+  line: number;
+  level: number;
+  covered: boolean;
+  status?: "covered" | "partial" | "uncovered" | "unknown" | string;
+  inReport?: boolean;
+  runtimeOnly?: boolean;
+  callees: string[];
+  allCallees: string[];
+  children?: CoverageChainNode[];
+}
+
+export interface CoverageChain {
+  apiId: string;
+  entry: string;
+  levels: CoverageChainNode[][];
+  nodes: CoverageChainNode[];
+  tree?: CoverageChainNode | null;
+  truncated: boolean;
+  endpoint: CoverageEndpoint;
+  coverage: { covered: number; partial?: number; hit?: number; total: number; ratio: number };
+}
+
+export interface CoverageSourceLine {
+  line: number;
+  text: string;
+  status: "covered" | "partial" | "uncovered" | "unknown" | string;
+}
+
+export interface CoverageSource {
+  runId: string;
+  file: string;
+  language: string;
+  lines: string[];
+  lineDetails?: CoverageSourceLine[];
+  startLine: number;
+  endLine: number;
+  coveredLines: number[];
+  partialLines?: number[];
+  methodStatus?: "covered" | "partial" | "uncovered" | "unknown" | string;
+  method?: { id: string; name: string; line: number; endLine: number } | null;
+  truncated: boolean;
+  missingReason: string;
+  sourceVersion?: string;
+  collectedAt?: string;
+}
+
+export interface CoverageSuggestion {
+  methodId: string;
+  name: string;
+  file: string;
+  line: number;
+  reason: string;
+  generated?: boolean;
+}
+
+export interface CoverageSuggestions {
+  runId: string;
+  apiId: string;
+  entryMethod: string;
+  suggestions: CoverageSuggestion[];
+  existingCount?: number;
+  pendingCount?: number;
+  canGenerate: boolean;
+}
+
+export interface CoverageReportSummary {
+  scope: "全量" | "部分";
+  status: string;
+  linePercent: number;
+  methodPercent: number;
+  lines?: { covered: number; total: number };
+  methods?: { covered: number; total: number };
+  endpointsCovered: number;
+  endpointsTotal: number;
+  collectedAt: string;
+  probeVersion: string;
+  targetName: string;
+  note: string;
 }

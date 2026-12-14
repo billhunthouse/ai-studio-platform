@@ -43,3 +43,5 @@ export { perfApi } from "./performance";
 export { usageApi } from "./usage";
 export type { UsageSummary } from "./usage";
 export { dataToolsApi } from "./data-tools";
+export { coverageApi } from "./coverage";
+export type { CoverageTargetInput } from "./coverage";

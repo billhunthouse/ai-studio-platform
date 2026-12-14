@@ -14,7 +14,7 @@ from .config import settings
 from .llm_config import current_user_id
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace
+from .routers import admin, agent_eval, agent_tools, ai, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, coverage, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace, requirement_recovery, webui_auth
 from .seed import seed_all
 from .routers import runtime as quality_runtime
 from .runtime import service as runtime_service
@@ -52,6 +52,15 @@ async def lifespan(_: FastAPI):
     perf_interrupted = perf_runner.mark_interrupted()
     if perf_interrupted:
         logger.warning("服务重启，%d 个进行中压测已标记为中断", perf_interrupted)
+    try:
+        from . import coverage_runtime
+        orphaned = coverage_runtime.cleanup_orphans()
+        if any(orphaned.get(key) for key in ("containers", "networks", "volumes")):
+            logger.warning("清理遗留覆盖率隔离资源：%s", orphaned)
+        elif orphaned.get("errors"):
+            logger.warning("清理遗留覆盖率隔离资源时出现问题：%s", orphaned["errors"][:3])
+    except Exception as exc:  # noqa: BLE001 —— 清理失败不应阻断服务启动
+        logger.warning("覆盖率隔离资源清理失败（不影响启动）：%s", exc)
     scheduler.start()  # 套件 cron 定时调度（地基一 W4）
     yield
 
@@ -128,6 +137,7 @@ for router in (
     data_factory.router,
     projects.router,
     testing.router,
+    coverage.router,
     app_generate.router,
     app_nodes.router,
     app_runner.router,

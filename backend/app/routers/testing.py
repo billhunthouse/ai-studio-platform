@@ -23,6 +23,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .. import api_assets, api_scenario, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
+from ..api_execution import execute_api_cases, refresh_stale_db_check
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -1496,38 +1497,6 @@ def _record_execution(
     return record
 
 
-def _refresh_stale_db_check(pid: str, case: dict[str, Any], db: Session) -> dict[str, Any]:
-    """旧版生成的列表 DB 校验依赖 {{response.*}}，响应结构变化后会渲染成 NULL。
-
-    这类用例在首次执行时按当前契约自动刷新为「表结构 + 入参」校验，避免历史用例持续假失败。
-    """
-    sql = str(case.get("dbCheck") or "")
-    if "{{response." not in sql:
-        return case
-    match = re.match(r"(GET|POST|PUT|DELETE|PATCH)\s+(\S+)", str(case.get("relatedApi") or ""))
-    if not match:
-        return case
-    from .. import api_case_gen
-
-    method, path = match.group(1).upper(), match.group(2)
-    api = db.scalar(select(TraceApi).where(
-        TraceApi.project_id == pid, TraceApi.method == method, TraceApi.path == path))
-    if not api:
-        return case
-    tables = api_case_gen.tables_of_api(db, pid, api.id)
-    if method == "GET":
-        new_sql, verify = api_case_gen._consistency_db(api, tables)
-    else:
-        body_fields = (api.request_schema or {}).get("bodyFields") or []
-        new_sql, verify = api_case_gen._write_db(True, tables, body_fields)
-    if new_sql:
-        case["dbCheck"] = new_sql
-        case["verifyDb"] = verify
-        case["updatedAt"] = now_label()
-        store.put("testCases", str(case.get("id")), case)
-    return case
-
-
 @router.post("/testcases/{case_id}/refresh-db-check")
 def refresh_db_check(
     case_id: str,
@@ -1605,7 +1574,7 @@ def run_testcase(
 
     # API 测试用例：真实执行（目标环境按项目解析，见 environments.get_env）
     # 旧版生成的列表 DB 校验先按当前契约刷新，避免 {{response.*}} 渲染 NULL 造成假失败
-    case = _refresh_stale_db_check(pid, case, db)
+    case = refresh_stale_db_check(pid, case, db)
     # 经执行器 SPI 选取插件（api/webui/pytest 可插拔），缺省回退内置 api 执行
     from ..executors import registry
     env = (environments.get_env_by_id(pid, body.envId) if body.envId else None) or environments.get_env(pid)
@@ -3855,75 +3824,18 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
     env = (environments.get_env_by_id(pid, env_id) if env_id else None) or environments.get_env(pid)
     report(10, f"目标环境 {env.base_url}，共 {total} 条用例"
                + (f"；超时 {timeout_seconds}s，重试 {retries} 次" if timeout_seconds or retries else ""))
-    results: list[dict[str, Any]] = []
-    passed = failed = skipped = 0
-    with SessionLocal() as db:
-        def schema_lookup(path: str, method: str) -> dict[str, Any] | None:
-            try:
-                row = db.scalar(
-                    select(TraceApi).where(
-                        TraceApi.project_id == pid, TraceApi.path == path, TraceApi.method == method)
-                )
-                return attach_db_field_limits((row.request_schema or None) if row else None, pid, db)
-            except Exception:  # noqa: BLE001 —— 契约缺失不应让整批执行失败
-                db.rollback()
-                return None
-
-        from ..executors import registry
-        for index, case in enumerate(cases, start=1):
-            case = _refresh_stale_db_check(pid, case, db)
-            protocol = str(case.get("protocol") or "http").lower()
-            plugin = registry.for_case(case) if protocol == "http" else None
-            outcome: dict[str, Any] = {}
-            attempts = 0
-            for attempt in range(1 + retries):
-                attempts = attempt + 1
-                if protocol != "http":
-                    outcome = protocols.invoke(case, env=env, timeout=timeout_seconds)
-                elif plugin and plugin.key != "api":
-                    try:
-                        outcome = plugin.run(case, env=env)
-                    except Exception as exc:  # noqa: BLE001
-                        outcome = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
-                else:
-                    outcome = run_api_case(
-                        case, schema_lookup=schema_lookup, force=False, env=env,
-                        timeout=timeout_seconds,
-                    )
-                if str(outcome.get("verdict", "")) in ("通过", "已执行", "跳过", "不支持"):
-                    break
-                if attempt < retries:
-                    report(10 + int(89 * index / total), f"用例 {case['id']} 第 {attempts} 次未通过，重试")
-            verdict = str(outcome.get("verdict", ""))
-            if verdict in ("通过", "已执行"):
-                passed += 1
-            elif verdict in ("跳过", "不支持"):
-                skipped += 1
-            else:
-                failed += 1
-            http_status = (outcome.get("actual") or {}).get("http")
-            results.append({
-                "caseId": case["id"], "title": case.get("title", ""), "verdict": verdict,
-                "endpoint": case.get("relatedApi") or case.get("target") or "",
-                "protocol": case.get("protocol") or "http",
-                "detail": outcome.get("detail", ""), "http": http_status,
-                "code": (outcome.get("actual") or {}).get("code"),
-                "attempts": attempts,
-                "request": outcome.get("request"), "response": outcome.get("response"),
-                "assertions": outcome.get("assertionResults") or [],
-                "execLog": outcome.get("execLog") or [],
-                "elapsedMs": int(outcome.get("elapsedMs") or 0),
-                "review": outcome.get("review"),
-                "middlewareResults": outcome.get("middlewareResults") or [],
-                "dbResult": outcome.get("dbResult"),
-            })
-            case["lastRun"] = {
-                "at": now_label(), "mode": protocol, "verdict": verdict,
-                "detail": outcome.get("detail", ""), "http": http_status,
-                "review": outcome.get("review"),
-            }
-            store.put("testCases", case["id"], case)
-            report(10 + int(89 * index / total), f"已执行 {index}/{total} · {case['id']} {verdict}")
+    execution = execute_api_cases(
+        pid, cases, env, timeout_seconds=timeout_seconds, retries=retries,
+        on_progress=lambda index, total, case, result: report(
+            10 + int(89 * index / total),
+            f"已执行 {index}/{total} · {case['id']} {result['verdict']}"),
+        on_retry=lambda index, total, case, attempts: report(
+            10 + int(89 * index / total), f"用例 {case['id']} 第 {attempts} 次未通过，重试"),
+    )
+    results = execution["results"]
+    passed = execution["passed"]
+    failed = execution["failed"]
+    skipped = execution["skipped"]
 
     scenario_runs: list[dict[str, Any]] = []
     for offset, scenario_doc in enumerate(scenarios, start=1):

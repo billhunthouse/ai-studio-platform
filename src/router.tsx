@@ -59,6 +59,7 @@ const ApiManage = page(() => import("@/pages/project/ApiManage"), "ApiManage");
 const ApiDebug = page(() => import("@/pages/project/ApiDebug"), "ApiDebug");
 const ApiSuites = page(() => import("@/pages/project/ApiSuites"), "ApiSuites");
 const ApiReports = page(() => import("@/pages/project/ApiReports"), "ApiReports");
+const ApiCoverage = page(() => import("@/pages/project/ApiCoverage"), "ApiCoverage");
 const ElementLibrary = page(() => import("@/pages/project/ElementLibrary"), "ElementLibrary");
 const ApiCases = page(() => import("@/pages/project/ApiCases"), "ApiCases");
 const ApiScenarios = page(() => import("@/pages/project/ApiScenarios"), "ApiScenarios");
@@ -177,6 +178,7 @@ export function AppRouter() {
           <Route path="api/debug" element={<ApiDebug />} />
           <Route path="api/suites" element={<ApiSuites />} />
           <Route path="api/reports" element={<ApiReports />} />
+          <Route path="api/coverage" element={<ApiCoverage />} />
           <Route path="webui" element={<ElementLibrary />} />
           <Route path="unit" element={<UnitTests />} />
           <Route path="unit/runs" element={<UnitRuns />} />

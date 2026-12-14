@@ -68,6 +68,26 @@ export function ExecutionDetailDrawer({ report, open, onClose, analyzing = false
           </div>
         </div>
 
+        {report.coverage && (
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-xs font-medium">代码覆盖率</div>
+              <Tag t={report.coverage.scope} c="blue" dot={false} />
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+              <div><div className="text-ink-400">状态</div><div className="mt-0.5 font-medium">{report.coverage.status}</div></div>
+              <div><div className="text-ink-400">行覆盖</div><div className="mt-0.5 font-medium">{report.coverage.linePercent}%</div></div>
+              <div><div className="text-ink-400">方法覆盖</div><div className="mt-0.5 font-medium">{report.coverage.methodPercent}%</div></div>
+              <div><div className="text-ink-400">接口链路</div><div className="mt-0.5 font-medium">{report.coverage.endpointsCovered}/{report.coverage.endpointsTotal}</div></div>
+            </div>
+            <div className="mt-2 text-[10px] text-ink-400">
+              {report.coverage.targetName} · 采集 {report.coverage.collectedAt} · 探针 {report.coverage.probeVersion || "—"}
+              {report.coverageRunId ? ` · 运行 ${report.coverageRunId}` : ""}
+            </div>
+            <div className="mt-1 text-[10px] text-ink-500">{report.coverage.note}</div>
+          </div>
+        )}
+
         {report.clusters && Object.keys(report.clusters).length > 0 && (
           <div>
             <div className="mb-2 flex items-center justify-between">

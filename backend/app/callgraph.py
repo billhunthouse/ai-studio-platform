@@ -36,6 +36,8 @@ SIG_RE = re.compile(
 )
 CLASS_RE = re.compile(r"\b(?:class|interface|enum)\s+(\w+)")
 CALL_RE = re.compile(r"(?:(?P<recv>[A-Z]\w*)\.)?(?P<name>[a-zA-Z_]\w*)\s*\(")
+VAR_CALL_RE = re.compile(r"(?P<recv>[a-z_][A-Za-z0-9_]*)\.(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*\(")
+FIELD_RE = re.compile(r"^\s*(?:(?:private|protected|public|static|final|transient|volatile)\s+)*([A-Z]\w*)\s+([a-z_]\w*)\s*(?:;|=)", re.M)
 KEYWORDS = {"if", "for", "while", "switch", "catch", "return", "new", "super", "this", "else", "do", "try"}
 
 
@@ -133,11 +135,22 @@ def parse_methods(text: str, rel_path: str) -> list[dict[str, Any]]:
         close_brace = _match_brace(clean, open_brace)
         body = clean[open_brace : close_brace + 1]
         calls: list[dict[str, str]] = []
+        seen_calls: set[tuple[str, str]] = set()
         for call in CALL_RE.finditer(body):
             callee = call.group("name")
             if callee in KEYWORDS:
                 continue
-            calls.append({"name": callee, "recv": call.group("recv") or ""})
+            recv = call.group("recv") or ""
+            seen_calls.add((recv, callee))
+            calls.append({"name": callee, "recv": recv})
+        # 变量接收者（productService.page(...)）：类型由类字段声明推断，
+        # 只在 scan_repo 能解析字段类型时建立边，避免把所有小写接收者按名误连。
+        for call in VAR_CALL_RE.finditer(body):
+            callee = call.group("name")
+            recv = call.group("recv")
+            if callee in KEYWORDS or (recv, callee) in seen_calls or recv in {"this", "super"}:
+                continue
+            calls.append({"name": callee, "recv": recv, "var": True})
         methods.append({
             "id": f"{klass}#{name}",
             "klass": klass, "name": name, "file": rel_path,
@@ -183,7 +196,15 @@ def scan_repo(root: Path) -> dict[str, Any]:
                                     path.relative_to(root).as_posix())
         except OSError:
             continue
+        try:
+            clean_text = strip_noise(path.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            clean_text = ""
+        field_types: dict[str, str] = {}
+        for fm in FIELD_RE.finditer(clean_text):
+            field_types.setdefault(fm.group(2), fm.group(1).split("<", 1)[0])
         for method in parsed:
+            method["_fieldTypes"] = field_types
             # 同名重载合并为一个节点（按名解析的必然取舍），调用取并集
             if method["id"] in methods:
                 methods[method["id"]]["calls"].extend(method["calls"])
@@ -204,10 +225,17 @@ def scan_repo(root: Path) -> dict[str, Any]:
     ambiguous = 0
     for method in methods.values():
         resolved: list[str] = []
+        field_types = method.get("_fieldTypes") or {}
         for call in method["calls"]:
             recv = call["recv"]
             same = f"{method['klass']}#{call['name']}"
-            if recv and f"{recv}#{call['name']}" in methods:
+            target = ""
+            if call.get("var"):
+                recv_type = field_types.get(recv, "")
+                candidate = f"{recv_type}#{call['name']}" if recv_type else ""
+                if candidate in methods:
+                    target = candidate
+            elif recv and f"{recv}#{call['name']}" in methods:
                 target = f"{recv}#{call['name']}"
             elif not recv and same in methods:
                 target = same
@@ -224,6 +252,7 @@ def scan_repo(root: Path) -> dict[str, Any]:
                 resolved.append(target)
                 edges += 1
         method["resolved"] = sorted(set(resolved))
+        method.pop("_fieldTypes", None)
 
     # 测试引用（静态估算）：src/test 里出现过的方法名/接收者方法
     test_refs: set[str] = set()
