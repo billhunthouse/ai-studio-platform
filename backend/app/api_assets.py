@@ -70,6 +70,95 @@ def endpoint_key(method: str, path: str) -> str:
     return f"{str(method or '').upper()} {normalize_path(path)}"
 
 
+_PREFIX_SEGMENTS = {"api", "gateway", "rest", "service"}
+_VERSION_SEGMENT = re.compile(r"^v\d+$", re.I)
+
+
+def duplicate_signature(path: str) -> str:
+    """疑似重复比较用签名：数字段参数化、剥离常见 API 前缀/版本段（不用于自动合并）。"""
+    segments = [seg for seg in normalize_path(path).split("/") if seg]
+    while segments and (segments[0].lower() in _PREFIX_SEGMENTS or _VERSION_SEGMENT.match(segments[0])):
+        segments.pop(0)
+    normalized = ["{}" if seg.isdigit() else seg.lower() for seg in segments]
+    return "/" + "/".join(normalized) if normalized else "/"
+
+
+_CATALOG_SKIP = {"api", "admin", "gateway", "rest", "service"}
+
+# 目录自动生成的可读映射（未知服务/资源保留原名，仍可人工调整）
+SERVICE_DOMAIN = {
+    "commerce-service": "电商核心",
+    "identity-service": "身份认证",
+    "payment-service": "支付",
+    "order-service": "订单",
+    "warehouse-service": "仓储",
+}
+RESOURCE_MODULE = {
+    "warehouse": "仓库管理", "warehouses": "仓库管理",
+    "order": "订单管理", "orders": "订单管理",
+    "payment": "支付", "payments": "支付",
+    "product": "商品管理", "products": "商品管理",
+    "user": "用户管理", "users": "用户管理",
+    "attribute": "属性管理", "attributes": "属性管理",
+    "brand": "品牌管理", "brands": "品牌管理",
+    "category": "类目管理", "categories": "类目管理",
+    "coupon": "优惠券", "coupons": "优惠券",
+    "address": "地址管理", "addresses": "地址管理",
+    "in-out": "出入库", "inventory": "库存管理",
+}
+
+
+def suggest_catalog(doc: dict) -> str:
+    """按 服务/业务模块 + 资源段 生成候选目录；人工目录保持不变。"""
+    current = str(doc.get("catalogPath") or "").strip()
+    if current and (doc.get("fieldSources") or {}).get("catalogPath") in ("HUMAN", "AUTO"):
+        return current
+    service = str(doc.get("service") or (doc.get("services") or [""])[0] or "").strip()
+    module = str(doc.get("module") or "").strip()
+    # 手工接口沿用 module 作为 service，不代表代码服务维度，不当作业务域
+    explicit_source = doc.get("primarySource") or doc.get("sourceType") or doc.get("source")
+    if explicit_source and source_type_of(explicit_source) == "HUMAN" and service == module:
+        service = ""
+    segments = [seg for seg in normalize_path(str(doc.get("path") or "")).split("/") if seg]
+    resource = ""
+    for seg in segments:
+        lower = seg.lower()
+        if lower in _CATALOG_SKIP or _VERSION_SEGMENT.match(seg):
+            continue
+        resource = seg
+        break
+    has_chinese = bool(re.search(r"[\u4e00-\u9fff]", module))
+    domain = SERVICE_DOMAIN.get(service.lower(), service) or ("通用" if has_chinese else "未归类")
+    resource_label = RESOURCE_MODULE.get(resource.lower(), resource)
+    if module and module != service and module not in ("未分组", "导入"):
+        catalog_module = module
+    else:
+        catalog_module = resource_label or module or "未归类"
+    return f"{domain}/{catalog_module}"
+
+
+def duplicate_groups(docs: list[dict]) -> list[dict]:
+    """按方法 + 疑似重复签名聚合，返回至少两个接口的分组。"""
+    buckets: dict[tuple[str, str], list[dict]] = {}
+    for doc in docs:
+        if doc.get("mergedInto"):
+            continue
+        method = str(doc.get("method") or "").upper()
+        signature = duplicate_signature(str(doc.get("path") or ""))
+        buckets.setdefault((method, signature), []).append(doc)
+    groups = []
+    for (method, signature), items in buckets.items():
+        if len(items) < 2:
+            continue
+        groups.append({
+            "method": method,
+            "signature": signature,
+            "items": sorted(items, key=lambda item: str(item.get("path") or "")),
+        })
+    groups.sort(key=lambda group: (-len(group["items"]), group["method"], group["signature"]))
+    return groups
+
+
 def source_type_of(label: str | None) -> str:
     text = str(label or "").strip()
     if text in SOURCE_TYPES:
@@ -240,6 +329,7 @@ def merge_endpoint(
 
     if not existing:
         merged = source
+        merged.setdefault("catalogPath", merged.get("module") or merged.get("service") or "未归类")
         merged["status"] = merged.get("status") or "待调试"
         merged["primarySource"] = source_type
         if not merged.get("contractSource") and any(merged.get(f) for f in CONTRACT_FIELDS):
@@ -337,6 +427,8 @@ def backfill_api_def(item: dict[str, Any], trace_api: dict[str, Any] | None = No
             doc["stale"] = True
     doc["sources"] = merge_sources([], refs)
     doc.setdefault("services", [s for s in [doc.get("service") or doc.get("module")] if s])
+    doc.setdefault("catalogPath", str(doc.get("module") or doc.get("service") or "未归类"))
+    doc.setdefault("aliases", [])
     doc.setdefault("lockedFields", [])
     doc.setdefault("fieldSources", {})
     doc.setdefault("firstSeenAt", doc.get("createdAt") or "")

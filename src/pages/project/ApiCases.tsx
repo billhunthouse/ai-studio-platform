@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiTestApi, testcasesApi } from "@/api";
-import type { ApiEndpoint, ApiExecution, CaseRunReport, TestCase } from "@/api/types";
+import type { ApiCatalog, ApiEndpoint, ApiExecution, CaseRunReport, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
@@ -14,7 +14,7 @@ import { ApiCaseRunModal } from "./api/ApiCaseRunModal";
 import { ExecutionDetailDrawer } from "./api/ExecutionDetailDrawer";
 import { ExecutionHistoryModal } from "./api/ExecutionHistoryModal";
 import { SourceDetailDrawer } from "./api/SourceDetailDrawer";
-import { endpointKey, splitEndpoint } from "./api/endpoint";
+import { endpointKey, normalizedEndpointKey, splitEndpoint } from "./api/endpoint";
 
 /** API 测试 → 接口用例：左侧接口树，右侧该接口下全部用例（AITS 式一对多布局）。 */
 export function ApiCases() {
@@ -22,6 +22,8 @@ export function ApiCases() {
     () => testcasesApi.list().catch(() => []), [], [] as TestCase[]);
   const { data: apiDefs } = useAsync(
     () => apiTestApi.definitions().catch(() => []), [], [] as ApiEndpoint[]);
+  const { data: catalogs } = useAsync(
+    () => apiTestApi.catalogs().catch(() => []), [], [] as ApiCatalog[]);
   const { toast } = useApp();
   const [query, setQuery] = useState("");
   const [type, setType] = useState("全部类型");
@@ -42,6 +44,23 @@ export function ApiCases() {
   const apiCases = useMemo(
     () => cases.filter((item) => (item.caseType ?? (item.relatedApi ? "api" : "functional")) === "api"),
     [cases],
+  );
+
+  const catalogByEndpoint = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const api of apiDefs) {
+      const catalog = api.catalogPath || api.module || "未归类";
+      const keys = [`${api.method} ${api.path}`, normalizedEndpointKey(`${api.method} ${api.path}`)];
+      for (const alias of api.aliases ?? []) {
+        keys.push(`${api.method} ${alias}`, normalizedEndpointKey(`${api.method} ${alias}`));
+      }
+      for (const key of keys) map.set(key, catalog);
+    }
+    return map;
+  }, [apiDefs]);
+  const catalogOrder = useMemo(
+    () => new Map(catalogs.map((item) => [item.path, Number(item.order ?? 999)])),
+    [catalogs],
   );
 
   const endpoints = useMemo(() => {
@@ -132,7 +151,8 @@ export function ApiCases() {
       <Card>
         <div className="flex min-h-[580px]">
           <ApiCaseTree
-            cases={apiCases} query={query} type={type}
+            cases={apiCases} catalogByEndpoint={catalogByEndpoint} catalogOrder={catalogOrder}
+            query={query} type={type}
             onQuery={setQuery} onType={setType}
             selectedEndpoint={selectedEndpoint} onSelectEndpoint={(endpoint) => {
               setSelectedEndpoint(endpoint);

@@ -51,7 +51,7 @@ const CaseList = page(() => import("@/pages/project/CaseList"), "CaseList");
 const CaseDetail = page(() => import("@/pages/project/CaseDetail"), "CaseDetail");
 const CaseGenerate = page(() => import("@/pages/project/CaseGenerate"), "CaseGenerate");
 const CaseReview = page(() => import("@/pages/project/CaseReview"), "CaseReview");
-const ApiSpecs = page(() => import("@/pages/project/ApiSpecs"), "ApiSpecs");
+const ApiSources = page(() => import("@/pages/project/ApiSources"), "ApiSources");
 const ApiManage = page(() => import("@/pages/project/ApiManage"), "ApiManage");
 const ApiDebug = page(() => import("@/pages/project/ApiDebug"), "ApiDebug");
 const ApiSuites = page(() => import("@/pages/project/ApiSuites"), "ApiSuites");
@@ -163,7 +163,8 @@ export function AppRouter() {
           <Route path="testcases/:caseId" element={<CaseDetail />} />
           <Route path="testcases/generate" element={<CaseGenerate />} />
           <Route path="testcases/review" element={<CaseReview />} />
-          <Route path="api/specs" element={<ApiSpecs />} />
+          <Route path="api/sources" element={<ApiSources />} />
+          <Route path="api/specs" element={<ApiSources />} />
           <Route path="api" element={<ApiManage />} />
           <Route path="api/cases" element={<ApiCases />} />
           <Route path="api/scenarios" element={<ApiScenarios />} />
