@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { apiTestApi, testcasesApi, traceApi } from "@/api";
+import { apiTestApi, coverageApi, testcasesApi, traceApi } from "@/api";
 import type { ApiCaseGenResult } from "@/api/api-test";
 import type { ApiCatalog, ApiCatalogAutoPreview, ApiDuplicateResult, ApiEndpoint, HttpMethod } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
 import { ApiCatalogTree, catalogPathOf } from "./api/ApiCatalogTree";
-import { ApiManageTable } from "./ApiManageTable";
+import { ApiManageTable, SUPPORTED_GAP_TYPES } from "./ApiManageTable";
 import { ApiManageDialogs } from "./ApiManageDialogs";
+import { ApiWorkspaceDrawer } from "./api/ApiWorkspaceDrawer";
 import { Btn, Card, Input, Select, Toolbar } from "@/components/ui";
 
 const SOURCE_OPTIONS = ["全部来源", "规范", "代码扫描", "需求设计", "手工维护"];
@@ -23,7 +24,11 @@ export function ApiManage() {
   // 测试义务：接口「该测什么」及覆盖判定（无扫描资产时为空，不报错）
   const { data: obligationData, reload: reloadObligations } = useAsync(
     () => traceApi.obligations().catch(() => null), [], null);
+  const { data: coverageData, reload: reloadCoverage } = useAsync(
+    () => coverageApi.endpointSummaries().catch(() => null), [], null);
   const [genResult, setGenResult] = useState<ApiCaseGenResult | null>(null);
+  const [workspace, setWorkspace] = useState<{ api: ApiEndpoint; tab: "overview" | "coverage" } | null>(null);
+  const [genEndpoint, setGenEndpoint] = useState("");
   const [genBusy, setGenBusy] = useState("");
   const [perfOpen, setPerfOpen] = useState(false);
   const { projectId, toast } = useApp();
@@ -52,10 +57,8 @@ export function ApiManage() {
   const [sourceFilter, setSourceFilter] = useState("全部来源");
   const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [open, setOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [sourceEndpoint, setSourceEndpoint] = useState<ApiEndpoint | null>(null);
-  const [yaml, setYaml] = useState("");
   const [form, setForm] = useState({ method: "GET" as HttpMethod, path: "", name: "", module: "用户" });
 
   const services = ["全部服务", ...Array.from(new Set(
@@ -89,6 +92,10 @@ export function ApiManage() {
   const obligationByApi = new Map(
     (obligationData?.items ?? []).map((i) => [`${i.method} ${i.path}`, i]));
   const importedCount = data.filter((d) => d.source === "AI 导入" || d.source === "OpenAPI 导入").length;
+  const coverageByApi = useMemo(
+    () => new Map((coverageData?.items ?? []).map((item) => [item.apiId, item])),
+    [coverageData],
+  );
 
   const openDuplicates = async () => {
     try {
@@ -192,25 +199,10 @@ export function ApiManage() {
     toast(item.merged ? "已合并到已有接口" : "接口已创建");
   };
 
-  const doImport = async () => {
-    if (!yaml.trim()) { toast("请粘贴 OpenAPI 文档"); return; }
-    try {
-      const result = await apiTestApi.importYaml(yaml);
-      const fresh = await apiTestApi.definitions();
-      setData(fresh);
-      setImportOpen(false);
-      setYaml("");
-      toast(result.mergedCount > 0
-        ? `导入完成：新增 ${result.createdCount} 个，合并 ${result.mergedCount} 个`
-        : `已导入 ${result.createdCount} 个接口`);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "导入失败");
-    }
-  };
-
   /** 契约驱动生成接口用例（草稿待评审）+ 自检执行 */
   const genCases = async (d: ApiEndpoint, obligationType = "") => {
     setGenBusy(d.id);
+    setGenEndpoint(`${d.method} ${d.path}`);
     try {
       const r = await apiTestApi.generateCases({
         apiId: d.traceId ?? "", method: d.method, path: d.path, run: true,
@@ -227,14 +219,13 @@ export function ApiManage() {
   };
 
   /** 义务定向补缺口：取该接口第一个缺口义务，定向生成（支持 金额精度/分页边界/负向无副作用） */
-  const SUPPORTED_GAPS = new Set(["money_precision", "page_boundary", "no_side_effect"]);
   const fillGap = (d: ApiEndpoint) => {
     const ob = obligationByApi.get(`${d.method} ${d.path}`);
     // 优先挑支持定向生成的缺口；都没有就提示
     const gaps = ob?.obligations.filter((o) => o.status === "gap") ?? [];
-    const gap = gaps.find((o) => SUPPORTED_GAPS.has(o.type)) ?? gaps[0];
+    const gap = gaps.find((o) => SUPPORTED_GAP_TYPES.has(o.type)) ?? gaps[0];
     if (!gap) return;
-    if (!SUPPORTED_GAPS.has(gap.type)) {
+    if (!SUPPORTED_GAP_TYPES.has(gap.type)) {
       toast(`「${gap.label}」定向生成尚未支持，可用「生成用例」全量生成`);
       return;
     }
@@ -278,7 +269,6 @@ export function ApiManage() {
             <Btn v="secondary" size="sm" onClick={() => setSyncOpen(true)}
               title="先预览新增/更新/失效/冲突，再选择合并策略">同步扫描接口</Btn>
             <Btn v="secondary" size="sm" onClick={() => setPerfOpen(true)}>导入到性能测试</Btn>
-            <Btn v="secondary" size="sm" onClick={() => setImportOpen(true)}>导入 OpenAPI</Btn>
             <Btn size="sm" onClick={() => setOpen(true)}>+ 新建接口</Btn>
           </Toolbar>
           <ApiManageTable
@@ -288,17 +278,18 @@ export function ApiManage() {
             onGen={(item) => void genCases(item)}
             onDebug={(item) => navigate(`/project/${projectId}/api/debug?path=${encodeURIComponent(item.path)}&method=${item.method}`)}
             onRemove={(id) => void remove(id)}
-            onImport={() => setImportOpen(true)}
-            onRequirements={() => navigate(`/project/${projectId}/requirements`)}
+            onSources={() => navigate(`/project/${projectId}/api/sources`)}
             onSource={setSourceEndpoint}
+            onWorkspace={(api, tab = "overview") => setWorkspace({ api, tab })}
+            coverageByApi={coverageByApi}
           />
         </Card>
       </div>
 
       <ApiManageDialogs
         createOpen={open} onCloseCreate={() => setOpen(false)} form={form} onForm={setForm} onCreate={() => void create()}
-        importOpen={importOpen} onCloseImport={() => setImportOpen(false)} yaml={yaml} onYaml={setYaml} onImport={() => void doImport()}
         genResult={genResult} onCloseGen={() => setGenResult(null)}
+        onOpenCases={() => navigate(`/project/${projectId}/api/cases${genEndpoint ? `?endpoint=${encodeURIComponent(genEndpoint)}` : ""}`)}
         perfOpen={perfOpen} onClosePerf={() => setPerfOpen(false)} apis={data}
         syncOpen={syncOpen} onCloseSync={() => setSyncOpen(false)} onSyncApplied={() => { void reload(); }}
         sourceEndpoint={sourceEndpoint} onCloseSource={() => setSourceEndpoint(null)}
@@ -310,6 +301,15 @@ export function ApiManage() {
         onCloseAdd={() => setAddOpen(false)} onAddPath={setAddPath} onAdd={() => void doAddCatalog()}
         autoOpen={autoOpen} autoPreview={autoPreview} autoLoading={autoLoading} autoApplying={autoApplying}
         onCloseAuto={() => setAutoOpen(false)} onApplyAuto={() => void applyAutoCatalog()}
+      />
+      <ApiWorkspaceDrawer
+        open={!!workspace}
+        apiId={workspace?.api.id ?? ""}
+        method={workspace?.api.method ?? ""}
+        path={workspace?.api.path ?? ""}
+        initialTab={workspace?.tab ?? "overview"}
+        onClose={() => setWorkspace(null)}
+        onChanged={() => { void reload(); void reloadCases(); void reloadObligations(); void reloadCoverage(); }}
       />
     </div>
   );

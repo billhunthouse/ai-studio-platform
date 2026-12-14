@@ -23,7 +23,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .. import api_assets, api_scenario, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
-from ..api_execution import execute_api_cases, refresh_stale_db_check
+from ..api_execution import execute_api_cases, normalize_task_concurrency, refresh_stale_db_check
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -3212,16 +3212,16 @@ def generate_api_cases(
         if not api:
             raise HTTPException(404, "接口未在扫描资产中登记（先执行代码扫描）")
     if api:
+        tables = api_case_gen.tables_of_api(db, pid, api.id)
         if body.obligationType:
             try:
                 drafts = api_case_gen.gen_for_obligation(
                     api, body.obligationType,
-                    tables=api_case_gen.tables_of_api(db, pid, api.id),
-                    requirement_id=body.requirementId)
+                    tables=tables, requirement_id=body.requirementId)
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from exc
         else:
-            drafts = api_case_gen.gen_for_api(api, body.requirementId)
+            drafts = api_case_gen.gen_for_api(api, body.requirementId, tables=tables)
     elif body.module:
         drafts = api_case_gen.gen_for_module(db, pid, body.module)
         # 按模块生成时自动挂到对应挖掘需求（doc_name「代码挖掘：{服务}/{模块}」），减少孤儿用例
@@ -3242,19 +3242,41 @@ def generate_api_cases(
                              "该接口无可推导的此类义务用例（如金额字段不在契约/表结构中）")
 
     # 落库：草稿待评审；同接口同标题去重（幂等重跑只补新）
-    existing_fps = {
-        str(case.get("fingerprint") or case_origin.fingerprint(case))
-        for case in store.all("testCases", pid)
-    }
+    existing_by_fp: dict[str, dict[str, Any]] = {}
+    for case in store.all("testCases", pid):
+        fp = str(case.get("fingerprint") or case_origin.fingerprint(case))
+        existing_by_fp.setdefault(fp, case)
     created: list[dict[str, Any]] = []
+    skipped = 0
+    updated = 0
     for draft in drafts:
         fingerprint = case_origin.fingerprint({
             "relatedApi": draft["relatedApi"], "title": draft["title"],
             "type": draft["kind"], "assertions": draft["assertions"],
         })
-        if fingerprint in existing_fps:
+        if fingerprint in existing_by_fp:
+            existing_case = existing_by_fp[fingerprint]
+            changed = False
+            # 已存在的契约生成用例：补齐后来新增的机器证据（如 dbCheck/verifyDb），
+            # 不改人工改过的字段，避免旧用例永远判定为缺口却不重复生成。
+            if existing_case.get("source") in ("契约生成", "义务定向生成"):
+                for key in ("dbCheck", "verifyDb", "obligationType", "needsTestData", "requestQuery"):
+                    if draft.get(key) and not existing_case.get(key):
+                        existing_case[key] = draft[key]
+                        changed = True
+                if changed:
+                    existing_case["updatedAt"] = now_label()
+                    try:
+                        from .. import api_case_script
+                        existing_case["script"] = api_case_script.to_pytest(existing_case)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    store.put("testCases", existing_case["id"], existing_case)
+                    updated += 1
+                    continue
+            skipped += 1
             continue
-        existing_fps.add(fingerprint)
+        existing_by_fp[fingerprint] = draft
         case_id = f"TC-{next_numeric_id(store.all('testCases', pid), 'id', 'TC')}"
         doc = {
             "id": case_id, "projectId": pid, "module": draft.get("module") or "",
@@ -3284,7 +3306,6 @@ def generate_api_cases(
         doc["script"] = api_case_script.to_pytest(doc)
         store.put("testCases", case_id, doc)
         created.append(doc)
-        existing.add(key)
 
     # 自检执行（SPI api 插件）：逐项校验点写回 lastRun
     runs: list[dict[str, Any]] = []
@@ -3351,14 +3372,31 @@ def generate_api_cases(
         human_review_status="pending",
     )
 
+    if created:
+        message = f"生成 {len(created)} 条接口用例（草稿待评审）"
+        if updated:
+            message += f"；另有 {updated} 条已有用例补齐了数据库校验等证据"
+        if skipped:
+            message += f"；另有 {skipped} 条内容和已有用例相同，已跳过，避免重复"
+        if runs:
+            message += f"，自检：通过 {sum(1 for r in runs if r['verdict'] == '通过')}/{len(runs)}"
+    elif updated:
+        message = (f"这次没有新增用例，但已为 {updated} 条已有用例补齐数据库校验等证据；"
+                   "接口的必测项覆盖已刷新，请查看左侧缺口变化。")
+    elif skipped:
+        message = (f"这次没有新增用例：系统已经为这个接口生成过 {skipped} 条内容相同的用例，"
+                   "所以没有重复创建。这不是失败，请前往接口用例页查看或修改已有用例。")
+    else:
+        message = "没有可生成的接口用例"
     return ok({
         "created": len(created),
+        "skipped": skipped,
+        "updated": updated,
         "autoApproved": auto_approved,
         "cases": [{"id": c["id"], "title": c["title"], "type": c["type"], "status": c["status"],
                    "priority": c["priority"], "assertions": c["assertions"]} for c in created],
         "runs": runs,
-        "message": f"生成 {len(created)} 条接口用例（草稿待评审）"
-                   + (f"，自检：通过 {sum(1 for r in runs if r['verdict'] == '通过')}/{len(runs)}" if runs else ""),
+        "message": message,
     })
 
 
@@ -3937,6 +3975,7 @@ class SuiteRunRequest(BaseModel):
     envId: str = ""
     timeoutSeconds: int = 0
     retries: int = 0
+    concurrency: int = 4
 
 
 @router.post("/api-suites/batch-delete")
@@ -4013,14 +4052,16 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
     env_id = str(payload.get("envId") or "")
     timeout_seconds = int(payload.get("timeoutSeconds") or 0) or None
     retries = max(0, int(payload.get("retries") or 0))
+    concurrency = normalize_task_concurrency(payload)
     env = (environments.get_env_by_id(pid, env_id) if env_id else None) or environments.get_env(pid)
-    report(10, f"目标环境 {env.base_url}，共 {total} 条用例"
+    report(10, f"目标环境 {env.base_url}，共 {total} 条用例，并发 {concurrency}"
                + (f"；超时 {timeout_seconds}s，重试 {retries} 次" if timeout_seconds or retries else ""))
     execution = execute_api_cases(
         pid, cases, env, timeout_seconds=timeout_seconds, retries=retries,
+        concurrency=concurrency,
         on_progress=lambda index, total, case, result: report(
             10 + int(89 * index / total),
-            f"已执行 {index}/{total} · {case['id']} {result['verdict']}"),
+            f"已执行 {index}/{total} · 并发 {concurrency} · {case['id']} {result['verdict']}"),
         on_retry=lambda index, total, case, attempts: report(
             10 + int(89 * index / total), f"用例 {case['id']} 第 {attempts} 次未通过，重试"),
     )
@@ -4100,6 +4141,7 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         "targetName": str(suite.get("name") or suite_id),
         "startedAt": now_label(),
         "durationMs": int(elapsed * 1000),
+        "executionConcurrency": concurrency,
     }
     store.put("reports", report_doc["id"], report_doc)
     for scenario_doc in scenario_runs:
@@ -4151,6 +4193,7 @@ def run_suite(
             "envId": body.envId,
             "timeoutSeconds": max(0, body.timeoutSeconds),
             "retries": max(0, body.retries),
+            "concurrency": normalize_task_concurrency({"concurrency": body.concurrency}),
         })
     task = task_runner.dispatch(
         pid,

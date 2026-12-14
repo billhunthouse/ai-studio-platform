@@ -9,6 +9,7 @@ def _headers(app_client):
 
 
 def test_suite_executor_applies_timeout_and_retries(monkeypatch) -> None:
+    from app import api_execution
     from app.routers import testing as testing_module
     from app.store import store
 
@@ -30,7 +31,8 @@ def test_suite_executor_applies_timeout_and_retries(monkeypatch) -> None:
             return {"verdict": "不符", "detail": "首次失败", "actual": {"http": 500}}
         return {"verdict": "通过", "detail": "", "actual": {"http": 200}}
 
-    monkeypatch.setattr(testing_module, "run_api_case", fake_run)
+    monkeypatch.setattr(api_execution, "run_api_case", fake_run)
+    monkeypatch.setattr(api_execution, "refresh_stale_db_check", lambda _pid, case, _db: case)
     try:
         result = testing_module._suite_executor({
             "id": "TASK-RETRY", "projectId": "payment",
@@ -166,3 +168,62 @@ def test_suite_crud_and_batch_delete(app_client) -> None:
     finally:
         for suite_id in (first["id"], second["id"]):
             store.delete("suites", suite_id)
+
+
+def test_api_execution_concurrency_preserves_order_and_isolates_failure(monkeypatch) -> None:
+    import threading
+    import time
+
+    from app import api_execution
+    from app.store import store
+
+    case_ids = ["TC-CONC-1", "TC-CONC-2", "TC-CONC-3", "TC-CONC-4"]
+    for case_id in case_ids:
+        store.put("testCases", case_id, {
+            "id": case_id, "projectId": "payment", "title": case_id,
+            "relatedApi": "GET /api/retry-test", "caseType": "api", "archived": False,
+        })
+    lock = threading.Lock()
+    active = 0
+    max_active = 0
+
+    def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None):
+        nonlocal active, max_active
+        with lock:
+            active += 1
+            max_active = max(max_active, active)
+        time.sleep(0.12)
+        with lock:
+            active -= 1
+        if case["id"] == "TC-CONC-2":
+            return {"verdict": "不符", "detail": "故意失败", "actual": {"http": 500}}
+        return {"verdict": "通过", "detail": "", "actual": {"http": 200}, "elapsedMs": 120}
+
+    monkeypatch.setattr(api_execution, "run_api_case", fake_run)
+    monkeypatch.setattr(api_execution, "refresh_stale_db_check", lambda _pid, case, _db: case)
+    try:
+        execution = api_execution.execute_api_cases(
+            "payment", [store.get("testCases", case_id) for case_id in case_ids], object(),
+            concurrency=4,
+        )
+        assert execution["passed"] == 3
+        assert execution["failed"] == 1
+        assert execution["skipped"] == 0
+        assert execution["concurrency"] == 4
+        assert [item["caseId"] for item in execution["results"]] == case_ids
+        assert execution["results"][1]["verdict"] == "不符"
+        assert max_active >= 2
+        assert execution["elapsedMs"] < 400
+        assert store.get("testCases", "TC-CONC-2", "payment")["lastRun"]["verdict"] == "不符"
+    finally:
+        for case_id in case_ids:
+            store.delete("testCases", case_id)
+
+
+def test_normalize_task_concurrency_defaults_and_bounds() -> None:
+    from app.api_execution import MAX_CONCURRENCY, normalize_task_concurrency
+
+    assert normalize_task_concurrency({}) == 4
+    assert normalize_task_concurrency({"concurrency": 0}) == 1
+    assert normalize_task_concurrency({"concurrency": 16}) == MAX_CONCURRENCY
+    assert normalize_task_concurrency({"concurrency": "bad"}) == 4

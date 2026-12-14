@@ -12,7 +12,7 @@ import { CoverageTargetModal } from "./api/coverage/CoverageTargetModal";
 import { CoverageRunsTable } from "./api/coverage/CoverageRunsTable";
 import { EndpointCoverageTable } from "./api/coverage/EndpointCoverageTable";
 import { CoverageRunModal, type CoverageRunOptions } from "./api/coverage/CoverageRunModal";
-import { CoverageInspectDrawer } from "./api/coverage/CoverageInspectDrawer";
+import { ApiWorkspaceDrawer } from "./api/ApiWorkspaceDrawer";
 import { confirmDelete } from "@/lib/confirm";
 
 const EMPTY: CoverageOverview = {
@@ -126,9 +126,10 @@ export function ApiCoverage() {
       <CoverageRunsTable runs={data.runs} onLogs={(item) => void openLogs(item)} />
       <EndpointCoverageTable endpoints={data.endpoints}
         onChain={(endpoint) => latest && setInspect({ runId: latest.id, endpoint })} />
-      {latest && inspect && (
-        <CoverageInspectDrawer open={!!inspect} runId={inspect.runId} apiId={inspect.endpoint.apiId}
-          onClose={() => setInspect(null)} onGenerated={reload} />
+      {inspect && (
+        <ApiWorkspaceDrawer open={!!inspect} apiId={inspect.endpoint.apiId}
+          method={inspect.endpoint.method} path={inspect.endpoint.path}
+          initialTab="coverage" onClose={() => setInspect(null)} onChanged={reload} />
       )}
       <CoverageTargetModal open={modal} target={editing} repos={repos} onClose={() => setModal(false)} onSave={save} />
       <CoverageRunModal open={!!runModal} targets={data.targets} scope="full" onClose={() => setRunModal("")} onStart={(options) => void run(options)} />

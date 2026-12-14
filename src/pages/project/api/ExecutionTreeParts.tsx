@@ -55,8 +55,15 @@ export function CaseAttachments({ detail, onViewBody }: {
           <summary className="cursor-pointer text-[10px] text-ink-500">数据库校验：{detail.dbResult.rowCount} 行</summary>
           <pre className="mt-1 max-h-24 overflow-auto font-mono text-[9px] text-ink-500">{detail.dbResult.sql}</pre>
           {detail.dbResult.columns.length > 0 && detail.dbResult.rows.length > 0 && (
-            <Table cols={detail.dbResult.columns}
-              rows={detail.dbResult.rows.slice(0, 5).map((row) => row.map((cell, index) => <span key={index}>{cell ?? "NULL"}</span>))} />
+            <>
+              <div className="mt-1 max-h-72 overflow-auto rounded border border-ink-100">
+                <Table cols={detail.dbResult.columns}
+                  rows={detail.dbResult.rows.slice(0, 100).map((row) => row.map((cell, index) => <span key={index}>{cell ?? "NULL"}</span>))} />
+              </div>
+              {detail.dbResult.rows.length > 100 && (
+                <div className="text-[9px] text-ink-400">结果共 {detail.dbResult.rowCount} 行，当前显示前 100 行</div>
+              )}
+            </>
           )}
         </details>
       )}

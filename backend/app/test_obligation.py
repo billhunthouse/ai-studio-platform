@@ -140,7 +140,9 @@ def _covered_by(kind: str, api_cases: list[dict[str, Any]]) -> list[str]:
         elif kind == "db_landing":
             hit = mode == "landing" and bool(c.get("dbCheck"))
         elif kind == "db_consistency":
-            hit = mode == "consistency" and bool(c.get("dbCheck"))
+            # 详情接口用 consistency 回查单行；列表接口用 list_page 按表结构+入参
+            # 构造同一页 SQL 做数量/逐行一致性校验，二者都是读取一致性证据。
+            hit = mode in {"consistency", "list_page"} and bool(c.get("dbCheck"))
         elif kind == "no_side_effect":
             hit = mode == "no_side_effect"
         elif kind == "page_boundary":

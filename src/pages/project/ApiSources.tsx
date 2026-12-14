@@ -9,6 +9,7 @@ import { Btn, Card, Stat, Table, Tag } from "@/components/ui";
 import { SpecDetailDrawer } from "./api/SpecDetailDrawer";
 import { SpecUploadModal } from "./api/SpecUploadModal";
 import { SyncPreviewModal } from "./api/SyncPreviewModal";
+import { OpenApiImportModal } from "./api/OpenApiImportModal";
 
 const STATUS_TONE: Record<string, "green" | "red" | "blue" | "amber" | "gray"> = {
   处理完成: "green", 处理失败: "red", 处理中: "blue", 待处理: "amber",
@@ -60,6 +61,7 @@ export function ApiSources() {
   const { data: requirements } = useAsync(
     () => requirementsApi.list().catch(() => []), [], [] as Awaited<ReturnType<typeof requirementsApi.list>>);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [detailId, setDetailId] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -136,7 +138,12 @@ export function ApiSources() {
                 </div>
                 <p className="mt-3 min-h-10 text-[11px] leading-5 text-ink-500">{source.desc}</p>
                 <div className="mt-3 flex items-center gap-1.5 border-t border-ink-100 pt-2">
-                  {source.key === "SPEC" && <Btn v="secondary" size="sm" onClick={() => setUploadOpen(true)}>上传 Swagger</Btn>}
+                  {source.key === "SPEC" && (
+                    <>
+                      <Btn v="secondary" size="sm" onClick={() => setImportOpen(true)}>导入 OpenAPI</Btn>
+                      <Btn v="secondary" size="sm" onClick={() => setUploadOpen(true)}>上传 Swagger</Btn>
+                    </>
+                  )}
                   {source.key === "CODE_SCAN" && <Btn v="secondary" size="sm" onClick={() => setSyncOpen(true)}>同步扫描接口</Btn>}
                   {(source.key === "DOC_PARSE" || source.key === "AI_INFER") && (
                     <Btn v="secondary" size="sm" onClick={() => navigate(`/project/${projectId}/requirements`)}>去需求设计</Btn>
@@ -158,6 +165,7 @@ export function ApiSources() {
         extra={
           <div className="flex items-center gap-2">
             <Tag t={`${parsedSpecs.length} 份已解析`} c="green" dot={false} />
+            <Btn v="secondary" size="sm" onClick={() => setImportOpen(true)}>导入 OpenAPI</Btn>
             <Btn size="sm" onClick={() => setUploadOpen(true)}>上传 Swagger API 文档</Btn>
           </div>
         }>
@@ -186,6 +194,7 @@ export function ApiSources() {
         />
       </Card>
 
+      <OpenApiImportModal open={importOpen} onClose={() => setImportOpen(false)} onImported={refreshAll} />
       <SpecUploadModal open={uploadOpen} onClose={() => setUploadOpen(false)}
         onUploaded={() => { refreshAll(); }} />
       <SpecDetailDrawer spec={detail} open={!!detail} onClose={() => setDetailId("")}

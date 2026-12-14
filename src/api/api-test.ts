@@ -11,6 +11,8 @@ import type {
 /** 接口用例生成结果（含自检执行） */
 export interface ApiCaseGenResult {
   created: number;
+  skipped?: number;
+  updated?: number;
   cases: Array<{ id: string; title: string; type: string; priority: string; assertions: Assertion[] }>;
   runs: Array<{ caseId: string; title: string; verdict: string; detail: string; assertions: AssertionResult[] }>;
   message: string;
@@ -151,7 +153,7 @@ export const apiTestApi = {
   runScenario: (id: string) =>
     post<Task>(`/api-scenarios/${encodeURIComponent(id)}/run`, {}),
   /** 真实执行套件：后台任务驱动，可带环境/超时/重试 */
-  runSuite: (id: string, opts?: { envId?: string; timeoutSeconds?: number; retries?: number }) =>
+  runSuite: (id: string, opts?: { envId?: string; timeoutSeconds?: number; retries?: number; concurrency?: number }) =>
     post<Task>(`/api-suites/${encodeURIComponent(id)}/run`, opts ?? {}),
   reports: (filters?: {
     executionType?: string; status?: string; trigger?: string;

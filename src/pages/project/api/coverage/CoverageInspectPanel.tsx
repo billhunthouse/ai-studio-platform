@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { coverageApi } from "@/api";
 import type { CoverageChain, CoverageChainNode, CoverageSource, CoverageSuggestions } from "@/api/types";
 import { useApp } from "@/store/app";
-import { Btn, Drawer, Tag } from "@/components/ui";
+import { Btn, Tag } from "@/components/ui";
 
 function TreeNode({ node, depth, selected, onSelect }: {
   node: CoverageChainNode;
@@ -47,13 +47,11 @@ const STATUS_LABEL: Record<string, string> = {
   covered: "全部覆盖", partial: "部分覆盖", uncovered: "未覆盖", unknown: "无覆盖数据",
 };
 
-/** 接口检查器：上方调用链树，点击方法在下方展示方法代码与逐行覆盖，并给出补充建议。 */
-export function CoverageInspectDrawer({ open, runId, apiId, onClose, onGenerated }: {
-  open: boolean;
+/** 覆盖率面板：调用链树 + 方法源码三色覆盖 + 覆盖建议；嵌入接口工作台“覆盖率”页签。 */
+export function CoverageInspectPanel({ runId, apiId, onGeneratedCases }: {
   runId: string;
   apiId: string;
-  onClose: () => void;
-  onGenerated?: () => void;
+  onGeneratedCases?: (cases: Array<{ id?: string; title?: string }>) => void;
 }) {
   const { toast } = useApp();
   const [chain, setChain] = useState<CoverageChain | null>(null);
@@ -77,7 +75,7 @@ export function CoverageInspectDrawer({ open, runId, apiId, onClose, onGenerated
   };
 
   useEffect(() => {
-    if (!open || !runId || !apiId) return;
+    if (!runId || !apiId) return;
     setChain(null); setSource(null); setSelected(null); setSuggestions(null); setError("");
     Promise.all([coverageApi.chain(runId, apiId), coverageApi.suggestions(runId, apiId).catch(() => null)])
       .then(([value, suggestion]) => {
@@ -87,9 +85,10 @@ export function CoverageInspectDrawer({ open, runId, apiId, onClose, onGenerated
         if (root) void loadSource(root);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "加载调用链失败"));
-  }, [open, runId, apiId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [runId, apiId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const selectedSuggestion = suggestions?.suggestions.find((item) => item.methodId === selected?.id);
+  const selectedSuggestion = suggestions?.suggestions.find((item) =>
+    item.methodId === selected?.id || (selected?.id ? item.methodIds?.includes(selected.id) : false));
   const details = source?.lineDetails ?? (source ? source.lines.slice(source.startLine - 1, source.endLine).map((text, index) => ({
     line: source.startLine + index, text, status: source.coveredLines.includes(source.startLine + index) ? "covered" : "uncovered",
   })) : []);
@@ -100,7 +99,7 @@ export function CoverageInspectDrawer({ open, runId, apiId, onClose, onGenerated
       const result = await coverageApi.supplementCases(runId, apiId);
       toast(result.message || `已生成 ${result.created} 条补充用例`);
       setSuggestions(await coverageApi.suggestions(runId, apiId));
-      onGenerated?.();
+      onGeneratedCases?.(Array.isArray(result.cases) ? result.cases as Array<{ id?: string; title?: string }> : []);
     } catch (e) {
       toast(e instanceof Error ? e.message : "生成补充用例失败");
     } finally {
@@ -109,15 +108,7 @@ export function CoverageInspectDrawer({ open, runId, apiId, onClose, onGenerated
   };
 
   return (
-    <Drawer open={open} title="接口覆盖率检查" onClose={onClose} width="w-[1080px]"
-      footer={<>
-        <Btn v="ghost" onClick={onClose}>关闭</Btn>
-        {suggestions?.canGenerate ? (
-          <Btn loading={generating} onClick={() => void generate()}>为未覆盖方法生成补充用例</Btn>
-        ) : (suggestions?.existingCount ?? 0) > 0 ? (
-          <span className="text-[11px] text-ink-400">未覆盖方法的补充用例已生成，不重复创建</span>
-        ) : null}
-      </>}>
+    <div className="space-y-3">
       {error && <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{error}</div>}
       {chain && (
         <div className="space-y-3">
@@ -175,7 +166,7 @@ export function CoverageInspectDrawer({ open, runId, apiId, onClose, onGenerated
             <div className="border-b border-ink-100 bg-ink-50/70 px-3 py-2 text-[12px] font-medium text-ink-800">覆盖建议</div>
             <div className="space-y-1.5 p-3">
               {suggestions?.suggestions.map((item) => (
-                <div key={item.methodId || "all"} className={`rounded-md border px-2.5 py-2 text-[11px] ${item.methodId && item.methodId === selected?.id ? "border-brand-200 bg-brand-50/60" : "border-line bg-white"}`}>
+                <div key={item.methodId || item.entryMethod || "all"} className={`rounded-md border px-2.5 py-2 text-[11px] ${(item.methodId && item.methodId === selected?.id) || (selected?.id && item.methodIds?.includes(selected.id)) ? "border-brand-200 bg-brand-50/60" : "border-line bg-white"}`}>
                   {item.name && <span className="mr-2 font-mono text-[10px] text-ink-500">{item.name}</span>}
                   {item.generated && <Tag t="已生成草稿" c="gray" dot={false} />}
                   <span className="ml-1 text-ink-600">{item.reason}</span>
@@ -188,6 +179,13 @@ export function CoverageInspectDrawer({ open, runId, apiId, onClose, onGenerated
         </div>
       )}
       {!chain && !error && <div className="py-8 text-center text-[11px] text-ink-400">加载调用链…</div>}
-    </Drawer>
+      <div className="flex items-center justify-end gap-2">
+        {suggestions?.canGenerate ? (
+          <Btn loading={generating} onClick={() => void generate()}>生成补充用例（覆盖未命中方法）</Btn>
+        ) : (suggestions?.existingCount ?? 0) > 0 ? (
+          <span className="text-[11px] text-ink-400">未覆盖方法的补充用例已生成，不重复创建</span>
+        ) : null}
+      </div>
+    </div>
   );
 }

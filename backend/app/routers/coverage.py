@@ -6,7 +6,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import callgraph as cg, case_origin, code_coverage, coverage_runner, task_runner
+from .. import api_assets, callgraph as cg, case_origin, code_coverage, coverage_runner, task_runner
+from ..api_execution import normalize_task_concurrency
 from ..auth import project_editor_scope, project_scope
 from ..logic import next_numeric_id, now_label
 from ..response import ok
@@ -45,6 +46,7 @@ class RunBody(BaseModel):
     envId: str = ""
     timeoutSeconds: int = 0
     retries: int = 0
+    concurrency: int = 4
 
 
 class SupplementBody(BaseModel):
@@ -105,6 +107,17 @@ def overview(pid: str = Depends(project_scope)) -> dict[str, Any]:
         "runs": runs,
         "endpoints": (latest or {}).get("endpoints") or [],
     })
+
+
+@router.get("/endpoint-summaries")
+def endpoint_summaries(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(code_coverage.endpoint_summaries(pid))
+
+
+@router.get("/endpoint-summary")
+def endpoint_summary(apiId: str = "", method: str = "", path: str = "", runId: str = "",
+                     pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(code_coverage.endpoint_workspace(pid, apiId, method, path, runId))
 
 
 @router.get("/runs")
@@ -192,53 +205,82 @@ def _endpoint_row(run: dict[str, Any], api_id: str) -> dict[str, Any]:
     return row
 
 
-def _existing_method_ids(pid: str, run_id: str, api_id: str) -> set[str]:
-    return {str(item.get("coverageMethodId") or "")
-            for item in store.all("testCases", pid)
-            if item.get("coverageRunId") == run_id
-            and str(item.get("relatedApi") or "") != ""
-            and item.get("coverageMethodId")
-            and str(item.get("coverageApiId") or "") in {"", api_id}}
+def _endpoint_coverage_cases(pid: str, run_id: str, api_id: str,
+                             endpoint: dict[str, Any]) -> list[dict[str, Any]]:
+    key = api_assets.endpoint_key(str(endpoint.get("method") or ""), str(endpoint.get("path") or ""))
+    result = []
+    for item in store.all("testCases", pid):
+        if item.get("coverageRunId") != run_id or item.get("source") != "覆盖率建议":
+            continue
+        related = str(item.get("relatedApi") or "")
+        parts = related.split(" ", 1)
+        related_key = api_assets.endpoint_key(parts[0], parts[1]) if len(parts) == 2 else ""
+        if str(item.get("coverageApiId") or "") == api_id or related_key == key:
+            result.append(item)
+    return result
+
+
+def _dedupe_coverage_cases(pid: str, run_id: str, api_id: str,
+                           endpoint: dict[str, Any]) -> list[dict[str, Any]]:
+    """旧逻辑按方法生成可能留下同一接口/运行的重复补充草稿；保留证据最全的一条，
+    其余标记 archived（不物理删除，可回溯），避免重复展示与重复生成。"""
+    cases = _endpoint_coverage_cases(pid, run_id, api_id, endpoint)
+    active = [item for item in cases if not item.get("archived")]
+    if len(active) <= 1:
+        return active
+    keep = sorted(active, key=lambda item: (
+        -len(item.get("assertions") or []),
+        str(item.get("id") or ""),
+    ))[0]
+    for item in active:
+        if item.get("id") == keep.get("id"):
+            continue
+        item["archived"] = True
+        item["archivedReason"] = "重复的覆盖率补充草稿（按接口/运行合并）"
+        store.put("testCases", str(item.get("id")), item)
+    return [keep]
 
 
 def _suggestions(run: dict[str, Any], endpoint: dict[str, Any],
-                 existing_ids: set[str] | None = None) -> list[dict[str, Any]]:
+                 existing_cases: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     entry = endpoint.get("entryMethod") or ""
-    existing_ids = existing_ids or set()
-    items = []
-    for method in endpoint.get("uncoveredMethods") or []:
-        method_id = str(method.get("id") or "")
-        name = method.get("name") or method_id or ""
-        generated = method_id in existing_ids
-        items.append({
-            "methodId": method_id, "name": name,
-            "file": method.get("file", ""), "line": method.get("line", 0),
+    uncovered = endpoint.get("uncoveredMethods") or []
+    generated = bool(existing_cases)
+    if uncovered:
+        labels = [f"{item.get('name') or item.get('id')}（{item.get('file', '')}:{item.get('line', 0)}）"
+                  for item in uncovered[:6]]
+        suffix = "（已生成补充用例草稿，未重复生成）" if generated else ""
+        return [{
+            "methodId": "", "methodIds": [str(item.get("id") or "") for item in uncovered],
+            "entryMethod": entry,
+            "name": entry or "入口",
+            "file": endpoint.get("entryFile", ""), "line": endpoint.get("entryLine", 0),
             "generated": generated,
-            "reason": (f"本次运行未覆盖 {name}（{method.get('file', '')}:{method.get('line', 0)}）。"
-                       f"建议从入口 {entry or '未知入口'} 补充触发该方法的请求，并覆盖其分支/异常路径。"
-                       + ("（已生成补充用例草稿，未重复生成）" if generated else "")),
-        })
-    if not items:
-        items.append({
-            "methodId": "", "name": "", "file": "", "line": 0, "generated": False,
-            "reason": "当前接口链路已全部覆盖；可继续补充异常参数、边界值和权限场景，验证稳定性。",
-        })
-    return items
+            "reason": (f"本次运行未覆盖 {len(uncovered)} 个方法："
+                       f"{'、'.join(labels)}{' 等' if len(uncovered) > 6 else ''}。"
+                       f"建议从入口 {entry or '未知入口'} 补充触发请求，覆盖这些方法及其分支/异常路径。{suffix}"),
+        }]
+    return [{
+        "methodId": "", "methodIds": [], "entryMethod": entry,
+        "name": "", "file": "", "line": 0, "generated": False,
+        "reason": "当前接口链路已全部覆盖；可继续补充异常参数、边界值和权限场景，验证稳定性。",
+    }]
 
 
 @router.get("/runs/{run_id}/suggestions")
 def coverage_suggestions(run_id: str, apiId: str = "", pid: str = Depends(project_scope)) -> dict[str, Any]:
     run = code_coverage.get_run(pid, run_id)
     endpoint = _endpoint_row(run, apiId)
-    existing_ids = _existing_method_ids(pid, run_id, apiId)
-    suggestions = _suggestions(run, endpoint, existing_ids)
-    pending = [item for item in suggestions if item.get("methodId") and not item.get("generated")]
+    existing_cases = _dedupe_coverage_cases(pid, run_id, apiId, endpoint)
+    suggestions = _suggestions(run, endpoint, existing_cases)
+    uncovered = endpoint.get("uncoveredMethods") or []
+    pending = bool(uncovered) and not existing_cases
     return ok({"runId": run_id, "apiId": apiId,
                "entryMethod": endpoint.get("entryMethod", ""),
                "suggestions": suggestions,
-               "existingCount": len(existing_ids),
-               "pendingCount": len(pending),
-               "canGenerate": bool(pending)})
+               "existingCount": len(existing_cases),
+               "pendingCount": len(uncovered) if pending else 0,
+               "canGenerate": pending})
 
 
 @router.post("/runs/{run_id}/supplement-cases")
@@ -248,51 +290,53 @@ def supplement_cases(run_id: str, body: SupplementBody,
     endpoint = _endpoint_row(run, body.apiId)
     uncovered = endpoint.get("uncoveredMethods") or []
     if not uncovered:
-        return ok({"created": 0, "cases": [], "message": "当前接口链路没有未覆盖方法"})
-    existing = store.all("testCases", pid)
-    existing_keys = {(item.get("coverageRunId"), item.get("coverageMethodId"))
-                     for item in existing if item.get("coverageRunId")}
-    created = []
-    skipped = 0
-    for method in uncovered[:3]:
-        method_id = str(method.get("id") or "")
-        if (run_id, method_id) in existing_keys:
-            skipped += 1
-            continue
-        items = store.all("testCases", pid)
-        case_id = f"TC-{next_numeric_id(items, 'id', 'TC')}"
-        title = f"覆盖率补充 · {method.get('name') or method_id}"
-        case = {
-            "id": case_id, "projectId": pid, "title": title,
-            "module": endpoint.get("service") or endpoint.get("module") or "覆盖率补充",
-            "type": "正向", "priority": "P1", "precondition": "",
-            "steps": [f"调用 {endpoint.get('method')} {endpoint.get('path')}，触发入口 "
-                      f"{endpoint.get('entryMethod') or '接口实现'}"],
-            "expected": "HTTP 200 且业务码成功，覆盖目标方法的正常与分支路径",
-            "source": "覆盖率建议", "owner": "", "caseType": "api",
-            "relatedApi": f"{endpoint.get('method')} {endpoint.get('path')}",
-            "designMethod": "coverage", "status": "草稿", "version": "v1",
-            "updatedAt": now_label(), "coverageRunId": run_id, "coverageMethodId": method_id,
-            "coverageApiId": body.apiId,
-            "coverageSuggestion": next((s["reason"] for s in _suggestions(run, endpoint)
-                                        if s.get("methodId") == method_id), ""),
-        }
-        try:
-            case = case_origin.derive_request_from_steps(case)
-            case = case_origin.backfill_case(case)
-            from .. import api_case_script
-            case["script"] = api_case_script.to_pytest(case)
-        except Exception:  # noqa: BLE001 —— 脚本/请求派生失败不影响草稿创建
-            pass
-        store.put("testCases", case_id, case)
-        created.append(case)
-    if created:
-        message = f"已生成 {len(created)} 条覆盖率补充草稿，请到接口用例页补充参数后运行"
-    elif skipped:
-        message = f"对应 {skipped} 个未覆盖方法已生成过补充用例，未重复创建"
-    else:
-        message = "当前接口没有可生成的未覆盖方法"
-    return ok({"created": len(created), "skipped": skipped, "cases": created, "message": message})
+        return ok({"created": 0, "skipped": 0, "cases": [], "message": "当前接口链路没有未覆盖方法"})
+    existing_cases = _dedupe_coverage_cases(pid, run_id, body.apiId, endpoint)
+    if existing_cases:
+        return ok({
+            "created": 0, "skipped": len(uncovered), "cases": [],
+            "message": f"该接口已生成过覆盖率补充用例（{len(existing_cases)} 条），本次未重复创建；"
+                       "请在接口用例页查看或编辑已有用例",
+        })
+    entry = str(endpoint.get("entryMethod") or "")
+    method_ids = [str(item.get("id") or "") for item in uncovered]
+    labels = [f"{item.get('name') or item.get('id')}（{item.get('file', '')}:{item.get('line', 0)}）"
+              for item in uncovered[:6]]
+    items = store.all("testCases", pid)
+    case_id = f"TC-{next_numeric_id(items, 'id', 'TC')}"
+    title = f"覆盖率补充 · {entry or str(endpoint.get('path') or '')}"
+    suggestion_text = _suggestions(run, endpoint, [])[0]["reason"]
+    case = {
+        "id": case_id, "projectId": pid, "title": title,
+        "module": endpoint.get("service") or endpoint.get("module") or "覆盖率补充",
+        "type": "正向", "priority": "P1", "precondition": "",
+        "steps": [f"调用 {endpoint.get('method')} {endpoint.get('path')}，从入口 {entry or '接口实现'} 触发，"
+                  f"覆盖未命中方法：{'、'.join(labels)}"],
+        "expected": "HTTP 200 且业务码成功，覆盖入口链路及未命中的下层方法",
+        "assertions": [
+            {"type": "状态码", "expression": "-", "expected": "200"},
+            {"type": "JSONPath", "expression": "$.code", "expected": "0"},
+        ],
+        "source": "覆盖率建议", "owner": "", "caseType": "api",
+        "relatedApi": f"{endpoint.get('method')} {endpoint.get('path')}",
+        "designMethod": "coverage", "status": "草稿", "version": "v1",
+        "updatedAt": now_label(), "coverageRunId": run_id,
+        "coverageMethodId": method_ids[0] if method_ids else "",
+        "coverageMethodIds": method_ids, "coverageEntryMethod": entry,
+        "coverageApiId": body.apiId, "coverageSuggestion": suggestion_text,
+    }
+    try:
+        case = case_origin.derive_request_from_steps(case)
+        case = case_origin.backfill_case(case)
+        from .. import api_case_script
+        case["script"] = api_case_script.to_pytest(case)
+    except Exception:  # noqa: BLE001 —— 脚本/请求派生失败不影响草稿创建
+        pass
+    store.put("testCases", case_id, case)
+    return ok({
+        "created": 1, "skipped": 0, "cases": [case],
+        "message": f"已生成 1 条覆盖率补充草稿，覆盖 {len(uncovered)} 个未命中方法；请到接口用例页补充参数后运行",
+    })
 
 
 @router.get("/runs/{run_id}/source")
@@ -319,6 +363,7 @@ def start_run(body: RunBody, pid: str = Depends(project_editor_scope)) -> dict[s
         kind="api_coverage_run",
         payload={"targetId": body.targetId, "scope": body.scope, "caseIds": body.caseIds,
                  "envId": body.envId, "timeoutSeconds": max(0, body.timeoutSeconds),
-                 "retries": max(0, body.retries)},
+                 "retries": max(0, body.retries),
+                 "concurrency": normalize_task_concurrency({"concurrency": body.concurrency})},
     )
     return ok(task)

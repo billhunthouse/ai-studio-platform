@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { apiTestApi, testcasesApi } from "@/api";
 import type { ApiCatalog, ApiEndpoint, ApiExecution, CaseRunReport, TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
@@ -13,7 +14,7 @@ import { ApiCaseBatchBar } from "./api/ApiCaseBatchBar";
 import { ApiCaseRunModal } from "./api/ApiCaseRunModal";
 import { ExecutionDetailDrawer } from "./api/ExecutionDetailDrawer";
 import { ExecutionHistoryModal } from "./api/ExecutionHistoryModal";
-import { SourceDetailDrawer } from "./api/SourceDetailDrawer";
+import { ApiWorkspaceDrawer } from "./api/ApiWorkspaceDrawer";
 import { endpointKey, normalizedEndpointKey, splitEndpoint } from "./api/endpoint";
 
 /** API 测试 → 接口用例：左侧接口树，右侧该接口下全部用例（AITS 式一对多布局）。 */
@@ -25,11 +26,12 @@ export function ApiCases() {
   const { data: catalogs } = useAsync(
     () => apiTestApi.catalogs().catch(() => []), [], [] as ApiCatalog[]);
   const { toast } = useApp();
+  const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [type, setType] = useState("全部类型");
-  const [selectedEndpoint, setSelectedEndpoint] = useState("");
+  const [selectedEndpoint, setSelectedEndpoint] = useState(() => searchParams.get("endpoint") ?? "");
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [detailApi, setDetailApi] = useState<ApiEndpoint | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState<{ tab: "overview" | "coverage" } | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorMode, setEditorMode] = useState<"create" | "edit">("create");
   const [editorCase, setEditorCase] = useState<TestCase | null>(null);
@@ -71,7 +73,8 @@ export function ApiCases() {
   useEffect(() => {
     if (!selectedEndpoint && endpoints.length > 0) setSelectedEndpoint(endpoints[0]);
     if (selectedEndpoint && endpoints.length > 0 && !endpoints.includes(selectedEndpoint)) {
-      setSelectedEndpoint(endpoints[0]);
+      const matched = endpoints.find((item) => normalizedEndpointKey(item) === normalizedEndpointKey(selectedEndpoint));
+      setSelectedEndpoint(matched ?? endpoints[0]);
     }
   }, [endpoints, selectedEndpoint]);
 
@@ -122,9 +125,9 @@ export function ApiCases() {
     }
   };
 
-  const showDetail = () => {
+  const showWorkspace = (tab: "overview" | "coverage" = "overview") => {
     if (!selectedApi) { toast("该接口尚未在接口台账中登记"); return; }
-    setDetailApi(selectedApi);
+    setWorkspaceOpen({ tab });
   };
 
   const runCase = async (item: TestCase) => {
@@ -162,9 +165,10 @@ export function ApiCases() {
           {selectedEndpoint ? (
             <ApiEndpointCases
               endpoint={selectedEndpoint} cases={endpointCases} api={selectedApi}
-              checked={checked} onToggleCheck={toggleCheck}
+              checked={checked} onToggleCheck={toggleCheck} onSetChecked={setChecked}
               onEdit={openEdit} onCreate={openCreate} onDelete={(item) => void remove(item)}
-              onRefresh={reloadCases} onGenerate={() => void generate()} onDetail={showDetail}
+              onRefresh={reloadCases} onGenerate={() => void generate()} onDetail={() => showWorkspace("overview")}
+              onCoverage={() => showWorkspace("coverage")}
               onRun={(item) => void runCase(item)} runningId={runningId}
               onHistory={(item) => setHistoryCaseId(item.id)}
               generating={generating}
@@ -190,7 +194,11 @@ export function ApiCases() {
         onClose={() => setEditorOpen(false)}
         onSaved={reloadCases}
       />
-      <SourceDetailDrawer endpoint={detailApi} open={!!detailApi} onClose={() => setDetailApi(null)} />
+      <ApiWorkspaceDrawer
+        open={!!workspaceOpen} apiId={selectedApi?.id ?? ""} method={method} path={path}
+        initialTab={workspaceOpen?.tab ?? "overview"} onClose={() => setWorkspaceOpen(null)}
+        onChanged={reloadCases}
+      />
       <ApiCaseRunModal report={runReport} open={runOpen} onClose={() => setRunOpen(false)}
         caseId={runCaseId} refreshKey={runReport?.lastRun?.at ?? ""}
         onSelectReport={setHistoryReport} />

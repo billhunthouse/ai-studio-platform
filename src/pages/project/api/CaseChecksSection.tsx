@@ -227,7 +227,14 @@ export function CaseChecksSection({ assertions, onAssertions, dbCheck, onDbCheck
               {db.error && <span className="text-rose-600">{db.error}</span>}
             </div>
             {db.columns.length > 0 && db.rows.length > 0 && (
-              <Table cols={db.columns} rows={db.rows.slice(0, 5).map((row) => row.map((cell, i) => <span key={i}>{cell ?? "NULL"}</span>))} />
+              <>
+                <div className="max-h-96 overflow-auto rounded-lg border border-ink-100">
+                  <Table cols={db.columns} rows={db.rows.slice(0, 100).map((row) => row.map((cell, i) => <span key={i}>{cell ?? "NULL"}</span>))} />
+                </div>
+                {db.rows.length > 100 && (
+                  <div className="text-[10px] text-ink-400">结果共 {db.rowCount} 行，当前显示前 100 行</div>
+                )}
+              </>
             )}
           </div>
         )}

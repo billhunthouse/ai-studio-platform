@@ -82,6 +82,13 @@ def test_obligations_derive_and_coverage(app_client, admin_headers) -> None:
         "caseType": "api", "status": "通过",
         "assertions": [{"type": "状态码", "expression": "-", "expected": "401"}],
     })
+    store.put("testCases", "TC-OB-3", {
+        "id": "TC-OB-3", "projectId": pid, "title": "分页查询订单-正常", "relatedApi": "GET /api/ob/orders",
+        "caseType": "api", "status": "通过",
+        "assertions": [{"type": "JSONPath", "expression": "$.code", "expected": "0"}],
+        "dbCheck": "SELECT * FROM commerce.orders WHERE 1=1 {{soft_delete}} LIMIT {{query.size}}",
+        "verifyDb": {"mode": "list_page", "key": "id"},
+    })
 
     data2 = app_client.get("/api/v1/trace/obligations", headers=admin_headers).json()["data"]
     post2 = next(i for i in data2["items"] if i["method"] == "POST" and i["path"] == "/api/ob/orders")
@@ -92,6 +99,9 @@ def test_obligations_derive_and_coverage(app_client, admin_headers) -> None:
     # coveredBy 指向具体用例
     cov = {o["type"]: o["coveredBy"] for o in post2["obligations"]}
     assert cov["db_landing"] == ["TC-OB-1"]
+    get2 = next(i for i in data2["items"] if i["method"] == "GET" and i["path"] == "/api/ob/orders")
+    get_st = {o["type"]: o["status"] for o in get2["obligations"]}
+    assert get_st["structure"] == "covered" and get_st["db_consistency"] == "covered"
 
     _cleanup_cases(pid)
 

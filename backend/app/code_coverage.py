@@ -902,3 +902,128 @@ def _same_file(report_path: str, source_file: str) -> bool:
 
 def _run_reports(run_id: str) -> list[dict[str, Any]]:
     return [r for r in store.all(REPORTS) if r.get("runId") == run_id]
+
+
+# ------------------------------------------------------------------ 接口工作台聚合
+def _api_def(pid: str, api_id: str = "", method: str = "", path: str = "") -> dict[str, Any] | None:
+    items = store.all("apiDefs", pid)
+    if api_id:
+        found = next((item for item in items if item.get("id") == api_id), None)
+        if found:
+            return found
+    if method and path:
+        key = api_assets.endpoint_key(method, path)
+        return next((item for item in items
+                     if api_assets.endpoint_key(str(item.get("method") or ""), str(item.get("path") or "")) == key), None)
+    return None
+
+
+def endpoint_coverage_for_run(pid: str, run: dict[str, Any]) -> list[dict[str, Any]]:
+    try:
+        target = get_target(pid, run["targetId"])
+        reports = _run_reports(run["id"])
+        return endpoint_coverage(pid, target, reports)
+    except Exception:  # noqa: BLE001 —— 目标/报告缺失时回退运行快照
+        return list(run.get("endpoints") or [])
+
+
+def _endpoint_summary_item(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "apiId": row.get("apiId"), "method": row.get("method"), "path": row.get("path"),
+        "service": row.get("service"), "status": row.get("status"),
+        "entryMethod": row.get("entryMethod", ""), "entryCovered": bool(row.get("entryCovered")),
+        "entryStatus": row.get("entryStatus", ""),
+        "chainCovered": row.get("chainCovered", 0), "chainPartial": row.get("chainPartial", 0),
+        "chainHit": row.get("chainHit", 0), "chainTotal": row.get("chainTotal", 0),
+        "chainRatio": row.get("chainRatio", 0.0), "chainTruncated": bool(row.get("chainTruncated")),
+        "uncoveredMethods": row.get("uncoveredMethods") or [],
+        "partialMethods": row.get("partialMethods") or [],
+        "missingReason": row.get("missingReason", ""),
+    }
+
+
+def _choose_run(pid: str, run_id: str = "") -> tuple[dict[str, Any] | None, str]:
+    runs = list_runs(pid, 100)
+    baseline = get_baseline(pid) or {}
+    baseline_run_id = str(baseline.get("runId") or "")
+    if run_id:
+        try:
+            return get_run(pid, run_id), baseline_run_id
+        except HTTPException:
+            pass
+    if baseline_run_id:
+        found = next((item for item in runs if item.get("id") == baseline_run_id), None)
+        if found:
+            return found, baseline_run_id
+        try:
+            return get_run(pid, baseline_run_id), baseline_run_id
+        except HTTPException:
+            pass
+    return (runs[0] if runs else None), baseline_run_id
+
+
+def endpoint_summaries(pid: str) -> dict[str, Any]:
+    """接口列表用：默认取最近一次全量基线的接口覆盖摘要（无基线时回退最新运行）。"""
+    run, baseline_run_id = _choose_run(pid)
+    if not run:
+        return {"runId": "", "scope": "", "status": "", "isBaseline": False,
+                "collectedAt": "", "items": []}
+    rows = endpoint_coverage_for_run(pid, run)
+    return {
+        "runId": run.get("id"), "scope": run.get("scope"),
+        "status": run.get("status"), "isBaseline": run.get("id") == baseline_run_id,
+        "collectedAt": run.get("finishedAt") or run.get("startedAt") or "",
+        "items": [_endpoint_summary_item(row) for row in rows],
+    }
+
+
+def endpoint_workspace(pid: str, api_id: str = "", method: str = "", path: str = "",
+                       run_id: str = "") -> dict[str, Any]:
+    api = _api_def(pid, api_id, method, path)
+    if not api:
+        raise HTTPException(404, "接口未在接口台账中登记")
+    run, baseline_run_id = _choose_run(pid, run_id)
+    rows = endpoint_coverage_for_run(pid, run) if run else []
+    api_method = str(api.get("method") or "").upper()
+    api_path = str(api.get("path") or "")
+    row = next((item for item in rows
+                if item.get("apiId") == api.get("id")
+                or api_assets.endpoint_key(str(item.get("method") or ""), str(item.get("path") or ""))
+                == api_assets.endpoint_key(api_method, api_path)), None)
+    if not row:
+        row = {
+            "apiId": api.get("id"), "method": api_method, "path": api_path,
+            "service": api.get("service") or api.get("module") or "",
+            "module": api.get("module") or "", "entryMethod": "",
+            "entryCovered": False, "chainCovered": 0, "chainPartial": 0, "chainHit": 0,
+            "chainTotal": 0, "chainRatio": 0.0, "chainTruncated": False,
+            "status": "未采集", "missingReason": "尚无覆盖率运行",
+            "uncoveredMethods": [], "partialMethods": [],
+        }
+    runs = list_runs(pid, 100)
+    selected = None
+    if run:
+        selected = {
+            "id": run.get("id"), "scope": run.get("scope"), "status": run.get("status"),
+            "startedAt": run.get("startedAt", ""), "finishedAt": run.get("finishedAt", ""),
+            "overall": run.get("overall") or {}, "probeVersion": (run.get("probe") or {}).get("version", ""),
+            "isBaseline": run.get("id") == baseline_run_id,
+        }
+    return {
+        "api": {
+            "id": api.get("id"), "method": api_method, "path": api_path,
+            "summary": api.get("summary", ""), "service": api.get("service") or api.get("module") or "",
+            "module": api.get("module") or "", "catalogPath": api.get("catalogPath") or api.get("module") or "",
+            "sources": api.get("sources") or [], "status": api.get("status", ""),
+            "stale": bool(api.get("stale")), "traceId": api.get("traceId", ""),
+        },
+        "endpoint": _endpoint_summary_item(row),
+        "selectedRun": selected,
+        "baselineRunId": baseline_run_id,
+        "runs": [{
+            "id": item.get("id"), "scope": item.get("scope"), "status": item.get("status"),
+            "startedAt": item.get("startedAt", ""), "finishedAt": item.get("finishedAt", ""),
+            "isBaseline": item.get("id") == baseline_run_id,
+            "overall": item.get("overall") or {},
+        } for item in runs],
+    }

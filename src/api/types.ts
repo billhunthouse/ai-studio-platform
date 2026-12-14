@@ -3117,6 +3117,8 @@ export interface CoverageSource {
 
 export interface CoverageSuggestion {
   methodId: string;
+  methodIds?: string[];
+  entryMethod?: string;
   name: string;
   file: string;
   line: number;
@@ -3147,4 +3149,65 @@ export interface CoverageReportSummary {
   probeVersion: string;
   targetName: string;
   note: string;
+}
+
+/* ============ 接口覆盖率工作台 ============ */
+export interface CoverageEndpointSummary {
+  apiId: string;
+  method: string;
+  path: string;
+  service: string;
+  status: string;
+  entryMethod: string;
+  entryCovered: boolean;
+  entryStatus?: string;
+  chainCovered: number;
+  chainPartial?: number;
+  chainHit?: number;
+  chainTotal: number;
+  chainRatio: number;
+  chainTruncated?: boolean;
+  uncoveredMethods: Array<{ id: string; name: string; file: string; line: number }>;
+  partialMethods?: Array<{ id: string; name: string; file: string; line: number }>;
+  missingReason: string;
+}
+
+export interface CoverageEndpointSummaries {
+  runId: string;
+  scope: string;
+  status: string;
+  isBaseline: boolean;
+  collectedAt: string;
+  items: CoverageEndpointSummary[];
+}
+
+export interface CoverageWorkspaceRun {
+  id: string;
+  scope?: string;
+  status?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  isBaseline?: boolean;
+  overall?: CoverageRun["overall"];
+  probeVersion?: string;
+}
+
+export interface CoverageEndpointWorkspace {
+  api: {
+    id: string;
+    method: string;
+    path: string;
+    summary: string;
+    service: string;
+    module: string;
+    catalogPath: string;
+    sources: ApiSourceRef[];
+    status: string;
+    stale: boolean;
+    traceId: string;
+  };
+  endpoint: CoverageEndpointSummary;
+  selectedRun: CoverageWorkspaceRun | null;
+  baselineRunId: string;
+  runs: CoverageWorkspaceRun[];
 }

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -115,22 +116,29 @@ class _Tokens:
 
     def __init__(self) -> None:
         self._cache: dict[tuple[str, str], str] = {}
+        self._lock = threading.RLock()
 
     def admin(self, env: Env = DEMO_ENV) -> str:
         key = (env.base_url, "admin")
-        if not self._cache.get(key):
-            _, d, _h = _call("POST", "/admin/auth/login",
-                         body={"username": env.admin_user, "password": env.admin_pass}, env=env)
-            self._cache[key] = self._extract(d)
-        return self._cache[key]
+        with self._lock:
+            if not self._cache.get(key):
+                _, d, _h = _call("POST", "/admin/auth/login",
+                             body={"username": env.admin_user, "password": env.admin_pass}, env=env)
+                self._cache[key] = self._extract(d)
+            return self._cache[key]
 
     def c(self, env: Env = DEMO_ENV) -> str:
         key = (env.base_url, "customer")
-        if not self._cache.get(key):
-            _, d, _h = _call("POST", "/api/auth/login",
-                         body={"phone": env.c_phone, "code": env.c_sms, "clientType": "web"}, env=env)
-            self._cache[key] = self._extract(d)
-        return self._cache[key]
+        with self._lock:
+            if not self._cache.get(key):
+                _, d, _h = _call("POST", "/api/auth/login",
+                             body={"phone": env.c_phone, "code": env.c_sms, "clientType": "web"}, env=env)
+                self._cache[key] = self._extract(d)
+            return self._cache[key]
+
+    def invalidate(self, path: str, env: Env = DEMO_ENV) -> None:
+        with self._lock:
+            self._cache.pop((env.base_url, "admin" if not path.startswith("/api/") else "customer"), None)
 
     @staticmethod
     def _extract(d: dict) -> str:
@@ -831,7 +839,7 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
                                        env=env, extra_headers=extra_headers, timeout=timeout)
     # 401 且带了令牌：可能是缓存令牌被新登录踢下线（单点登录环境）——刷新令牌重试一次
     if status == 401 and not no_token and token:
-        TOKENS._cache.pop((env.base_url, "admin" if not path.startswith("/api/") else "customer"), None)
+        TOKENS.invalidate(path, env)
         token = TOKENS.for_path(path, env)
         status, resp, resp_headers = _call(method, path, token, body, query,
                                            env=env, extra_headers=extra_headers, timeout=timeout)

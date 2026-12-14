@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { ApiEndpoint, TestCase } from "@/api/types";
 import { Btn, Tag } from "@/components/ui";
 import { splitEndpoint } from "./endpoint";
@@ -10,25 +11,44 @@ const STATUS_TONE: Record<string, "green" | "amber" | "red" | "gray" | "blue"> =
 };
 
 /** 接口级用例列表：AITS 式“左侧接口、右侧该接口全部用例”。 */
-export function ApiEndpointCases({ endpoint, cases, api, checked, onToggleCheck, onEdit, onCreate, onDelete, onRefresh, onGenerate, onDetail, onRun, onHistory, runningId, generating }: {
+export function ApiEndpointCases({ endpoint, cases, api, checked, onToggleCheck, onSetChecked, onEdit, onCreate, onDelete, onRefresh, onGenerate, onDetail, onCoverage, onRun, onHistory, runningId, generating,
+  selectable = true, highlightIds }: {
   endpoint: string;
   cases: TestCase[];
   api?: ApiEndpoint;
   checked: Set<string>;
   onToggleCheck: (id: string) => void;
+  onSetChecked?: (ids: Set<string>) => void;
   onEdit: (item: TestCase) => void;
   onCreate: () => void;
   onDelete: (item: TestCase) => void;
   onRefresh: () => void;
   onGenerate: () => void;
   onDetail: () => void;
+  onCoverage?: () => void;
   onRun: (item: TestCase) => void;
   onHistory: (item: TestCase) => void;
   runningId: string;
   generating: boolean;
+  selectable?: boolean;
+  highlightIds?: Set<string>;
 }) {
   const { method, path } = splitEndpoint(endpoint);
   const unlinked = !method;
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const allSelected = selectable && cases.length > 0 && cases.every((item) => checked.has(item.id));
+  const selectedCount = selectable ? cases.filter((item) => checked.has(item.id)).length : 0;
+  const partiallySelected = selectedCount > 0 && !allSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = partiallySelected;
+  }, [partiallySelected]);
+
+  const toggleAll = () => {
+    if (!onSetChecked) return;
+    onSetChecked(allSelected ? new Set() : new Set(cases.map((item) => item.id)));
+  };
+
   return (
     <div className="flex min-w-0 flex-1 flex-col pl-4">
       <div className="flex flex-wrap items-start gap-2">
@@ -46,14 +66,27 @@ export function ApiEndpointCases({ endpoint, cases, api, checked, onToggleCheck,
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Btn v="secondary" size="sm" disabled={unlinked} onClick={onDetail}>查看接口详情</Btn>
+          <Btn v="secondary" size="sm" disabled={unlinked} onClick={onDetail}>接口概览</Btn>
+          {onCoverage && <Btn v="secondary" size="sm" disabled={unlinked} onClick={onCoverage}>代码覆盖率</Btn>}
           <Btn v="secondary" size="sm" loading={generating} disabled={unlinked} onClick={onGenerate}>AI 生成测试用例</Btn>
           <Btn size="sm" disabled={unlinked} onClick={onCreate}>+ 新增用例</Btn>
         </div>
       </div>
 
       <div className="mt-4 flex items-center justify-between">
-        <div className="text-[12px] font-medium text-ink-800">测试用例（{cases.length}）</div>
+        <div className="flex items-center gap-2">
+          {selectable && cases.length > 0 && (
+            <label className="flex cursor-pointer select-none items-center gap-1.5 text-[11px] text-ink-600">
+              <input ref={selectAllRef} type="checkbox" aria-label="全选当前接口用例"
+                checked={allSelected} onChange={toggleAll} />
+              {allSelected ? "取消全选" : "全选"}
+            </label>
+          )}
+          <div className="text-[12px] font-medium text-ink-800">测试用例（{cases.length}）</div>
+          {selectable && selectedCount > 0 && (
+            <span className="text-[10px] text-ink-400">已选 {selectedCount}/{cases.length}</span>
+          )}
+        </div>
         <Btn v="ghost" size="sm" onClick={onRefresh}>刷新</Btn>
       </div>
 
@@ -66,9 +99,11 @@ export function ApiEndpointCases({ endpoint, cases, api, checked, onToggleCheck,
         )}
         {cases.map((item) => (
           <div key={item.id}
-            className="group flex items-start gap-2 rounded-xl border border-line bg-white px-3 py-3 shadow-card transition-colors hover:border-brand-200">
-            <input type="checkbox" className="mt-1" aria-label={`选择 ${item.title}`}
-              checked={checked.has(item.id)} onChange={() => onToggleCheck(item.id)} />
+            className={`group flex items-start gap-2 rounded-xl border bg-white px-3 py-3 shadow-card transition-colors hover:border-brand-200 ${highlightIds?.has(item.id) ? "border-brand-300 ring-2 ring-brand-200" : "border-line"}`}>
+            {selectable && (
+              <input type="checkbox" className="mt-1" aria-label={`选择 ${item.title}`}
+                checked={checked.has(item.id)} onChange={() => onToggleCheck(item.id)} />
+            )}
             <button className="min-w-0 flex-1 text-left" onClick={() => onEdit(item)}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[12px] font-medium text-ink-800">{item.title}</span>

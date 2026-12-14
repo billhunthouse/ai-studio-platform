@@ -57,6 +57,8 @@ def test_gen_layers_and_methods(app_client, admin_headers) -> None:
     again = app_client.post("/api/v1/api-defs/generate-cases", headers=admin_headers,
                             json={"apiId": "api:POST:/api/gen/orders", "run": False}).json()["data"]
     assert again["created"] == 0
+    assert again["skipped"] > 0
+    assert "没有重复创建" in again["message"] or "已跳过" in again["message"]
 
     # 清理（含扫描资产，避免影响接口计数类测试）
     from app.db import SessionLocal

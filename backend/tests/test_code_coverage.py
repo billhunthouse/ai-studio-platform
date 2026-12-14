@@ -1136,8 +1136,10 @@ def test_coverage_suggestions_and_supplement_cases(app_client, admin_headers) ->
             "apiId": "API-SUGGEST", "method": "GET", "path": "/hello", "service": "fixture",
             "entryMethod": "Handler#do_GET", "entryCovered": False,
             "chainCovered": 0, "chainTotal": 1, "chainRatio": 0.0,
-            "uncoveredMethods": [{"id": "Handler#do_GET", "name": "do_GET",
-                                  "file": "app.py", "line": 5}],
+            "uncoveredMethods": [
+                {"id": "Handler#do_GET", "name": "do_GET", "file": "app.py", "line": 5},
+                {"id": "Service#load", "name": "load", "file": "service.py", "line": 12},
+            ],
         }],
     })
     created_ids: list[str] = []
@@ -1148,7 +1150,9 @@ def test_coverage_suggestions_and_supplement_cases(app_client, admin_headers) ->
         assert suggestion.status_code == 200, suggestion.text
         data = suggestion.json()["data"]
         assert data["canGenerate"] is True
-        assert "未覆盖" in data["suggestions"][0]["reason"]
+        assert len(data["suggestions"]) == 1
+        assert len(data["suggestions"][0]["methodIds"]) == 2
+        assert "未覆盖 2 个方法" in data["suggestions"][0]["reason"]
         created = app_client.post(
             f"/api/v1/coverage/runs/{run_id}/supplement-cases",
             headers=admin_headers, json={"apiId": "API-SUGGEST"})
@@ -1158,6 +1162,7 @@ def test_coverage_suggestions_and_supplement_cases(app_client, admin_headers) ->
         case = body["cases"][0]
         created_ids.append(case["id"])
         assert case["coverageMethodId"] == "Handler#do_GET"
+        assert case["coverageMethodIds"] == ["Handler#do_GET", "Service#load"]
         assert case["relatedApi"] == "GET /hello"
         # 幂等：同一 run + method 不重复生成，并明确说明“已生成过”
         after = app_client.get(
@@ -1273,3 +1278,50 @@ def test_callgraph_resolves_field_receiver_calls(tmp_path: Path) -> None:
     graph = cg.scan_repo(tmp_path)
     entry = graph["methods"]["ProductController#page"]
     assert "ProductService#page" in entry["resolved"]
+
+
+def test_endpoint_workspace_defaults_to_baseline_and_lists_runs() -> None:
+    pid = "cvproj-ws"
+    base_id, latest_id = "CVR-WS-BASE", "CVR-WS-LATEST"
+    endpoint_row = {
+        "apiId": "API-WS", "method": "GET", "path": "/ws", "service": "svc",
+        "entryMethod": "Svc#get", "entryCovered": True, "chainCovered": 1,
+        "chainPartial": 0, "chainHit": 1, "chainTotal": 1, "chainRatio": 1.0,
+        "chainTruncated": False, "status": "已覆盖", "missingReason": "",
+        "uncoveredMethods": [], "partialMethods": [],
+    }
+    store.put("apiDefs", "API-WS", {
+        "id": "API-WS", "projectId": pid, "method": "GET", "path": "/ws",
+        "summary": "工作台接口", "service": "svc", "module": "svc", "sources": [],
+    })
+    store.put(code_coverage.RUNS, base_id, {
+        "id": base_id, "projectId": pid, "scope": "full", "status": "已完成",
+        "startedAt": "2026/12/14 10:00", "finishedAt": "2026/12/14 10:01",
+        "overall": {"lines": {"covered": 9, "total": 10, "ratio": 0.9}}, "endpoints": [endpoint_row],
+    })
+    store.put(code_coverage.RUNS, latest_id, {
+        "id": latest_id, "projectId": pid, "scope": "partial", "status": "已完成",
+        "startedAt": "2026/12/14 11:00", "finishedAt": "2026/12/14 11:01",
+        "overall": {"lines": {"covered": 1, "total": 10, "ratio": 0.1}}, "endpoints": [endpoint_row],
+    })
+    store.put(code_coverage.BASELINES, f"baseline-{pid}", {
+        "id": f"baseline-{pid}", "projectId": pid, "runId": base_id,
+        "capturedAt": "2026/12/14 10:01", "overall": {},
+    })
+    try:
+        summaries = code_coverage.endpoint_summaries(pid)
+        assert summaries["runId"] == base_id and summaries["isBaseline"] is True
+        assert summaries["items"][0]["apiId"] == "API-WS"
+        workspace = code_coverage.endpoint_workspace(pid, api_id="API-WS")
+        assert workspace["selectedRun"]["id"] == base_id
+        assert workspace["selectedRun"]["isBaseline"] is True
+        assert workspace["endpoint"]["status"] == "已覆盖"
+        assert len(workspace["runs"]) == 2
+        switched = code_coverage.endpoint_workspace(pid, api_id="API-WS", run_id=latest_id)
+        assert switched["selectedRun"]["id"] == latest_id
+        assert switched["selectedRun"]["isBaseline"] is False
+    finally:
+        store.delete("apiDefs", "API-WS")
+        store.delete(code_coverage.RUNS, base_id)
+        store.delete(code_coverage.RUNS, latest_id)
+        store.delete(code_coverage.BASELINES, f"baseline-{pid}")

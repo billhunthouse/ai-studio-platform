@@ -2,7 +2,7 @@ import type { ApiCaseGenResult } from "@/api/api-test";
 import type {
   ApiCatalogAutoPreview, ApiDuplicateResult, ApiEndpoint, HttpMethod,
 } from "@/api/types";
-import { Btn, Field, Input, Modal, Select, Tag, Textarea } from "@/components/ui";
+import { Btn, Field, Input, Modal, Select, Tag } from "@/components/ui";
 import { PerfImportModal } from "./api/PerfImportModal";
 import { SyncPreviewModal } from "./api/SyncPreviewModal";
 import { SourceDetailDrawer } from "./api/SourceDetailDrawer";
@@ -10,34 +10,15 @@ import { DuplicateGroupsModal } from "./api/DuplicateGroupsModal";
 import { CatalogAutoModal } from "./api/CatalogAutoModal";
 
 const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "DELETE", "PATCH"];
-const SAMPLE_YAML = `openapi: 3.0.3
-info:
-  title: 会员中心 API
-  version: 1.0.0
-paths:
-  /api/v1/member/profile:
-    get:
-      summary: 获取会员信息
-  /api/v1/member/points:
-    get:
-      summary: 积分明细
-  /api/v1/member/benefits/{id}/claim:
-    post:
-      summary: 领取权益`;
-
 export interface ApiManageDialogsProps {
   createOpen: boolean;
   onCloseCreate: () => void;
   form: { method: HttpMethod; path: string; name: string; module: string };
   onForm: (form: { method: HttpMethod; path: string; name: string; module: string }) => void;
   onCreate: () => void;
-  importOpen: boolean;
-  onCloseImport: () => void;
-  yaml: string;
-  onYaml: (value: string) => void;
-  onImport: () => void;
   genResult: ApiCaseGenResult | null;
   onCloseGen: () => void;
+  onOpenCases: () => void;
   perfOpen: boolean;
   onClosePerf: () => void;
   apis: ApiEndpoint[];
@@ -93,22 +74,27 @@ export function ApiManageDialogs(p: ApiManageDialogsProps) {
         </div>
       </Modal>
 
-      <Modal open={p.importOpen} title="导入 OpenAPI" onClose={p.onCloseImport} width="max-w-2xl"
-        footer={<>
-          <Btn v="ghost" onClick={() => p.onYaml(SAMPLE_YAML)}>填入示例</Btn>
-          <Btn v="ghost" onClick={p.onCloseImport}>取消</Btn>
-          <Btn onClick={p.onImport}>解析并导入</Btn>
-        </>}>
-        <Field label="OpenAPI 3.0 YAML" hint="仅解析 paths 下的接口定义，已存在的同方法同路径会跳过">
-          <Textarea className="h-72 w-full font-mono text-[11px]" value={p.yaml}
-            onChange={(event) => p.onYaml(event.target.value)} placeholder="粘贴 OpenAPI 3.0 文档…" spellCheck={false} />
-        </Field>
-      </Modal>
-
-      <Modal open={!!p.genResult} title="接口用例生成 · 自检结果" onClose={p.onCloseGen} width="max-w-3xl">
+      <Modal open={!!p.genResult} title="接口用例生成 · 自检结果" onClose={p.onCloseGen} width="max-w-3xl"
+        footer={p.genResult && p.genResult.created === 0 && ((p.genResult.skipped ?? 0) > 0 || (p.genResult.updated ?? 0) > 0)
+          ? <Btn onClick={() => { p.onCloseGen(); p.onOpenCases(); }}>去接口用例页查看</Btn>
+          : undefined}>
         {p.genResult && (
           <div className="space-y-3">
             <div className="rounded-lg bg-ink-50 px-3 py-2 text-[12px] text-ink-700">{p.genResult.message}</div>
+            {p.genResult.created === 0 && (p.genResult.updated ?? 0) > 0 && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px] leading-5 text-emerald-800">
+                这次没有新增用例，但系统已为 {p.genResult.updated} 条已有用例补齐了数据库校验等证据，接口的必测项覆盖已刷新。
+              </div>
+            )}
+            {p.genResult.created === 0 && (p.genResult.skipped ?? 0) > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px] leading-5 text-amber-800">
+                <div className="font-medium">为什么没有新增？</div>
+                <div className="mt-0.5">
+                  系统已经为这个接口生成过 {p.genResult.skipped} 条内容相同的用例（标题、类型和校验点都一样），所以这次没有重复创建。
+                  这不是生成失败。如需补充新场景，请到接口用例页修改已有用例，或手动新增。
+                </div>
+              </div>
+            )}
             <div className="max-h-[55vh] space-y-2 overflow-auto">
               {p.genResult.cases.map((item) => {
                 const run = p.genResult?.runs.find((row) => row.caseId === item.id);

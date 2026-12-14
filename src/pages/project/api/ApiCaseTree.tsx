@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TestCase } from "@/api/types";
 import { Btn, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
@@ -27,9 +27,37 @@ export function ApiCaseTree({ cases, catalogByEndpoint, catalogOrder, query, typ
   onSelectEndpoint: (endpoint: string) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const listRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (query.trim()) setCollapsed(new Set());
   }, [query]);
+
+  // 从“去接口用例页查看”等入口带 endpoint 参数进入时：
+  // 自动展开目标接口所在的业务域/模块，并把左侧目录滚动到该接口。
+  useEffect(() => {
+    if (!selectedEndpoint) return;
+    const catalog = catalogByEndpoint.get(selectedEndpoint)
+      ?? catalogByEndpoint.get(normalizedEndpointKey(selectedEndpoint))
+      ?? "";
+    const segments = catalog.split("/").map((part) => part.trim()).filter(Boolean);
+    const keys: string[] = [];
+    if (segments[0]) keys.push(`d:${segments[0]}`);
+    if (segments.length > 1) keys.push(`m:${segments[0]}/${segments.slice(1).join("/")}`);
+    if (keys.length) {
+      setCollapsed((current) => {
+        if (!keys.some((key) => current.has(key))) return current;
+        const next = new Set(current);
+        for (const key of keys) next.delete(key);
+        return next;
+      });
+    }
+    const timer = window.setTimeout(() => {
+      const items = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-endpoint]") ?? []);
+      const target = items.find((item) => item.getAttribute("data-endpoint") === selectedEndpoint);
+      target?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [selectedEndpoint, catalogByEndpoint, cases]);
 
   const domains = useMemo<DomainNode[]>(() => {
     const keyword = query.trim().toLowerCase();
@@ -101,7 +129,7 @@ export function ApiCaseTree({ cases, catalogByEndpoint, catalogOrder, query, typ
   const renderEndpoints = (endpoints: EndpointMap, depth: 1 | 2) => Array.from(endpoints.entries()).map(([endpoint, list]) => {
     const { method, path } = splitEndpoint(endpoint);
     return (
-      <button key={endpoint} onClick={() => onSelectEndpoint(endpoint)} title={endpoint}
+      <button key={endpoint} data-endpoint={endpoint} onClick={() => onSelectEndpoint(endpoint)} title={endpoint}
         className={cx("flex w-full items-center gap-1.5 rounded px-1.5 py-1.5 text-left text-[11px]",
           depth === 2 && "pl-6",
           selectedEndpoint === endpoint ? "bg-brand-50 text-brand-700" : "text-ink-600 hover:bg-ink-50")}>
@@ -132,7 +160,7 @@ export function ApiCaseTree({ cases, catalogByEndpoint, catalogOrder, query, typ
           <Btn v="ghost" size="sm" onClick={collapseAll}>折叠全部</Btn>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto pr-1">
+      <div ref={listRef} className="flex-1 overflow-y-auto pr-1">
         {domains.length === 0 && <div className="py-10 text-center text-[11px] text-ink-400">没有匹配的接口</div>}
         {domains.map((domain) => {
           const domainKey = `d:${domain.path}`;
