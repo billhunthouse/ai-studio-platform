@@ -48,16 +48,6 @@ export function KnowledgeList() {
 
       <div className="flex justify-end gap-2"><Btn v="ghost" onClick={() => navigate(`/project/${projectId}/tasks`)}>查看索引任务</Btn><Btn disabled={!canEdit} onClick={() => setOpen(true)}>+ 新建知识库</Btn></div>
 
-      <div className="flex items-center gap-4 rounded-lg border border-brand-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-5 py-4">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-500 text-xs font-semibold text-white">Wiki</div>
-        <div className="min-w-0">
-          <div className="text-sm font-semibold text-ink-900">LLM-wiki 学习中心</div>
-          <div className="mt-0.5 text-xs text-ink-600">13 节课程 + 6 篇笔记，从需求、页面、接口、代码到数据表建立系统地图。</div>
-        </div>
-        <div className="flex-1" />
-        <Btn onClick={() => navigate(`/project/${projectId}/knowledge/learning`)}>进入学习中心</Btn>
-      </div>
-
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {data.length === 0 && (
           <div className="xl:col-span-2">

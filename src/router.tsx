@@ -92,7 +92,6 @@ const FlowDashboard = page(() => import("@/pages/project/FlowDashboard"), "FlowD
 const KnowledgeList = page(() => import("@/pages/project/KnowledgeList"), "KnowledgeList");
 const Documents = page(() => import("@/pages/project/Documents"), "Documents");
 const Recall = page(() => import("@/pages/project/Recall"), "Recall");
-const LearningCenter = page(() => import("@/pages/project/LearningCenter"), "LearningCenter");
 const Contradictions = page(() => import("@/pages/project/Contradictions"), "Contradictions");
 const TaskList = page(() => import("@/pages/project/TaskList"), "TaskList");
 const Defects = page(() => import("@/pages/project/Defects"), "Defects");
@@ -211,7 +210,7 @@ export function AppRouter() {
           <Route path="knowledge/documents" element={<Documents />} />
           <Route path="knowledge/recall" element={<Recall />} />
           <Route path="knowledge/contradictions" element={<Contradictions />} />
-          <Route path="knowledge/learning" element={<LearningCenter />} />
+          <Route path="knowledge/learning" element={<Navigate to="../knowledge" replace />} />
           <Route path="tasks" element={<TaskList />} />
           <Route path="tasks/defects" element={<Defects />} />
           <Route path="repos" element={<Repos />} />
