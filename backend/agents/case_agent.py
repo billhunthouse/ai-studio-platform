@@ -152,8 +152,25 @@ def _bigrams(text: str) -> set[str]:
     return {value[i:i + 2] for i in range(len(value) - 1)}
 
 
+def _scenario_suffix(title: str) -> str:
+    """取标题最后一个分隔符后的场景后缀；没有明确后缀时返回空。"""
+    parts = re.split(r"\s*[-—–:：]\s*", str(title or "").strip())
+    return normalize_title(parts[-1]) if len(parts) > 1 else ""
+
+
+def _has_divergent_scenario(left: str, right: str) -> bool:
+    """同一功能前缀但场景后缀明确不同（如「-验收标准2」与「-主流程成功」）时不算重复。"""
+    a, b = _scenario_suffix(left), _scenario_suffix(right)
+    if not a or not b or a == b or a in b or b in a:
+        return False
+    # 「App流程」与「主流程成功」仍视为同一流程场景的变体。
+    return not ("流程" in a and "流程" in b)
+
+
 def _looks_same_scene(left: str, right: str) -> bool:
     """同一功能点下的不同说法（如「词书-App流程」/「词书-主流程成功」）也算疑似。"""
+    if _has_divergent_scenario(left, right):
+        return False
     a, b = normalize_title(left), normalize_title(right)
     if a[:2] and a[:2] == b[:2]:
         return True
@@ -189,7 +206,7 @@ def classify_duplicates(
             seen_norm.add(norm)
         best: dict[str, Any] | None = None
         for old in existing_titles:
-            if not old:
+            if not old or _has_divergent_scenario(title, old):
                 continue
             score = title_similarity(title, old)
             is_suspect = score >= SIMILAR_THRESHOLD or (

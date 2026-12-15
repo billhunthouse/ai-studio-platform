@@ -1390,7 +1390,9 @@ def list_testcases(
     requirementId: str | None = None,
     section: str | None = None,
     includeArchived: bool = False,
+    requirementScope: str = "current",
     pid: str = Depends(project_scope),
+    db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """用例列表。默认只返回在册用例。
 
@@ -1814,7 +1816,22 @@ def _load_skill_context(pid: str, requirement_id: str) -> tuple[dict[str, Any], 
     finally:
         case_agent.PROJECT, prd_agent.PROJECT = old_case, old_prd
 
-    existing = [c for c in store.all("testCases", pid) if not c.get("archived")]
+    from ..trusted_case_generation import requirement_scope_ids
+
+    with SessionLocal() as session:
+        root = session.scalar(select(Requirement).where(
+            Requirement.id == requirement_id, Requirement.project_id == pid
+        ))
+        scope = "descendants" if root and root.kind == "main" else "current"
+        scope_ids = requirement_scope_ids(session, pid, requirement_id, scope)
+    existing = [
+        case for case in store.all("testCases", pid)
+        if not case.get("archived") and (
+            case.get("requirementId") in scope_ids
+            or case.get("sourceRequirementId") in scope_ids
+            or bool(set(case.get("relatedRequirementIds") or []) & scope_ids)
+        )
+    ]
     return reqs[0], analysis, existing
 
 

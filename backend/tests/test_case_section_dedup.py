@@ -44,3 +44,21 @@ def test_classify_duplicates_exact_and_suspect() -> None:
     assert len(fresh) == 2
     assert exact == ["验收点1：订单正常流程"]
     assert suspects == []
+
+
+def test_divergent_scenario_suffix_is_not_duplicate() -> None:
+    candidates = [
+        {"title": "【AI助手】商城 C 端 AI 助手浮窗（商品/知识订单）- 验收标准2"},
+        {"title": "【AI助手】商城 C 端 AI 助手浮窗（商品/知识订单）- 业务规则1"},
+    ]
+    fresh, exact, suspects = classify_duplicates(
+        candidates, ["商城 C 端 AI 助手浮窗（商品/知识订单）-主流程成功"])
+    assert fresh == candidates
+    assert exact == [] and suspects == []
+
+
+def test_same_flow_suffix_remains_suspect() -> None:
+    fresh, exact, suspects = classify_duplicates(
+        [{"title": "词书-App流程"}], ["词书-主流程成功"])
+    assert fresh == [] and exact == []
+    assert suspects and suspects[0]["score"] >= 0.55
