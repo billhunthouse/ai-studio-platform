@@ -18,7 +18,7 @@ import httpx
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
@@ -951,6 +951,18 @@ class ReviewScope(BaseModel):
     requirementIds: list[str] | None = None
 
 
+class EnrichDraftRequest(BaseModel):
+    requirementId: str
+    kbId: str | None = None
+    topK: int = 5
+
+
+class EnrichApplyRequest(BaseModel):
+    requirementId: str
+    businessRules: list[dict[str, Any]] = Field(default_factory=list)
+    acceptance: list[dict[str, Any]] = Field(default_factory=list)
+
+
 # 项目级评估互斥锁：同一项目同时只允许一个评估任务在跑，防止重复点击堆叠并发
 import threading as _threading
 _review_locks: dict[str, _threading.Lock] = {}
@@ -1163,6 +1175,63 @@ def enrich_requirements_route(
         payload={"requirementIds": ids, "userId": user.id},
     )
     return ok({"taskId": task["id"], "total": len(ids), "async": True})
+
+
+@router.post("/requirements/enrich/draft")
+def enrich_requirement_draft(
+    body: EnrichDraftRequest,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """生成单条需求补全草稿：关联项目知识库检索业务要点，返回可编辑内容，不写库。"""
+    from .. import requirement_enrich
+    from ..llm_config import current_user_id
+
+    current_user_id.set(user.id)
+    requirement = db.scalar(
+        select(Requirement).where(
+            Requirement.id == body.requirementId, Requirement.project_id == pid
+        )
+    )
+    if not requirement:
+        raise HTTPException(404, "需求不存在")
+    text = requirement_text(requirement, db)
+    try:
+        enriched = requirement_enrich.enrich_requirement(
+            requirement.title,
+            text,
+            body.requirementId,
+            pid,
+            kb_id=body.kbId,
+            top_k=max(1, min(body.topK, 10)),
+        )
+    except (LLMUnavailable, LLMError) as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return ok({"requirementId": body.requirementId, **enriched})
+
+
+@router.post("/requirements/enrich/apply")
+def apply_requirement_enrichment(
+    body: EnrichApplyRequest,
+    pid: str = Depends(project_editor_scope),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """保存用户编辑后的补全内容；只有用户显式点击确认写入才会修改需求文档。"""
+    from .. import requirement_enrich
+
+    requirement = db.scalar(
+        select(Requirement).where(
+            Requirement.id == body.requirementId, Requirement.project_id == pid
+        )
+    )
+    if not requirement:
+        raise HTTPException(404, "需求不存在")
+    enriched = requirement_enrich.normalize_enrichment(body.model_dump())
+    if not enriched["businessRules"] and not enriched["acceptance"]:
+        raise HTTPException(400, "补全内容不能为空")
+    applied = requirement_enrich.apply_enrichment(body.requirementId, pid, enriched, db)
+    return ok(applied)
 
 
 @router.post("/requirements/review")

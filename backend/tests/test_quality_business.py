@@ -16,7 +16,9 @@ def test_requirement_scoring_is_weighted_and_marks_deferred_semantics(monkeypatc
     assert len(scoring["dimensions"]) == 4
     assert scoring["calibration"]["weightsTotal"] == 100
     assert scoring["calibration"]["evaluatedWeights"] == 100
-    assert scoring["score"] > poor["artifacts"][1]["content"]["score"]
+    assert scoring["score"] == 0
+    assert poor["artifacts"][1]["content"]["score"] == 0
+    assert all(row["score"] == 0 for row in scoring["dimensions"])
     assert scoring["verdict"] == "待语义复核"
     assert any(row["deferredRules"] for row in scoring["dimensions"])
     assert not next(row for row in scoring["calibration"]["checks"] if row["name"] == "语义规则覆盖")["passed"]

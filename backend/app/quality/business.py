@@ -22,6 +22,8 @@ def requirement_score(text: str) -> dict[str, Any]:
                         if rule.get("implementation", {}).get("type") == "engine"]
         deferred = [rule["name"] for rule in skill.get("rules", []) if rule not in engine_rules]
         row = run_skill_rules({**skill, "rules": engine_rules}, text)
+        if deferred:
+            row["score"] = 0
         row.update(status="partial" if deferred else "complete", deferredRules=deferred)
         dimensions.append(row)
     score = _overall_score(dimensions)

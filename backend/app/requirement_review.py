@@ -469,6 +469,33 @@ def save_review(
     return record
 
 
+def _repair_failed_dimension_scores(record: dict[str, Any]) -> dict[str, Any]:
+    """修复历史记录：AI 规则未执行（status=failed）的维度必须记 0 分并重算综合分。"""
+    result = record.get("result") or {}
+    dimensions = result.get("dimensions") or []
+    repaired: list[dict[str, Any]] = []
+    changed = False
+    for dim in dimensions:
+        if dim.get("status") == "failed" and dim.get("score") != 0:
+            dim = {**dim, "score": 0}
+            changed = True
+        repaired.append(dim)
+    if not changed:
+        return record
+    score = _overall_score(repaired)
+    grade = _grade(score)
+    verdict = _verdict(score)
+    updated = {
+        **record,
+        "score": score,
+        "grade": grade,
+        "verdict": verdict,
+        "result": {**result, "dimensions": repaired, "score": score, "grade": grade, "verdict": verdict},
+    }
+    store.put("requirement_reviews", str(record.get("id")), updated)
+    return updated
+
+
 def latest_review(requirement_id: str, project_id: str | None = None) -> dict[str, Any] | None:
     """取某需求最新一次评估记录。"""
     records = [
@@ -478,13 +505,14 @@ def latest_review(requirement_id: str, project_id: str | None = None) -> dict[st
     ]
     if not records:
         return None
-    return max(records, key=lambda r: r.get("reviewedAt") or "")
+    return _repair_failed_dimension_scores(max(records, key=lambda r: r.get("reviewedAt") or ""))
 
 
 def list_reviews(project_id: str) -> list[dict[str, Any]]:
     """按项目列出所有评估记录（最新在前）。"""
     records = [r for r in store.all("requirement_reviews") if r.get("projectId") == project_id]
-    return sorted(records, key=lambda r: r.get("reviewedAt") or "", reverse=True)
+    ordered = sorted(records, key=lambda r: r.get("reviewedAt") or "", reverse=True)
+    return [_repair_failed_dimension_scores(record) for record in ordered]
 
 
 def evaluate_requirements(

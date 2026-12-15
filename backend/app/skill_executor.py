@@ -155,8 +155,11 @@ def run_skill_rules(
 
     all_issues = engine_issues + ai_issues
 
-    # 3) 维度评分：按 issue 严重度扣分（engine + ai 一致），无问题给满分
-    score = _score_from_issues(all_issues)
+    # 3) 维度评分：AI 规则未执行时该维度未完成评估，记 0 分，避免把“未发现问题”冒充满分。
+    if ai_rules and ai_status != "ok":
+        score = 0
+    else:
+        score = _score_from_issues(all_issues)
 
     return {
         "key": skill.get("key") or skill.get("id"),

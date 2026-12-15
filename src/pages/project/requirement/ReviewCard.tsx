@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { requirementsApi } from "@/api";
 import type { RequirementReview, ReviewIssue } from "@/api/types";
+import type { EnrichAcceptance, EnrichBusinessRule, RequirementEnrichDraft } from "@/api/requirements";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Icon } from "@/components/ui";
@@ -9,6 +10,7 @@ import { ReviewVerdictHeader } from "./ReviewVerdictHeader";
 import { ReviewDimensionBars } from "./ReviewDimensionBars";
 import { ReviewIssuePreview } from "./ReviewIssuePreview";
 import { ReviewIssuesModal } from "./ReviewIssuesModal";
+import { RequirementEnrichDraftModal } from "./RequirementEnrichDraftModal";
 
 /** 需求质量评估卡片：容器组件，负责数据加载与评估/补全动作；展示拆为结论区、维度区、问题区三层。 */
 export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
@@ -25,6 +27,8 @@ export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
   );
   const [reviewing, setReviewing] = useState(false);
   const [enriching, setEnriching] = useState(false);
+  const [savingEnrich, setSavingEnrich] = useState(false);
+  const [enrichDraft, setEnrichDraft] = useState<RequirementEnrichDraft | null>(null);
   const [issuesOpen, setIssuesOpen] = useState(false);
   const [initialSeverity, setInitialSeverity] = useState<string | undefined>(undefined);
 
@@ -42,21 +46,32 @@ export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
     }
   };
 
-  const enrich = async () => {
-    if (!window.confirm("将基于本次评估的问题与建议，补全该需求的业务规则与验收标准（会调用模型并修改需求文档），确定继续？")) return;
+  /** 先生成可编辑草稿；只有用户在草稿弹窗点击“确认写入”才会修改需求文档。 */
+  const beginEnrich = async () => {
     setEnriching(true);
     try {
-      const res = await requirementsApi.enrich(requirementId);
-      const applied = res.results?.[0];
-      await reload();
-      onEnriched?.();
-      toast(applied?.status === "ok"
-        ? `已补全业务规则 ${applied.businessRules ?? 0} 条、验收标准 ${applied.acceptance ?? 0} 条，建议重新评估`
-        : "需求补全完成，建议重新评估");
+      const draft = await requirementsApi.enrichDraft(requirementId);
+      setIssuesOpen(false);
+      setEnrichDraft(draft);
     } catch (e) {
-      toast(e instanceof Error ? e.message : "补全失败");
+      toast(e instanceof Error ? e.message : "补全草稿生成失败");
     } finally {
       setEnriching(false);
+    }
+  };
+
+  const saveEnrich = async (businessRules: EnrichBusinessRule[], acceptance: EnrichAcceptance[]) => {
+    setSavingEnrich(true);
+    try {
+      const applied = await requirementsApi.applyEnrich(requirementId, businessRules, acceptance);
+      await reload();
+      onEnriched?.();
+      setEnrichDraft(null);
+      toast(`已写入业务规则 ${applied.businessRules ?? 0} 条、验收标准 ${applied.acceptance ?? 0} 条，建议重新评估`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "补全内容保存失败");
+    } finally {
+      setSavingEnrich(false);
     }
   };
 
@@ -106,7 +121,7 @@ export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
             counts={counts}
             enriching={enriching}
             reviewing={reviewing}
-            onEnrich={() => void enrich()}
+            onEnrich={() => void beginEnrich()}
             onReReview={() => void runReview()}
             onOpenIssues={openIssues}
           />
@@ -139,7 +154,15 @@ export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
         enriching={enriching}
         initialSeverity={initialSeverity}
         onClose={closeIssues}
-        onEnrich={() => void enrich()}
+        onEnrich={() => void beginEnrich()}
+      />
+
+      <RequirementEnrichDraftModal
+        open={!!enrichDraft}
+        draft={enrichDraft}
+        saving={savingEnrich}
+        onClose={() => setEnrichDraft(null)}
+        onSave={(rules, acceptance) => void saveEnrich(rules, acceptance)}
       />
     </Card>
   );

@@ -9,6 +9,43 @@ import type {
   SplitChild,
 } from "./types";
 
+export interface EnrichKnowledgeHit {
+  kbId: string;
+  kbName: string;
+  docId: string;
+  doc: string;
+  chunkIndex: number;
+  content: string;
+  score: number;
+  sourceSha256?: string;
+}
+
+export interface EnrichBusinessRule {
+  text: string;
+  evidence?: string;
+}
+
+export interface EnrichAcceptance {
+  id?: string;
+  frId?: string;
+  type?: string;
+  given: string;
+  when: string;
+  then: string[];
+  text?: string;
+  checked?: boolean;
+  source?: string;
+}
+
+export interface RequirementEnrichDraft {
+  requirementId: string;
+  businessRules: EnrichBusinessRule[];
+  acceptance: EnrichAcceptance[];
+  suggestionsUsed: number;
+  knowledge: EnrichKnowledgeHit[];
+  knowledgeUsed: boolean;
+}
+
 export function requirementApprovalApi(pid: string, requirementId: string) {
   const http = projectHttp(pid);
   const path = `/requirements/${encodeURIComponent(requirementId)}/approval`;
@@ -102,6 +139,15 @@ export const requirementsApi = {
     post<{ total: number; async?: boolean; taskId?: string; results?: Array<{ requirementId: string; title: string; status: string; businessRules?: number; acceptance?: number; error?: string }> }>(
       "/requirements/enrich",
       requirementId ? { requirementId } : {},
+    ),
+  /** 生成单条需求补全草稿：关联项目知识库，返回可编辑内容，不直接写库 */
+  enrichDraft: (requirementId: string, kbId?: string) =>
+    post<RequirementEnrichDraft>("/requirements/enrich/draft", { requirementId, ...(kbId ? { kbId } : {}) }),
+  /** 保存用户编辑后的补全内容（显式确认后才写回 PRD） */
+  applyEnrich: (requirementId: string, businessRules: EnrichBusinessRule[], acceptance: EnrichAcceptance[]) =>
+    post<{ requirementId: string; status: string; businessRules: number; acceptance: number }>(
+      "/requirements/enrich/apply",
+      { requirementId, businessRules, acceptance },
     ),
 };
 
