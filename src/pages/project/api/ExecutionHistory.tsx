@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiTestApi } from "@/api";
 import type { ApiExecution } from "@/api/types";
+import { useApp } from "@/store/app";
 import { Tag } from "@/components/ui";
 
 const TONE: Record<string, "green" | "red" | "amber" | "gray" | "blue"> = {
@@ -17,6 +18,7 @@ export function ExecutionHistory({ caseId, scenarioId, suiteId, refreshKey = "",
   title?: string;
   onSelect: (report: ApiExecution) => void;
 }) {
+  const { toast } = useApp();
   const [reports, setReports] = useState<ApiExecution[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -39,6 +41,15 @@ export function ExecutionHistory({ caseId, scenarioId, suiteId, refreshKey = "",
     return () => { alive = false; };
   }, [caseId, scenarioId, suiteId, refreshKey]);
 
+  const select = async (report: ApiExecution) => {
+    try {
+      const full = await apiTestApi.report(report.id);
+      onSelect({ ...report, ...full, trigger: report.trigger });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "执行详情加载失败");
+    }
+  };
+
   if (!caseId && !scenarioId && !suiteId) return null;
 
   return (
@@ -51,7 +62,7 @@ export function ExecutionHistory({ caseId, scenarioId, suiteId, refreshKey = "",
         {loading && <div className="py-2 text-[10px] text-ink-400">加载中…</div>}
         {!loading && reports.length === 0 && <div className="py-2 text-[10px] text-ink-400">暂无执行记录</div>}
         {reports.slice(0, limit).map((report) => (
-          <button key={report.id} type="button" onClick={() => onSelect(report)}
+          <button key={report.id} type="button" onClick={() => void select(report)}
             className="flex w-full items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-left hover:bg-ink-50">
             <Tag t={report.status ?? report.result} c={TONE[report.status ?? ""] ?? "gray"} dot={false} />
             <span className="text-[10px] text-ink-500">{report.executionType ?? "套件"}</span>

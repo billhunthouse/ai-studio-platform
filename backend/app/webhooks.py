@@ -30,6 +30,7 @@ CHANNELS = "channels"
 DELIVERIES = "webhookDeliveries"
 DEFECT_SYSTEMS = "defectSystems"
 SETTINGS = "notificationSettings"
+TEMPLATES = "notificationTemplates"
 
 EVENTS = ["任务完成", "任务失败", "缺陷新增", "日报", "Token 告警", "评审邀请"]
 # HTTP 头值必须是 ASCII：头里传事件码，中文事件名放载荷
@@ -43,6 +44,55 @@ EVENT_CODES = {
 }
 CHANNEL_TYPES = ("飞书 Webhook", "企业微信", "邮件", "自定义 Webhook")
 MAX_DELIVERIES = 200
+
+# 模板支持的占位变量（渲染时用 safe_substitute，缺失变量原样保留）
+TEMPLATE_VARS = ("event", "title", "project", "detail", "time", "taskId", "status", "url")
+
+# 每种渠道的默认标题/正文模板：飞书纯文本、企微 markdown、邮件带主题
+_DEFAULT_BODY = "【$event】$title\n项目：$project\n$detail\n时间：$time"
+_DEFAULT_TEMPLATES: list[dict[str, Any]] = [
+    {
+        "id": f"TPL-{EVENT_CODES[event].replace('.', '-').upper()}",
+        "event": event,
+        "channelType": "*",
+        "titleTpl": "$event · $title",
+        "bodyTpl": _DEFAULT_BODY,
+        "enabled": True,
+        "builtin": True,
+    }
+    for event in EVENTS
+]
+# 企业微信走 markdown，多一层加粗
+_DEFAULT_TEMPLATES.append({
+    "id": "TPL-WECOM-MARKDOWN",
+    "event": "任务失败",
+    "channelType": "企业微信",
+    "titleTpl": "**$event** · $title",
+    "bodyTpl": "**$event**\n> 项目：$project\n> $detail\n> 时间：$time",
+    "enabled": True,
+    "builtin": True,
+})
+# 邮件主题单独一版
+_DEFAULT_TEMPLATES.append({
+    "id": "TPL-EMAIL-SUBJECT",
+    "event": "任务失败",
+    "channelType": "邮件",
+    "titleTpl": "[AI 测试平台] $event · $title",
+    "bodyTpl": _DEFAULT_BODY,
+    "enabled": True,
+    "builtin": True,
+})
+# 测试消息专用
+_DEFAULT_TEMPLATES.append({
+    "id": "TPL-TEST",
+    "event": "*",
+    "channelType": "*",
+    "titleTpl": "【测试通知】渠道连通性验证",
+    "bodyTpl": "【测试通知】渠道连通性验证\n事件：$event\n项目：$project\n时间：$time\n"
+               "这是一条由管理员手动触发的测试消息。",
+    "enabled": True,
+    "builtin": True,
+})
 
 
 def _sig(secret: str, body: bytes) -> str:
@@ -110,6 +160,144 @@ def set_global_enabled(enabled: bool) -> bool:
     return bool(enabled)
 
 
+# ---------------- 消息模板 ----------------
+
+def _ensure_templates() -> None:
+    """幂等补齐内置模板：只补缺失的 id，不覆盖用户改过的记录。"""
+    existing = {t.get("id") for t in store.all(TEMPLATES)}
+    for tpl in _DEFAULT_TEMPLATES:
+        if tpl["id"] in existing:
+            continue
+        store.put(TEMPLATES, tpl["id"], dict(tpl))
+
+
+def list_templates() -> list[dict[str, Any]]:
+    _ensure_templates()
+    return sorted(store.all(TEMPLATES), key=lambda t: (t.get("builtin") is False, t.get("id", "")))
+
+
+def get_template(template_id: str) -> dict[str, Any] | None:
+    _ensure_templates()
+    return store.get(TEMPLATES, template_id)
+
+
+def save_template(payload: dict[str, Any], template_id: str | None = None) -> dict[str, Any]:
+    """新建或更新模板。内置模板允许改文案，但 id 与 builtin 标记不变。"""
+    _ensure_templates()
+    tid = template_id or payload.get("id") or f"TPL-{secrets.token_hex(4).upper()}"
+    current = store.get(TEMPLATES, tid) or {}
+    event = str(payload.get("event") or current.get("event") or "*")
+    if event not in EVENTS and event != "*":
+        raise ValueError(f"未知事件：{event}")
+    channel_type = str(payload.get("channelType") or current.get("channelType") or "*")
+    if channel_type not in CHANNEL_TYPES and channel_type != "*":
+        raise ValueError(f"未知渠道类型：{channel_type}")
+    title_tpl = str(payload.get("titleTpl", current.get("titleTpl", ""))).strip()
+    body_tpl = str(payload.get("bodyTpl", current.get("bodyTpl", ""))).strip()
+    if not title_tpl and not body_tpl:
+        raise ValueError("标题模板与正文模板不能同时为空")
+    record = {
+        "id": tid,
+        "event": event,
+        "channelType": channel_type,
+        "titleTpl": title_tpl,
+        "bodyTpl": body_tpl,
+        "enabled": bool(payload.get("enabled", current.get("enabled", True))),
+        "builtin": bool(current.get("builtin", False)),
+        "updatedAt": now_label(),
+    }
+    store.put(TEMPLATES, tid, record)
+    return record
+
+
+def delete_template(template_id: str) -> bool:
+    _ensure_templates()
+    record = store.get(TEMPLATES, template_id)
+    if not record:
+        return False
+    if record.get("builtin"):
+        raise ValueError("内置模板不可删除，可停用")
+    store.delete(TEMPLATES, template_id)
+    return True
+
+
+def render_template(tpl: dict[str, Any], ctx: dict[str, Any]) -> tuple[str, str]:
+    """渲染标题与正文。用 safe_substitute：ctx 缺变量时原样保留占位符，不抛 KeyError。"""
+    from string import Template as _T
+
+    safe = {k: str(v if v is not None else "") for k, v in ctx.items()}
+    title = _T(str(tpl.get("titleTpl") or "")).safe_substitute(safe)
+    body = _T(str(tpl.get("bodyTpl") or "")).safe_substitute(safe)
+    return title.strip(), body.strip()
+
+
+def pick_template(event: str, channel_type: str, test: bool = False) -> dict[str, Any] | None:
+    """按 (事件, 渠道类型) 选模板。
+
+    优先级：精确匹配 > 同事件通配渠道 > 通配事件精确渠道 > 通配事件通配渠道。
+    TPL-TEST 只在 test=True 时参与，否则它作为通配模板会抢走所有正常通知。
+    """
+    _ensure_templates()
+    templates = [
+        t for t in store.all(TEMPLATES)
+        if t.get("enabled", True) is not False and t.get("id") != "TPL-TEST"
+    ]
+    if test:
+        test_tpl = store.get(TEMPLATES, "TPL-TEST")
+        if test_tpl and test_tpl.get("enabled", True) is not False:
+            return test_tpl
+    order = [
+        lambda t: t.get("event") == event and t.get("channelType") == channel_type,
+        lambda t: t.get("event") == event and t.get("channelType") == "*",
+        lambda t: t.get("event") == "*" and t.get("channelType") == channel_type,
+        lambda t: t.get("event") == "*" and t.get("channelType") == "*",
+    ]
+    for matcher in order:
+        for tpl in templates:
+            if matcher(tpl):
+                return tpl
+    return None
+
+
+def build_message(
+    event: str,
+    summary: dict[str, Any],
+    pid: str,
+    channel_type: str = "*",
+    test: bool = False,
+) -> tuple[str, str]:
+    """返回 (标题, 正文)。模板缺失或渲染失败时回落到内置默认文案。"""
+    title_field = summary.get("name") or summary.get("title") or summary.get("taskId") or ""
+    detail = json.dumps(summary, ensure_ascii=False)
+    if len(detail) > 400:
+        detail = detail[:400] + "…"
+    ctx = {
+        "event": event,
+        "title": title_field,
+        "project": pid or "全局",
+        "detail": detail,
+        "time": now_label(),
+        "taskId": summary.get("taskId", ""),
+        "status": summary.get("status", ""),
+        "url": summary.get("url", ""),
+    }
+    try:
+        tpl = pick_template(event, channel_type, test=test)
+        if tpl:
+            rendered_title, rendered_body = render_template(tpl, ctx)
+            if rendered_body:
+                return rendered_title or event, rendered_body
+    except Exception:  # noqa: BLE001 - 模板异常不能阻断通知
+        pass
+    if test:
+        return (
+            "【测试通知】渠道连通性验证",
+            f"【测试通知】渠道连通性验证\n事件：{event}\n项目：{pid or '全局'}\n"
+            f"时间：{now_label()}\n这是一条由管理员手动触发的测试消息。",
+        )
+    return f"【{event}】{title_field}", _message(event, summary, pid, test)
+
+
 # ---------------- 真实发送 ----------------
 
 def _message(event: str, summary: dict[str, Any], pid: str, test: bool) -> str:
@@ -123,7 +311,7 @@ def _message(event: str, summary: dict[str, Any], pid: str, test: bool) -> str:
     return f"【{event}】{title}\n项目：{pid or '全局'}\n{detail}\n时间：{now_label()}"
 
 
-def _send_email(to: str, text: str) -> None:
+def _send_email(to: str, text: str, subject: str = "AI 测试平台通知") -> None:
     """用环境变量里的 SMTP 配置发信；缺配置直接抛错，由调用方如实记录投递失败。"""
     host = os.getenv("SMTP_HOST", "")
     port = int(os.getenv("SMTP_PORT", "465") or 465)
@@ -133,7 +321,7 @@ def _send_email(to: str, text: str) -> None:
     if not host or not user or not password or not sender:
         raise RuntimeError("邮件渠道未配置：需设置 SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / SMTP_FROM")
     msg = EmailMessage()
-    msg["Subject"] = "AI 测试平台通知"
+    msg["Subject"] = subject or "AI 测试平台通知"
     msg["From"] = sender
     msg["To"] = to
     msg.set_content(text)
@@ -161,17 +349,20 @@ def send(
     target_pid = pid or channel.get("projectId") or ""
     if target_pid == "*":
         target_pid = ""
-    text = _message(event, summary, target_pid, test)
+    ctype = channel.get("type") or "自定义 Webhook"
+    title, text = build_message(event, summary, target_pid, ctype, test=test)
     record: dict[str, Any] = {
         "id": f"DL-{secrets.token_hex(5)}",
         "projectId": target_pid,
         "channelId": channel.get("id", ""),
         "channelName": channel.get("name") or channel.get("target") or "",
-        "channelType": channel.get("type") or "自定义 Webhook",
+        "channelType": ctype,
         "source": channel.get("source") or "channel",
         "event": event,
         "at": now_label(),
         "test": bool(test),
+        "title": title,
+        "templateId": (pick_template(event, ctype, test=test) or {}).get("id", ""),
     }
     if retry_of:
         record["retryOf"] = retry_of
@@ -181,18 +372,18 @@ def send(
         return int((time.monotonic() - started) * 1000)
 
     target = channel.get("target") or channel.get("url") or ""
-    ctype = channel.get("type") or "自定义 Webhook"
     try:
         if ctype == "邮件":
-            _send_email(target, text)
+            _send_email(target, text, subject=title)
             record.update({"ok": True, "statusCode": 0, "durationMs": elapsed()})
         else:
             if ctype == "飞书 Webhook":
                 body = json.dumps({"msg_type": "text", "content": {"text": text}}, ensure_ascii=False).encode()
             elif ctype == "企业微信":
-                body = json.dumps({"msgtype": "text", "text": {"content": text}}, ensure_ascii=False).encode()
+                body = json.dumps({"msgtype": "markdown", "markdown": {"content": text}}, ensure_ascii=False).encode()
             else:  # 自定义 Webhook / 事件回调：保持 HMAC 签名协议
-                payload = {"event": event, "projectId": target_pid, "summary": summary, "at": now_label()}
+                payload = {"event": event, "projectId": target_pid, "summary": summary,
+                           "title": title, "text": text, "at": now_label()}
                 body = json.dumps(payload, ensure_ascii=False).encode()
             headers = {"Content-Type": "application/json"}
             if ctype not in ("飞书 Webhook", "企业微信"):

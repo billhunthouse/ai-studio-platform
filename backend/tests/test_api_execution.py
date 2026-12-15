@@ -26,10 +26,12 @@ def test_suite_executor_applies_timeout_and_retries(monkeypatch) -> None:
     calls: list[float | None] = []
 
     def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None, project_id=None):
+        assert project_id == "payment"
         calls.append(timeout)
         if len(calls) == 1:
             return {"verdict": "不符", "detail": "首次失败", "actual": {"http": 500}}
-        return {"verdict": "通过", "detail": "", "actual": {"http": 200}}
+        return {"verdict": "通过", "detail": "", "actual": {"http": 200},
+                "request": {"headers": {"Authorization": "fixture"}}}
 
     monkeypatch.setattr(api_execution, "run_api_case", fake_run)
     monkeypatch.setattr(api_execution, "refresh_stale_db_check", lambda _pid, case, _db: case)
@@ -40,8 +42,8 @@ def test_suite_executor_applies_timeout_and_retries(monkeypatch) -> None:
         }, lambda *args, **kwargs: None)
         assert calls == [7, 7]
         assert "通过 1/1" in result
-        report = next(item for item in store.all("reports", "payment")
-                      if item.get("suiteId") == suite_id)
+        report, = [item for item in store.all("reports", "payment") if item.get("suiteId") == suite_id]
+        assert report["results"][0]["request"]["headers"]["Authorization"] == "***"
         assert report["details"][0]["attempts"] == 2
     finally:
         store.delete("suites", suite_id)

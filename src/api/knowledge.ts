@@ -42,4 +42,19 @@ export const knowledgeApi = {
   },
   handleConflict: (id: string, action: "confirm" | "ignore") =>
     post<import("./types").KbConflict>(`/knowledge/contradictions/${encodeURIComponent(id)}/handle`, { action }),
+
+  /** WeKnora 外部知识源（AI 智能浏览器 / 外部 RAG） */
+  weknoraStatus: () => get<{
+    connected: boolean;
+    baseUrl: string;
+    latencyMs: number;
+    knowledgeBases: { id: string; name: string; type: string }[];
+    error: string;
+  }>("/weknora/status"),
+  weknoraSearch: (query: string, topK = 5, kbId?: string) =>
+    post<{ title: string; content: string; score: number; source: string }[]>(
+      "/weknora/search", { query, topK, kbId }
+    ),
+  weknoraSync: (kbId = "", projectId = "") =>
+    post<{ docs: number; chunks: number; knowledgeBases: number }>("/weknora/sync", { kbId, projectId }),
 };

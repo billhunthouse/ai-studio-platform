@@ -97,6 +97,223 @@ export const appAutoApi = {
   }) => post<AppStartResult>("/app/runs/start", input),
   subscribe,
 
+  /** 设备面板实时画面：MJPEG 流。用 fetch 读流再转 blob URL —— <img> 无法带鉴权头。 */
+  subscribeScreen: (
+    deviceId: string,
+    onFrame: (blobUrl: string) => void,
+    onError: (message: string) => void,
+  ): (() => void) => {
+    const controller = new AbortController();
+    const token = getAccessToken();
+    const pid = getActiveProjectId();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (pid) headers["X-Project-Id"] = pid;
+    let lastUrl = "";
+    void fetch(`${API_BASE}/app/devices/${encodeURIComponent(deviceId)}/panel/stream`, {
+      headers, credentials: "include", signal: controller.signal,
+    }).then(async (response) => {
+      if (!response.ok || !response.body) {
+        onError(`实时画面连接失败：HTTP ${response.status}`);
+        return;
+      }
+      const reader = response.body.getReader();
+      let buffer = new Uint8Array(0);
+      // multipart 分片按 \r\n\r\n 切头，再按 Content-Length 取体
+      const findHeaderEnd = (buf: Uint8Array) => {
+        for (let i = 0; i + 3 < buf.length; i += 1) {
+          if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) return i;
+        }
+        return -1;
+      };
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const merged = new Uint8Array(buffer.length + value.length);
+        merged.set(buffer); merged.set(value, buffer.length);
+        buffer = merged;
+        while (true) {
+          const headEnd = findHeaderEnd(buffer);
+          if (headEnd < 0) break;
+          const header = new TextDecoder().decode(buffer.subarray(0, headEnd));
+          const lenMatch = header.match(/Content-Length:\s*(\d+)/i);
+          const typeMatch = header.match(/Content-Type:\s*([^\r\n]+)/i);
+          if (!lenMatch) { buffer = buffer.subarray(headEnd + 4); continue; }
+          const len = Number(lenMatch[1]);
+          const bodyStart = headEnd + 4;
+          if (buffer.length < bodyStart + len) break;
+          const body = buffer.subarray(bodyStart, bodyStart + len);
+          buffer = buffer.subarray(bodyStart + len);
+          const contentType = (typeMatch?.[1] ?? "").trim();
+          if (contentType.startsWith("text/plain")) {
+            onError(new TextDecoder().decode(body));
+            continue;
+          }
+          if (lastUrl) URL.revokeObjectURL(lastUrl);
+          lastUrl = URL.createObjectURL(new Blob([body], { type: contentType || "image/jpeg" }));
+          onFrame(lastUrl);
+        }
+      }
+    }).catch((exc: unknown) => {
+      if (controller.signal.aborted) return;
+      onError(exc instanceof Error ? exc.message : "实时画面中断");
+    });
+    return () => {
+      controller.abort();
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+    };
+  },
+
+  /**
+   * 设备面板高帧率实时画面：fMP4 流，浏览器 MediaSource 播放。
+   *
+   * 后端走 scrcpy-server 的 MediaCodec 硬编码 H.264（30fps 编码），
+   * 比逐帧 screencap 的 MJPEG（约 1fps）快一个数量级。
+   *
+   * 协议：先收 `ASTMETA`(7) + 长度(4) + JSON（含 device/codec/width/height），
+   * 之后是连续的 fMP4 分片（init segment + media segment）。
+   *
+   * 返回的 `stop` 用于断开流并释放设备。
+   */
+  subscribeLive: (
+    deviceId: string,
+    handlers: {
+      onMeta: (meta: { device: string; codec: string; width: number; height: number }) => void;
+      onError: (message: string) => void;
+      onEnd?: () => void;
+    },
+  ): { stop: () => void; video: HTMLVideoElement } => {
+    const controller = new AbortController();
+    const token = getAccessToken();
+    const pid = getActiveProjectId();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (pid) headers["X-Project-Id"] = pid;
+
+    const video = document.createElement("video");
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+
+    let mediaSource: MediaSource | null = null;
+    let sourceBuffer: SourceBuffer | null = null;
+    const pending: ArrayBuffer[] = [];
+    let metaDone = false;
+    let headBuf = new Uint8Array(0);
+    let stopped = false;
+
+    const flush = () => {
+      if (!sourceBuffer || sourceBuffer.updating || !pending.length) return;
+      try {
+        sourceBuffer.appendBuffer(pending.shift() as ArrayBuffer);
+      } catch {
+        /* append 失败时丢弃这一片，避免整条流中断 */
+      }
+    };
+
+    const attach = (mime: string) => {
+      mediaSource = new MediaSource();
+      video.src = URL.createObjectURL(mediaSource);
+      mediaSource.addEventListener("sourceopen", () => {
+        try {
+          sourceBuffer = mediaSource!.addSourceBuffer(mime);
+        } catch (exc) {
+          handlers.onError(`浏览器不支持该编码：${exc instanceof Error ? exc.message : mime}`);
+          return;
+        }
+        sourceBuffer.mode = "segments";
+        sourceBuffer.addEventListener("updateend", () => {
+          flush();
+          // 落后太多就跳到最新位置，避免延迟越积越大
+          if (video.buffered.length) {
+            const end = video.buffered.end(video.buffered.length - 1);
+            if (end - video.currentTime > 2) video.currentTime = end - 0.2;
+          }
+        });
+        flush();
+      });
+    };
+
+    void fetch(`${API_BASE}/app/devices/${encodeURIComponent(deviceId)}/panel/live`, {
+      headers, credentials: "include", signal: controller.signal,
+    }).then(async (response) => {
+      if (!response.ok || !response.body) {
+        const text = await response.text().catch(() => "");
+        handlers.onError(`实时画面连接失败：HTTP ${response.status}${text ? ` ${text.slice(0, 120)}` : ""}`);
+        return;
+      }
+      const reader = response.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done || stopped) break;
+        if (!metaDone) {
+          const merged = new Uint8Array(headBuf.length + value.length);
+          merged.set(headBuf); merged.set(value, headBuf.length);
+          headBuf = merged;
+          if (headBuf.length >= 11) {
+            const magic = new TextDecoder().decode(headBuf.subarray(0, 7));
+            if (magic !== "ASTMETA") {
+              // 后端在 session 起不来时直接吐 JSON 错误
+              handlers.onError(new TextDecoder().decode(headBuf).slice(0, 200));
+              return;
+            }
+            const len = new DataView(headBuf.buffer, headBuf.byteOffset + 7, 4).getUint32(0);
+            if (headBuf.length >= 11 + len) {
+              const meta = JSON.parse(new TextDecoder().decode(headBuf.subarray(11, 11 + len)));
+              handlers.onMeta(meta);
+              // avc1.<profile><compat><level>：后端 avcC 里已带，这里从 meta 推
+              const mime = 'video/mp4; codecs="avc1.640020"';
+              if (!MediaSource.isTypeSupported(mime)) {
+                handlers.onError(`浏览器不支持 ${mime}`);
+                return;
+              }
+              attach(mime);
+              metaDone = true;
+              const rest = headBuf.subarray(11 + len);
+              if (rest.length) {
+                pending.push(rest.buffer.slice(rest.byteOffset, rest.byteOffset + rest.byteLength) as ArrayBuffer);
+                flush();
+              }
+              headBuf = new Uint8Array(0);
+            }
+          }
+          continue;
+        }
+        pending.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer);
+        flush();
+      }
+      handlers.onEnd?.();
+    }).catch((exc: unknown) => {
+      if (controller.signal.aborted) return;
+      handlers.onError(exc instanceof Error ? exc.message : "实时画面中断");
+    });
+
+    return {
+      stop: () => {
+        stopped = true;
+        controller.abort();
+        try {
+          if (mediaSource && mediaSource.readyState === "open") mediaSource.endOfStream();
+        } catch { /* 已经关闭 */ }
+        video.src = "";
+        video.remove();
+      },
+      video,
+    };
+  },
+  panelTouch: (deviceId: string, x: number, y: number) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/touch`, { x, y }),
+  panelInput: (deviceId: string, x: number, y: number, text: string) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/input`, { x, y, text }),
+  panelSwipe: (deviceId: string, fromX: number, fromY: number, toX: number, toY: number, durationMs = 300) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/swipe`, { fromX, fromY, toX, toY, durationMs }),
+  panelKey: (deviceId: string, code: string) =>
+    post<{ commandId: string; status: string; error: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/panel/key`, { code }),
+
   /** 阶段 D：治理 */
   governance: () => get<AppGovernance>("/app/governance"),
   saveBaseline: (input: {

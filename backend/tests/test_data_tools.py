@@ -10,6 +10,12 @@ from app.data_tools import variable_resolver as vr
 
 
 # ---------------------------------------------------------------- 注册表
+def test_catalog_route_requires_project_access(app_client, admin_headers):
+    path = "/api/v1/data-tools/catalog"
+    assert app_client.get(path).status_code == 401
+    assert app_client.get(path, headers=admin_headers).json()["data"]["total"] == 83
+
+
 def test_catalog_has_83_tools_in_8_categories():
     cat = registry.catalog()
     assert cat["total"] == 83
@@ -444,7 +450,8 @@ def test_case_runner_resolves_variables_before_request(monkeypatch):
         def for_path(self, path, env):
             return "stub-token"
 
-    def fake_call(method, path, token="", body=None, query="", env=None, extra_headers=None):
+    def fake_call(method, path, token="", body=None, query="", env=None, extra_headers=None, timeout=None):
+        assert timeout == 7
         captured.append({"query": query, "body": body})
         return 200, {"code": 0, "data": {}}, {}
 
@@ -457,8 +464,8 @@ def test_case_runner_resolves_variables_before_request(monkeypatch):
         "requestQuery": "v=${td_phone()}&twice=${td_phone()}",
         "assertions": [],
     }
-    first = case_runner.run_case(case, project_id="p1")
-    second = case_runner.run_case(case, project_id="p1")
+    first = case_runner.run_case(case, project_id="p1", timeout=7)
+    second = case_runner.run_case(case, project_id="p1", timeout=7)
     assert first["verdict"] != "无法执行" or "变量" not in (first.get("detail") or "")
     assert len(captured) == 2
     query1, query2 = captured[0]["query"], captured[1]["query"]

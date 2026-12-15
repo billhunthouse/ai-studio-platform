@@ -10,6 +10,7 @@ import { AppCaseLibrary } from "./app/AppCaseLibrary";
 import { AppCaseDetailDrawer } from "./app/AppCaseDetailDrawer";
 import { AppRunHistory } from "./app/AppRunHistory";
 import { AppRunDetailDrawer } from "./app/AppRunDetailDrawer";
+import { runsOfCase } from "./app/runUtils";
 
 /**
  * App 自动化用例主页面：用例库与执行记录合并为单页联动。
@@ -150,7 +151,8 @@ export function AppCases() {
     setBusy(true);
     try {
       const result = await appAutoApi.startRun({
-        caseId: run.caseId, flow: run.flow, deviceId: run.deviceId, irSteps: subset,
+        // 同上：caseId 缺失时归一成空串，避免 pydantic 422
+        caseId: run.caseId ?? "", flow: run.flow, deviceId: run.deviceId, irSteps: subset,
       });
       setDetail(null);
       setRunDetail(null);
@@ -158,6 +160,74 @@ export function AppCases() {
       toast(`已提交失败步骤重跑（${failed.length} 步），可在实时视图查看`);
     } catch (e) { toast(e instanceof Error ? e.message : "重跑失败"); }
     finally { setBusy(false); }
+  };
+
+  /**
+   * 全量回归：把当前列表里带 irSteps 的执行记录逐条重新提交真机执行。
+   *
+   * 约束（都是真实限制，不静默吞掉）：
+   * - 必须选中在线空闲设备，否则后端 /runs/start 直接 409
+   * - 一条记录都没法重跑时如实提示，不假装已提交
+   * - 设备同一时刻只能跑一条：提交成功后要等这条跑完（设备回到空闲）再提交下一条，
+   *   否则后端按「设备正在执行其他任务」返回 409，后面的记录全被拒。
+   */
+  const regression = async () => {
+    if (!device) { toast("请先在上方选择在线空闲设备"); return; }
+    if (!online.some((d) => d.id === device)) { toast("所选设备当前不可用，请重新选择"); return; }
+    const targets = (focusCase ? runsOfCase(runs.data, focusCase) : runs.data)
+      .filter((r) => (r.irSteps ?? []).length > 0);
+    if (!targets.length) {
+      toast("没有可回归的执行记录（历史记录缺少步骤参数，请在用例库直接执行）");
+      return;
+    }
+    setBusy(true);
+    let submitted = 0;
+    const errors: string[] = [];
+    const waitDeviceIdle = async (timeoutMs: number) => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        await new Promise((r) => window.setTimeout(r, 3000));
+        try {
+          const list = await appAutoApi.devices();
+          const cur = list.find((d) => d.id === device);
+          if (cur && cur.status === "在线" && cur.occupancy !== "执行中") return true;
+        } catch { /* 轮询失败继续等，下一次再试 */ }
+      }
+      return false;
+    };
+    try {
+      for (let i = 0; i < targets.length; i += 1) {
+        const run = targets[i];
+        try {
+          const result = await appAutoApi.startRun({
+            // 后端 StartBody.caseId 是 str 而非 Optional[str]，传 null 会被 pydantic 判 422。
+            // 历史记录没有 caseId 时必须归一成空串。
+            caseId: run.caseId ?? "",
+            flow: run.flow, deviceId: device, irSteps: run.irSteps,
+          });
+          submitted += 1;
+          if (submitted === 1) focusProgress(result.run.id);
+        } catch (e) {
+          errors.push(`${run.id}：${e instanceof Error ? e.message : "提交失败"}`);
+          continue;
+        }
+        // 还有下一条要跑：等这条把设备让出来（单条真机执行约 40~60s）
+        if (i < targets.length - 1) {
+          const idle = await waitDeviceIdle(180000);
+          if (!idle) {
+            errors.push(`设备 ${device} 180s 内未释放，剩余 ${targets.length - i - 1} 条未提交`);
+            break;
+          }
+        }
+      }
+      if (submitted) {
+        toast(`已提交 ${submitted} 条回归任务${errors.length ? `，${errors.length} 条未提交` : ""}`);
+        runs.reload();
+        devices.reload();
+      } else {
+        toast(`回归未提交：${errors[0] ?? "无可执行记录"}`);
+      }
+    } finally { setBusy(false); }
   };
 
   const openCase = (item: AppCase) => {
@@ -203,6 +273,8 @@ export function AppCases() {
           runs={runs.data} loading={runs.loading} error={runs.error} reload={() => runs.reload()}
           focusCase={focusCase} onClearFocus={() => setFocusCase(null)}
           onOpenRun={openRun} onRerun={rerun} onLive={focusProgress} busy={busy}
+          onRegression={device && online.some((d) => d.id === device) ? regression : undefined}
+          regressionHint={device ? `把记录重新提交到 ${device} 执行` : "请先在上方选择在线空闲设备"}
         />
       </div>
 

@@ -17,9 +17,16 @@ export function AppRunDetailDrawer({ run, onClose, onRerun, onLive, busy }: {
   const { toast } = useApp();
   const [lightbox, setLightbox] = useState<{ url: string; caption: string } | null>(null);
 
-  const openShot = (url: string, index: number) => {
-    const step = run?.steps?.find((s) => s.index === index);
-    setLightbox({ url, caption: `步骤 ${index} · ${step?.name ?? ""}` });
+  /** 截图与步骤的对应：优先用步骤自带的 screenshotUrl 精确匹配（逐步截图场景），
+   *  早期执行没有该字段时回退到「第 N 张截图对应第 N 步」。 */
+  const stepOfShot = (url: string, order: number) => {
+    const steps = run?.steps ?? [];
+    return steps.find((s) => s.screenshotUrl === url) ?? steps.find((s) => s.index === order);
+  };
+
+  const openShot = (url: string, order: number) => {
+    const step = stepOfShot(url, order);
+    setLightbox({ url, caption: step ? `步骤 ${step.index} · ${step.name}` : "步骤截图" });
   };
   const close = () => { setLightbox(null); onClose(); };
 
@@ -101,14 +108,14 @@ export function AppRunDetailDrawer({ run, onClose, onRerun, onLive, busy }: {
             {run.evidence?.screenshots?.length ? (
               <div className="grid grid-cols-2 gap-2">
                 {run.evidence.screenshots.map((url, i) => {
-                  const index = i + 1;
-                  const step = run.steps?.find((s) => s.index === index);
+                  const order = i + 1;
+                  const step = stepOfShot(url, order);
                   return (
-                    <button key={url} type="button" onClick={() => openShot(url, index)}
+                    <button key={url} type="button" onClick={() => openShot(url, order)}
                       className="overflow-hidden rounded-lg border border-line text-left">
-                      <img src={url} alt={`步骤 ${index}`} className="h-40 w-full bg-ink-50 object-contain" />
+                      <img src={url} alt={`步骤 ${step?.index ?? order}`} className="h-40 w-full bg-ink-50 object-contain" />
                       <div className="truncate px-2 py-1 text-[10px] text-ink-500">
-                        步骤 {index} · {step?.name ?? "截图"}
+                        步骤 {step?.index ?? order} · {step?.name ?? "截图"}
                         {step?.type === "design_check" && (
                           <span className="ml-1 text-amber-600">（未执行，图为设备当前画面）</span>
                         )}

@@ -10,17 +10,17 @@ import { ProjectCreateModal, OnboardingChecklist } from "@/components/business";
 
 const STAT_META = [
   { icon: "folder" as const, hint: "当前可访问的项目" },
-  { icon: "sparkles" as const, hint: "较上周 +18%" },
-  { icon: "check" as const, hint: "近 7 天执行结果" },
-  { icon: "database" as const, hint: "较上月 -24%" },
+  { icon: "sparkles" as const, hint: "已落库用例总数" },
+  { icon: "check" as const, hint: "通过 ÷ 已执行" },
+  { icon: "database" as const, hint: "本月 AI 调用合计" },
 ];
 
-/** 统计口径说明（与后端实际计算逻辑逐条核对；汇总卡当前为种子基线，如实标注） */
+/** 统计口径说明：汇总卡数字由后端按真实数据现算，非示例基线 */
 const STAT_TIPS: Record<string, string> = {
-  "我的项目": "口径：统计当前账号可访问的项目总数。说明：该卡为平台汇总展示（初始为示例基线），实时项目数以「我的项目」列表为准。",
-  "本周生成用例": "口径：统计本周 AI 生成并落库的用例数。说明：该卡为平台汇总展示（初始为示例基线），实时生成记录见「任务与报告」。",
-  "测试通过率": "口径：通过用例 ÷ 实际执行用例（跳过不计）。说明：该卡为平台汇总展示（初始为示例基线），项目级通过率见「项目概览」。",
-  "本月 Token 消耗": "口径：本月全部 AI 调用的输入+输出 Token 合计。说明：该卡为平台汇总展示（初始为示例基线），按日明细见下方趋势图。",
+  "我的项目": "口径：当前账号可访问的项目总数，按项目成员关系实时统计。",
+  "本周生成用例": "口径：当前账号可见项目下已落库的测试用例总数。",
+  "测试通过率": "口径：通过用例 ÷ 实际执行用例（passed + failed），无执行记录时为 0%。",
+  "本月 Token 消耗": "口径：本月 AI 调用输入+输出 Token 合计；无调用记录显示「-」，按日明细见下方趋势图。",
 };
 
 export function Dashboard() {

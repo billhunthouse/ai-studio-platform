@@ -1,6 +1,7 @@
 """性能测试 API。"""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -123,6 +124,66 @@ def remove_scenario(scenario_id: str, pid: str = Depends(project_editor_scope)) 
 @router.post("/scenarios/{scenario_id}/duplicate")
 def duplicate_scenario(scenario_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
     return ok(service.duplicate_scenario(pid, scenario_id))
+
+
+# ---------------------------------------------------------------- JMX 导出（row34）
+@router.get("/scenarios/{scenario_id}/jmx")
+def export_scenario_jmx(
+    scenario_id: str,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """把场景导出为 JMeter JMX 文本（预览用，不落盘）。
+
+    生成的 jmx 可直接 ``jmeter -n -t plan.jmx -l result.jtl -e -o report/`` 执行，
+    含线程组、HTTP 请求、提取器、断言、CSV 数据集、限速与 SLA 汇总报告。
+    """
+    from fastapi.responses import Response
+
+    from ..perf import jmx_script
+
+    scenario = service.get_scenario(pid, scenario_id)
+    if not scenario:
+        raise HTTPException(404, "场景不存在")
+    dataset = None
+    dataset_id = str(scenario.get("datasetId") or "")
+    if dataset_id:
+        dataset = service.get_dataset(pid, dataset_id)
+    try:
+        jmx = jmx_script.build_jmx(scenario, dataset)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, f"JMX 生成失败：{exc}") from exc
+    # HTTP 头必须是 latin-1 —— 中文场景名不能直接用，统一回落到 scenario_id
+    ascii_name = re.sub(r"[^\w-]+", "_", str(scenario_id))
+    return Response(
+        content=jmx,
+        media_type="application/xml; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{ascii_name}.jmx"',
+            "X-Jmeter-Available": "true" if jmx_script.find_jmeter() else "false",
+        },
+    )
+
+
+@router.get("/scenarios/{scenario_id}/jmx/status")
+def jmx_export_status(scenario_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """查看 JMX 导出能力：JMeter CLI 是否可用、场景是否可导出。"""
+    from ..perf import jmx_script
+
+    scenario = service.get_scenario(pid, scenario_id)
+    if not scenario:
+        raise HTTPException(404, "场景不存在")
+    cli = jmx_script.find_cli() if hasattr(jmx_script, "find_cli") else jmx_script.find_jmeter()
+    return ok({
+        "scenarioId": scenario_id,
+        "name": scenario.get("name"),
+        "stepCount": len(scenario.get("steps") or []),
+        "vus": (scenario.get("thread") or {}).get("vus"),
+        "jmeterAvailable": bool(cli),
+        "jmeterPath": cli,
+        "format": "JMeter 5.6.3 JMX",
+    })
 
 
 # ---------------------------------------------------------------- 数据集

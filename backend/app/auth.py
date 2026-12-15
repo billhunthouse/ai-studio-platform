@@ -231,6 +231,13 @@ def project_reviewer_scope(
     return pid
 
 
+# refresh token 轮换的并发宽限窗口（秒）。
+# React StrictMode 开发模式下 effect 会跑两遍，加上多标签页同时刷新，
+# 同一个 refresh token 会被并发提交两次；严格轮换会让后到的那次 401 并踢人下线。
+# 在窗口内检测到同用户已有新 token 时，只补发 access token，不再重复轮换。
+REFRESH_GRACE_SECONDS = 60
+
+
 def refresh_session(
     db: Session,
     response: Response,
@@ -240,11 +247,28 @@ def refresh_session(
         raise HTTPException(401, "未登录")
     record = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(token)))
     now = datetime.now(UTC)
-    if not record or record.revoked or record.expires_at <= now:
+    if not record:
         raise HTTPException(401, "会话已失效")
     user = db.get(User, record.user_id)
     if not user or user.status != "启用":
         raise HTTPException(403, "账号不可用")
+    if record.expires_at <= now:
+        raise HTTPException(401, "会话已失效")
+
+    if record.revoked:
+        # 并发场景：同一用户刚刚换发过新 token，这里补发 access token 即可
+        recent = db.scalar(
+            select(RefreshToken).where(
+                RefreshToken.user_id == record.user_id,
+                RefreshToken.revoked.is_(False),
+                RefreshToken.expires_at > now,
+                RefreshToken.created_at >= now - timedelta(seconds=REFRESH_GRACE_SECONDS),
+            )
+        )
+        if recent:
+            return create_access_token(user), user
+        raise HTTPException(401, "会话已失效")
+
     record.revoked = True
     db.commit()
     access = issue_tokens(db, user, response)

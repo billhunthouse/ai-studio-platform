@@ -81,8 +81,8 @@ def build_result(case: dict[str, Any], outcome: dict[str, Any], *, attempts: int
         "expectedText": str(case.get("expected") or "")[:500],
         "execLog": _clean(outcome.get("execLog") or []),
         "traceId": outcome.get("traceId", ""),
-        "http": (response or {}).get("http"),
-        "code": (response or {}).get("code"),
+        "http": (outcome.get("actual") or {}).get("http", (response or {}).get("http")),
+        "code": (outcome.get("actual") or {}).get("code", (response or {}).get("code")),
         "evidenceLevel": evidence,
         "review": _clean(outcome.get("review")),
     }
@@ -209,6 +209,13 @@ def create_report(pid: str, *, name: str, trigger: str, operator: str,
 def report_summary(doc: dict[str, Any]) -> dict[str, Any]:
     """列表只返回统计与紧凑明细，避免把逐条请求/响应发到浏览器。"""
     summary = {key: value for key, value in doc.items() if key != "results"}
+    if doc.get("results"):
+        summary["details"] = [
+            {key: row[key] for key in ("caseId", "title", "verdict", "detail", "durationMs", "feature",
+                                        "story", "scenario", "priority", "type", "http", "code", "endpoint",
+                                        "protocol", "elapsedMs", "scenarioId", "attempts") if key in row}
+            for row in doc.get("details") or []
+        ]
     summary["results"] = []
     summary["hasEvidence"] = bool(doc.get("results"))
     return summary

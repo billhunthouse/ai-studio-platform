@@ -12,9 +12,10 @@ from fastapi.responses import JSONResponse
 from .audit import audit_middleware
 from .config import settings
 from .llm_config import current_user_id
+from .request_metrics import RequestMetricsMiddleware
 from .response import ok
 from . import agent_registry, external_market, orchestrator, pipeline, scheduler, task_runner
-from .routers import admin, agent_eval, agent_tools, ai, api_versions, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, coverage, data_factory, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, performance, pipeline as pipeline_router, prd, projects, quality, repos, security, security_center, skill_hub, skills, tasks, test_runs, testing, topology, trace, requirement_recovery, webui_auth
+from .routers import admin, agent_eval, agent_tools, ai, api_versions, app_generate, app_nodes, app_runner, approvals, auth, usage as usage_router, callgraph, case_links, codeviews, core, coverage, data_factory, data_tools, defects, flow_specs, impact, integrations, market_registry, mcp, mcp_connect, mcp_market, one_liner, influx as influx_router, perf_nodes, performance, pipeline as pipeline_router, prd, projects, quality, repos, request_metrics as request_metrics_router, security, security_center, skill_hub, skills, tasks, test_plans, test_runs, testing, topology, trace, requirement_recovery, webui_auth
 from .seed import seed_all
 from .routers import runtime as quality_runtime, automation
 from .runtime import service as runtime_service
@@ -67,6 +68,9 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="AI 测试开发平台 API", version="1.0.0", lifespan=lifespan)
 
+# 请求性能采集放最外层：它要覆盖包括鉴权失败在内的所有 /api 请求耗时。
+# 用 add_middleware 而不是 @app.middleware("http")，保证在 audit 之前进入。
+app.add_middleware(RequestMetricsMiddleware)
 app.middleware("http")(audit_middleware)
 
 
@@ -135,6 +139,7 @@ for router in (
     repos.router,
     agent_tools.router,
     data_factory.router,
+    data_tools.router,
     projects.router,
     testing.router,
     coverage.router,
@@ -151,6 +156,7 @@ for router in (
     mcp_connect.router,
     skills.router,
     tasks.router,
+    test_plans.router,
     trace.router,
     topology.router,
     security_center.router,
@@ -170,7 +176,10 @@ for router in (
     approvals.router,
     webui_auth.router,
     performance.router,
+    influx_router.router,
+    perf_nodes.router,
     usage_router.router,
+    request_metrics_router.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

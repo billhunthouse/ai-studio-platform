@@ -4,7 +4,7 @@ import type { ApiCapability, ApiReport, ApiRunResult } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { downloadText } from "@/lib/download";
-import { Btn, Card, Empty, Input, Progress, Select, Stat, Table, Tag } from "@/components/ui";
+import { Btn, Card, Empty, Input, Modal, Progress, Select, Stat, Table, Tag } from "@/components/ui";
 import { ExecutionDetailDrawer } from "./api/ExecutionDetailDrawer";
 import { DetailDrawer } from "@/components/business";
 import {
@@ -215,6 +215,36 @@ export function ApiReports() {
     }
   };
 
+  const [allureHtml, setAllureHtml] = useState("");
+  const openAllure = async (report: ApiReport) => {
+    try {
+      const html = await (await apiTestApi.allureHtml(report.id)).text();
+      if (!html.toLowerCase().includes("<html")) throw new Error("Allure 报告内容无效");
+      setAllureHtml(html);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Allure 打开失败");
+    }
+  };
+
+  /** 生成 Allure 产物：CLI 缺失时如实提示，不假装成功 */
+  const buildAllure = async (report: ApiReport) => {
+    try {
+      const res = await apiTestApi.buildAllure(report.id);
+      if (res.ok) {
+        toast(`Allure 报告已生成（${res.written} 条用例，${((res.sizeBytes ?? 0) / 1024 / 1024).toFixed(2)} MB）`);
+        reload();
+        setDetail((current) => current?.id === report.id ? { ...current, allure: res } : current);
+        await openAllure(report);
+      } else if (res.cliMissing) {
+        toast(res.message ?? "未找到 allure 命令行，结果目录已生成");
+      } else {
+        toast(`Allure 生成失败：${res.message ?? "未知原因"}`);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Allure 生成失败");
+    }
+  };
+
   /** 针对单条失败补充提单（地基二：生成草稿，人工确认后转正；自动草稿在套件执行时已生成） */
   const fileDraft = async (report: ApiReport, caseName: string, error: string) => {
     try {
@@ -389,6 +419,9 @@ export function ApiReports() {
               <>
                 <Btn v="ghost" size="sm" onClick={() => void openReport(report)}>查看</Btn>
                 <Btn v="ghost" size="sm" onClick={() => void openReport(report, true)}>执行树</Btn>
+                {report.allure?.ok ? (
+                  <Btn v="ghost" size="sm" onClick={() => void openAllure(report)}>Allure</Btn>
+                ) : <Btn v="ghost" size="sm" onClick={() => void buildAllure(report)}>生成 Allure</Btn>}
                 <Btn v="ghost" size="sm" onClick={() => exportJson(report)}>导出JSON</Btn>
                 <Btn v="ghost" size="sm" onClick={() => void exportJunit(report)}>导出JUnit</Btn>
               </>
@@ -424,6 +457,12 @@ export function ApiReports() {
         ] : []}
         footer={detail ? (
           <>
+            {detail.allure?.ok ? (
+              <>
+                <Btn v="ghost" onClick={() => void openAllure(detail)}>打开 Allure</Btn>
+                <Btn v="ghost" onClick={() => void apiTestApi.downloadAllure(detail.id).catch((err) => toast(err.message))}>下载 Allure</Btn>
+              </>
+            ) : <Btn v="ghost" onClick={() => void buildAllure(detail)}>生成 Allure</Btn>}
             <Btn v="ghost" onClick={() => exportJson(detail, true)}>导出报告</Btn>
             <Btn v="ghost" onClick={() => void exportJunit(detail)}>导出 JUnit</Btn>
           </>
@@ -787,6 +826,10 @@ export function ApiReports() {
           </div>
         )}
       </DetailDrawer>
+      <Modal open={!!allureHtml} title="Allure 测试报告" onClose={() => setAllureHtml("")} width="max-w-[96vw]">
+        <iframe title="Allure 报告内容" sandbox="allow-scripts allow-downloads" referrerPolicy="no-referrer"
+          className="h-[65vh] w-full" srcDoc={allureHtml} />
+      </Modal>
     </div>
   );
 }

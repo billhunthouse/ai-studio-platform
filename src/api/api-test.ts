@@ -1,7 +1,7 @@
 import { del, download, get, patch, post, put, upload } from "./http";
 import { downloadBlob } from "../lib/download";
 import type {
-  AiAnalysis, ApiBatchFilters, ApiBatchOptions, ApiCapability, ApiDefinitionInput, ApiEndpoint, ApiExecution, ApiReport, ApiResponse, ApiSpec,
+  AiAnalysis, AllureBuildResult, AllureStatus, ApiBatchFilters, ApiBatchOptions, ApiCapability, ApiDefinitionInput, ApiEndpoint, ApiExecution, ApiReport, ApiResponse, ApiSpec,
   ApiSuite, ApiSyncApplyResult, ApiSyncPreview, Assertion, AssertionResult, CaseSyncApplyResult,
   ApiCatalog, ApiCatalogAutoPreview, ApiDuplicateResult, CaseSyncPreview, HttpMethod, ApiScenario,
   ScenarioDebugResult, ScenarioGenerationResult,
@@ -212,4 +212,17 @@ export const apiTestApi = {
   reparseSpec: (id: string) => post<Task>(`/api-specs/${encodeURIComponent(id)}/parse`),
   generateFromSpec: (id: string, input: { endpointKeys?: string[]; requirementId?: string }) =>
     post<SpecGenerationResult>(`/api-specs/${encodeURIComponent(id)}/generate-cases`, input),
+
+  /* ---- row33 Allure 报告产物 ---- */
+  /** 生成 Allure 产物（结果目录 + HTML 站点 + zip）；CLI 缺失时 cliMissing=true */
+  buildAllure: (reportId: string) =>
+    post<AllureBuildResult>(`/api-reports/${encodeURIComponent(reportId)}/allure`),
+  allureStatus: (reportId: string) =>
+    get<AllureStatus>(`/api-reports/${encodeURIComponent(reportId)}/allure/status`),
+  allureHtml: (reportId: string) =>
+    download(`/api-reports/${encodeURIComponent(reportId)}/allure/file/index.html`),
+  downloadAllure: async (reportId: string) => {
+    const zip = await download(`/api-reports/${encodeURIComponent(reportId)}/allure/download`);
+    downloadBlob(`${reportId}-allure.zip`, zip);
+  },
 };

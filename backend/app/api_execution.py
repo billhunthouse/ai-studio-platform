@@ -133,22 +133,7 @@ def execute_one_case(
             outcome = {"verdict": "无法执行", "detail": f"{type(exc).__name__}: {exc}"}
         verdict = str(outcome.get("verdict", ""))
         http_status = (outcome.get("actual") or {}).get("http")
-        result = {
-            **api_report.build_result(case, outcome, attempts=attempts),
-            "caseId": case["id"], "title": case.get("title", ""), "verdict": verdict,
-            "endpoint": case.get("relatedApi") or case.get("target") or "",
-            "protocol": case.get("protocol") or "http",
-            "detail": outcome.get("detail", ""), "http": http_status,
-            "code": (outcome.get("actual") or {}).get("code"),
-            "attempts": attempts,
-            "request": outcome.get("request"), "response": outcome.get("response"),
-            "assertions": outcome.get("assertionResults") or [],
-            "execLog": outcome.get("execLog") or [],
-            "elapsedMs": int(outcome.get("elapsedMs") or 0),
-            "review": outcome.get("review"),
-            "middlewareResults": outcome.get("middlewareResults") or [],
-            "dbResult": outcome.get("dbResult"),
-        }
+        result = api_report.build_result(case, outcome, attempts=attempts)
         case["lastRun"] = {
             **case_evidence.last_run(outcome),
             "at": now_label(), "mode": protocol, "verdict": verdict,

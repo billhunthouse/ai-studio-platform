@@ -7,11 +7,15 @@ export type ResultTone = "green" | "red" | "amber";
 
 export const resultTone = (v: string): ResultTone => (v === "成功" ? "green" : v === "失败" ? "red" : "amber");
 
-/** 历史执行记录的 duration 可能缺失或为 null，统计时忽略这些记录而不是让页面崩溃。 */
+/** 历史执行记录的 duration 可能缺失或为 null，统计时忽略这些记录而不是让页面崩溃。
+ *  真机 Maestro 的耗时是小数（如 "10.7s"），正则必须吃小数点，
+ *  否则 "10.7s" 会被解析成 7 秒，把平均耗时算错。 */
 export const parseSeconds = (v: unknown): number | null => {
   if (typeof v !== "string") return null;
-  const m = v.match(/(?:(\d+)m)?(\d+)s/);
-  return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : null;
+  const m = v.match(/(?:(\d+)m)?(\d+(?:\.\d+)?)s/);
+  if (!m) return null;
+  const seconds = Number(m[1] ?? 0) * 60 + Number(m[2]);
+  return Number.isFinite(seconds) ? Math.round(seconds) : null;
 };
 
 export const displayDuration = (v: unknown) => (typeof v === "string" && v.trim() ? v : "—");

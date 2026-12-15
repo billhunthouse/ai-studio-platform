@@ -1556,6 +1556,24 @@
         "baseUrl": "https://demo.openai.azure.com",
         "status": "异常",
         "latencyMs": 0
+      },
+      {
+        "id": "MP-5",
+        "name": "通义千问",
+        "models": "qwen-plus, qwen-turbo, qwen3-235b",
+        "apiKey": "",
+        "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "status": "未配置密钥",
+        "latencyMs": 0
+      },
+      {
+        "id": "MP-6",
+        "name": "硅基流动",
+        "models": "Qwen/Qwen3-8B, BAAI/bge-m3",
+        "apiKey": "",
+        "baseUrl": "https://api.siliconflow.cn/v1",
+        "status": "未配置密钥",
+        "latencyMs": 0
       }
     ],
     "routing": [

@@ -52,8 +52,44 @@ class BatchBody(BaseModel):
     refresh: bool = False
 
 
+class AdbTraceStep(BaseModel):
+    """一条真机操作记录。字段兼容常见录制脚本的输出。"""
+    action: str = ""          # tap / click / input / swipe / launch / assert / screenshot
+    text: str = ""            # 目标文案（按 text/content-desc 定位）
+    contentDesc: str = ""
+    resourceId: str = ""
+    x: int | None = None
+    y: int | None = None
+    toX: int | None = None
+    toY: int | None = None
+    inputText: str = ""
+    package: str = ""
+    expected: str = ""
+    filename: str = ""
+    ts: float | None = None   # 时间戳（毫秒或秒均可），用于排序与算间隔
+
+
+class AdbTraceBody(BaseModel):
+    """把真机操作序列转成 App IR 草稿。
+
+    两种来源：
+    - ``steps``：调用方直接给操作序列（推荐，最可控）
+    - ``runId``：从已有执行记录的 trace 里提取（补充通道）
+    """
+    steps: list[AdbTraceStep] = []
+    runId: str = ""
+    title: str = "真机操作录制用例"
+    packageName: str = ""
+    # 是否直接落库为「已确认」资产。默认只出草稿，需人工确认。
+    save: bool = False
+    confirm: bool = False
+
+
 class StartBody(BaseModel):
-    caseId: str = ""
+    # caseId 用 None 兜底：历史执行记录（试运行 / 平台触发回归）没有 caseId，
+    # 前端如实回传 null 时 pydantic 会判 422「Input should be a valid string」，
+    # 把「缺省值」误报成「请求非法」。这里统一按 None 接收，业务侧再归一成空串。
+    caseId: str | None = None
     flow: str = ""
     deviceId: str
     irSteps: list[dict[str, Any]] = []
@@ -108,6 +144,190 @@ def _active_case_tasks(pid: str, case_id: str) -> list[dict[str, Any]]:
 
 
 # ---------------- 阶段 B：脚本编译与用例入库 ----------------
+@router.get("/cases/ir-schema")
+def get_ir_schema(_: str = Depends(project_scope)) -> dict[str, Any]:
+    """App IR 完整契约：可用关键字、每个关键字的 args、常见误写别名、示例。
+
+    用户不必读编译器源码就能拼出正确的 irSteps；
+    前端表单也可用这份数据生成输入控件。
+    """
+    return ok(app_step_compiler.ir_schema())
+
+
+# ---------------- 真机操作录制 -> App IR ----------------
+def _trace_step_to_ir(item: AdbTraceStep, index: int) -> dict[str, Any]:
+    """把一条真机操作转成 App IR 步骤。
+
+    定位优先级：resource-id > text/content-desc > 坐标。
+    语义定位比坐标稳（换分辨率不失效），所以有文本就别退坐标。
+    """
+    action = str(item.action or "").strip().lower()
+
+    # 归一化动作名：录制脚本常见写法都收
+    if action in {"tap", "click", "clickon", "press"}:
+        action = "click"
+    elif action in {"input", "inputtext", "type", "settext"}:
+        action = "input"
+    elif action in {"swipe", "scroll", "drag"}:
+        action = "swipe"
+    elif action in {"launch", "launchapp", "start"}:
+        action = "launch"
+    elif action in {"assert", "assertvisible", "verify", "check"}:
+        action = "assert"
+    elif action in {"screenshot", "takescreenshot", "shot"}:
+        action = "screenshot"
+    elif action in {"wait", "sleep", "delay"}:
+        action = "wait"
+
+    if action == "launch":
+        return {"index": index, "keyword": "launch",
+                "args": {"package": item.package or "", "wait": "2000"},
+                "raw": f"启动 App {item.package or ''}".strip(), "confidence": "high"}
+
+    if action == "click":
+        if item.resourceId:
+            value, raw = f"id={item.resourceId}", f"点击 {item.resourceId}"
+            conf = "high"
+        elif item.text or item.contentDesc:
+            target = item.text or item.contentDesc
+            value, raw = f"text={target}", f"点击 {target}"
+            conf = "high"
+        elif item.x is not None and item.y is not None:
+            value, raw = f"{item.x},{item.y}", f"点击坐标 {item.x},{item.y}"
+            conf = "medium"
+        else:
+            return {"index": index, "keyword": "design_check",
+                    "args": {"note": "点击步骤缺少定位信息（text/content-desc/resource-id/坐标）"},
+                    "raw": "点击（待补全）", "confidence": "low"}
+        return {"index": index, "keyword": "click",
+                "args": {"value": value, "locatorStrategy": "坐标" if value[0].isdigit() else "语义定位"},
+                "raw": raw, "confidence": conf}
+
+    if action == "input":
+        target = item.resourceId and f"id={item.resourceId}" or (
+            f"text={item.text or item.contentDesc}" if (item.text or item.contentDesc)
+            else (f"{item.x},{item.y}" if item.x is not None else ""))
+        if not target:
+            return {"index": index, "keyword": "design_check",
+                    "args": {"note": "输入步骤缺少目标控件"},
+                    "raw": "输入（待补全）", "confidence": "low"}
+        return {"index": index, "keyword": "input",
+                "args": {"value": target, "text": item.inputText or "{{TEST_VALUE}}",
+                         "locatorStrategy": "语义定位"},
+                "raw": f"在 {target} 输入 {item.inputText or '{{TEST_VALUE}}'}", "confidence": "high"}
+
+    if action == "swipe":
+        if None in (item.x, item.y, item.toX, item.toY):
+            return {"index": index, "keyword": "design_check",
+                    "args": {"note": "滑动步骤缺少起止坐标"},
+                    "raw": "滑动（待补全）", "confidence": "low"}
+        return {"index": index, "keyword": "swipe",
+                "args": {"from": f"{item.x},{item.y}", "to": f"{item.toX},{item.toY}"},
+                "raw": f"滑动 {item.x},{item.y} -> {item.toX},{item.toY}", "confidence": "high"}
+
+    if action == "assert":
+        expected = item.expected or item.text or item.contentDesc
+        if not expected:
+            return {"index": index, "keyword": "design_check",
+                    "args": {"note": "断言步骤缺少期望文本"},
+                    "raw": "断言（待补全）", "confidence": "low"}
+        return {"index": index, "keyword": "assert",
+                "args": {"expected": expected, "layer": "UI"},
+                "raw": f"断言 {expected} 可见", "confidence": "high"}
+
+    if action == "screenshot":
+        name = item.filename or f"step-{index:02d}"
+        return {"index": index, "keyword": "screenshot", "args": {"filename": name},
+                "raw": f"截图 {name}", "confidence": "high"}
+
+    if action == "wait":
+        return {"index": index, "keyword": "wait", "args": {"ms": "1500"},
+                "raw": "等待页面渲染", "confidence": "high"}
+
+    return {"index": index, "keyword": "design_check",
+            "args": {"note": f"未识别的录制动作：{item.action}"},
+            "raw": f"未识别动作 {item.action}", "confidence": "low"}
+
+
+@router.post("/cases/from-adb-trace")
+def case_from_adb_trace(body: AdbTraceBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """把真机操作序列转成 App IR 用例（默认只出草稿）。
+
+    设计取舍：
+    - 只做确定性转换，不调 LLM，结果可复现
+    - 定位优先 resource-id / text，其次坐标；缺信息的步骤转 design_check 并说明缺什么
+    - 默认不落库（save=false），调用方可先看转换结果再决定是否保存
+    - 落库时默认仍是「草稿」，要 confirm=true 才标「已确认」（避免录制垃圾直接成资产）
+    """
+    raw_steps: list[AdbTraceStep] = list(body.steps)
+
+    # 补充通道：从已有执行记录的 trace 里提取（trace 里带 keyword/args）
+    if not raw_steps and body.runId:
+        run = store.get("appRuns", body.runId, pid)
+        if not run:
+            raise HTTPException(404, "执行记录不存在")
+        for step in run.get("steps") or []:
+            keyword = str(step.get("type") or "")
+            args = step.get("args") or {}
+            raw_steps.append(AdbTraceStep(
+                action=keyword,
+                text=str(args.get("value") or ""),
+                inputText=str(args.get("text") or ""),
+                expected=str(args.get("expected") or ""),
+                filename=str(args.get("filename") or ""),
+            ))
+    if not raw_steps:
+        raise HTTPException(400, "请提供 steps 或 runId")
+
+    # 按时间戳排序（给了 ts 才排，避免打乱调用方已排好的顺序）
+    if any(s.ts is not None for s in raw_steps):
+        raw_steps.sort(key=lambda s: (s.ts if s.ts is not None else 0))
+
+    package = body.packageName or next((s.package for s in raw_steps if s.package), "")
+    ir_steps = [_trace_step_to_ir(item, i) for i, item in enumerate(raw_steps, 1)]
+    # 没显式 launch 时自动补一条，否则 Maestro Flow 跑起来停在桌面
+    if not any(s["keyword"] == "launch" for s in ir_steps):
+        ir_steps.insert(0, {"index": 0, "keyword": "launch",
+                            "args": {"package": package, "wait": "2000"},
+                            "raw": f"启动 App {package}".strip(), "confidence": "high"})
+        for i, s in enumerate(ir_steps, 1):
+            s["index"] = i
+
+    pending = [s["index"] for s in ir_steps if s["keyword"] == "design_check"]
+    try:
+        compiled = app_step_compiler.compile_case(
+            {"id": "", "title": body.title}, ir_steps, allow_manual=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    result: dict[str, Any] = {
+        "title": body.title,
+        "irSteps": compiled["steps"],
+        "script": compiled["script"],
+        "scan": compiled["scan"],
+        "warnings": compiled["warnings"],
+        "pendingSteps": pending,
+        "saved": False,
+    }
+    if body.save:
+        case_id = f"AC-{int(__import__('time').time() * 1000)}"
+        case = {
+            "id": case_id, "projectId": pid, "title": body.title,
+            "sourceCaseId": "", "irSteps": compiled["steps"],
+            "script": compiled["script"], "framework": compiled["framework"],
+            "scan": compiled["scan"],
+            "status": "已确认" if body.confirm and not pending else "草稿",
+            "note": ("由真机操作录制生成" if not pending
+                     else f"由真机操作录制生成，{len(pending)} 步待补全"),
+            "createdAt": now_label(), "updatedAt": now_label(),
+        }
+        store.put("appCases", case_id, case)
+        result["saved"] = True
+        result["case"] = case
+    return ok(result)
+
+
 @router.post("/cases/compile")
 def compile_case(body: CompileBody, _: str = Depends(project_scope)) -> dict[str, Any]:
     try:
@@ -285,6 +505,11 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
     if device.get("occupancy") == "执行中":
         raise HTTPException(409, "设备正在执行其他任务，请稍后重试")
 
+    # 跨项目调度：设备归属与请求项目不一致时如实标注，不静默放行。
+    # 多项目并行时 A 项目用例占用 B 项目设备且无提示，排查成本很高。
+    device_project = str(device.get("projectId") or "")
+    cross_project = bool(device_project and device_project != pid)
+
     if body.caseId:
         case = _require_case(body.caseId, pid)
         ir_steps = case["irSteps"]
@@ -328,6 +553,9 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
             "caseId": body.caseId or None, "deviceId": body.deviceId, "irSteps": normalized,
             "kind": "单条", "caseCount": 1, "operator": "当前用户",
             "steps": [], "evidence": {"adapter": app_executor.mode_for_device(device)},
+            # 跨项目调度标记：UI 据此提示「本设备归属 X 项目」
+            "crossProject": cross_project,
+            "deviceProjectId": device_project,
         }
         store.put("appRuns", run_id, run)
         adapter = app_executor.mode_for_device(device)
@@ -352,7 +580,13 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
             },
         )
         app_events.publish(run_id, {"type": "log", "message": f"任务 {task['id']} 已排队，等待执行槽位"})
-        return ok({"run": run, "taskId": task["id"], "adapter": adapter})
+        if cross_project:
+            app_events.publish(run_id, {
+                "type": "log",
+                "message": f"注意：设备 {body.deviceId} 归属项目 {device_project}，本次由 {pid} 跨项目调度",
+            })
+        return ok({"run": run, "taskId": task["id"], "adapter": adapter,
+                   "crossProject": cross_project, "deviceProjectId": device_project})
 
 
 @router.get("/runs/{run_id}/events")

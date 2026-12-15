@@ -53,7 +53,7 @@ export function ApiSuites() {
       const reports = await apiTestApi.reports({ suiteId: suite.id });
       const latest = [...reports].sort((a, b) =>
         String(b.startedAt ?? b.createdAt ?? "").localeCompare(String(a.startedAt ?? a.createdAt ?? "")))[0];
-      if (latest) setHistoryReport(latest);
+      if (latest) setHistoryReport({ ...latest, ...await apiTestApi.report(latest.id), trigger: latest.trigger });
     } catch (err) {
       toast(err instanceof Error ? err.message : "执行失败");
     } finally {

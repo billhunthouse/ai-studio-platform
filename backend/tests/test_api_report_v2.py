@@ -109,6 +109,8 @@ def test_single_run_writes_evidence_report(app_client, admin_headers) -> None:
     listed = app_client.get("/api/v1/api-reports", headers=admin_headers).json()["data"]
     item = next(r for r in listed if r["id"] == report["id"])
     assert item["results"] == [] and item["hasEvidence"] is True
+    assert item["trigger"] == "手动" and item["reportTrigger"] == "case"
+    assert "request" not in item["details"][0] and "response" not in item["details"][0]
 
 
 def test_filtered_batch_run_and_junit(app_client, admin_headers) -> None:
@@ -162,6 +164,8 @@ def test_readonly_member_cannot_trigger_runs(app_client, admin_headers) -> None:
     case = _create_case(app_client, admin_headers, title="只读权限用例")
     assert app_client.post(f"/api/v1/testcases/{case['id']}/run", headers=headers, json={}).status_code == 403
     assert app_client.post("/api/v1/api-cases/run-batch", headers=headers, json={"filters": {}}).status_code == 403
+    assert app_client.post("/api/v1/ui/compile", headers=headers, json={"caseIds": [case["id"]]}).status_code == 403
+    assert app_client.post("/api/v1/api-reports/R-RO/allure", headers=headers).status_code == 403
 
 
 def test_filter_and_read_only_helpers() -> None:

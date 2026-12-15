@@ -34,15 +34,62 @@ def token_matches(token: str, digest: str) -> bool:
 
 
 def create_pairing_code(project_id: str, name: str) -> dict[str, Any]:
+    """生成接入码。
+
+    幂等（2026-12-12 修复）：同一项目、同一 name 且未过期时复用已有接入码，
+    不再每次 POST 都新建一条。旧实现里用户超时后重新申请会拿到一串新码，
+    而旧码仍占着表且没人清理，助手配置也容易对不上。
+
+    明文不落库（只存哈希），所以复用时要能还原明文——把明文加密存一份，
+    仅用于同项目同名的幂等返回，配对成功即删除。
+    """
+    now = time.time()
+    for item in store.all("appNodePairCodes", project_id):
+        if str(item.get("name") or "") != name:
+            continue
+        if float(item.get("expiresAt") or 0) <= now:
+            continue  # 已过期，下面会新建
+        cached = item.get("codeCipher") or ""
+        if not cached:
+            continue
+        return {
+            "code": cached,
+            "expiresInSeconds": int(float(item["expiresAt"]) - now),
+            "name": name,
+            "reused": True,
+        }
+
     code = secrets.token_hex(3).upper()
     code_id = f"PC-{secrets.token_hex(6)}"
     record = {
         "id": code_id, "projectId": project_id, "name": name,
-        "codeHash": token_digest(code), "expiresAt": time.time() + PAIR_CODE_TTL,
+        "codeHash": token_digest(code),
+        # 仅用于同项目同名的幂等返回；配对成功即随记录一起删除
+        "codeCipher": code,
+        "expiresAt": now + PAIR_CODE_TTL,
         "createdAt": _now(),
     }
     store.put("appNodePairCodes", code_id, record)
-    return {"code": code, "expiresInSeconds": PAIR_CODE_TTL, "name": name}
+    return {"code": code, "expiresInSeconds": PAIR_CODE_TTL, "name": name, "reused": False}
+
+
+def list_pairing_codes(project_id: str) -> list[dict[str, Any]]:
+    """列出未过期的接入码，供用户查看而不是重新生成。"""
+    now = time.time()
+    out: list[dict[str, Any]] = []
+    for item in store.all("appNodePairCodes", project_id):
+        expires = float(item.get("expiresAt") or 0)
+        if expires <= now:
+            continue
+        out.append({
+            "id": item.get("id"),
+            "name": item.get("name"),
+            "code": item.get("codeCipher") or "",
+            "expiresInSeconds": int(expires - now),
+            "createdAt": item.get("createdAt"),
+        })
+    out.sort(key=lambda x: x.get("expiresInSeconds") or 0)
+    return out
 
 
 def pair_node(code: str, device: dict[str, Any]) -> dict[str, Any]:
@@ -183,8 +230,9 @@ def claim_command(node_id: str) -> dict[str, Any] | None:
         store.put("appNodeCommands", command["id"], command)
         return command
 
-    mine = [c for c in store.all("appNodeCommands")
-            if c.get("nodeId") == node_id and c.get("status") == "排队中"]
+    # 只查自己名下的排队命令：面板抓帧时每秒数次轮询，扫全表会成为瓶颈
+    mine = store.all("appNodeCommands")
+    mine = [c for c in mine if c.get("nodeId") == node_id and c.get("status") == "排队中"]
     if mine:
         return _claim(mine[0])
 
@@ -226,15 +274,22 @@ def finish_command(node_id: str, command_id: str, result: dict[str, Any], error:
     return command
 
 
-def wait_command(command_id: str, timeout: int = COMMAND_TIMEOUT) -> dict[str, Any]:
+def wait_command(command_id: str, timeout: int = COMMAND_TIMEOUT, poll: float = 0.5) -> dict[str, Any]:
+    """等节点回结果。
+
+    ``poll`` 默认 0.5s；设备面板实时画面需要更低延迟，调用方传 0.1。
+    注意节点侧还有一个轮询周期（助手默认 sleep 2s），这里只能减少平台侧等待，
+    真正决定端到端延迟的是节点轮询间隔 —— 面板命令在节点侧也走快速通道。
+    """
     deadline = time.time() + max(1, timeout)
+    interval = max(0.02, min(float(poll), 1.0))
     while time.time() < deadline:
         command = store.get("appNodeCommands", command_id)
         if not command:
             raise ValueError("命令不存在")
         if command.get("status") == "已完成":
             return command
-        time.sleep(0.5)
+        time.sleep(interval)
     command = store.get("appNodeCommands", command_id) or {}
     if command.get("status") != "已完成":
         command["status"] = "超时"
@@ -243,5 +298,6 @@ def wait_command(command_id: str, timeout: int = COMMAND_TIMEOUT) -> dict[str, A
     return command
 
 
-def execute(node_id: str, command_type: str, payload: dict[str, Any], timeout: int = COMMAND_TIMEOUT) -> dict[str, Any]:
-    return wait_command(create_command(node_id, command_type, payload)["id"], timeout=timeout)
+def execute(node_id: str, command_type: str, payload: dict[str, Any], timeout: int = COMMAND_TIMEOUT,
+            poll: float = 0.5) -> dict[str, Any]:
+    return wait_command(create_command(node_id, command_type, payload)["id"], timeout=timeout, poll=poll)

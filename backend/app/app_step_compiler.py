@@ -50,18 +50,28 @@ def _parse_config(config: str) -> dict[str, str]:
 
 
 def normalize_steps(raw_steps: list[Any]) -> tuple[list[dict[str, Any]], list[str]]:
-    """兼容 App IR 与画布 FlowNode 两种输入，统一成白名单 IR。"""
+    """兼容 App IR 与画布 FlowNode 两种输入，统一成白名单 IR。
+
+    未识别 keyword 的处理（2026-12-12 修复静默降级）：
+    旧实现直接转 design_check 且 note 为空，用户看到的是
+    「design_check 需人工补全」这种无法定位的报错，看不出真实原因是
+    字段名写错（用了 action 而不是 keyword）还是 keyword 不在白名单。
+    现在把「原始值 + 可能的原因 + 可用列表」都写进 warning 与 note。
+    """
     steps: list[dict[str, Any]] = []
     warnings: list[str] = []
     for i, raw in enumerate(raw_steps or [], 1):
         if not isinstance(raw, dict):
+            warnings.append(f"第 {i} 步不是对象，已跳过：{type(raw).__name__}")
             continue
         keyword = str(raw.get("keyword") or "").strip()
+        unknown_hint = ""
         if keyword not in ALLOWED:
             node_type = str(raw.get("type") or "").strip()
             keyword = NODE_TO_KEYWORD.get(node_type, "")
         if keyword not in ALLOWED:
-            warnings.append(f"第 {i} 步「{raw.get('label') or raw.get('raw') or ''}」无法映射，已转为人工核对")
+            unknown_hint = _explain_unknown_step(raw, i)
+            warnings.append(unknown_hint)
             keyword = "design_check"
         source = raw.get("args") or raw.get("params") or _parse_config(str(raw.get("config") or ""))
         args = {str(k): str(v) for k, v in (source or {}).items()}
@@ -70,6 +80,8 @@ def normalize_steps(raw_steps: list[Any]) -> tuple[list[dict[str, Any]], list[st
         if confidence not in ("high", "medium", "low"):
             confidence = "medium"
         note = str(raw.get("note") or "")
+        if unknown_hint:
+            note = (note + " " + unknown_hint).strip()
         if merged.get("locatorStrategy") == "坐标":
             note = (note + " 坐标仅作临时手段，需尽快替换").strip()
             confidence = "medium" if confidence == "high" else confidence
@@ -81,8 +93,93 @@ def normalize_steps(raw_steps: list[Any]) -> tuple[list[dict[str, Any]], list[st
             "raw": str(raw.get("raw") or raw.get("label") or f"步骤 {i}"),
             "confidence": confidence,
             "note": note,
+            # 保留用户原本写的 keyword 与误用字段，报错时能指出「你写的是 X」
+            "originalKeyword": str(raw.get("keyword") or "").strip(),
+            "wrongField": next((k for k in ("action", "command", "step", "op") if raw.get(k)), ""),
         })
     return steps, warnings
+
+
+def _explain_unknown_step(raw: dict[str, Any], index: int) -> str:
+    """给「无法识别」的步骤生成能定位问题的说明。
+
+    把三种最常见原因直接点出来，用户不用去读编译器源码：
+    - 字段名写错（action / type 而 keyword 缺失）
+    - keyword 值不在白名单（常见是把 Maestro 命令名当 keyword，如 launchApp）
+    - 白名单本身
+    """
+    label = str(raw.get("label") or raw.get("raw") or f"步骤 {index}")
+    raw_keyword = str(raw.get("keyword") or "").strip()
+    parts = [f"第 {index} 步「{label}」无法映射为可执行关键字"]
+    if not raw_keyword:
+        guessed = [k for k in ("action", "command", "step", "op") if raw.get(k)]
+        if guessed:
+            parts.append(f"字段名应为 keyword，你用的是 {guessed[0]}")
+        else:
+            parts.append("缺少 keyword 字段")
+    else:
+        parts.append(f"keyword={raw_keyword!r} 不在白名单")
+        lowered = raw_keyword.lower()
+        alias = next((a for a in _KEYWORD_ALIASES if a.lower() == lowered), "")
+        if alias:
+            parts.append(f"应写作 {_KEYWORD_ALIASES[alias]!r}")
+    parts.append(f"可用关键字：{', '.join(sorted(ALLOWED))}")
+    parts.append(f"各关键字的 args 示例见 GET /api/v1/app/cases/ir-schema")
+    return "；".join(parts)
+
+
+# 常见误写 → 正确 keyword。用户按 Maestro 命令名或 Appium 术语写时会踩到。
+_KEYWORD_ALIASES = {
+    "launchApp": "launch", "launchapp": "launch", "start": "launch", "启动": "launch",
+    "tap": "click", "clickOn": "click", "点击": "click",
+    "inputText": "input", "type": "input", "输入": "input",
+    "scroll": "swipe", "swipeUp": "swipe", "滑动": "swipe",
+    "sleep": "wait", "delay": "wait", "等待": "wait",
+    "assertVisible": "assert", "verify": "assert", "check": "assert", "断言": "assert",
+    "takeScreenshot": "screenshot", "screenshot": "screenshot", "截图": "screenshot",
+    "imageMatch": "image", "图像识别": "image",
+}
+
+
+def ir_schema() -> dict[str, Any]:
+    """返回 App IR 的完整契约，供前端表单与外部脚本生成步骤时对照。
+
+    对外暴露（GET /api/v1/app/cases/ir-schema），避免用户靠猜字段名。
+    """
+    field_docs = {
+        "launch": {"package": "App 包名，如 com.dejavocab.app", "wait": "启动后等待毫秒数"},
+        "click": {"value": "定位值：text=播客 或 id=xxx 或 540,960（坐标）",
+                  "locatorStrategy": "语义定位 / 坐标"},
+        "input": {"value": "先点击的目标，同 click", "text": "要输入的文本",
+                  "locatorStrategy": "语义定位 / 坐标"},
+        "swipe": {"from": "起点 x,y", "to": "终点 x,y"},
+        "wait": {"ms": "等待毫秒数"},
+        "image": {"template": "模板图文件名", "threshold": "相似度阈值 0-1"},
+        "assert": {"expected": "页面应出现的文本，支持正则（如 播客|Podcast）", "layer": "UI"},
+        "screenshot": {"filename": "截图文件名"},
+        "design_check": {"note": "需人工补全的说明"},
+    }
+    examples = {
+        "launch": {"keyword": "launch", "args": {"package": "com.dejavocab.app"}, "raw": "启动 App"},
+        "click": {"keyword": "click", "args": {"value": "text=语料", "locatorStrategy": "语义定位"}, "raw": "点击语料 tab"},
+        "assert": {"keyword": "assert", "args": {"expected": "语料|Corpus", "layer": "UI"}, "raw": "断言语料页"},
+        "screenshot": {"keyword": "screenshot", "args": {"filename": "corpus"}, "raw": "截图留痕"},
+    }
+    return {
+        "keywordField": "keyword",
+        "noteField": "raw",
+        "allowedKeywords": sorted(ALLOWED),
+        "nodeTypeToKeyword": NODE_TO_KEYWORD,
+        "aliases": _KEYWORD_ALIASES,
+        "args": field_docs,
+        "examples": examples,
+        "tips": [
+            "字段名是 keyword，不是 action/type/command",
+            "click/input 的定位值放 args.value，形如 text=语料 或 id=xxx",
+            "assert 的 args.expected 按正则匹配，中文 App 用 中文|English 兼容两种语言",
+            "未识别的 keyword 会被转成 design_check（人工核对），不会静默通过",
+        ],
+    }
 
 
 def _locator(value: str) -> tuple[str, str]:
@@ -191,6 +288,26 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _maestro_text(value: str) -> str:
+    """文本 → Maestro 的 text 正则。
+
+    Maestro 的 ``text`` 字段按**正则**匹配，不是字面量。旧实现无条件 re.escape，
+    把「播客|Podcast」这种多语言断言转义成字面量 `播客\\|Podcast`，
+    导致设备切到中文（zh-CN）后断言英文文案必然失败，且失败原因伪装成「环境问题」。
+
+    这里只转义真正会破坏正则语义的字符，保留 | . * + ? ^ $ { } [ ] ( ) 的用法，
+    让断言可以写成「播客|Podcast」覆盖多语言，或「6 Minute English.*」覆盖截断文案。
+    仍拒绝纯空值与换行，避免生成空断言。
+    """
+    text = str(value or "").strip()
+    if not text:
+        raise ValueError("断言文本为空")
+    # 已带正则语法（交替/量词/字符组/锚点）时原样使用；否则按字面量安全转义
+    if re.search(r"[|*+?^$\[\]()\\]", text):
+        return text
+    return re.escape(text)
+
+
 def _maestro_selector(value: str) -> dict[str, str]:
     """App IR 定位值 → Maestro selector；无法无损转换时显式拒绝。"""
     text = str(value or "").strip()
@@ -198,14 +315,14 @@ def _maestro_selector(value: str) -> dict[str, str]:
         return {"id": text[3:]}
     if text.startswith("accessibility="):
         # Android accessibility 文本在 Maestro 中按 text 匹配。
-        return {"text": re.escape(text[len("accessibility="):])}
+        return {"text": _maestro_text(text[len("accessibility="):])}
     if text.startswith("text="):
-        return {"text": re.escape(text[len("text="):])}
+        return {"text": _maestro_text(text[len("text="):])}
     if text.startswith("template="):
         raise ValueError("Maestro 编译目标不支持图像模板定位，请改用语义定位或坐标")
     if text.startswith("xpath="):
         raise ValueError("Maestro 编译目标不支持 XPath，请改用 resource-id、文本或坐标")
-    return {"text": re.escape(text)}
+    return {"text": _maestro_text(text)}
 
 
 def _maestro_locator_yaml(selector: dict[str, str]) -> str:
@@ -271,7 +388,7 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
             if expected.startswith("id="):
                 selector = {"id": expected[3:]}
             else:
-                selector = {"text": re.escape(expected)}
+                selector = {"text": _maestro_text(expected)}
             lines.append(f"- assertVisible: {_maestro_locator_yaml(selector)}")
         elif keyword == "screenshot":
             filename = re.sub(r"[^A-Za-z0-9_.-]", "_", str(args.get("filename") or "step.png"))
@@ -279,9 +396,23 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
         elif keyword == "image" and allow_manual:
             lines.append(f"# [人工核对] Maestro 不支持图像模板：{args.get('template') or ''}")
         elif keyword == "design_check" and allow_manual:
-            lines.append(f"# [人工核对] {str(args.get('note') or '请补全步骤')}")
+            note = str(args.get("note") or "请补全步骤")
+            lines.append(f"# [人工核对] {note}")
         else:
-            raise ValueError(f"第 {index} 步「{raw}」无法编译为 Maestro：{keyword} 需人工补全或更换执行目标")
+            # 报错要能定位：把原始 keyword、args 与可用列表都带上。
+            # 旧文案只说「design_check 需人工补全」，用户看不出是字段名写错
+            # 还是关键字不支持，只能去读编译器源码。
+            original = str(step.get("originalKeyword") or "").strip()
+            wrong_field = str(step.get("wrongField") or "").strip()
+            if not original and wrong_field:
+                original = f"（字段名应为 keyword，你用的是 {wrong_field}）"
+            hint = f"原始 keyword={original!r}，" if original else ""
+            raise ValueError(
+                f"第 {index} 步「{raw}」无法编译为 Maestro：{hint}"
+                f"降级后 keyword={keyword!r} 需人工补全；"
+                f"可用：{', '.join(sorted(ALLOWED))}；"
+                f"字段名是 keyword（不是 action），args 示例见 GET /api/v1/app/cases/ir-schema"
+            )
     return "\n".join(lines) + "\n"
 
 

@@ -2,12 +2,30 @@ import { del, get, post, put } from "./http";
 import type {
   AuditLog,
   HealthService,
+  MessageTemplate,
   ModelProvider,
   NotificationChannel,
   NotificationDelivery,
   PlatformUser,
   RoutingRule,
+  TemplateList,
 } from "./types";
+
+/** 后端把模板与元信息平铺返回，这里收成 { templates, meta } 便于页面消费。 */
+type RawTemplateList = {
+  templates: MessageTemplate[];
+  events: string[];
+  channelTypes: string[];
+  vars: string[];
+};
+
+export type TemplateInput = {
+  event: string;
+  channelType: string;
+  titleTpl: string;
+  bodyTpl: string;
+  enabled?: boolean;
+};
 
 export const adminApi = {
   providers: () => get<ModelProvider[]>("/admin/providers"),
@@ -36,6 +54,29 @@ export const adminApi = {
   notificationDeliveries: () => get<NotificationDelivery[]>("/admin/notification-deliveries"),
   retryDelivery: (id: string) =>
     post<NotificationDelivery>(`/admin/notification-deliveries/${encodeURIComponent(id)}/retry`),
+
+  // ---- 消息模板（row39）----
+  templates: async (): Promise<TemplateList> => {
+    const raw = await get<RawTemplateList>("/admin/templates");
+    return {
+      templates: raw.templates ?? [],
+      meta: {
+        events: raw.events ?? [],
+        channelTypes: raw.channelTypes ?? [],
+        vars: raw.vars ?? [],
+      },
+    };
+  },
+  createTemplate: (input: TemplateInput) => post<MessageTemplate>("/admin/templates", input),
+  updateTemplate: (id: string, input: TemplateInput) =>
+    put<MessageTemplate>(`/admin/templates/${encodeURIComponent(id)}`, input),
+  deleteTemplate: (id: string) => del<unknown>(`/admin/templates/${encodeURIComponent(id)}`),
+  previewTemplate: (id: string, context: Record<string, string>) =>
+    post<{ title: string; body: string }>(`/admin/templates/${encodeURIComponent(id)}/preview`, { context }),
+  previewDraft: (input: TemplateInput & { context: Record<string, string> }) =>
+    post<{ title: string; body: string }>("/admin/templates/preview", input),
+  resetTemplates: () => post<{ restored: string[] }>("/admin/templates/reset"),
+
   audits: () => get<AuditLog[]>("/admin/audits"),
   audit: (id: string) => get<AuditLog>(`/admin/audits/${encodeURIComponent(id)}`),
 };

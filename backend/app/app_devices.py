@@ -133,7 +133,16 @@ def _defaults() -> list[dict[str, Any]]:
 
 
 def ensure_device_catalog() -> list[dict[str, Any]]:
-    """补齐三类执行设备，并刷新模拟器/云测的真实在线状态。"""
+    """补齐三类执行设备，并刷新模拟器/云测的真实在线状态。
+
+    同时给每台设备打 ``source`` 标记，让前端能区分「演示数据」与「真实接入」：
+    - ``node``：用户配对的本机节点设备（真正能跑）
+    - ``emulator`` / ``cloud``：本机检测到或云测配置的通道
+    - ``demo``：平台自带的演示设备（D-1~D-4），没有 nodeId，点了跑不了
+
+    旧实现没有任何字段区分，用户看到 Pixel 7「在线」以为能跑，
+    点了之后一直排队或失败。
+    """
     devices = store.all("devices")
     by_id = {str(d.get("id")): d for d in devices}
     for default in _defaults():
@@ -156,4 +165,28 @@ def ensure_device_catalog() -> list[dict[str, Any]]:
             store.put("devices", str(default["id"]), existing)
     for item in devices:
         item.setdefault("kind", KIND_PHYSICAL)
+        source = _device_source(item)
+        demo = source == SOURCE_DEMO
+        if item.get("source") != source or item.get("isDemo") != demo:
+            item["source"] = source
+            item["isDemo"] = demo
+            store.put("devices", str(item.get("id")), item)
     return devices
+
+
+SOURCE_NODE = "node"
+SOURCE_EMULATOR = "emulator"
+SOURCE_CLOUD = "cloud"
+SOURCE_DEMO = "demo"
+
+
+def _device_source(device: dict[str, Any]) -> str:
+    """判定设备来源。有 nodeId 就是真实节点设备，优先级最高。"""
+    if device.get("nodeId"):
+        return SOURCE_NODE
+    kind = str(device.get("kind") or "")
+    if kind == KIND_EMULATOR:
+        return SOURCE_EMULATOR
+    if kind == KIND_CLOUD:
+        return SOURCE_CLOUD
+    return SOURCE_DEMO
