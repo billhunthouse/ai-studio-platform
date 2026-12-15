@@ -348,10 +348,6 @@ ensure_backend() {
   # Node 代理常驻，写独立 PID 便于排查；真正停止由 stop_service 统一处理。
   launch_daemon "$LOG_DIR/backend-proxy.log" "$PID_DIR/backend-proxy.pid" "$ROOT" \
     env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" node "$ROOT/scripts/backend_proxy.cjs"
-  # 默认不加 --reload：避免文件变更触发反复热重载、日志暴涨导致进程退出；需要时用 --dev
-  launch_detached "$LOG_DIR/backend.log" "$PID_DIR/backend.pid" "$BACKEND" \
-    env "${BROKER_ENV_ARGS[@]}" PATH="$CLEAN_PATH" \
-    .venv/bin/uvicorn app.main:app --host "${PLATFORM_HOST:-0.0.0.0}" --port "$BACKEND_PORT" $reload_arg --log-level warning
   wait_http "http://127.0.0.1:$BACKEND_PORT/docs" "200" "后端" || return 1
 }
 
