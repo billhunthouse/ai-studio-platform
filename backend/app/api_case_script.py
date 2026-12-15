@@ -13,10 +13,30 @@ from typing import Any
 _HEADER = '''import json
 import os
 import re
+import time
 import urllib.request
 import urllib.error
 
 BASE_URL = os.environ.get("BASE_URL", "").rstrip("/")
+_MISSING = object()
+
+
+def _dig(data, expr):
+    """与平台执行器一致的极简 JSONPath：$.a.b[0].c / $.a.b.0.c。"""
+    cur = data
+    for part in str(expr or "").removeprefix("$.").split("."):
+        if not part:
+            continue
+        if isinstance(cur, (list, tuple)) and part.isdigit():
+            index = int(part)
+            if index >= len(cur):
+                return _MISSING
+            cur = cur[index]
+            continue
+        if not isinstance(cur, dict) or part not in cur:
+            return _MISSING
+        cur = cur[part]
+    return cur
 
 
 def _json_path_values(data, expr):
@@ -74,13 +94,16 @@ def _call(token=""):
         headers["Authorization"] = "Bearer " + token
     data = json.dumps(BODY).encode() if BODY is not None else None
     req = urllib.request.Request(BASE_URL + PATH, data=data, method=METHOD, headers=headers)
+    started = time.perf_counter()
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             raw = r.read().decode()
-            return r.status, dict(r.headers), json.loads(raw) if raw else {}
+            elapsed = int((time.perf_counter() - started) * 1000)
+            return r.status, dict(r.headers), json.loads(raw) if raw else {}, elapsed
     except urllib.error.HTTPError as e:
         raw = e.read().decode()
-        return e.code, dict(e.headers or {}), json.loads(raw) if raw else {}
+        elapsed = int((time.perf_counter() - started) * 1000)
+        return e.code, dict(e.headers or {}), json.loads(raw) if raw else {}, elapsed
 
 '''
 
@@ -106,11 +129,11 @@ def to_pytest(case: dict[str, Any]) -> str:
     lines.append(f'"""{case.get("title", "")}（{related} · 需求 {case.get("requirementId", "")}）"""')
     lines.append(f"PATH = {path!r}")
     lines.append(f"METHOD = {method!r}")
-    lines.append(f"BODY = {json.dumps(case.get('requestBody'), ensure_ascii=False)}")
+    lines.append(f"BODY = {case.get('requestBody')!r}")
     lines.append("")
     lines.append("")
     lines.append(f"def test_{_fn_name(case.get('id', 'case'))}():")
-    lines.append(f"    status, headers, data = _call(_token() if {needs_auth!r} else '')")
+    lines.append(f"    status, headers, data, elapsed_ms = _call(_token() if {needs_auth!r} else '')")
 
     if not assertions:
         lines.append("    assert status < 500  # 无断言时至少保证服务不 500")
@@ -123,14 +146,21 @@ def to_pytest(case: dict[str, Any]) -> str:
         elif kind == "响应头包含":
             lines.append(f"    assert {expected.lower()!r} in headers.get({expr!r}, '').lower(), '响应头缺 {expr}'")
         elif kind == "JSONPath":
-            lines.append(f"    assert str(data.get('code')) == {expected!r}, '业务码不符'")
+            lines.append(f"    value = _dig(data, {expr!r})")
+            lines.append(f"    assert value is not _MISSING and str(value) == {expected!r}, f'JSONPath {expr} 不符'")
         elif kind == "响应包含":
             lines.append(f"    _values = _json_path_values(data, {expr!r})")
             lines.append(
                 f"    assert any({expected!r} in (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)) "
                 f"for v in _values), f'响应未包含 {expected}'")
         elif kind == "响应字段存在":
-            lines.append(f"    assert data.get('data') is not None, '响应字段缺失 {expr}'")
+            lines.append(f"    value = _dig(data, {expr!r})")
+            lines.append(f"    assert value is not _MISSING and ({expected!r} != '非空' or value not in (None, '', [])), '响应字段缺失 {expr}'")
+        elif kind == "响应体包含":
+            lines.append(f"    assert {expected!r} in json.dumps(data, ensure_ascii=False), '响应体缺 {expected}'")
+        elif kind == "响应时间":
+            limit = "".join(ch for ch in expected if ch.isdigit()) or "500"
+            lines.append(f"    assert elapsed_ms < {limit}, f'响应时间 {{elapsed_ms}}ms 超过 {limit}ms'")
         elif kind == "被拒绝":
             lines.append("    assert (400 <= status < 500) or (status == 200 and str(data.get('code')) not in ('0', 'None')), '应被拒绝'")
     return "\n".join(lines) + "\n"

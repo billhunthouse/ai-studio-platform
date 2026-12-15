@@ -6,6 +6,8 @@ import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Input, Modal, Tag } from "@/components/ui";
 import { NlScriptModal } from "./webui/NlScriptModal";
+import { AutomationPanel } from "./webui/AutomationPanel";
+import { AutomationPreparePanel } from "./webui/AutomationPreparePanel";
 import { MonacoEditor, StepShotsGallery } from "@/components/business";
 import { cx } from "@/lib/cx";
 
@@ -43,6 +45,7 @@ const STATUS_CN: Record<string, string> = {
 export function UiScripts() {
   const { data, setData, reload } = useAsync(() => webuiApi.scripts(), [], [] as UiScript[]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [preparationRevision, setPreparationRevision] = useState(0);
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -247,6 +250,8 @@ export function UiScripts() {
 
   return (
     <div className="space-y-4">
+      <AutomationPreparePanel onPrepared={() => setPreparationRevision(n => n + 1)} />
+      <AutomationPanel key={preparationRevision} />
       {/* 单条用例执行：选一条 → 真实跑一遍 → 逐步回放 */}
       <Card title="单条用例执行" extra={
         <span className="text-[11px] text-ink-500">

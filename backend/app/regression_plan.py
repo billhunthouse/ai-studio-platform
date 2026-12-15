@@ -30,6 +30,7 @@ from typing import Any
 
 from sqlalchemy import text
 
+from . import api_report, case_evidence, environments
 from .db import SessionLocal
 from .logic import now_label
 from .store import store
@@ -738,14 +739,19 @@ def build_plan(pid: str) -> dict[str, Any]:
     return _compose(pid)["plan"]
 
 
-def batch_case_preview(pid: str, batch_id: str, limit: int = 60) -> dict[str, Any]:
-    """批次内用例明细（给前端展开用）。"""
+def batch_case_preview(pid: str, batch_id: str, limit: int = 60,
+                       *, priority: str = "", type: str = "", verdict: str = "",
+                       keyword: str = "", requirement_id: str = "") -> dict[str, Any]:
+    """批次内用例明细（支持用例级筛选，给前端展开/勾选用）。"""
     composed = _compose(pid)
     plan = composed["plan"]
     batch = next((b for b in plan["batches"] if b["id"] == batch_id), None)
     if not batch:
         raise KeyError(batch_id)
-    own = composed["batch_cases"].get(batch_id, [])
+    own = _select_cases(composed["batch_cases"].get(batch_id, []), filters={
+        "priority": priority, "type": type, "verdict": verdict,
+        "keyword": keyword, "requirementId": requirement_id,
+    })
     items = [{
         "id": c.get("id"), "title": c.get("title"), "priority": c.get("priority"),
         "type": c.get("type"), "caseType": "api" if _is_api(c) else "functional",
@@ -780,45 +786,103 @@ def _schema_lookup(pid: str):
     return lookup
 
 
-def _run_job(job_id: str, pid: str, batch_id: str, cases: list[dict[str, Any]],
-             force: bool, delay_ms: int) -> None:
+def _select_cases(cases: list[dict[str, Any]], case_ids: list[str] | None = None,
+                  filters: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """按用例级筛选与显式勾选收窄批次内可执行接口用例。"""
+    spec = filters or {}
+    wanted = set(case_ids or [])
+    keyword = str(spec.get("keyword") or "").strip().lower()
+    selected = []
+    for case in cases:
+        if wanted and case.get("id") not in wanted:
+            continue
+        if spec.get("priority") and case.get("priority") != spec["priority"]:
+            continue
+        if spec.get("type") and case.get("type") != spec["type"]:
+            continue
+        if spec.get("requirementId") and case.get("requirementId") != spec["requirementId"]:
+            continue
+        if spec.get("verdict") and (_verdict(case) or "未执行") != spec["verdict"]:
+            continue
+        if keyword:
+            haystack = " ".join(str(case.get(key) or "") for key in
+                                ("id", "title", "relatedApi", "requirementId")).lower()
+            if keyword not in haystack:
+                continue
+        selected.append(case)
+    return selected
+
+
+def _execute_cases(pid: str, batch: dict[str, Any], cases: list[dict[str, Any]],
+                   force: bool, delay_ms: int, operator: str, job: dict[str, Any],
+                   filters: dict[str, Any] | None = None,
+                   batch_entry: dict[str, Any] | None = None) -> str:
+    """执行一组用例，回写完整证据并生成可追溯的回归报告。"""
     from .case_runner import run_case
 
     lookup = _schema_lookup(pid)
+    env = environments.get_env(pid)
+    started = time.perf_counter()
+    results: list[dict[str, Any]] = []
+    case_ids: list[str] = []
+    job["currentBatch"] = batch["id"]
+    for case in cases:
+        case_id = case.get("id")
+        case_ids.append(case_id)
+        job["current"] = {"caseId": case_id, "title": case.get("title")}
+        case_started = time.perf_counter()
+        try:
+            outcome = run_case(case, schema_lookup=lookup, force=force, env=env, project_id=pid)
+        except Exception as exc:  # noqa: BLE001 单条异常不终止整批
+            outcome = {"verdict": "无法执行", "detail": f"执行异常：{exc}"[:300],
+                       "actual": {"http": None, "code": None}, "assertionResults": [],
+                       "execLog": [], "traceId": "", "elapsedMs": 0}
+        verdict = outcome.get("verdict") or "无法执行"
+        fresh = store.get("testCases", case_id, pid) or case
+        last = case_evidence.last_run(outcome)
+        last["batch"] = batch["id"]
+        fresh["lastRun"] = last
+        store.put("testCases", case_id, fresh)
+        results.append(api_report.build_result(case, outcome, started=case_started))
+
+        with _LOCK:
+            job["done"] += 1
+            if verdict in PASS_VERDICTS:
+                job["passed"] += 1
+            elif verdict in SKIP_VERDICTS:
+                job["skipped"] += 1
+            else:
+                job["failed"] += 1
+            job["results"].append({
+                "caseId": case_id, "title": case.get("title") or "", "verdict": verdict,
+                "detail": (outcome.get("detail") or "")[:200],
+                "http": (outcome.get("actual") or {}).get("http"),
+            })
+            if batch_entry is not None:
+                batch_entry["done"] += 1
+                if verdict in PASS_VERDICTS:
+                    batch_entry["passed"] += 1
+                elif verdict in SKIP_VERDICTS:
+                    batch_entry["skipped"] += 1
+                else:
+                    batch_entry["failed"] += 1
+        if delay_ms:
+            time.sleep(delay_ms / 1000)
+
+    report = api_report.create_report(
+        pid, name=f"回归批次 {batch['id']} · {batch.get('name', '')}", trigger="regression",
+        operator=operator, environment={"baseUrl": env.base_url},
+        filter_spec={"regression": True, "batchId": batch["id"], "caseIds": case_ids,
+                     "filters": filters or {}},
+        results=results, started=started)
+    return report["id"]
+
+
+def _run_job(job_id: str, pid: str, batch: dict[str, Any], cases: list[dict[str, Any]],
+             force: bool, delay_ms: int, operator: str, filters: dict[str, Any] | None) -> None:
     job = JOBS[job_id]
     try:
-        for case in cases:
-            case_id = case.get("id")
-            job["current"] = {"caseId": case_id, "title": case.get("title")}
-            try:
-                report = run_case(case, schema_lookup=lookup, force=force, project_id=pid)
-                verdict = report.get("verdict") or "无法执行"
-                detail = report.get("detail") or ""
-                http = (report.get("actual") or {}).get("http")
-            except Exception as exc:  # noqa: BLE001 单条异常不终止整批
-                verdict, detail, http = "无法执行", f"执行异常：{exc}"[:300], None
-
-            fresh = store.get("testCases", case_id, pid) or case
-            fresh["lastRun"] = {
-                "at": now_label(), "mode": "api", "verdict": verdict,
-                "detail": detail, "http": http, "batch": batch_id,
-            }
-            store.put("testCases", case_id, fresh)
-
-            with _LOCK:
-                job["done"] += 1
-                if verdict in PASS_VERDICTS:
-                    job["passed"] += 1
-                elif verdict in SKIP_VERDICTS:
-                    job["skipped"] += 1   # 跑过但无判定条件/被跳过，不算失败
-                else:
-                    job["failed"] += 1
-                job["results"].append({
-                    "caseId": case_id, "title": case.get("title") or "",
-                    "verdict": verdict, "detail": detail[:200], "http": http,
-                })
-            if delay_ms:
-                time.sleep(delay_ms / 1000)
+        job["reportId"] = _execute_cases(pid, batch, cases, force, delay_ms, operator, job, filters)
         job["status"] = "done"
     except Exception as exc:  # noqa: BLE001
         job["status"] = "failed"
@@ -831,38 +895,109 @@ def _run_job(job_id: str, pid: str, batch_id: str, cases: list[dict[str, Any]],
                 _RUNNING.pop(pid, None)
 
 
+def _run_multi_job(job_id: str, pid: str, entries: list[dict[str, Any]], force: bool,
+                   delay_ms: int, operator: str, filters: dict[str, Any] | None) -> None:
+    job = JOBS[job_id]
+    try:
+        for item in entries:
+            item["entry"]["status"] = "running"
+            try:
+                item["entry"]["reportId"] = _execute_cases(
+                    pid, item["batch"], item["cases"], force, delay_ms, operator, job, filters,
+                    batch_entry=item["entry"])
+                item["entry"]["status"] = "done"
+            except Exception as exc:  # noqa: BLE001 单个批次失败不终止整轮
+                item["entry"]["status"] = "failed"
+                item["entry"]["error"] = str(exc)[:300]
+        job["status"] = "done"
+    finally:
+        job["finishedAt"] = now_label()
+        job["current"] = None
+        job["currentBatch"] = None
+        with _LOCK:
+            if _RUNNING.get(pid) == job_id:
+                _RUNNING.pop(pid, None)
+
+
+def _new_job(pid: str, **extra: Any) -> tuple[str, dict[str, Any]]:
+    with _LOCK:
+        running = _RUNNING.get(pid)
+        if running and JOBS.get(running, {}).get("status") == "running":
+            raise RuntimeError(f"已有批次在执行（{running}），单实例环境请等它跑完")
+        job_id = f"RG-{int(time.time() * 1000) % 10 ** 9}"
+        job = {
+            "jobId": job_id, "projectId": pid, "status": "running", "total": 0, "done": 0,
+            "passed": 0, "failed": 0, "skipped": 0, "results": [], "current": None,
+            "startedAt": now_label(), "finishedAt": "", **extra,
+        }
+        JOBS[job_id] = job
+        _RUNNING[pid] = job_id
+        return job_id, job
+
+
 def start_batch(pid: str, batch_id: str, limit: int = 0, force: bool = False,
-                delay_ms: int = 50) -> dict[str, Any]:
-    """启动一个批次的接口用例执行（后台线程，前端轮询进度）。"""
+                delay_ms: int = 50, case_ids: list[str] | None = None,
+                filters: dict[str, Any] | None = None, operator: str = "") -> dict[str, Any]:
+    """启动一个批次的接口用例执行（支持用例级筛选/勾选），并生成报告。"""
     composed = _compose(pid)
     batch = next((b for b in composed["plan"]["batches"] if b["id"] == batch_id), None)
     if not batch:
         raise KeyError(batch_id)
     if batch["kind"] == "judge":
         raise ValueError("该批次是人工裁定队列：用例已由引擎执行过，请在用例详情里记录结论")
-    own = [c for c in composed["batch_cases"].get(batch_id, []) if _is_api(c)]
+    own = _select_cases([c for c in composed["batch_cases"].get(batch_id, []) if _is_api(c)],
+                        case_ids=case_ids, filters=filters)
     if limit > 0:
         own = own[:limit]
     if not own:
-        raise ValueError("该批次没有可自动执行的接口用例，请按「人工执行」清单核对步骤")
+        raise ValueError("筛选后没有可自动执行的接口用例")
 
-    with _LOCK:
-        running = _RUNNING.get(pid)
-        if running and JOBS.get(running, {}).get("status") == "running":
-            raise RuntimeError(f"已有批次在执行（{running}），单实例环境请等它跑完")
-        job_id = f"RG-{int(time.time() * 1000) % 10 ** 9}"
-        JOBS[job_id] = {
-            "jobId": job_id, "projectId": pid, "batchId": batch_id,
-            "status": "running", "total": len(own), "done": 0, "passed": 0, "failed": 0, "skipped": 0,
-            "results": [], "current": None, "startedAt": now_label(), "finishedAt": "",
-            "force": force,
-        }
-        _RUNNING[pid] = job_id
-
+    job_id, job = _new_job(pid, batchId=batch_id, batchName=batch.get("name", ""), reportId="",
+                           kind="single", total=len(own), force=force)
     threading.Thread(
-        target=_run_job, args=(job_id, pid, batch_id, own, force, delay_ms), daemon=True
-    ).start()
+        target=_run_job, args=(job_id, pid, batch, own, force, delay_ms, operator, filters),
+        daemon=True).start()
     return {"jobId": job_id, "batchId": batch_id, "total": len(own), "status": "running"}
+
+
+def start_batches(pid: str, batch_ids: list[str] | None = None, force: bool = False,
+                  delay_ms: int = 50, case_ids: list[str] | None = None,
+                  filters: dict[str, Any] | None = None, operator: str = "") -> dict[str, Any]:
+    """一键执行多个批次：按批次顺序串行执行，每批生成独立报告。"""
+    composed = _compose(pid)
+    batches = composed["plan"]["batches"]
+    if batch_ids:
+        wanted = set(batch_ids)
+        batches = [b for b in batches if b["id"] in wanted]
+    else:
+        batches = [b for b in batches if b["kind"] != "judge" and b.get("apiCount")]
+
+    entries = []
+    for batch in batches:
+        if batch["kind"] == "judge":
+            continue
+        cases = _select_cases([c for c in composed["batch_cases"].get(batch["id"], []) if _is_api(c)],
+                              case_ids=case_ids, filters=filters)
+        if not cases:
+            continue
+        entries.append({
+            "batch": batch, "cases": cases,
+            "entry": {"batchId": batch["id"], "name": batch.get("name", ""), "total": len(cases),
+                      "done": 0, "passed": 0, "failed": 0, "skipped": 0, "reportId": "",
+                      "status": "pending"},
+        })
+    if not entries:
+        raise ValueError("筛选后没有可自动执行的接口用例")
+
+    total = sum(item["entry"]["total"] for item in entries)
+    job_id, job = _new_job(pid, kind="multi", total=total,
+                           batches=[item["entry"] for item in entries], force=force,
+                           reportIds=[])
+    threading.Thread(
+        target=_run_multi_job, args=(job_id, pid, entries, force, delay_ms, operator, filters),
+        daemon=True).start()
+    return {"jobId": job_id, "status": "running", "total": total,
+            "batches": [item["entry"] for item in entries]}
 
 
 def job_status(job_id: str) -> dict[str, Any] | None:
@@ -872,4 +1007,5 @@ def job_status(job_id: str) -> dict[str, Any] | None:
     out = {k: v for k, v in job.items() if k != "results"}
     out["results"] = job["results"][-60:]
     out["rate"] = round(job["done"] / job["total"], 3) if job["total"] else 0
+    out["reportIds"] = [b.get("reportId") for b in job.get("batches", []) if b.get("reportId")]
     return out

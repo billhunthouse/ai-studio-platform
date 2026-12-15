@@ -16,7 +16,7 @@ def list_tasks(pid):
 
 def project(run, task):
     status = '进行中'
-    if run.status == 'completed': status = '已完成' if task.request.get('kind') in {'agent-capability', 'repository-profile', 'repository-design'} or run.output.get('verdict') == 'pass' else '失败'
+    if run.status == 'completed': status = '已完成' if task.request.get('kind') in {'agent-capability', 'repository-profile', 'repository-design'} or run.output.get('verdict') == 'pass' or run.output.get('finalStatus') == 'PASS' else '失败'
     elif run.status in {'failed', 'rejected'}: status = '失败'
     elif run.status == 'cancelled': status = '已暂停'
     label = LABELS.get(run.status, run.status)

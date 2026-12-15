@@ -174,7 +174,7 @@ def _record_step_inputs(variables: dict[str, Any], index: int, request: dict | N
 
 
 def _run_step(step: dict[str, Any], index: int, variables: dict[str, Any], env,
-              schema_lookup=None) -> dict[str, Any]:
+              schema_lookup=None, *, project_id: str | None = None) -> dict[str, Any]:
     """执行单个场景步骤：变量替换、请求、断言判定、提取器回写。"""
     if step.get("unmapped") or not step.get("endpoint"):
         result = _skipped_result(step, "步骤未映射接口，无法执行")
@@ -214,7 +214,7 @@ def _run_step(step: dict[str, Any], index: int, variables: dict[str, Any], env,
     else:
         # 清理步骤是显式编排的删除动作，不受演示数据保护限制
         outcome = case_runner.run_case(case, schema_lookup=schema_lookup, env=env,
-                                       force=bool(step.get("teardown")))
+                                       force=bool(step.get("teardown")), project_id=project_id)
     _record_step_inputs(variables, index, outcome.get("request"))
     verdict = str(outcome.get("verdict") or "错误")
     detail = str(outcome.get("detail") or "")
@@ -275,7 +275,7 @@ def debug_steps(
         if stop_reason and not step.get("teardown"):
             results.append(_skipped_result(step, f"前序步骤失败：{stop_reason}"))
             continue
-        result = _run_step(step, index + 1, runtime, env, schema_lookup)
+        result = _run_step(step, index + 1, runtime, env, schema_lookup, project_id=pid)
         results.append(result)
         if result["verdict"] not in ("通过", "已执行") and not step.get("continueOnFailure"):
             stop_reason = f"步骤 {index + 1} {result['verdict']}"
@@ -307,7 +307,7 @@ def execute(task: dict[str, Any], report) -> str:
             results.append(_skipped_result(step, f"前序步骤失败：{stop_reason}"))
             skipped += 1
             continue
-        result = _run_step(step, index, variables, env, schema_lookup)
+        result = _run_step(step, index, variables, env, schema_lookup, project_id=pid)
         results.append(result)
         if result["verdict"] in ("通过", "已执行"):
             passed += 1

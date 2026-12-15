@@ -1,0 +1,32 @@
+{
+  "input": "../../15-资产驱动自动化MVP-实现与验收报告.md",
+  "output_html": "report.html",
+  "output_pdf": "report.pdf",
+  "metrics": "metrics.json",
+  "figures": [
+    {"path":"order-detail-pass.png","caption":"真实Docker Playwright订单详情：状态、订单号和金额，与冻结fixture一致。输入框为凭据保护遮罩。"},
+    {"path":"platform-pass-report.png","caption":"平台界面显示独立PASS、冻结清单和实际Token用量；completed不等于测试结论。"}
+  ],
+  "meta": {
+    "title":"资产驱动自动化 MVP\n实现与真实验收报告",
+    "subtitle":"订单查询与详情 · 可复用资产 · 独立Oracle · 真实执行证据",
+    "report_id":"AI-STUDIO-AUTO-MVP-20261212-01",
+    "classification":"内部 / 限定试点",
+    "status":"Conditional Go · 隔离环境受控试用",
+    "status_tone":"pass",
+    "project":"AI Studio",
+    "version":"f1b3c30 + 当前工作树",
+    "test_type":"真实 API + UI + E2E / 完整性与增量反例",
+    "environment":"本地隔离 PostgreSQL / Docker / Playwright Python 1.64.1",
+    "period":"2026-12-12",
+    "date":"2026-12-12",
+    "prepared_by":"ZCode 开发与测试代理",
+    "reviewer":"JEV任务级技术代审；生产发布未审批",
+    "product_defects":0,
+    "duration_display":"JUnit 13.355s（最终代表运行）",
+    "header_left":"AI Studio Automation MVP",
+    "header_right":"INTERNAL / LIMITED SCOPE",
+    "footer_left":"AI-STUDIO-AUTO-MVP-20261212-01",
+    "footer_note":"仅1条合成订单链；不能外推全平台产品质量"
+  }
+}

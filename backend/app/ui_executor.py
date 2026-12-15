@@ -16,9 +16,9 @@ from __future__ import annotations
 import shutil
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from . import ui_media
 from .ui_step_compiler import STEP_DELAY_MS, StepIR
@@ -207,10 +207,7 @@ def _run_assert(page, a: dict) -> tuple[bool, str]:
             return len(body) > 30, ("" if len(body) > 30 else "页面内容为空或过短")
     except Exception as e:  # noqa: BLE001
         return False, f"断言执行异常：{str(e)[:120]}"
-    # 语义断言（中文预期结果）：做页面存活校验，具体语义由人工/后续用例补充
-    if page.locator("body").count() == 0:
-        return False, "页面未正常加载"
-    return True, ""
+    return False, "NEEDS_REVIEW：预期尚未映射到有依据的可执行断言，页面存活不能证明业务通过"
 
 
 def execute_step(page, ir: StepIR, index: int, base_url: str, delay_ms: int) -> StepResult:
@@ -336,7 +333,8 @@ def _looks_like_login(page, url: str) -> bool:
 def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool = True,
                  pool: "BrowserPool | None" = None, run_id: str = "",
                  project_id: str | None = None,
-                 record_video: bool = True, step_shots: bool = True) -> dict[str, Any]:
+                 record_video: bool = True, step_shots: bool = True,
+                 on_progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
     """执行一条已编译用例：取 context → 逐步执行 → 每步截图 + 录屏 → 释放。
 
     返回结果带"证据"：最终 URL、页面文本摘要、断言通过数、每一步的截图名、视频名，
@@ -350,7 +348,7 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
         try:
             ir_case = dict(ir_case)
             ir_case["steps"] = variable_resolver.resolve_deep(
-                [dict(step) if isinstance(step, StepIR) else step for step in ir_case.get("steps") or []],
+                [asdict(step) if isinstance(step, StepIR) else step for step in ir_case.get("steps") or []],
                 {}, project_id)
         except variable_resolver.VariableError as exc:
             return {"caseId": ir_case.get("caseId", "case"), "verdict": "无法执行",
@@ -358,6 +356,19 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
                     "assertionsPassed": 0, "finalUrl": "", "pageText": "", "screenshot": "", "durationMs": 0}
 
     # 登录态：按用例 baseUrl 的站点匹配最近一次有效会话；匹配不到就按干净会话执行
+    callback_error: BaseException | None = None
+    total = len(ir_case['steps'])
+
+    def emit(event: str, **fields) -> None:
+        nonlocal callback_error
+        if on_progress:
+            try:
+                on_progress({'event': event, 'total': total, **fields})
+            except BaseException as exc:
+                callback_error = exc
+                raise
+
+    emit('browser_start')
     auth_state_id = ""
     auth_state_site = ""
     expired_auth = False
@@ -370,10 +381,17 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
 
     p = pool or POOL
     media = ui_media.run_dir(run_id) if run_id else None
-    browser, page, release = p.acquire(
-        video_dir=str(media) if (media and record_video) else None,
-        storage_state=storage_path,
-    )
+    try:
+        browser, page, release = p.acquire(
+            video_dir=str(media) if (media and record_video) else None,
+            storage_state=storage_path,
+        )
+    finally:
+        if storage_path:
+            try:
+                Path(storage_path).unlink(missing_ok=True)
+            except OSError:
+                pass
     video = page.video if (media and record_video) else None
     case_id = ir_case.get("caseId", "case")
     results: list[StepResult] = []
@@ -392,6 +410,8 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
     try:
         for i, s in enumerate(ir_case["steps"], 1):
             ir = s if isinstance(s, StepIR) else StepIR(**s)
+            emit('step_start', index=i, step={'index': i, 'raw': ir.raw, 'keyword': ir.keyword,
+                                            'status': 'running', 'detail': ''})
             r = execute_step(page, ir, i, ir_case.get("baseUrl", ""), delay_ms)
             if media and step_shots:
                 name = f"step_{i:02d}.png"
@@ -409,6 +429,8 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
                     except Exception:  # noqa: BLE001 —— 标记失败不影响执行
                         pass
             results.append(r)
+            emit('step_finish', index=i, step=dict(r.__dict__, shot=shots.get(i, '')),
+                 completed=len(results), durationMs=round((time.time() - started) * 1000))
             if r.status == "failed":
                 if not shot:
                     shot = _capture(page, media, f"fail_{case_id}_{int(time.time())}.png")
@@ -436,16 +458,16 @@ def run_compiled(ir_case: dict, delay_ms: int = STEP_DELAY_MS, shot_always: bool
             "screenshot": shot,
             "durationMs": round((time.time() - started) * 1000),
         }
+        emit('finalizing', completed=len(results))
     except Exception as e:  # noqa: BLE001
+        if callback_error is not None:
+            raise
         error = str(e)[:300]
     finally:
-        release()
-        p.maybe_recycle()
-        if storage_path:
-            try:
-                Path(storage_path).unlink(missing_ok=True)
-            except OSError:
-                pass
+        try:
+            release()
+        finally:
+            p.maybe_recycle()
 
     # context 关闭后视频才落盘：把 Playwright 的随机文件名改成固定 video.webm
     video_name = ""

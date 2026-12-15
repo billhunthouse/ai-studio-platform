@@ -1,0 +1,87 @@
+{
+  "runId": "QX-b72902c42d334a1bbd2a6cc315600a74",
+  "summary": {
+    "planned": 1,
+    "executed": 1,
+    "passed": 1,
+    "failed": 0,
+    "blocked": 0,
+    "notRun": 0,
+    "passRate": 100,
+    "executionCoverage": 100
+  },
+  "assertions": {
+    "planned": 13,
+    "executed": 13,
+    "passed": 13,
+    "failed": 0,
+    "api": 10,
+    "ui": 3
+  },
+  "durations": {
+    "samples": [
+      4.193,
+      16.589,
+      13.355
+    ],
+    "sampleRuns": [
+      "QX-abf8664f5ee645b19eb7add4f1d06080",
+      "QX-80bac3042ab94c1db77740ba6dcb548c",
+      "QX-b72902c42d334a1bbd2a6cc315600a74"
+    ],
+    "averageSeconds": 11.379,
+    "p95Seconds": 16.589,
+    "note": "Three bounded successful synthetic E2E samples; not an SLA or stability benchmark"
+  },
+  "regression": {
+    "backendPassed": 889,
+    "backendSkipped": 7,
+    "backendWarnings": 10,
+    "backendSeconds": 107.33,
+    "frontendPassed": 80,
+    "typescript": "passed",
+    "build": "passed_with_chunk_warnings"
+  },
+  "modelUsage": {
+    "attempts": [
+      {
+        "status": "failed",
+        "input": 756,
+        "output": 336
+      },
+      {
+        "status": "failed",
+        "input": 1134,
+        "output": 176
+      },
+      {
+        "status": "validated",
+        "input": 1144,
+        "output": 53
+      }
+    ],
+    "allAttemptsTokens": 3599,
+    "validatedColdTokens": 1197,
+    "cacheHitTokens": 0,
+    "cacheHitCalls": 0,
+    "developerAssistantTokens": null
+  },
+  "incrementalScan": {
+    "cold": {
+      "read": 43,
+      "parsed": 43,
+      "hits": 0
+    },
+    "reuse": {
+      "read": 0,
+      "parsed": 0,
+      "hits": 43
+    },
+    "oneFileChange": {
+      "read": 1,
+      "parsed": 1,
+      "hits": 42
+    }
+  },
+  "scope": "One synthetic isolated order query/detail E2E; no production release approval"
+}

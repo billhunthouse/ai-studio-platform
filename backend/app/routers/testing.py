@@ -17,13 +17,14 @@ from urllib.parse import urlparse
 import httpx
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .. import api_assets, api_scenario, api_versions, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
 from ..api_execution import execute_api_cases, normalize_execution_mode, normalize_task_concurrency, refresh_stale_db_check
+from .. import api_report, automation_reports, case_evidence, poc_minimal
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -44,9 +45,9 @@ from ..models import (
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
 from ..schemas import (
-    AgentCaseGenerateRequest, ApiDefCreate, ApiSampleRequest, ApiSend, AppRunRequest, CaseRunRequest, ElementCreate, FlowSave, GenerateCasesRequest, GenerateRequest,
+    AgentCaseGenerateRequest, ApiBatchRunRequest, PocMinimalRequest, ApiDefCreate, ApiSampleRequest, ApiSend, AppRunRequest, CaseRunRequest, ElementCreate, FlowSave, GenerateCasesRequest, GenerateRequest,
     ImportYaml, RecorderStepIn, ReviewDecision, ReviewSubmit, RunRequest, ScriptCreate, ScriptUpdate, SplitConfirm,
-    SuiteCreate, SuiteUpdate, TestCaseCreate, TestCaseUpdate,     ToolRun, YamlSave, RequirementCreate, RequirementUpdate,     UiBatchRequest, UiCompileRequest, UiRunOneRequest, UiRunRequest,
+    SuiteCreate, SuiteUpdate, TestCaseCreate, TestCaseUpdate,     ToolRun, YamlSave, RequirementCreate, RequirementUpdate,     UiBatchRequest, UiCompileRequest, UiRunOneRequest, UiRunRequest, UiRunStartRequest,
 )
 from .. import ui_media
 from ..store import store
@@ -146,10 +147,9 @@ def requirement_text(requirement: Requirement, db: Session) -> str:
     return "\n\n".join(part for part in parts if part).strip()
 
 
-def _requirement_in_project(db: Session, pid: str, requirement_id: str) -> Requirement:
-    requirement = db.scalar(select(Requirement).where(
-        Requirement.id == requirement_id, Requirement.project_id == pid
-    ))
+def _requirement_in_project(db: Session, pid: str, requirement_id: str, *, lock: bool = False) -> Requirement:
+    query = select(Requirement).where(Requirement.id == requirement_id, Requirement.project_id == pid)
+    requirement = db.scalar(query.with_for_update() if lock else query)
     if not requirement:
         raise HTTPException(404, "需求不存在")
     return requirement
@@ -268,7 +268,7 @@ def submit_requirement_approval(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    _requirement_in_project(db, pid, requirement_id)
+    _requirement_in_project(db, pid, requirement_id, lock=True)
     approval = db.scalar(select(RequirementApproval).where(
         RequirementApproval.requirement_id == requirement_id,
         RequirementApproval.project_id == pid,
@@ -308,7 +308,7 @@ def decide_requirement_approval(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    _requirement_in_project(db, pid, requirement_id)
+    _requirement_in_project(db, pid, requirement_id, lock=True)
     if project_role(pid, user, db) not in {ROLE_ADMIN, ROLE_REVIEWER} and user.role != ROLE_ADMIN:
         raise HTTPException(403, "仅评审者或管理员可通过/驳回需求")
     if body.action not in {"通过", "驳回"}:
@@ -347,7 +347,7 @@ def comment_requirement_approval(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    _requirement_in_project(db, pid, requirement_id)
+    _requirement_in_project(db, pid, requirement_id, lock=True)
     if not body.comment.strip():
         raise HTTPException(400, "评审意见不能为空")
     approval = db.scalar(select(RequirementApproval).where(
@@ -1363,6 +1363,7 @@ def list_testcases(
         items = [
             item for item in items
             if item.get("requirementId") in scope_ids
+            or item.get("sourceRequirementId") in scope_ids
             or bool(set(item.get("relatedRequirementIds") or []) & scope_ids)
         ]
     if section:
@@ -1531,11 +1532,91 @@ def refresh_db_check(
     return ok({"dbCheck": sql, "verifyDb": verify, "message": "已按接口契约刷新数据库校验"})
 
 
+def _case_last_run(outcome: dict[str, Any]) -> dict[str, Any]:
+    """统一单次/批量/suite 的 lastRun 证据形状，避免批量执行丢失断言与响应。"""
+    return case_evidence.last_run(outcome)
+
+
+def _execute_case(case: dict[str, Any], *, pid: str, env, schema_lookup, force: bool = False) -> dict[str, Any]:
+    """执行单条用例：优先匹配执行器插件，缺省走内置 API 引擎。"""
+    from ..executors import registry
+    protocol = str(case.get("protocol") or "http").lower()
+    if protocol != "http":
+        adapter = protocols.get(protocol)
+        if adapter is None or not adapter.available():
+            report = {"verdict": "无法执行", "detail": f"协议 {protocol} 适配器不可用"}
+            report["mode"] = protocol
+            report["executor"] = {"key": protocol, "label": protocol, "framework": protocol}
+        else:
+            report = protocols.invoke(case, env=env, force=force)
+            report["mode"] = protocol
+            report["executor"] = {"key": protocol, "label": adapter.label, "framework": protocol}
+    else:
+        plugin = registry.for_case(case)
+        if plugin and plugin.key != "api":
+            try:
+                report = plugin.run(case, env=env, force=force, delay_ms=300, project_id=pid)
+            except Exception as exc:  # noqa: BLE001 —— 插件异常转为执行失败，不 500
+                report = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
+            report["mode"] = plugin.key
+            report["executor"] = {"key": plugin.key, "label": plugin.label, "framework": plugin.framework}
+        else:
+            report = run_api_case(case, schema_lookup=schema_lookup, force=force, env=env, project_id=pid)
+            report["mode"] = "api"
+            report["executor"] = {"key": "api", "label": "API 接口执行", "framework": "httpx"}
+    return report
+
+
+def _read_only(case: dict[str, Any]) -> bool:
+    method = str(case.get("relatedApi") or "").strip().split(" ")[0].upper()
+    return method in {"GET", "HEAD"}
+
+
+def _filter_cases(cases: list[dict[str, Any]], filters: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """按模块/优先级/类型/最近结果/关键字/接口/需求/显式 ID 筛选可执行 API 用例。"""
+    spec = filters or {}
+    wanted = set(spec.get("caseIds") or [])
+    keyword = str(spec.get("keyword") or "").strip().lower()
+    selected = []
+    for case in cases:
+        if case.get("archived"):
+            continue
+        if not (case.get("caseType") == "api" or (case.get("relatedApi") or "").strip()):
+            continue
+        if wanted and case.get("id") not in wanted:
+            continue
+        if spec.get("module") and spec["module"] not in {case.get("module"), case.get("feature")}:
+            continue
+        if spec.get("priority") and case.get("priority") != spec["priority"]:
+            continue
+        if spec.get("type") and case.get("type") != spec["type"]:
+            continue
+        if spec.get("relatedApi") and case.get("relatedApi") != spec["relatedApi"]:
+            continue
+        if spec.get("requirementId") and spec["requirementId"] not in {
+                case.get("requirementId"), case.get("sourceRequirementId"), *(case.get("relatedRequirementIds") or [])}:
+            continue
+        if spec.get("lastVerdict"):
+            verdict = (case.get("lastRun") or {}).get("verdict", "")
+            if spec["lastVerdict"] == "未运行":
+                if case.get("lastRun"):
+                    continue
+            elif verdict != spec["lastVerdict"]:
+                continue
+        if keyword:
+            haystack = " ".join(str(case.get(key) or "") for key in
+                                ("id", "title", "module", "feature", "story", "relatedApi", "designMethod"))
+            if keyword not in haystack.lower():
+                continue
+        selected.append(case)
+    return selected
+
+
 @router.post("/testcases/{case_id}/run")
 def run_testcase(
     case_id: str,
     body: CaseRunRequest,
-    pid: str = Depends(project_scope),
+    pid: str = Depends(project_editor_scope),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -1576,32 +1657,8 @@ def run_testcase(
     # 旧版生成的列表 DB 校验先按当前契约刷新，避免 {{response.*}} 渲染 NULL 造成假失败
     case = refresh_stale_db_check(pid, case, db)
     # 经执行器 SPI 选取插件（api/webui/pytest 可插拔），缺省回退内置 api 执行
-    from ..executors import registry
     env = (environments.get_env_by_id(pid, body.envId) if body.envId else None) or environments.get_env(pid)
-    protocol = str(case.get("protocol") or "http").lower()
-    if protocol != "http":
-        adapter = protocols.get(protocol)
-        if adapter is None or not adapter.available():
-            report = {"verdict": "无法执行", "detail": f"协议 {protocol} 适配器不可用"}
-            report["mode"] = protocol
-            report["executor"] = {"key": protocol, "label": protocol, "framework": protocol}
-        else:
-            report = protocols.invoke(case, env=env, force=body.force)
-            report["mode"] = protocol
-            report["executor"] = {"key": protocol, "label": adapter.label, "framework": protocol}
-    else:
-        plugin = registry.for_case(case)
-        if plugin and plugin.key != "api":
-            try:
-                report = plugin.run(case, env=env, force=body.force, delay_ms=300)
-            except Exception as exc:  # noqa: BLE001 —— 插件异常转为执行失败，不 500
-                report = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
-            report["mode"] = plugin.key
-            report["executor"] = {"key": plugin.key, "label": plugin.label, "framework": plugin.framework}
-        else:
-            report = run_api_case(case, schema_lookup=schema_lookup, force=body.force, env=env)
-            report["mode"] = "api"
-            report["executor"] = {"key": "api", "label": "API 接口执行", "framework": "httpx"}
+    report = _execute_case(case, pid=pid, env=env, schema_lookup=schema_lookup, force=body.force)
     # 执行失败自动提缺陷草稿（地基二两阶段提交：人工确认才转正，同因去重）
     if report.get("verdict") in ("不符", "无法执行"):
         defect_service.create_draft(
@@ -1623,36 +1680,16 @@ def run_testcase(
                 **git_context.failure_context(pid, case),
             },
         )
-    case["lastRun"] = {
-        "at": now_label(), "mode": "api", "verdict": report.get("verdict", ""),
-        "detail": report.get("detail", ""),
-        "http": (report.get("actual") or {}).get("http"),
-        # 断言分层明细 + 执行日志 + 链路 ID（契约生成的用例才有断言）
-        "assertions": report.get("assertionResults") or [],
-        "execLog": report.get("execLog") or [],
-        "traceId": report.get("traceId", ""),
-        "elapsedMs": report.get("elapsedMs", 0),
-        "actual": report.get("actual"),
-        # 详情页展示：完整请求/响应 + DB 校验 SQL 与实际行
-        "request": report.get("request"),
-        "response": report.get("response"),
-        "dbResult": report.get("dbResult"),
-        # 运行结论评审（协议层 + 落库校验）：杜绝「HTTP 200 但没查库」的假通过
-        "review": report.get("review"),
-    }
+    case["lastRun"] = _case_last_run(report)
     store.put("testCases", case_id, case)
-    _record_execution(
-        pid, case, execution_type="单用例", trigger="手动",
-        verdict=str(report.get("verdict", "")), detail=report.get("detail", ""),
-        request=report.get("request"), response=report.get("response"),
-        assertions=report.get("assertionResults"), exec_log=report.get("execLog"),
-        elapsed_ms=int(report.get("elapsedMs") or 0),
-        http=(report.get("actual") or {}).get("http"),
-        code=(report.get("actual") or {}).get("code"),
-        review=report.get("review"),
-        middleware_results=report.get("middlewareResults"),
-        db_result=report.get("dbResult"),
-    )
+    # 单次运行也进入报告历史，保证证据可追溯（此前只有套件执行写报告）
+    doc = api_report.create_report(
+        pid, name=f"单用例 · {case.get('title', case_id)}", trigger="case", operator=user.name,
+        environment={"baseUrl": env.base_url}, filter_spec={"caseId": case_id},
+        results=[api_report.build_result(case, report)],
+        execution={"executionType": "单用例", "trigger": "手动", "targetName": case.get("title", case_id),
+                   "status": _execution_status(str(report.get("verdict", "")))})
+    report["reportId"] = doc["id"]
     report["lastRun"] = case["lastRun"]
     return ok(report)
 
@@ -1712,6 +1749,11 @@ def _load_skill_context(pid: str, requirement_id: str) -> tuple[dict[str, Any], 
     return reqs[0], analysis, existing
 
 
+def _reject_agent_version(body: AgentCaseGenerateRequest) -> None:
+    if body.requirementVersionId is not None:
+        raise HTTPException(400, "Agent 生成/预览不支持固定需求版本，请使用 /testcases/generate")
+
+
 @router.post("/testcases/agent/generate")
 def agent_generate_cases(
     body: AgentCaseGenerateRequest,
@@ -1719,6 +1761,7 @@ def agent_generate_cases(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """统一由平台内置 test-case-designer 生成测试用例草稿。"""
+    _reject_agent_version(body)
     from ..skills.registry import SkillUnavailable
     from ..testcase_design.service import generate_drafts
 
@@ -1804,6 +1847,7 @@ def agent_preview_cases(
     pid: str = Depends(project_editor_scope),
 ) -> dict[str, Any]:
     """补充生成前的 dry-run 去重预览：统一调用平台内置 Skill。"""
+    _reject_agent_version(body)
     from ..skills.registry import SkillUnavailable
     from ..testcase_design.service import build_preview
 
@@ -1830,32 +1874,43 @@ def generate_cases(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     engine_name = "内部逻辑" if body.engine == "internal" else f"外部AI·{body.model or '默认'}"
-    generation_id = uid("GEN")
-
-    def _run_generation(_task: dict[str, Any]) -> Any:
-        if body.requirementVersionId:
-            try:
-                result = generate_from_version(
-                    db, pid, body.requirementVersionId, user.name, generation_id,
-                    requirement_id=body.requirementId,
-                )
-            except LookupError as exc:
-                raise HTTPException(404, str(exc)) from exc
-            result["drafts"] = persist_drafts(pid, result["drafts"])
-            return result
-        return _generate_cases_impl(body, pid, user.name, db)
-
+    if body.requirementVersionId is not None:
+        engine_name = "已批准需求版本"
     drafts = task_service.record(
         pid,
         f"AI 生成用例 · {engine_name}",
         "生成",
         user.name,
-        _run_generation,
+        lambda _task: _dispatch_case_generation(body, pid, user.name, db),
         kind="generate_cases",
         payload=body.model_dump(),
-        describe=lambda result: f"生成 {len(result.get('drafts', [])) if isinstance(result, dict) else len(result)} 条用例草稿",
+        describe=_describe_case_generation,
     )
     return ok(drafts)
+
+
+def _dispatch_case_generation(
+    body: GenerateCasesRequest, pid: str, owner: str, db: Session,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    if body.requirementVersionId is None:
+        return _generate_cases_impl(body, pid, owner, db)
+    try:
+        result = generate_from_version(
+            db, pid, body.requirementVersionId, owner, uid("GEN"),
+            requirement_id=body.requirementId,
+        )
+        result.update(persist_drafts(db, pid, result["drafts"]))
+        return result
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+def _describe_case_generation(result: Any) -> str:
+    if isinstance(result, dict):
+        return f"新增 {len(result['created'])} 条草稿，复用 {len(result['reused'])} 条，跳过 {len(result['skipped'])} 个测试点"
+    return f"生成 {len(result)} 条用例草稿"
 
 
 def _generate_cases_impl(
@@ -3940,6 +3995,35 @@ def run_scenario(
     return ok(task)
 
 
+@router.post("/poc/minimal")
+def run_minimal_poc(body: PocMinimalRequest, pid: str = Depends(project_editor_scope),
+                    user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """最小需求 POC：需求→接口关联→用例→pytest 脚本→执行→报告，全过程确定性。"""
+    try:
+        return ok(poc_minimal.run(db, pid, user, body))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
+@router.post("/api-cases/run-batch")
+def run_api_cases_batch(
+    body: ApiBatchRunRequest,
+    pid: str = Depends(project_editor_scope),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """按筛选条件批量执行接口用例；服务端解析用例，任务化执行并写入证据报告。"""
+    filters = body.filters.model_dump(exclude_none=True)
+    cases = _filter_cases(store.all("testCases", pid), filters)
+    if not cases:
+        raise HTTPException(400, "没有匹配的接口用例")
+    task = task_runner.dispatch(
+        pid, f"接口批量执行 · {len(cases)} 条", "测试执行", user.name,
+        kind="api_case_batch_run",
+        payload={"filters": filters, "options": body.options.model_dump(), "trigger": body.trigger},
+    )
+    return ok(task)
+
+
 @router.get("/api-suites")
 def list_suites(pid: str = Depends(project_scope)) -> dict[str, Any]:
     return ok(store.all("suites", pid))
@@ -3972,6 +4056,77 @@ def update_suite(
     suite["updatedAt"] = now_label()
     store.put("suites", suite_id, suite)
     return ok(suite)
+
+
+def _batch_executor(task: dict[str, Any], report) -> str | None:
+    """筛选批量执行：服务端解析用例，逐条执行并写入证据完整的报告。"""
+    pid = task["projectId"]
+    payload = task["payload"]
+    filters = payload.get("filters") or {}
+    options = payload.get("options") or {}
+    retries = int(options.get("retries") or 0)
+    stop_on_fail = bool(options.get("stopOnFail"))
+    cases = _filter_cases(store.all("testCases", pid), filters)
+    if not cases:
+        raise ValueError("没有匹配的接口用例")
+    total = len(cases)
+    env = environments.get_env(pid)
+    report(10, f"目标环境 {env.base_url}，筛选命中 {total} 条用例")
+    results: list[dict[str, Any]] = []
+    started = time.perf_counter()
+    with SessionLocal() as db:
+        def schema_lookup(path: str, method: str) -> dict[str, Any] | None:
+            try:
+                row = db.scalar(select(TraceApi).where(
+                    TraceApi.project_id == pid, TraceApi.path == path, TraceApi.method == method))
+                return attach_db_field_limits((row.request_schema or None) if row else None, pid, db)
+            except Exception:  # noqa: BLE001 —— 契约缺失不应让整批执行失败
+                db.rollback()
+                return None
+
+        for index, case in enumerate(cases, start=1):
+            case_started = time.perf_counter()
+            attempt = 1
+            outcome = _execute_case(case, pid=pid, env=env, schema_lookup=schema_lookup)
+            # 只有只读请求的「无法执行」允许一次有界重试；写操作绝不自动重发。
+            if outcome.get("verdict") == "无法执行" and retries and _read_only(case):
+                attempt = 2
+                outcome = _execute_case(case, pid=pid, env=env, schema_lookup=schema_lookup)
+            case["lastRun"] = _case_last_run(outcome)
+            store.put("testCases", case["id"], case)
+            results.append(api_report.build_result(case, outcome, attempts=attempt, started=case_started))
+            report(10 + int(80 * index / total),
+                   f"已执行 {index}/{total} · {case['id']} {outcome.get('verdict')}")
+            if stop_on_fail and outcome.get("verdict") not in api_report.PASS_VERDICTS:
+                report(95, f"遇到失败已停止（{index}/{total}）")
+                break
+
+    doc = api_report.create_report(
+        pid, name=f"接口批量执行 · {total} 条", trigger=payload.get("trigger") or "batch",
+        operator=task.get("trigger") or "系统", environment={"baseUrl": env.base_url},
+        filter_spec={**filters, "retries": retries, "stopOnFail": stop_on_fail},
+        results=results, task_id=task["id"], started=started, planned=total)
+    try:
+        from .. import coverage_trend
+        coverage_trend.append_snapshot(pid, trigger=f"接口批量执行 {doc['id']}")
+    except Exception:  # noqa: BLE001 —— 趋势记录失败不影响执行结果
+        pass
+    try:
+        case_by_id = {c["id"]: c for c in cases}
+        for row in results:
+            if row.get("verdict") not in api_report.FAIL_VERDICTS:
+                continue
+            defect_service.create_draft(
+                pid, title=f"{row.get('title') or row.get('caseId')} 执行失败", source="执行失败",
+                trigger="接口批量执行", case_id=row.get("caseId", ""), run_id=task["id"],
+                requirement_id=row.get("requirementId", ""), environment=env.base_url,
+                category=row.get("category", ""), detail=row.get("detail") or f"判定 {row.get('verdict')}",
+                evidence={"verdict": row.get("verdict"), "http": row.get("http"), "code": row.get("code"),
+                          "reportId": doc["id"]},
+            )
+    except Exception:  # noqa: BLE001 —— 草稿生成失败不影响执行结果
+        report(99, "缺陷草稿生成异常（不影响本次执行结果）")
+    return f"通过 {doc['passed']}/{doc['total']}，失败 {doc['failed']}，跳过 {doc['skipped']}"
 
 
 @router.delete("/api-suites/{suite_id}")
@@ -4125,75 +4280,54 @@ def _suite_executor(task: dict[str, Any], report) -> str | None:
         report(10 + int(89 * index / total),
                f"已执行 {index}/{total} · 场景 {scenario_doc.get('name') or scenario_id} {verdict}")
 
-    elapsed = time.perf_counter() - started
-    duration = f"{int(elapsed // 60)}m{int(elapsed % 60):02d}s" if elapsed >= 60 else f"{max(1, int(elapsed))}s"
-    result_text = "成功" if failed == 0 else "失败"
     # C2：套件执行后追加覆盖率趋势点（低于阈值时前端可看到告警）
     try:
         from .. import coverage_trend
         coverage_trend.append_snapshot(pid, trigger=f"套件 {suite.get('name', suite_id)}")
     except Exception:  # noqa: BLE001 —— 趋势记录失败不影响执行结果
         pass
-    # 失败聚类（纯规则，不调模型）：随报告落库，AI 归因（W4）只能在其上做解释
-    clusters = failure_cluster.summarize(results)
     seq = len([r for r in store.all("reports", pid) if r.get("suiteId") == suite_id]) + 1
-    report_doc = {
-        "id": uid("R"), "projectId": pid, "suiteId": suite_id, "taskId": task["id"],
-        "createdAt": now_label(),
-        "name": f"{suite.get('name', suite_id)} #{seq}",
-        "passed": passed, "total": total, "duration": duration,
-        "time": datetime.now().strftime("%H:%M"), "result": result_text,
-        "failures": [
-            {"case": r["title"] or r["caseId"], "error": r["detail"] or f"判定 {r['verdict']}",
-             "category": r.get("category", ""), "triage": r.get("triage", ""),
-             "caseId": r.get("caseId", ""), "triageBy": r.get("triageBy", "")}
-            for r in results if r["verdict"] in ("不符", "无法执行", "失败")
-        ],
-        "clusters": clusters,
-        "skipped": skipped,
-        "details": results,
-        "executionType": "套件",
-        "trigger": str((task.get("payload") or {}).get("trigger") or "手动"),
-        "status": "通过" if result_text == "成功" else "失败",
-        "targetName": str(suite.get("name") or suite_id),
-        "startedAt": now_label(),
-        "durationMs": int(elapsed * 1000),
-        "executionConcurrency": concurrency,
-        "executionMode": execution_mode,
-    }
-    store.put("reports", report_doc["id"], report_doc)
+    for row in results:
+        row["durationMs"] = row.get("elapsedMs", 0)
+    doc = api_report.create_report(
+        pid, name=f"{suite.get('name', suite_id)} #{seq}", trigger="suite",
+        operator=task.get("trigger") or "系统", environment={"baseUrl": env.base_url},
+        filter_spec={"suiteId": suite_id, "caseIds": suite.get("caseIds") or []},
+        results=results, suite_id=suite_id, task_id=task["id"], started=started,
+        execution={"executionType": "套件", "trigger": str(payload.get("trigger") or "手动"),
+                   "targetName": str(suite.get("name") or suite_id), "executionConcurrency": concurrency,
+                   "executionMode": execution_mode})
     for scenario_doc in scenario_runs:
-        scenario_doc["lastRun"]["reportId"] = report_doc["id"]
+        scenario_doc["lastRun"]["reportId"] = doc["id"]
         store.put("apiScenarios", str(scenario_doc.get("id")), scenario_doc)
-    suite["lastResult"] = result_text
+    suite["lastResult"] = doc["result"]
     suite["lastRunAt"] = now_label()
-    suite["count"] = total
+    suite["count"] = doc["total"]
     store.put("suites", suite_id, suite)
 
     # 执行失败自动提缺陷草稿（地基二两阶段提交：人工确认才转正，草稿不进统计；同因去重）
     try:
-        case_by_id = {c["id"]: c for c in cases}
-        for r in results:
-            if r["verdict"] not in ("不符", "无法执行"):
+        for row in results:
+            if row.get("verdict") not in api_report.FAIL_VERDICTS:
                 continue
             defect_service.create_draft(
                 pid,
-                title=f"{r['title'] or r['caseId']} 执行失败",
+                title=f"{row.get('title') or row.get('caseId')} 执行失败",
                 source="执行失败",
                 trigger=f"套件执行 · {suite.get('name', suite_id)}",
-                case_id=r["caseId"],
+                case_id=row.get("caseId", ""),
                 run_id=task["id"],
-                requirement_id=case_by_id.get(r["caseId"], {}).get("requirementId", ""),
+                requirement_id=row.get("requirementId", ""),
                 environment=env.base_url,
-                category=r.get("category", ""),
-                detail=r["detail"] or f"判定 {r['verdict']}",
-                evidence={"verdict": r["verdict"], "http": r.get("http"), "code": r.get("code"),
-                          "reportId": report_doc["id"]},
+                category=row.get("category", ""),
+                detail=row.get("detail") or f"判定 {row.get('verdict')}",
+                evidence={"verdict": row.get("verdict"), "http": row.get("http"), "code": row.get("code"),
+                          "reportId": doc["id"]},
             )
     except Exception:  # noqa: BLE001 —— 草稿生成失败不影响执行结果本身
         report(99, "缺陷草稿生成异常（不影响本次执行结果）")
 
-    return f"通过 {passed}/{total}，失败 {failed}，跳过 {skipped}"
+    return f"通过 {doc['passed']}/{doc['total']}，失败 {doc['failed']}，跳过 {doc['skipped']}"
 
 
 @router.post("/api-suites/{suite_id}/run")
@@ -4235,6 +4369,26 @@ def _report_with_defaults(item: dict[str, Any]) -> dict[str, Any]:
     doc.setdefault("startedAt", doc.get("createdAt") or "")
     doc.setdefault("durationMs", 0)
     return doc
+
+
+@router.get("/automation-reports")
+def list_automation_reports(source: str = "", result: str = "", trigger: str = "",
+                            keyword: str = "", limit: int = 100,
+                            pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """统一自动化报告：API/回归执行报告 + WebUI 单条/批量执行记录。"""
+    return ok(automation_reports.list_reports(
+        pid, source=source, result=result, trigger=trigger, keyword=keyword, limit=limit))
+
+
+@router.get("/automation-reports/{report_id}")
+def automation_report_detail(report_id: str, source: str = "api",
+                             pid: str = Depends(project_scope)) -> dict[str, Any]:
+    try:
+        return ok(automation_reports.detail(pid, report_id, source))
+    except KeyError:
+        raise HTTPException(404, "报告不存在") from None
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
 
 
 @router.get("/api-reports")
@@ -4287,7 +4441,7 @@ def list_reports(
         items = [item for item in items if str(item.get("startedAt") or item.get("createdAt") or "")[:10] >= from_]
     if to:
         items = [item for item in items if str(item.get("startedAt") or item.get("createdAt") or "")[:10] <= to]
-    return ok(items)
+    return ok([api_report.report_summary(item) for item in items])
 
 
 class ReportBatchDelete(BaseModel):
@@ -4302,6 +4456,52 @@ def batch_delete_reports(body: ReportBatchDelete, pid: str = Depends(project_edi
             store.delete("reports", report_id)
             deleted += 1
     return ok({"deleted": deleted})
+
+
+class ReportMergeRequest(BaseModel):
+    reportIds: list[str]
+    name: str | None = None
+
+
+@router.post("/api-reports/merge")
+def merge_api_reports(body: ReportMergeRequest, pid: str = Depends(project_editor_scope),
+                      user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """把一批单用例报告合并成一份批次报告，供批量执行后跳转查看。"""
+    if not body.reportIds:
+        raise HTTPException(400, "reportIds 不能为空")
+    docs = [must_doc("reports", report_id, pid) for report_id in body.reportIds]
+    results = []
+    for doc in docs:
+        results.extend(doc.get("results") or [])
+    if not results:
+        raise HTTPException(400, "所选报告没有可合并的执行证据")
+    case_ids = [str(r.get("caseId")) for r in results if r.get("caseId")]
+    report = api_report.create_report(
+        pid, name=body.name or f"批量用例执行 · {len(case_ids)} 条", trigger="batch",
+        operator=user.name, environment=docs[-1].get("environment") or {},
+        filter_spec={"mergedFrom": body.reportIds, "caseIds": case_ids},
+        results=results, planned=len(results))
+    return ok({"reportId": report["id"], "total": report["total"], "passed": report["passed"],
+               "failed": report["failed"], "skipped": report["skipped"]})
+
+
+@router.get("/api-reports/{report_id}")
+def report_detail(report_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    doc = must_doc("reports", report_id, pid)
+    return ok({**doc, "trigger": doc.get("reportTrigger", doc.get("trigger"))})
+
+
+@router.get("/api-reports/{report_id}/junit")
+def report_junit(report_id: str, pid: str = Depends(project_scope)) -> Response:
+    doc = must_doc("reports", report_id, pid)
+    return Response(content=api_report.junit_xml(doc), media_type="application/xml",
+                    headers={"Content-Disposition": f'attachment; filename="{report_id}.xml"'})
+
+
+@router.get("/api-automation/capabilities")
+def automation_capabilities(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """框架能力自检：环境、凭证、落库校验、执行器、断言、报告与导出。"""
+    return ok(api_report.capabilities(pid))
 
 
 class TriageBody(BaseModel):
@@ -4646,12 +4846,7 @@ def get_media_stats(_: str = Depends(project_scope)) -> dict[str, Any]:
 @router.post("/ui/runs")
 def run_ui_script(body: RunRequest, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
     script = must_doc("uiScripts", body.scriptId, pid)
-    run = {
-        "id": uid("UR"), "projectId": pid, "script": script["name"], "browser": body.browser,
-        "result": "成功", "shots": 3, "video": True, "time": now_label(), "duration": "36s",
-    }
-    store.put("uiRuns", run["id"], run)
-    return ok(run)
+    raise HTTPException(409, "该脚本尚未绑定冻结 Test IR、资产版本与断言依据；请从可信自动化入口编译并审批后执行")
 
 
 @router.get("/ui/recorder")
@@ -5188,116 +5383,36 @@ def ui_quality(pid: str = Depends(project_scope)) -> dict[str, Any]:
     })
 
 
+@router.post("/ui/run-one/start")
+def ui_run_one_start(body: UiRunStartRequest, pid: str = Depends(project_editor_scope),
+                     user: User = Depends(get_current_user)) -> dict[str, Any]:
+    from ..ui_single_runner import start_job
+    return ok(start_job(pid, body.caseId, body.delayMs, body.force, body.idempotencyKey, user.name))
+
+
+@router.get("/ui/run-one/status/{job_id}")
+def ui_run_one_status(job_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    from ..ui_single_runner import job_status
+    result = job_status(job_id, pid)
+    if result is None:
+        raise HTTPException(404, "项目内未找到单条UI执行任务")
+    return ok(result)
+
+
+@router.get("/ui/run-one/latest/{case_id}")
+def ui_run_one_latest(case_id: str, idempotencyKey: str | None = None,
+                      pid: str = Depends(project_scope)) -> dict[str, Any]:
+    must_doc("testCases", case_id, pid)
+    from ..ui_single_runner import latest_job
+    return ok(latest_job(case_id, pid, idempotencyKey))
+
+
 @router.post("/ui/run-one")
 def ui_run_one(body: UiRunOneRequest, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
-    """单条用例真实执行：临时编译这条 → 独占浏览器跑完 → 返回逐步证据。
-
-    - 只跑一条，同步返回（5~15s），页面可直接渲染每步状态；
-    - 独占浏览器池：Playwright sync API 与线程绑定，复用全局池会跨线程崩；
-    - 写操作用例（下单/支付）必须 force=True，防页面误点产生真实订单；
-    - 每一步截图 + 整段视频落盘（默认保存），返回签名 URL 供前端直接播放。
-    """
-    from ..ui_batch_runner import _order_no_for, _pay_id
-    from ..ui_executor import BrowserPool, run_compiled
-    from ..ui_step_compiler import compile_case, to_playwright_script
-
-    case = must_doc("testCases", body.caseId, pid)
-    ir = compile_case(case)
-    summary = ir["summary"]
-    if not summary.get("uiRunnable"):
-        raise HTTPException(400, "这条用例没有可执行的 UI 步骤（只有业务规则描述），无法驱动浏览器")
-    if summary.get("writeFlow") and not body.force:
-        raise HTTPException(409, "这条用例会真实下单/支付，请勾选「允许真实写操作」后再执行")
-
-    run_id = uid("UR")
-    started_ms = int(time.time() * 1000)
-    pool = BrowserPool(isolated=True)
-    try:
-        report = run_compiled(ir, delay_ms=body.delayMs or 300, pool=pool, run_id=run_id)
-    finally:
-        try:
-            pool.close()
-        except Exception:  # noqa: BLE001
-            pass
-
-    # 写操作的证据链：最终落在 /pay/{id} → 回查 commerce.order.order_no
-    order_no = ""
-    if summary.get("writeFlow"):
-        order_no = _order_no_for(_pay_id(report.get("finalUrl", "")))
-
-    verdict = report["verdict"]
-    media = _media_payload(run_id, report.get("media"))
-    store.put("uiRuns", run_id, {
-        "id": run_id, "projectId": pid, "kind": "single",
-        "script": ir["caseTitle"][:80], "caseId": ir["caseId"],
-        "caseTitle": ir["caseTitle"], "module": ir.get("module", ""),
-        "pageObject": summary.get("pageObject", ""),
-        "browser": "Chromium(单条执行)",
-        "result": "成功" if verdict == "通过" else verdict,
-        "verdict": verdict, "steps": report["steps"],
-        "assertions": report.get("assertions", 0),
-        "assertionsPassed": report.get("assertionsPassed", 0),
-        "finalUrl": report.get("finalUrl", ""), "pageText": report.get("pageText", ""),
-        "orderNo": order_no, "writeFlow": bool(summary.get("writeFlow")),
-        "screenshot": report.get("screenshot", ""),
-        "media": report.get("media") or {},
-        "startedAtMs": started_ms,
-        "duration": f"{report['durationMs']}ms", "durationMs": report["durationMs"],
-        "time": now_label(),
-    })
-    case["lastRun"] = {
-        "at": now_label(), "mode": "ui", "verdict": verdict,
-        "detail": f"UI 自动执行 {len(report['steps'])} 步 · 断言 {report['assertionsPassed']}/{report['assertions']}",
-        "caseId": ir["caseId"],
-        # Web 执行证据持久化：逐步状态 / 断言 / 截图与视频（详情页无需重跑即可回看）
-        "pageObject": summary.get("pageObject", ""),
-        "finalUrl": report.get("finalUrl", ""),
-        "steps": [
-            {"index": st.get("index"), "raw": st.get("raw"), "keyword": st.get("keyword"),
-             "status": st.get("status"), "detail": st.get("detail", ""),
-             "screenshot": st.get("screenshot", "")}
-            for st in report["steps"]
-        ],
-        "uiAssertionCount": report["assertions"],
-        "assertionsPassed": report["assertionsPassed"],
-        "durationMs": report["durationMs"],
-        "screenshot": report.get("screenshot", ""),
-        "stepShots": media["steps"],
-        "videoUrl": media["videoUrl"],
-        "runId": run_id,
-    }
-    store.put("testCases", body.caseId, case)
-
-    prune = ui_media.prune_and_mark()
-    return ok({
-        "runId": run_id,
-        "caseId": ir["caseId"],
-        "caseTitle": ir["caseTitle"],
-        "module": ir.get("module", ""),
-        "pageObject": summary.get("pageObject", ""),
-        "writeFlow": summary.get("writeFlow", False),
-        "verdict": verdict,
-        "steps": report["steps"],
-        "assertions": report["assertions"],
-        "assertionsPassed": report["assertionsPassed"],
-        "finalUrl": report.get("finalUrl", ""),
-        "pageText": report.get("pageText", ""),
-        "orderNo": order_no,
-        "screenshot": report.get("screenshot", ""),
-        "stepShots": media["steps"],
-        "video": media["video"],
-        "videoUrl": media["videoUrl"],
-        "mediaBytes": media["bytes"],
-        "mediaUsage": ui_media.stats(),
-        "mediaPrune": prune,
-        "durationMs": report["durationMs"],
-        "script": to_playwright_script(ir),
-        "irSteps": [
-            {"index": i, "raw": s["raw"], "keyword": s["keyword"],
-             "args": s.get("args", {}), "note": s.get("note", "")}
-            for i, s in enumerate(ir["steps"], 1)
-        ],
-    })
+    """同步调用者与过程弹窗共用同一单条编译/执行/证据实现。"""
+    from ..ui_single_runner import run_one
+    return ok(run_one(body.caseId, pid, delay_ms=body.delayMs if body.delayMs is not None else 300,
+                      force=body.force))
 
 
 @router.post("/ui/run-cases")
@@ -5319,7 +5434,7 @@ def run_ui_cases(body: UiRunRequest, pid: str = Depends(project_editor_scope)) -
     pool = BrowserPool(isolated=True)
     try:
         for s in scripts:
-            report = run_compiled(s["ir"], delay_ms=body.delayMs or 300, pool=pool)
+            report = run_compiled(s["ir"], delay_ms=body.delayMs or 300, pool=pool, project_id=pid)
             report["caseTitle"] = s.get("caseTitle", "")
             results.append(report)
             run = {
@@ -5636,22 +5751,40 @@ def _rerun_generate_cases(pid: str, payload: dict[str, Any], user_name: str, src
             src.get("name") or "AI 生成用例",
             src.get("type") or "生成",
             user_name,
-            lambda _t: _generate_cases_impl(body, pid, user_name, db),
+            lambda _t: _dispatch_case_generation(body, pid, user_name, db),
             kind="generate_cases",
             payload=payload,
-            describe=lambda items: f"生成 {len(items)} 条用例草稿",
+            describe=_describe_case_generation,
         )
         return task
 
 
 def _rerun_agent_generate(pid: str, payload: dict[str, Any], user_name: str, src: dict[str, Any]) -> dict[str, Any]:
+    """重跑历史生成任务时同样走统一 Skill，不再调用历史生成器。"""
     body = AgentCaseGenerateRequest(**payload)
+    _reject_agent_version(body)
+    from ..skills.registry import SkillUnavailable
+    from ..testcase_design.service import generate_drafts
+
+    def _run(_t: dict[str, Any]) -> dict[str, Any]:
+        if not body.requirementId:
+            raise HTTPException(400, "生成用例需要指定需求")
+        req, analysis, existing = _load_skill_context(pid, body.requirementId)
+        try:
+            result = generate_drafts(req, analysis, existing, pid, body.includeTitles)
+        except SkillUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        if body.dryRun:
+            return {"message": f"预览完成（未落库）：可新增 {result['generated']} 条",
+                    "totalCases": result["generated"]}
+        return _persist_skill_drafts(pid, result)
+
     _result, task = task_service.record_with_task(
         pid,
         src.get("name") or "AI 生成用例 · 测试工程师AGENT",
         src.get("type") or "生成",
         user_name,
-        lambda _t: _agent_generate_impl(body, pid),
+        _run,
         kind="agent_generate_cases",
         payload=payload,
         describe=lambda r: r["message"],
@@ -5679,10 +5812,27 @@ def _rerun_suite(pid: str, payload: dict[str, Any], user_name: str, src: dict[st
     )
 
 
+def _rerun_api_batch(pid: str, payload: dict[str, Any], user_name: str, src: dict[str, Any]) -> dict[str, Any]:
+    filters = payload.get("filters") or {}
+    cases = _filter_cases(store.all("testCases", pid), filters)
+    if not cases:
+        raise HTTPException(400, "没有匹配的接口用例")
+    return task_runner.dispatch(
+        pid,
+        src.get("name") or f"接口批量执行 · {len(cases)} 条",
+        src.get("type") or "测试执行",
+        user_name,
+        kind="api_case_batch_run",
+        payload=payload,
+    )
+
+
 task_runner.register("api_suite_run", _suite_executor)
 task_runner.register("api_scenario_run", scenario_runner.execute)
 task_runner.register("api_spec_parse", _parse_api_spec_executor)
 task_service.register_rerunnable("api_suite_run", _rerun_suite)
+task_runner.register("api_case_batch_run", _batch_executor)
+task_service.register_rerunnable("api_case_batch_run", _rerun_api_batch)
 
 
 def _rerun_ui_batch(pid: str, payload: dict[str, Any], user_name: str, src: dict[str, Any]) -> dict[str, Any]:

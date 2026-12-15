@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any, Literal
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
@@ -51,6 +52,10 @@ class TestCaseCreate(BaseModel):
     relatedApi: str | None = None
     testData: str | None = None
     dbCheck: str | None = None
+    # BDD 组织：未填写时由模块/接口/标题派生
+    feature: str | None = None
+    story: str | None = None
+    tags: list[str] | None = None
     # 来源章节：需求详情按验收标准/非功能需求/异常与边界精准跳转用例列表
     sourceSection: Literal["acceptance", "nfr", "exception"] | None = None
     assertions: list[dict[str, Any]] = Field(default_factory=list)
@@ -93,6 +98,9 @@ class TestCaseUpdate(BaseModel):
     relatedApi: str | None = None
     testData: str | None = None
     dbCheck: str | None = None
+    feature: str | None = None
+    story: str | None = None
+    tags: list[str] | None = None
     sourceSection: Literal["acceptance", "nfr", "exception"] | None = None
     assertions: list[dict[str, Any]] | None = None
     extractions: list[dict[str, Any]] | None = None
@@ -101,6 +109,40 @@ class TestCaseUpdate(BaseModel):
     requestMessages: list[dict[str, Any]] | None = None
     requestHeaders: dict[str, str] | None = None
     requestQuery: str | None = None
+
+
+class ApiBatchFilters(BaseModel):
+    module: str | None = None
+    priority: Literal["P0", "P1", "P2"] | None = None
+    type: str | None = None
+    lastVerdict: str | None = None
+    keyword: str | None = None
+    relatedApi: str | None = None
+    requirementId: str | None = None
+    caseIds: list[str] | None = None
+
+
+class ApiBatchOptions(BaseModel):
+    retries: int = Field(default=0, ge=0, le=1)
+    stopOnFail: bool = False
+
+
+class ApiBatchRunRequest(BaseModel):
+    filters: ApiBatchFilters = Field(default_factory=ApiBatchFilters)
+    options: ApiBatchOptions = Field(default_factory=ApiBatchOptions)
+    trigger: Literal["batch", "api"] = "batch"
+
+
+class PocMinimalRequest(BaseModel):
+    """最小 POC：一条需求 + 一个已登记接口，自动生成用例/脚本并执行一轮。"""
+    requirementTitle: str = Field(min_length=1)
+    requirementDescription: str = ""
+    priority: Literal["P0", "P1", "P2"] = "P1"
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "GET"
+    path: str = Field(min_length=1)
+    requestQuery: str = ""
+    requestBody: dict[str, Any] | None = None
+    assertions: list[dict[str, Any]] | None = None
 
 
 class CaseRunRequest(BaseModel):
@@ -267,6 +309,14 @@ class UiRunOneRequest(BaseModel):
     caseId: str
     delayMs: int | None = None
     force: bool = False
+
+
+class UiRunStartRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    caseId: str = Field(min_length=1)
+    delayMs: int = Field(default=300, ge=0, le=2000)
+    force: bool = False
+    idempotencyKey: str = Field(min_length=8, max_length=120)
 
 
 class UiBatchRequest(BaseModel):
@@ -498,6 +548,10 @@ class RequirementUpdate(BaseModel):
 
 
 class AgentChatRequest(BaseModel):
+    model_config = {"extra": "forbid"}
     message: str = Field(min_length=1, max_length=2000)
-    sessionId: str | None = None
-    authorization: str | None = Field(default=None, max_length=4096)
+    request_id: UUID = Field(default_factory=uuid4)
+    conversation_id: str | None = Field(default=None, max_length=100)
+    conversation_key: str | None = Field(default=None, max_length=100)
+    agent_type: Literal["auto", "product", "knowledge", "order", "supervisor"] = "auto"
+    authorization: str | None = Field(default=None, max_length=4096, pattern=r"(?i)^Bearer [^\s]+$")

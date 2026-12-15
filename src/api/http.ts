@@ -34,13 +34,20 @@ function authHeaders(projectId: string | null = activeProjectId): Record<string,
   return headers;
 }
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 async function parse<T>(response: Response): Promise<T> {
   const payload = (await response.json().catch(() => null)) as Envelope<T> | { detail?: unknown } | null;
   const envelope = payload as Envelope<T> | null;
   if (!response.ok || !envelope || envelope.code !== 0) {
     const detail = (payload as { detail?: unknown } | null)?.detail;
     const message = envelope?.message ?? detail ?? `HTTP ${response.status}`;
-    throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+    throw new ApiError(typeof message === "string" ? message : JSON.stringify(message), response.status);
   }
   return envelope.data;
 }

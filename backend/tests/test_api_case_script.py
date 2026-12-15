@@ -32,6 +32,30 @@ def test_to_pytest_rejects_unparsable_related_api() -> None:
     assert api_case_script.to_pytest(case) == ""
 
 
+def test_script_without_body_is_valid_python() -> None:
+    case = _api_case()
+    case.pop("requestBody")
+    case["relatedApi"] = "GET /admin/reviews"
+    script = api_case_script.to_pytest(case)
+    assert "BODY = None" in script and "null" not in script
+    compile(script, "case.py", "exec")
+
+
+def test_jsonpath_and_field_assertions_follow_expression() -> None:
+    case = _api_case()
+    case["relatedApi"] = "GET /admin/reviews"
+    case.pop("requestBody", None)
+    case["assertions"] = [
+        {"type": "JSONPath", "expression": "$.data.total", "expected": "4"},
+        {"type": "响应字段存在", "expression": "$.data.records", "expected": "非空"},
+    ]
+    script = api_case_script.to_pytest(case)
+    assert "_dig(data, '$.data.total')" in script
+    assert "_dig(data, '$.data.records')" in script
+    assert "data.get('code')" not in script
+    compile(script, "case.py", "exec")
+
+
 def test_put_case_attaches_script_for_api_type() -> None:
     pid = "ecommerce"
     doc = {

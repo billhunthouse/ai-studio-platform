@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useMemo } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { prdApi, requirementsApi, traceApi } from "@/api";
 import type { Requirement } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Input, Select, Table, Tag } from "@/components/ui";
+import { requirementEntryState, requirementFilterParams } from "./requirement/navigation";
 
 const STATUS_OPTIONS = ["全部状态", "待解析", "解析中", "已解析", "待评审", "已完成", "已驳回"];
 const PRIORITY_OPTIONS = ["全部优先级", "P0", "P1", "P2"];
@@ -26,10 +27,13 @@ function countTone(value: number) {
 export function RequirementWorkbench() {
   const { projectId } = useApp();
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("全部状态");
-  const [priority, setPriority] = useState("全部优先级");
-  const [owner, setOwner] = useState("全部负责人");
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") || "";
+  const status = params.get("status") || "全部状态";
+  const priority = params.get("priority") || "全部优先级";
+  const owner = params.get("owner") || "全部负责人";
+  const filter = (values: Record<string, string>) => setParams(current => requirementFilterParams(current, values), { replace: true });
   const { data: requirements, loading } = useAsync(() => requirementsApi.list(), [projectId], [] as Requirement[]);
   const { data: overview } = useAsync(() => traceApi.overview().catch(() => null), [projectId], null);
   const { data: matrix } = useAsync(() => traceApi.matrix().catch(() => ({ columns: [], rows: [] })), [projectId], { columns: [], rows: [] });
@@ -93,11 +97,11 @@ export function RequirementWorkbench() {
       <Card title="需求清单" extra={<span className="text-[11px] text-ink-500">{filtered.length} / {roots.length} 条</span>}>
         <div className="mb-4 border-b border-line pb-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label="搜索需求" className="w-full sm:w-72" placeholder="搜索编号或需求名称" value={query} onChange={(event) => setQuery(event.target.value)} />
-            <Select aria-label="筛选需求状态" opts={STATUS_OPTIONS} value={status} onChange={(event) => setStatus(event.target.value)} />
-            <Select aria-label="筛选需求优先级" opts={PRIORITY_OPTIONS} value={priority} onChange={(event) => setPriority(event.target.value)} />
-            <Select aria-label="筛选需求负责人" opts={ownerOptions} value={owner} onChange={(event) => setOwner(event.target.value)} />
-            {(query || activeFilterCount > 0) && <Btn v="ghost" size="sm" onClick={() => { setQuery(""); setStatus("全部状态"); setPriority("全部优先级"); setOwner("全部负责人"); }}>清除筛选</Btn>}
+            <Input aria-label="搜索需求" className="w-full sm:w-72" placeholder="搜索编号或需求名称" value={query} onChange={(event) => filter({ q: event.target.value })} />
+            <Select aria-label="筛选需求状态" opts={STATUS_OPTIONS} value={status} onChange={(event) => filter({ status: event.target.value })} />
+            <Select aria-label="筛选需求优先级" opts={PRIORITY_OPTIONS} value={priority} onChange={(event) => filter({ priority: event.target.value })} />
+            <Select aria-label="筛选需求负责人" opts={ownerOptions} value={owner} onChange={(event) => filter({ owner: event.target.value })} />
+            {(query || activeFilterCount > 0) && <Btn v="ghost" size="sm" onClick={() => filter({ q: "", status: "", priority: "", owner: "" })}>清除筛选</Btn>}
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
             <span>{activeFilterCount ? `跨字段按 AND 组合，当前 ${activeFilterCount} 个条件生效` : "可按状态、优先级和负责人组合筛选"}</span>
@@ -122,7 +126,7 @@ export function RequirementWorkbench() {
               missing.length ? <Tag t={`${missing.length} 项`} c="amber" /> : <span className="text-ink-400">—</span>,
             ];
           })}
-          onRowClick={(index) => { const item = filtered[index]; if (item) navigate(`/project/${projectId}/requirements/${item.id}`); }}
+          onRowClick={(index) => { const item = filtered[index]; if (item) navigate(`/project/${projectId}/requirements/${encodeURIComponent(item.id)}`, { state: requirementEntryState(location, projectId) }); }}
         />
         {!loading && filtered.length === 0 && <div className="py-10 text-center text-xs text-ink-500">没有符合条件的需求，请调整搜索或筛选条件。</div>}
       </Card>

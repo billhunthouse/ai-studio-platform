@@ -1,6 +1,7 @@
-import { del, get, patch, post, put, upload } from "./http";
+import { del, download, get, patch, post, put, upload } from "./http";
+import { downloadBlob } from "../lib/download";
 import type {
-  AiAnalysis, ApiDefinitionInput, ApiEndpoint, ApiExecution, ApiReport, ApiResponse, ApiSpec,
+  AiAnalysis, ApiBatchFilters, ApiBatchOptions, ApiCapability, ApiDefinitionInput, ApiEndpoint, ApiExecution, ApiReport, ApiResponse, ApiSpec,
   ApiSuite, ApiSyncApplyResult, ApiSyncPreview, Assertion, AssertionResult, CaseSyncApplyResult,
   ApiCatalog, ApiCatalogAutoPreview, ApiDuplicateResult, CaseSyncPreview, HttpMethod, ApiScenario,
   ScenarioDebugResult, ScenarioGenerationResult,
@@ -174,6 +175,21 @@ export const apiTestApi = {
     return get<ApiExecution[]>(`/api-reports${query ? `?${query}` : ""}`);
   },
   batchDeleteReports: (ids: string[]) => post<{ deleted: number }>("/api-reports/batch-delete", { ids }),
+  /** 批量/单接口执行：后台任务驱动，进度在任务悬浮窗可见 */
+  runBatch: (body: { filters: ApiBatchFilters; options?: ApiBatchOptions; trigger?: "batch" | "api" }) =>
+    post<Task>("/api-cases/run-batch", body),
+  /** 报告详情（含逐条执行证据 results；列表接口省略） */
+  report: (id: string) => get<ApiReport>(`/api-reports/${encodeURIComponent(id)}`),
+  mergeReports: (reportIds: string[], name?: string) =>
+    post<{ reportId: string; total: number; passed: number; failed: number; skipped: number }>(
+      "/api-reports/merge", { reportIds, name }),
+  /** 框架能力自检：环境/凭据/落库校验/执行器/断言/报告/JUnit */
+  capabilities: () => get<ApiCapability>("/api-automation/capabilities"),
+  /** 下载 JUnit XML（沿用 http.ts 的鉴权与项目头） */
+  downloadJunit: async (id: string, filename?: string) => {
+    const blob = await download(`/api-reports/${encodeURIComponent(id)}/junit`);
+    downloadBlob(filename ?? `api-report-${id}.xml`, blob);
+  },
   /** 人工改判业务归因（三分法，批次 5） */
   retriage: (reportId: string, index: number, triage: string) =>
     patch<ApiReport>(`/api-reports/${encodeURIComponent(reportId)}/triage`, { index, triage }),

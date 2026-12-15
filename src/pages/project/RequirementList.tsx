@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { prdApi, requirementsApi } from "@/api"
 import type { Requirement, RequirementReview } from "@/api/types"
 import { useAsync } from "@/hooks/useAsync"
@@ -22,6 +22,7 @@ import { ReviewOverviewModal } from "./requirement/ReviewOverviewModal"
 import { DocsTab } from "./requirement/DocsTab"
 import { ModulesTab } from "./requirement/ModulesTab"
 import { cx } from "@/lib/cx"
+import { requirementEntryState, requirementFilterParams } from "./requirement/navigation"
 
 const STATUSES = [
   "全部状态",
@@ -64,6 +65,7 @@ export function RequirementList() {
   )
   const { projectId, addTask, toast } = useApp()
   const navigate = useNavigate()
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const tab = params.get("tab") === "modules" ? "modules" : "docs"
   const [open, setOpen] = useState(false)
@@ -71,8 +73,10 @@ export function RequirementList() {
   const [mineOpen, setMineOpen] = useState(false)
   const [overviewOpen, setOverviewOpen] = useState(false)
   const [reviewing, setReviewing] = useState(false)
-  const [query, setQuery] = useState("")
-  const [status, setStatus] = useState("全部状态")
+  const query = params.get("q") || ""
+  const status = params.get("status") || "全部状态"
+  const setQuery = (q: string) => setParams(current => requirementFilterParams(current, { q }), { replace: true })
+  const setStatus = (status: string) => setParams(current => requirementFilterParams(current, { status }), { replace: true })
   const [form, setForm] = useState({
     title: "",
     priority: "P1" as Requirement["priority"],
@@ -109,7 +113,7 @@ export function RequirementList() {
   }
 
   const goDetail = (id: string) =>
-    navigate(`/project/${projectId}/requirements/${id}`)
+    navigate(`/project/${projectId}/requirements/${encodeURIComponent(id)}`, { state: requirementEntryState(location, projectId) })
 
   const create = async () => {
     if (!form.title.trim()) {
@@ -156,7 +160,7 @@ export function RequirementList() {
       } else {
         toast("文档已上传并解析")
       }
-      navigate(`/project/${projectId}/requirements/${requirement.id}`)
+      goDetail(requirement.id)
     } catch (err) {
       toast(err instanceof Error ? err.message : "上传失败")
     } finally {
@@ -327,6 +331,7 @@ export function RequirementList() {
 
         <Toolbar
           placeholder="搜索需求名称/编号"
+          searchValue={query}
           onSearch={setQuery}
           filters={
             <Select

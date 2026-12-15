@@ -305,7 +305,7 @@ class TraceSystem(Base):
 
     __tablename__ = "trace_systems"
 
-    id: Mapped[str] = mapped_column(String(160), primary_key=True)  # sys:{kind}:{name}
+    id: Mapped[str] = mapped_column(String(255), primary_key=True)  # sys:{pid}:{kind}:{name}
     project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(30), index=True)
     name: Mapped[str] = mapped_column(String(120))
@@ -337,8 +337,8 @@ class TraceSystemLink(Base):
 
     id = mapped_column(UUID(as_uuid=False), primary_key=True, server_default=func.gen_random_uuid())
     project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
-    src_id: Mapped[str] = mapped_column(String(160), ForeignKey("trace_systems.id", ondelete="CASCADE"))
-    dst_id: Mapped[str] = mapped_column(String(160), ForeignKey("trace_systems.id", ondelete="CASCADE"))
+    src_id: Mapped[str] = mapped_column(String(255), ForeignKey("trace_systems.id", ondelete="CASCADE", onupdate="CASCADE"))
+    dst_id: Mapped[str] = mapped_column(String(255), ForeignKey("trace_systems.id", ondelete="CASCADE", onupdate="CASCADE"))
     link_type: Mapped[str] = mapped_column(String(30), index=True)
     contract: Mapped[str] = mapped_column(String(300), default="")  # 契约摘要：POST /api/...、Maven 坐标、Dubbo 接口名
     topic: Mapped[str] = mapped_column(String(200), default="")  # MQ Topic / 事件名 / 配置中心 Key

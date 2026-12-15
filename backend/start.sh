@@ -8,4 +8,5 @@ if [ ! -x .venv/bin/python ]; then
 fi
 
 .venv/bin/alembic upgrade head
+.venv/bin/python -m app.requirement_schema
 exec .venv/bin/python -m uvicorn app.main:app --host "${HOST:-0.0.0.0}" --port "${PORT:-8000}"

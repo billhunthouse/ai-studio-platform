@@ -22,7 +22,10 @@ def digest(value):
 
 def graph_version():
     root=Path(__file__).parent
-    return digest(b''.join(p.read_bytes() for p in sorted(root.glob('*.py'))))
+    sources = [*root.glob('*.py'), *(root.parent / 'automation').glob('*.py')]
+    runner = root.parents[2] / 'deploy' / 'runner' / 'automation_harness.py'
+    if runner.is_file(): sources.append(runner)
+    return digest(b''.join(p.read_bytes() for p in sorted(sources)))
 
 def initialize():
     from ..knowledge_jobs import IndexJob

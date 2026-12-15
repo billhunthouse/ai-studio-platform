@@ -25,7 +25,7 @@ def test_suite_executor_applies_timeout_and_retries(monkeypatch) -> None:
     })
     calls: list[float | None] = []
 
-    def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None):
+    def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None, project_id=None):
         calls.append(timeout)
         if len(calls) == 1:
             return {"verdict": "不符", "detail": "首次失败", "actual": {"http": 500}}
@@ -64,7 +64,7 @@ def test_single_case_run_creates_execution_record(app_client, monkeypatch) -> No
         "assertions": [{"type": "状态码", "expression": "-", "expected": "200"}],
     })
 
-    def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None):
+    def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None, project_id=None):
         return {
             "verdict": "通过", "detail": "",
             "request": {"method": "GET", "path": "/api/retry-test"},
@@ -187,7 +187,7 @@ def test_api_execution_concurrency_preserves_order_and_isolates_failure(monkeypa
     active = 0
     max_active = 0
 
-    def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None):
+    def fake_run(case, schema_lookup=None, force=False, env=None, timeout=None, project_id=None):
         nonlocal active, max_active
         with lock:
             active += 1

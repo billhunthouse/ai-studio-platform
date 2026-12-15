@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { requirementsApi } from "@/api";
 import type { Requirement } from "@/api/types";
 import { downloadBlob } from "@/lib/download";
 import { useApp } from "@/store/app";
 import { Btn, Card, Field, Icon, Input, Modal, Select, Tag, Textarea } from "@/components/ui";
+import { requirementEntryState } from "./navigation";
 
 /** 需求详情左栏：概要 + 四格信息 + 原始文档 + 子需求 + 编辑（自包含状态） */
 export function RequirementSidebar({
@@ -18,6 +19,8 @@ export function RequirementSidebar({
 }) {
   const { projectId, toast } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const openRequirement = (id: string) => navigate(`/project/${projectId}/requirements/${encodeURIComponent(id)}`, { state: requirementEntryState(location, projectId) });
   const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState<{ filename: string; text: string } | null>(null);
   const [form, setForm] = useState({
@@ -85,7 +88,7 @@ export function RequirementSidebar({
       </dl>
 
       {req.parentId && (
-        <button onClick={() => navigate(`/project/${projectId}/requirements/${req.parentId}`)}
+        <button onClick={() => openRequirement(req.parentId!)}
           className="mt-3 inline-flex items-center gap-1 text-[11px] font-medium text-brand-600 hover:text-brand-700">
           ← 返回主需求
         </button>
@@ -118,7 +121,7 @@ export function RequirementSidebar({
           </div>
           <div className="space-y-0.5">
             {children.map((child) => (
-              <button key={child.id} onClick={() => navigate(`/project/${projectId}/requirements/${child.id}`)}
+              <button key={child.id} onClick={() => openRequirement(child.id)}
                 className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-[11px] text-ink-600 hover:bg-ink-50 hover:text-brand-600">
                 <span className="min-w-0 flex-1 truncate">{child.title}</span>
                 <Tag t={child.priority} />

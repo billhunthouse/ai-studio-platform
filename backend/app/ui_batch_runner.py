@@ -250,7 +250,7 @@ def execute_batch(
         if is_write:
             write_used += 1
 
-        report = run_compiled(ir_case, delay_ms=delay_ms, pool=browser_pool,
+        report = run_compiled(ir_case, delay_ms=delay_ms, pool=browser_pool, project_id=project_id,
                               run_id=f"{batch_id}__{ir_case['caseId']}")
         # 只有写操作用例才产生新订单；用 /pay/{id} 回查订单号，避免把订单列表里看到的历史单号当成"新单"
         pay_id = _pay_id(report.get("finalUrl", "")) if is_write else ""

@@ -10,8 +10,8 @@ import uuid
 import pytest
 
 
-def _nid(kind: str, name: str) -> str:
-    return f"sys:{kind}:{name}"
+def _nid(kind: str, name: str, pid: str = "ecommerce") -> str:
+    return f"sys:{pid}:{kind}:{name}"
 
 
 def _seed_service_with_api() -> None:
@@ -156,6 +156,137 @@ def test_radar_notifications_include_topology(app_client, admin_headers, tmp_pat
     # 通知清单含上下游系统角色
     assert any(n["role"] == "上下游系统" and n["target"] == "svc-b"
                for n in result["radar"]["notifications"])
+
+
+def _ensure_project(pid: str, name: str) -> dict[str, str]:
+    from app.db import SessionLocal
+    from app.models import Project
+
+    with SessionLocal() as db:
+        if not db.get(Project, pid):
+            db.add(Project(id=pid, name=name))
+            db.commit()
+    return {"X-Project-Id": pid}
+
+
+def _headers_for(admin_headers: dict[str, str], pid: str) -> dict[str, str]:
+    return {**admin_headers, "X-Project-Id": pid}
+
+
+def test_project_scoped_ids_isolate_same_service_name(app_client, admin_headers) -> None:
+    other = "topo-other"
+    _ensure_project(other, "拓扑复用项目")
+    for headers in (admin_headers, _headers_for(admin_headers, other)):
+        resp = app_client.post("/api/v1/trace/topology/systems", headers=headers,
+                               json={"kind": "microservice", "name": "shared-service"})
+        assert resp.status_code == 200, resp.text
+    mine = app_client.get("/api/v1/trace/topology", headers=admin_headers).json()["data"]["nodes"]
+    theirs = app_client.get("/api/v1/trace/topology", headers=_headers_for(admin_headers, other)).json()["data"]["nodes"]
+    a = next(n for n in mine if n["name"] == "shared-service")
+    b = next(n for n in theirs if n["name"] == "shared-service")
+    assert a["id"] == _nid("microservice", "shared-service", "ecommerce")
+    assert b["id"] == _nid("microservice", "shared-service", other)
+    assert a["id"] != b["id"]
+
+
+def test_config_drives_page_app_mapping(app_client, admin_headers) -> None:
+    other = "topo-config"
+    _ensure_project(other, "拓扑配置项目")
+    headers = _headers_for(admin_headers, other)
+    saved = app_client.put("/api/v1/trace/topology/config", headers=headers, json={
+        "pageIdPattern": r"^page:([^:]+):",
+        "pageApps": {"portal": {"name": "门户站点", "platform": "web"}},
+    }).json()["data"]
+    assert saved["pageApps"]["portal"]["name"] == "门户站点"
+
+    from app.db import SessionLocal
+    from app.trace_models import TraceApi, TracePage, TraceRelation
+    with SessionLocal() as db:
+        db.merge(TracePage(id="page:portal:/home", project_id=other, name="首页",
+                           feature_domain="门户"))
+        db.merge(TraceApi(id="api:GET:/portal/home", project_id=other, method="GET",
+                          path="/portal/home", service="portal-service"))
+        db.merge(TraceRelation(project_id=other, src_type="page", src_id="page:portal:/home",
+                               rel_type="TRIGGERS", dst_type="api",
+                               dst_id="api:GET:/portal/home", status="confirmed", source="CODE_SCAN"))
+        db.commit()
+
+    stats = app_client.post("/api/v1/trace/topology/sync", headers=headers).json()["data"]
+    assert stats["nodes"] >= 2
+    graph = app_client.get("/api/v1/trace/topology", headers=headers).json()["data"]
+    assert any(n["kind"] == "frontend_app" and n["name"] == "门户站点" for n in graph["nodes"])
+    assert any(l["srcId"] == _nid("frontend_app", "门户站点", other) for l in graph["links"])
+
+
+def test_import_export_roundtrip_and_dry_run(app_client, admin_headers) -> None:
+    source = app_client.get("/api/v1/trace/topology/export", headers=admin_headers).json()["data"]
+    assert source["version"] == 1 and source["nodes"]
+
+    target = "topo-import"
+    _ensure_project(target, "拓扑导入项目")
+    headers = _headers_for(admin_headers, target)
+    dry = app_client.post("/api/v1/trace/topology/import", headers=headers,
+                          json={"manifest": source, "dryRun": True}).json()["data"]
+    assert dry["nodesCreated"] == len(source["nodes"]) and dry["dryRun"] is True
+    empty = app_client.get("/api/v1/trace/topology", headers=headers).json()["data"]
+    assert empty["nodes"] == []
+
+    real = app_client.post("/api/v1/trace/topology/import", headers=headers,
+                           json={"manifest": source}).json()["data"]
+    assert real["nodesCreated"] == len(source["nodes"])
+    again = app_client.post("/api/v1/trace/topology/import", headers=headers,
+                            json={"manifest": source}).json()["data"]
+    assert again["nodesCreated"] == 0 and again["nodesSkipped"] == len(source["nodes"])
+
+    exported = app_client.get("/api/v1/trace/topology/export", headers=headers).json()["data"]
+    assert {(n["kind"], n["name"]) for n in exported["nodes"]} == {
+        (n["kind"], n["name"]) for n in source["nodes"]}
+    assert all(l["status"] == "proposed" for l in exported["links"])
+
+
+def test_import_rejects_invalid_manifest(app_client, admin_headers) -> None:
+    bad = {"version": 1, "nodes": [{"kind": "unknown", "name": "x"}], "links": []}
+    resp = app_client.post("/api/v1/trace/topology/import", headers=admin_headers,
+                           json={"manifest": bad})
+    assert resp.status_code == 400
+    dangling = {"version": 1, "nodes": [{"kind": "microservice", "name": "a"}],
+                "links": [{"src": {"kind": "microservice", "name": "a"},
+                           "dst": {"kind": "microservice", "name": "missing"},
+                           "linkType": "http_call"}]}
+    resp = app_client.post("/api/v1/trace/topology/import", headers=admin_headers,
+                           json={"manifest": dangling})
+    assert resp.status_code == 400
+
+
+def test_readiness_and_lineage_id_shapes(app_client, admin_headers) -> None:
+    ready = app_client.get("/api/v1/trace/topology/readiness", headers=admin_headers).json()["data"]
+    assert ready["ready"] is True and ready["missing"] == []
+    from app.topology import _parse_table_id
+    assert _parse_table_id("table:dbx:public:orders") == ("dbx", "public", "orders")
+    assert _parse_table_id("table:dbx:orders") == ("dbx", "", "orders")
+    assert _parse_table_id("orders") == ("", "", "orders")
+
+
+def test_readiness_reports_missing_tables(monkeypatch) -> None:
+    from app import topology
+
+    class Inspector:
+        def get_table_names(self):
+            return ["trace_systems"]
+
+        def get_columns(self, table):
+            return [{"name": "id"}, {"name": "project_id"}]
+
+    class FakeDb:
+        def get_bind(self):
+            return object()
+
+    monkeypatch.setattr("sqlalchemy.inspect", lambda bind: Inspector())
+    result = topology.readiness(FakeDb())
+    assert result["ready"] is False
+    assert "trace_system_links" in result["missing"]
+    assert "trace_systems.kind" in result["missing"]
+    assert "alembic upgrade head" in result["hint"]
 
 
 @pytest.fixture(scope="module", autouse=True)

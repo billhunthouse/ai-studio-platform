@@ -5,7 +5,8 @@ import type { ApiCatalog, ApiEndpoint, ApiExecution, CaseRunReport, TestCase } f
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { confirmDelete } from "@/lib/confirm";
-import { Card } from "@/components/ui";
+import { ApiCaseBatchView } from "./ApiCaseBatchView";
+import { Btn, Card } from "@/components/ui";
 import { ApiCaseStats } from "./api/ApiCaseStats";
 import { ApiCaseTree } from "./api/ApiCaseTree";
 import { ApiEndpointCases } from "./api/ApiEndpointCases";
@@ -27,6 +28,7 @@ export function ApiCases() {
     () => apiTestApi.catalogs().catch(() => []), [], [] as ApiCatalog[]);
   const { toast } = useApp();
   const [searchParams] = useSearchParams();
+  const [batchView, setBatchView] = useState(false);
   const [query, setQuery] = useState("");
   const [type, setType] = useState("全部类型");
   const [selectedEndpoint, setSelectedEndpoint] = useState(() => searchParams.get("endpoint") ?? "");
@@ -149,6 +151,11 @@ export function ApiCases() {
 
   return (
     <div className="space-y-3">
+      <div className="flex gap-2">
+        <Btn v={batchView ? "ghost" : "primary"} onClick={() => setBatchView(false)}>接口目录</Btn>
+        <Btn v={batchView ? "primary" : "ghost"} onClick={() => setBatchView(true)}>跨接口批量执行</Btn>
+      </div>
+      {batchView ? <ApiCaseBatchView cases={cases} apiDefs={apiDefs} reloadCases={reloadCases} /> : <>
       <ApiCaseStats cases={apiCases} apiCount={apiDefs.length} />
 
       <Card>
@@ -206,6 +213,7 @@ export function ApiCases() {
         onClose={() => setHistoryCaseId("")} />
       <ExecutionDetailDrawer report={historyReport} open={!!historyReport} readOnly
         onClose={() => setHistoryReport(null)} />
+      </>}
     </div>
   );
 }

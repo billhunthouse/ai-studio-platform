@@ -65,7 +65,7 @@ def _cut_budget(lines: list[str], max_tokens: int) -> tuple[str, bool]:
 
 def search_graph(db: Session, pid: str, query: str, *,
                  max_tokens: int = DEFAULT_MAX_TOKENS,
-                 limit: int = HIT_LIMIT) -> dict[str, Any]:
+                 limit: int = HIT_LIMIT, entity_type: str | None = None) -> dict[str, Any]:
     """按自然语言/符号检索 trace 图，返回紧凑文本 + 结构化命中。"""
     q_raw = (query or "").strip().lower()
     qterms = terms(query or "")
@@ -95,6 +95,8 @@ def search_graph(db: Session, pid: str, query: str, *,
         if s:
             scored.append((s, "page", page))
 
+    if entity_type:
+        scored = [item for item in scored if item[1] == entity_type]
     scored.sort(key=lambda item: -item[0])
     top = scored[:limit]
 
@@ -162,5 +164,5 @@ def search_graph(db: Session, pid: str, query: str, *,
             lines.append(f"{page.name}（{page.feature_domain or '—'}）")
 
     text, truncated = _cut_budget(lines, max_tokens)
-    return {"query": query, "truncated": truncated,
+    return {"query": query, "truncated": truncated or len(scored) > limit,
             "hitCount": len(hits), "text": text, "hits": hits}

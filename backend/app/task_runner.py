@@ -100,15 +100,24 @@ def dispatch(
             _slots.acquire()
         try:
             result = executor(latest, report)
-            # 执行器跑完但期间被请求暂停：以暂停为准，不覆盖为成功
-            if is_cancelled(task["id"]):
-                task_service.pause(latest)
+            finished = task_service.get(pid, task["id"])
+            if not finished:
+                return
+            # 执行器可提供最终output，runtime/logs必须使用逐步回调写入的最新记录。
+            if "output" in latest:
+                finished["output"] = latest["output"]
+            if is_cancelled(task["id"]) or finished.get("status") == task_service.STATUS_PAUSED:
+                task_service.pause(finished)
             else:
-                task_service.finish(latest, True, result)
+                task_service.finish(finished, True, result)
         except TaskCancelled:
-            task_service.pause(latest)
-        except Exception as exc:  # noqa: BLE001 —— 执行器任何异常都要如实落记录
-            task_service.finish(latest, False, f"{type(exc).__name__}: {exc}")
+            interrupted = task_service.get(pid, task["id"])
+            if interrupted:
+                task_service.pause(interrupted)
+        except Exception as exc:  # noqa: BLE001 —— 任何失败保留最新步骤记录再收尾
+            failed = task_service.get(pid, task["id"])
+            if failed:
+                task_service.finish(failed, False, f"{type(exc).__name__}: {exc}")
         finally:
             _slots.release()
             clear_cancel(task["id"])

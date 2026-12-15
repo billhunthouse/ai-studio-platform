@@ -1,163 +1,61 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { agentEvalApi } from "@/api";
-import type { AgentEvalCase, AgentEvalReport, AgentEvalReportMeta, AgentHealth } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
-import { AgentCaseDetail, AgentEvalVerify, AgentRealCall, AgentRunPanel } from "@/components/business";
-import { Btn, Card, Empty, Stat, Table, Tag } from "@/components/ui";
+import { useApp } from "@/store/app";
+import { AgentEvalVerify, AgentRealCall, AgentRunPanel } from "@/components/business";
+import { AgentTargetPanel } from "@/components/business/AgentTargetPanel";
+import { Btn, Card, Tag } from "@/components/ui";
 
-const TABS = [
-  { key: "report", label: "评测报告" },
-  { key: "verify", label: "真实调用验证" },
-  { key: "runs", label: "运行记录" },
-] as const;
-
-type TabKey = (typeof TABS)[number]["key"];
-
-function statusTag(value: string) {
-  return <Tag t={value} c={value === "ok" ? "green" : value === "need_auth" || value === "need_confirmation" ? "amber" : "red"} />;
-}
-
+const TABS = [{ key: "verify", label: "独立测评" }, { key: "chat", label: "电商真实对话" }, { key: "runs", label: "报告与执行证据" }];
 export function AgentEval() {
-  const [tab, setTab] = useState<TabKey>("report");
-  const [reportName, setReportName] = useState("");
-  const [selected, setSelected] = useState<AgentEvalCase | null>(null);
-  const { data: metas, reload: reloadMetas } = useAsync(() => agentEvalApi.reports(), [], [] as AgentEvalReportMeta[]);
-  const { data: health, reload: reloadHealth } = useAsync<AgentHealth | null>(() => agentEvalApi.health(), [], null);
-  const { data: report, loading, reload: reloadReport } = useAsync<AgentEvalReport | null>(
-    () => (reportName ? agentEvalApi.report(reportName) : Promise.resolve(null)),
-    [reportName],
-    null,
-  );
-
-  useEffect(() => {
-    if (metas.length === 0) return;
-    if (!metas.some((item) => item.name === reportName && item.exists)) {
-      const next = metas.find((item) => item.name === "real" && item.exists) ?? metas.find((item) => item.exists);
-      setReportName(next?.name ?? "");
-    }
-  }, [metas, reportName]);
-
-  useEffect(() => {
-    setSelected(report?.results[0] ?? null);
-  }, [report]);
-
-  const refresh = () => {
-    reloadMetas();
-    reloadHealth();
-    reloadReport();
-  };
-
-  const metrics = report?.metrics;
-  const metricCards = [
-    ["通过率", metrics ? `${Math.round(metrics.case_pass_rate * 100)}%` : "-"],
-    ["意图准确率", metrics ? `${Math.round(metrics.intent_accuracy * 100)}%` : "-"],
-    ["Agent 准确率", metrics ? `${Math.round(metrics.agent_accuracy * 100)}%` : "-"],
-    ["工具准确率", metrics ? `${Math.round(metrics.tool_accuracy * 100)}%` : "-"],
-    ["事实准确率", metrics ? `${Math.round(metrics.answer_fact_accuracy * 100)}%` : "-"],
-    ["平均延迟", metrics ? `${Math.round(metrics.avg_latency_ms)} ms` : "-"],
-  ];
-
-  return (
-    <div className="space-y-4">
-      <section className="rounded-lg bg-gradient-to-r from-slate-900 via-slate-800 to-blue-900 p-5 text-white">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="text-[11px] uppercase tracking-[0.18em] text-brand-200">Agent Observability</div>
-            <h2 className="mt-1 text-lg font-semibold">评测与真实链路验证</h2>
-            <p className="mt-1 text-xs text-ink-300">评测报告、真实 Agent 调用、LangGraph trace 与知识检索命中统一查看。</p>
-          </div>
-          <div className="flex gap-2">
-            <Btn v="ghost" onClick={refresh}>刷新数据</Btn>
-            <Btn onClick={() => setTab("verify")}>真实链路验证</Btn>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-[11px] text-ink-300">
-          <span className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${health?.status === "UP" ? "bg-emerald-400" : "bg-rose-400"}`} />Agent 服务 {health?.status ?? "检查中"}</span>
-          <span>LLM {health?.llm ?? "-"}</span>
-          <span>RAG {health?.rag ?? "-"}</span>
-          <span>trace {health?.trace_store ?? "-"}</span>
-          <span className="text-ink-400">真实模型最近一轮 {report?.metrics ? `${Math.round(report.metrics.case_pass_rate * 100)}%` : "-"}</span>
-        </div>
-      </section>
-
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex gap-1 rounded-md border border-line bg-white p-1">
-          {TABS.map((item) => (
-            <button
-              key={item.key}
-              onClick={() => setTab(item.key)}
-              className={`rounded px-3 py-1.5 text-xs font-medium ${tab === item.key ? "bg-brand-50 text-brand-700" : "text-ink-500 hover:text-ink-800"}`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        {tab === "report" && (
-          <div className="flex items-center gap-2 text-[11px] text-ink-500">
-            <span>报告</span>
-            <div className="flex gap-1 rounded-md bg-ink-100 p-1">
-              {metas.map((item) => (
-                <button
-                  key={item.name}
-                  disabled={!item.exists}
-                  onClick={() => setReportName(item.name)}
-                  className={`rounded px-2.5 py-1 text-[11px] ${reportName === item.name ? "bg-white text-brand-700 shadow-sm" : "text-ink-500"} disabled:opacity-40`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {tab === "report" && (
-        <>
-          <div className="grid grid-cols-3 xl:grid-cols-6 gap-3">
-            {metricCards.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
-          </div>
-
-          <div className="grid grid-cols-6 gap-4 items-start">
-            <Card title="评测用例" className="col-span-4" extra={<span className="text-[11px] text-ink-500">{report?.results.length ?? 0} 条 · {report?.llm ?? "-"}</span>}>
-              {loading && !report ? (
-                <Empty text="加载评测报告…" className="h-52" />
-              ) : !report ? (
-                <Empty text="暂无评测报告" className="h-52" />
-              ) : (
-                <Table
-                  cols={["用例", "用户输入", "意图", "Agent", "状态", "耗时", "结果"]}
-                  rows={report.results.map((item) => {
-                    const ok = item.intent_ok && item.agent_ok && item.status_ok && item.tool_ok && item.fact_ok;
-                    return [
-                      <span key="id" className="font-medium text-brand-700">{item.case_id}</span>,
-                      <span key="message" className="block max-w-52 truncate text-ink-700" title={item.message}>{item.message}</span>,
-                      <Tag key="intent" t={item.actual_intent} c="gray" />,
-                      <span key="agent" className="text-[11px]">{item.actual_agent}</span>,
-                      statusTag(item.actual_status),
-                      <span key="latency" className="text-ink-500">{item.latency_ms.toFixed(1)} ms</span>,
-                      <Tag key="result" t={ok ? "通过" : "失败"} c={ok ? "green" : "red"} />,
-                    ];
-                  })}
-                  onRowClick={(index) => setSelected(report.results[index])}
-                />
-              )}
-            </Card>
-
-            <Card title="用例详情" className="col-span-2" extra={<span className="text-[11px] text-ink-500">{selected?.case_id ?? "点击左侧用例"}</span>}>
-              {selected ? <AgentCaseDetail item={selected} /> : <Empty text="选择一条用例查看答案与 trace" className="h-52" />}
-            </Card>
-          </div>
-        </>
-      )}
-
-      {tab === "verify" && (
-        <div className="grid grid-cols-5 gap-4 items-start">
-          <div className="col-span-3"><AgentEvalVerify onVerified={(result) => { if (result.passed) reloadHealth(); }} /></div>
-          <div className="col-span-2"><AgentRealCall /></div>
-        </div>
-      )}
-
-      {tab === "runs" && <AgentRunPanel />}
-    </div>
-  );
+  const { pid = "" } = useParams<{ pid: string }>();
+  return <AgentEvalWorkspace key={pid} pid={pid} />;
+}
+function AgentEvalWorkspace({ pid }: { pid: string }) {
+  const api = useMemo(() => agentEvalApi(pid), [pid]);
+  const { isAdmin, projectId, projectRole } = useApp();
+  const member = projectId === pid;
+  const canRun = isAdmin || member && ["管理员", "开发者"].includes(projectRole);
+  const canManage = isAdmin || member && projectRole === "管理员";
+  const canReview = isAdmin || member && ["管理员", "评审者"].includes(projectRole);
+  const [params, setParams] = useSearchParams();
+  const [revision, setRevision] = useState(0);
+  const tab = TABS.some(item => item.key === params.get("tab")) ? params.get("tab")! : "verify";
+  const targets = useAsync(() => api.targets(), [api, revision], null);
+  const target = targets.data?.items.find(item => item.id === params.get("target")) ?? targets.data?.items[0];
+  const health = useAsync(() => target ? api.health(target.id) : Promise.resolve(null), [api, target?.id, target?.revision, revision], null);
+  const datasets = useAsync(() => api.datasets(), [api, revision], null);
+  const update = (values: Record<string, string>) => setParams(current => {
+    const next = new URLSearchParams(current);
+    for (const [key, value] of Object.entries(values)) value ? next.set(key, value) : next.delete(key);
+    return next;
+  }, { replace: true });
+  const currentHealth = !health.loading && !health.error && health.data && health.data.targetId === target?.id ? health.data.health : null;
+  return <div className="space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+      <div><h2 className="text-xl font-semibold">电商 Agent 测试</h2><p className="mt-1 text-sm text-ink-500">电商负责业务执行，测试平台独立判定。目标、版本、证据和复核记录明确关联。</p></div>
+      <Btn size="sm" v="secondary" disabled={targets.loading || health.loading || datasets.loading} onClick={() => setRevision(value => value + 1)}>刷新连接与数据集</Btn>
+    </header>
+    {targets.error && <Card><p role="alert" className="text-sm text-red-600">目标配置加载失败：{targets.error}</p></Card>}
+    <AgentTargetPanel pid={pid} targets={targets.data?.items ?? []} targetId={target?.id ?? ""} canManage={canManage}
+      onSelect={id => update({ target: id })} onSaved={item => { setRevision(value => value + 1); update({ target: item.id }); }} />
+    {target && <Card title="被测服务状态">
+      {health.loading ? <p className="text-xs text-ink-500">正在检查当前目标…</p> : health.error ? <p role="alert" className="text-sm text-red-600">连接失败：{health.error}</p> : currentHealth && <div className="flex flex-wrap gap-4 text-xs">
+        <span>服务 <Tag t={currentHealth.ready ? "就绪" : "未就绪"} c={currentHealth.ready ? "blue" : "amber"} /></span>
+        <span>模型 {currentHealth.llm.model || "未配置"} · {currentHealth.llm.configured ? "已配置" : "不可用"}</span>
+        <span>RAG {currentHealth.rag.backend} · {currentHealth.rag.ready ? "索引就绪" : "未就绪"}</span>
+        <span>Trace {currentHealth.trace.backend}</span><span className="text-ink-400">就绪不代表测评通过</span>
+      </div>}
+    </Card>}
+    <nav aria-label="Agent 测试视图" className="flex gap-4 border-b border-line">{TABS.map(item => <button key={item.key} aria-current={tab === item.key ? "page" : undefined} onClick={() => update({ tab: item.key })} className={`border-b-2 px-1 py-3 text-sm ${tab === item.key ? "border-brand-500 font-medium text-brand-600" : "border-transparent text-ink-500"}`}>{item.label}</button>)}</nav>
+    {tab === "verify" && <>
+      {datasets.error && <p role="alert" className="text-sm text-red-600">数据集加载失败：{datasets.error}</p>}
+      <AgentEvalVerify pid={pid} targetId={target?.id ?? ""} canRun={canRun} datasets={datasets.data?.items ?? []} sourceRunId={params.get("source") || undefined}
+        onSubmitted={run => { setRevision(value => value + 1); update({ tab: "runs", run: run.id, source: "" }); }} />
+    </>}
+    {tab === "chat" && <AgentRealCall key={`${target?.id}:${target?.revision}`} pid={pid} targetId={target?.id ?? ""} canRun={canRun} />}
+    {tab === "runs" && <AgentRunPanel pid={pid} selectedId={params.get("run") || ""} onSelect={id => update({ run: id })} refresh={revision}
+      canReview={canReview} canRun={canRun} onRegression={id => update({ tab: "verify", source: id })} />}
+  </div>;
 }

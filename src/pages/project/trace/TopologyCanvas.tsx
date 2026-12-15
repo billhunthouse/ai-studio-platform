@@ -169,6 +169,7 @@ export function TopologyCanvas({
                   {[
                     n.platform ? { web: "Web", h5: "H5", mp: "小程序", app: "App" }[n.platform] : "",
                     n.stats?.apiCount ? `接口 ${n.stats.apiCount}` : "",
+                    n.stats?.tableCount ? `表 ${n.stats.tableCount}` : "",
                     n.owner || "",
                   ].filter(Boolean).join(" · ") || n.kindLabel}
                 </text>

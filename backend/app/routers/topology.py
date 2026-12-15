@@ -18,6 +18,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
 from .. import topology
@@ -58,6 +59,34 @@ class LinkReject(BaseModel):
     reason: str = ""
 
 
+class PageApp(BaseModel):
+    name: str
+    platform: str = ""
+
+
+class TopologyConfigBody(BaseModel):
+    pageIdPattern: str = ""
+    pageApps: dict[str, PageApp] = {}
+    ignorePageTokens: list[str] = []
+
+
+class ManifestImport(BaseModel):
+    manifest: dict[str, Any]
+    dryRun: bool = False
+    status: Literal["proposed", "confirmed"] = "proposed"
+
+
+def _schema_error() -> HTTPException:
+    return HTTPException(503, "拓扑表未初始化：请执行 alembic upgrade head 后重试")
+
+
+def _guard_schema(exc: ProgrammingError) -> None:
+    text = str(exc)
+    if "does not exist" in text or "UndefinedTable" in text:
+        raise _schema_error() from None
+    raise exc
+
+
 def _audit(db: Session, pid: str, user: User, action: str,
            entity_id: str, after: dict | None = None, reason: str = "") -> None:
     """拓扑审计：entity_type 为空（实体枚举不含拓扑类型），action 带 topology 前缀。"""
@@ -78,19 +107,82 @@ def _must_system(db: Session, pid: str, sid: str) -> TraceSystem:
 @router.get("")
 def topology_graph(include_pending: bool = True, kind: str = "", link_type: str = "",
                    pid: str = Depends(project_scope), db: Session = Depends(get_db)):
-    return ok(topology.graph(db, pid, include_pending=include_pending,
-                             kind=kind, link_type=link_type))
+    try:
+        return ok(topology.graph(db, pid, include_pending=include_pending,
+                                 kind=kind, link_type=link_type))
+    except ProgrammingError as exc:
+        _guard_schema(exc)
 
 
 @router.get("/neighbors")
 def topology_neighbors(system_id: str, pid: str = Depends(project_scope),
                        db: Session = Depends(get_db)):
-    return ok(topology.neighbors(db, pid, system_id))
+    try:
+        return ok(topology.neighbors(db, pid, system_id))
+    except ProgrammingError as exc:
+        _guard_schema(exc)
 
 
 @router.get("/data-lineage")
 def topology_data_lineage(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
-    return ok(topology.data_lineage(db, pid))
+    try:
+        return ok(topology.data_lineage(db, pid))
+    except ProgrammingError as exc:
+        _guard_schema(exc)
+
+
+@router.get("/readiness")
+def topology_readiness(pid: str = Depends(project_scope), db: Session = Depends(get_db)):
+    return ok(topology.readiness(db))
+
+
+@router.get("/config")
+def get_topology_config(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(topology.config(pid))
+
+
+@router.put("/config")
+def put_topology_config(body: TopologyConfigBody, pid: str = Depends(project_editor_scope),
+                        user: User = Depends(get_current_user),
+                        db: Session = Depends(get_db)) -> dict[str, Any]:
+    pattern = body.pageIdPattern.strip()
+    if pattern:
+        import re
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise HTTPException(400, f"pageIdPattern 不是合法正则：{exc}") from None
+        if re.compile(pattern).groups < 1:
+            raise HTTPException(400, "pageIdPattern 必须包含一个捕获组作为应用标识")
+    saved = topology.save_config(pid, body.model_dump())
+    _audit(db, pid, user, "config", "", after=saved)
+    db.commit()
+    return ok(saved)
+
+
+@router.get("/export")
+def export_topology(pid: str = Depends(project_scope), db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        return ok(topology.export_manifest(db, pid))
+    except ProgrammingError as exc:
+        _guard_schema(exc)
+
+
+@router.post("/import")
+def import_topology(body: ManifestImport, pid: str = Depends(project_editor_scope),
+                    user: User = Depends(get_current_user),
+                    db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        stats = topology.import_manifest(db, pid, body.manifest,
+                                         dry_run=body.dryRun, default_status=body.status)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except ProgrammingError as exc:
+        _guard_schema(exc)
+    if not body.dryRun:
+        _audit(db, pid, user, "import", "", after=stats)
+        db.commit()
+    return ok(stats)
 
 
 @router.post("/systems")
@@ -171,7 +263,10 @@ def reject_link(lid: str, body: LinkReject, pid: str = Depends(project_reviewer_
 def sync_topology(pid: str = Depends(project_editor_scope),
                   user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """从 repos 登记 + linkage 字面量扫描 + trace_apis 服务归属物化派生拓扑（幂等）。"""
-    stats = topology.sync(db, pid)
+    try:
+        stats = topology.sync(db, pid)
+    except ProgrammingError as exc:
+        _guard_schema(exc)
     _audit(db, pid, user, "sync", "", after=stats)
     db.commit()
     return ok(stats)

@@ -9,7 +9,7 @@ from typing import Any, Callable
 
 from sqlalchemy import select
 
-from . import protocols
+from . import api_report, case_evidence, protocols
 from .case_runner import Env, attach_db_field_limits, run_case as run_api_case
 from .db import SessionLocal
 from .logic import now_label
@@ -115,12 +115,12 @@ def execute_one_case(
                     outcome = protocols.invoke(case, env=env, timeout=timeout_seconds)
                 elif plugin and plugin.key != "api":
                     try:
-                        outcome = plugin.run(case, env=env)
+                        outcome = plugin.run(case, env=env, project_id=pid)
                     except Exception as exc:  # noqa: BLE001
                         outcome = {"verdict": "无法执行", "detail": f"{plugin.label}执行异常：{exc}"}
                 else:
                     outcome = run_api_case(
-                        case, schema_lookup=schema_lookup, force=False, env=env,
+                        case, schema_lookup=schema_lookup, force=False, env=env, project_id=pid,
                         timeout=timeout_seconds,
                     )
                 if str(outcome.get("verdict", "")) in ("通过", "已执行", "跳过", "不支持"):
@@ -134,6 +134,7 @@ def execute_one_case(
         verdict = str(outcome.get("verdict", ""))
         http_status = (outcome.get("actual") or {}).get("http")
         result = {
+            **api_report.build_result(case, outcome, attempts=attempts),
             "caseId": case["id"], "title": case.get("title", ""), "verdict": verdict,
             "endpoint": case.get("relatedApi") or case.get("target") or "",
             "protocol": case.get("protocol") or "http",
@@ -149,6 +150,7 @@ def execute_one_case(
             "dbResult": outcome.get("dbResult"),
         }
         case["lastRun"] = {
+            **case_evidence.last_run(outcome),
             "at": now_label(), "mode": protocol, "verdict": verdict,
             "detail": outcome.get("detail", ""), "http": http_status,
             "review": outcome.get("review"),

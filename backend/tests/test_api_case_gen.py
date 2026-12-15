@@ -177,14 +177,16 @@ def test_ui_compile_persists_script_and_syncs_automation_state(app_client, admin
         )
         assert response.status_code == 200, response.text
         data = response.json()["data"]
-        assert data["stats"] == {"total": 2, "ready": 1, "partial": 0, "blocked": 1}
+        assert data["stats"] == {"total": 2, "ready": 0, "partial": 1, "blocked": 1}
 
         ready = store.get("testCases", ready_id, "ecommerce")
         blocked = store.get("testCases", blocked_id, "ecommerce")
         script = store.get("uiScripts", f"US-{ready_id}", "ecommerce")
         assert script and "sync_playwright" in script["content"]
-        assert ready["automationImplementation"] == "executable"
-        assert ready["automationVerification"] == "never_run"
+        assert ready["automationImplementation"] == "implemented_unverified"
+        assert ready["automationVerification"] == "blocked"
+        assert ready["automationBlockers"]
+        assert "NEEDS_REVIEW" in script["content"]
         assert ready.get("lastRun") is None
         assert blocked["automationImplementation"] == "skeleton"
         assert blocked["automationVerification"] == "blocked"
