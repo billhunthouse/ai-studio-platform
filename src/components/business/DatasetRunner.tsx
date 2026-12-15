@@ -67,11 +67,11 @@ export function DatasetRunner({ datasets, buildRequest }: Props) {
   };
 
   return (
-    <div className="mt-3 rounded-lg border border-ink-100 p-2.5">
-      <div className="flex items-center gap-2">
-        <span className="text-[11px] font-medium text-ink-600">测试数据</span>
+    <div className="rounded-lg border border-ink-100 bg-ink-50/40 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-ink-600">测试数据</span>
         <Select
-          className="w-56"
+          className="min-w-[180px] flex-1"
           opts={["", ...options]}
           value={selected ? `${selected.name}（${selected.rowCount} 行）` : ""}
           onChange={(e) => {
@@ -81,14 +81,14 @@ export function DatasetRunner({ datasets, buildRequest }: Props) {
             setResults([]);
           }}
         />
-        <Select className="w-32" opts={["全部数据行", "指定数据行"]}
+        <Select className="w-32 shrink-0" opts={["全部数据行", "指定数据行"]}
           value={rowMode === "all" ? "全部数据行" : "指定数据行"}
           onChange={(e) => setRowMode(e.target.value === "全部数据行" ? "all" : "index")} />
         {rowMode === "index" && <Input className="w-20" value={rowIndex} onChange={(e) => setRowIndex(e.target.value)} />}
-        <Btn v="ghost" onClick={() => void run()} disabled={running || !datasetId}>{running ? "执行中…" : "按数据执行"}</Btn>
-        {datasets.length === 0 && <span className="text-[10px] text-ink-400">暂无数据集，请到「数据工厂 → 造数模板」生成</span>}
+        <Btn v="secondary" size="sm" className="shrink-0" onClick={() => void run()} disabled={running || !datasetId}>{running ? "执行中…" : "按数据执行"}</Btn>
+        {datasets.length === 0 && <span className="w-full text-[10px] text-ink-400">暂无数据集，请到「数据工厂 → 造数模板」生成</span>}
       </div>
-      <div className="mt-1 text-[10px] text-ink-400">
+      <div className="mt-1.5 text-[10px] text-ink-400">
         选中数据集后，URL / 请求体 / Header 中的 <code>{"${字段名}"}</code> 会按行替换后逐行执行。
       </div>
       {results.length > 0 && (

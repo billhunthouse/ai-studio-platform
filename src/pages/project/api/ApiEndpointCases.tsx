@@ -116,17 +116,6 @@ export function ApiEndpointCases({ endpoint, cases, api, checked, onToggleCheck,
                 <span className="text-[10px] text-ink-400">优先级 {item.priority}</span>
                 <Tag t={item.status} c={STATUS_TONE[item.status] ?? "gray"} dot={false} />
                 {!(item.assertions?.length) && <Tag t="未配置断言" c="amber" dot={false} />}
-                {(() => {
-                  const count = (item.dbCheck ? 1 : 0)
-                    + (item.middlewareChecks ?? []).filter((check) => check.enabled).length;
-                  return count > 0 ? <Tag t={`中间件校验 ${count}`} c="blue" dot={false} /> : null;
-                })()}
-              </div>
-              {item.expected && <div className="mt-1 line-clamp-2 text-[11px] text-ink-500">{item.expected}</div>}
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-ink-400">
-                <span className="font-mono">{item.id}</span>
-                {item.origin && <span>来源 {item.origin === "api_spec" ? "接口文档" : item.origin === "endpoint_contract" ? "接口契约" : item.origin}</span>}
-                <span>{item.updatedAt || ""}</span>
               </div>
             </button>
             <div className="flex shrink-0 items-center gap-1 opacity-70 group-hover:opacity-100">
