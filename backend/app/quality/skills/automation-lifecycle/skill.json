@@ -1,0 +1,1 @@
+{"id":"automation-lifecycle","title":"自动化脚本生成与维护","agent":"automation","version":"1.0.0","tool":"automation-lifecycle","description":"组合 API/UI 脚本草稿和既有脚本评审，展示从草稿、复核、隔离执行到验证及变更失效的生命周期。","input_schema":"input.schema.json","output_schema":"../output.schema.json","checks":["生成脚本不冒充已执行","检查断言和固定延时","维护结果保留失效与复验路径"],"rules":[]}

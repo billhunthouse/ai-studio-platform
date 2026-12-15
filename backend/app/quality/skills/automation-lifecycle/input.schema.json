@@ -1,0 +1,1 @@
+{"type":"object","properties":{"api":{"$ref":"../api-test-generation/input.schema.json"},"ui":{"$ref":"../playwright-script-generation/input.schema.json"},"sourceCode":{"type":"string","maxLength":20000}},"required":[],"additionalProperties":false}

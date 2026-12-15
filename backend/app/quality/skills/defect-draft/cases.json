@@ -1,0 +1,1 @@
+[{"name":"创建合成失败草稿","input":{"title":"模拟支付后订单未更新","detail":"隔离订单 ORD-SYNTH-001：预期 PAID，实际 PENDING。","category":"状态同步","environment":"本地合成环境","evidence":{"orderId":"ORD-SYNTH-001"}},"expected_status":"review","finding":"人工确认"}]

@@ -1,0 +1,1 @@
+[{"name":"支付状态未同步","input":{"log":"AssertionError: expected PAID, actual PENDING","baseline":"模拟支付后订单为 PAID","observed":"模拟支付已接受但订单为 PENDING","first_change":"支付回调不再写入订单状态"},"expected_status":"review","finding":"根因验证"},{"name":"无差异证据","input":{"log":"unknown","baseline":"PAID","observed":"PAID","first_change":"无变更"},"expected_status":"review","finding":"差异证据"}]

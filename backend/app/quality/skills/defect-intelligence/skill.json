@@ -1,0 +1,1 @@
+{"id":"defect-intelligence","title":"缺陷智能分析","agent":"execution","version":"1.0.0","tool":"defect-intelligence","description":"组合失败分类、基线差异和同期变更，给出下一条取证建议，根因保持待验证。","input_schema":"input.schema.json","output_schema":"../output.schema.json","checks":["保留失败分类","区分相关性与根因","基线等于观察时阻断错误推断"],"rules":[]}

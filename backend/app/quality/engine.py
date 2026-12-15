@@ -7,6 +7,8 @@ from collections import Counter
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
 
 ROOT = Path(__file__).resolve().parent / 'skills'
 OUTPUT = json.loads((ROOT / 'output.schema.json').read_text(encoding='utf-8'))
@@ -27,6 +29,7 @@ def load_catalog():
     for manifest in sorted(ROOT.glob('*/skill.json')):
         skill = read_json(manifest)
         skill['schema'] = read_json(manifest.parent / skill['input_schema'])
+        skill['schema']['$id'] = manifest.parent.name + '/' + skill['input_schema']
         Draft202012Validator.check_schema(skill['schema'])
         skill['examples'] = read_json(manifest.parent / 'cases.json')
         skill['guide'] = (manifest.parent / 'SKILL.md').read_text(encoding='utf-8')
@@ -62,6 +65,21 @@ def skill_digest(skill):
 
 
 CATALOG_DIGESTS = {key: skill_digest(skill) for key, skill in CATALOG.items()}
+
+
+def quality_registry():
+    """从受控技能目录解析本地 JSON Schema，不发起远程 Schema 请求。"""
+    resources = []
+    for path in ROOT.rglob('*.json'):
+        if path.name == 'cases.json':
+            continue
+        content = read_json(path)
+        content['$id'] = path.relative_to(ROOT).as_posix()
+        resources.append((content['$id'], Resource.from_contents(content, default_specification=DRAFT202012)))
+    return Registry().with_resources(resources)
+
+
+QUALITY_REGISTRY = quality_registry()
 
 
 def id_findings(rule, ids, action, severity='warning', limit=50):
@@ -369,8 +387,14 @@ def combined_review(skill, data):
                            status=review['status'], findings=review['findings']))
         for item in review['findings']:
             findings.append({**item, 'rule': member['title'] + ' · ' + item['rule']})
-    return result(f'已执行 {len(checks)} 项评审，发现 {len(findings)} 个待复核项。',
-                  'review' if findings else 'pass', findings, [artifact('评审清单.json', checks)])
+    answer = result(f'已执行 {len(checks)} 项评审，发现 {len(findings)} 个待复核项。',
+                    'review' if findings else 'pass', findings, [artifact('评审清单.json', checks)])
+    if skill['id'] == 'requirements-review':
+        from .business import requirement_score
+        scoring = requirement_score(data['text'])
+        answer['artifacts'].append(artifact('评分与校准.json', scoring))
+        answer['summary'] += f' 本地规则初评分 {scoring["score"]}/100（{scoring["grade"]}）。'
+    return answer
 
 
 def combined_cases(data):
@@ -426,13 +450,17 @@ def combined_cases(data):
 
 def execute(skill_id, data, upstream=()):
     skill = CATALOG[skill_id]
-    Draft202012Validator(skill['schema']).validate(data)
+    Draft202012Validator(skill['schema'], registry=QUALITY_REGISTRY).validate(data)
     if skill['tool'] == 'text_review':
         answer = text_review(data, skill)
     elif skill['tool'] == 'combined-review':
         answer = combined_review(skill, data)
     elif skill['tool'] == 'combined-cases':
         answer = combined_cases(data)
+    elif skill['tool'] in {'impact-case-generation', 'automation-lifecycle',
+                           'defect-intelligence', 'defect-draft'}:
+        from . import business
+        answer = getattr(business, skill['tool'].replace('-', '_'))(data)
     elif skill_id == 'release-readiness-check':
         answer = release_gate(data, upstream)
     else:

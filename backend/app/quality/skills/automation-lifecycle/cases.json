@@ -1,0 +1,1 @@
+[{"name":"生成并维护","input":{"api":{"path":"/orders/1","expected_status":200},"sourceCode":"def test_order():\n    time.sleep(5)\n    assert order.status == 'PAID'\n"},"expected_status":"review","finding":"固定延时"},{"name":"空输入","input":{},"expected_status":"review","finding":"脚本输入"}]

@@ -144,7 +144,7 @@ def test_quality_registry_visible_in_market(app_client, admin_headers):
     skills = app_client.get(path, params={"kind": "Skill"}, headers=admin_headers).json()["data"]
     builtin = [row for row in skills if row.get("source") == "quality"]
     assert {row["id"] for row in builtin} == ({*CATALOG} - {k for s in CATALOG.values() for k in s.get("members", [])})
-    assert len(builtin) == 20
+    assert len(builtin) == 24
     assert all(row["name"] != "边界值分析" for row in skills)
     assert all(row["kind"] == "Skill" for row in skills)
     assert any(row.get("source") != "quality" for row in skills)

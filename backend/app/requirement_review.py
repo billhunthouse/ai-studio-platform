@@ -261,9 +261,10 @@ def _fallback_dimension(skill: dict[str, Any], key: str, reason: str) -> dict[st
 
 
 def _load_skill_rules(skill_id: str) -> list[dict[str, Any]]:
-    """从 builtin_skills 集合加载某 Skill 的真实 rules（含 implementation.type）。"""
-    skill = store.get("builtin_skills", skill_id)
-    return (skill or {}).get("rules") or []
+    """使用声明式 Skill 目录中的规则，避免未初始化副本被误判为零问题满分。"""
+    from .agent_registry_data import SKILLS
+    skill = next(item for item in SKILLS if item["id"] == skill_id)
+    return skill["rules"]
 
 
 def _skill_with_rules(dim: dict[str, Any]) -> dict[str, Any]:

@@ -1,0 +1,1 @@
+{"id":"defect-draft","title":"缺陷草稿创建","agent":"execution","version":"1.0.0","tool":"defect-draft","description":"按项目编辑权限创建待确认缺陷草稿，关联证据；不自动转为正式缺陷，也不推送外部系统。","input_schema":"input.schema.json","output_schema":"../output.schema.json","checks":["项目编辑权限","草稿待人工确认","保留来源与证据","不触发外部写入"],"rules":[]}

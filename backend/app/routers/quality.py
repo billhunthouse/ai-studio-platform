@@ -295,6 +295,16 @@ def create_run(body: Run, pid: EDIT, user: Actor, db: DB):
     try:
         json.dumps(effective_input, allow_nan=False)
         result = execute(body.skill, effective_input, upstream)
+        if body.skill == "defect-draft":
+            from .. import defect_service
+            draft = defect_service.create_draft(
+                pid, title=effective_input["title"], source="评审发现", trigger=user.name,
+                case_id=effective_input.get("caseId", ""), requirement_id=effective_input.get("requirementId", ""),
+                environment=effective_input.get("environment", ""), category=effective_input.get("category", ""),
+                detail=effective_input["detail"], evidence=effective_input.get("evidence") or {},
+            )
+            result["artifacts"][0]["content"].update(id=draft["id"], status=draft["status"])
+            result["summary"] = f"已创建待确认缺陷草稿 {draft['id']}，未转正、未推送外部系统。"
         if execution_blocks:
             result["status"] = "block"
             result["findings"].append({"rule": "execution-integrity", "severity": "critical",
@@ -332,6 +342,45 @@ def create_run(body: Run, pid: EDIT, user: Actor, db: DB):
     append_document(db, task_service.COLLECTION, summary)
     db.commit()
     return ok(run)
+
+
+@router.post("/commerce-demo")
+def commerce_demo(pid: EDIT, user: Actor, db: DB):
+    """执行固定的本地合成场景；只新增质量任务和待确认草稿，不触发真实支付。"""
+    from ..quality.commerce_fixture import demo_inputs, verify_order_payment
+
+    fixture = demo_inputs()
+    execution = verify_order_payment(inject_sync_failure=True)
+
+    def record(skill: str, data: dict[str, Any], upstream: list[str] | None = None):
+        return create_run(Run(skill=skill, input=data, upstreamIds=upstream or []), pid, user, db)["data"]
+
+    review = record("requirements-review", {"text": fixture["requirement"]})
+    cases = record("impact-case-generation", fixture["impact"], [review["id"]])
+    scripts = record("automation-lifecycle", fixture["automation"], [cases["id"]])
+    failed = next(row for row in execution["checks"] if not row["passed"])
+    analysis = record("defect-intelligence", {
+        "log": failed["error"], "baseline": "模拟支付回调后订单为 PAID",
+        "observed": "模拟支付已接受但订单为 PENDING", "first_change": execution["injectedFault"],
+    }, [scripts["id"]])
+    draft = record("defect-draft", {
+        "title": "下单→模拟付款：订单状态未同步",
+        "detail": failed["error"], "category": "状态同步", "caseId": "SYNTH-ORDER-PAY",
+        "environment": "本地合成环境",
+        "evidence": {"fixtureId": execution["order"]["id"], "execution": execution,
+                     "analysisRunId": analysis["id"], "realPayment": False},
+    }, [analysis["id"]])
+    score = review["result"]["artifacts"][1]["content"]
+    return ok({
+        "mode": execution["mode"], "realPayment": False,
+        "score": score, "cases": cases["result"]["artifacts"][0]["content"],
+        "execution": execution, "draft": draft["result"]["artifacts"][0]["content"],
+        "analysis": analysis["result"]["artifacts"][0]["content"],
+        "codeImpact": {"status": "not_run", "entry": "trace/impact",
+                       "note": "已在合成场景中验证支付回调漏写状态的影响；真实仓库代码差异仍需在变更影响页执行。"},
+        "runIds": [review["id"], cases["id"], scripts["id"], analysis["id"], draft["id"]],
+        "note": "五个质量 Skill 已留痕；合成执行失败已生成待确认草稿，不代表真实业务系统存在缺陷。",
+    })
 
 
 @router.get("/runs/{key}")
