@@ -86,6 +86,21 @@ export function Devices() {
     }
   };
 
+  /** Root 预检：关动画/常亮/解锁/禁 OTA 弹窗/补 Appium 权限，返回逐项结果 */
+  const rootPreflight = async (id: string) => {
+    setBusy(id);
+    try {
+      const r = await appAutoApi.rootPreflight(id);
+      const failed = r.actions.filter((a) => !a.ok).map((a) => a.action);
+      toast(`Root 预检 ${r.passed}/${r.total} 项成功${failed.length ? `，失败：${failed.join("、")}` : ""}`);
+      reload();
+    } catch (exc) {
+      toast(exc instanceof Error ? exc.message : "Root 预检失败");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const reserve = (d: Device) => {
     if (d.status !== "在线" || d.occupancy === "执行中") {
       toast("仅在线且空闲的设备可预约");
@@ -159,7 +174,10 @@ export function Devices() {
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-ink-900">{d.name}</div>
                     <div className="mt-0.5 text-[11px] text-ink-500">{d.os} · {d.resolution}</div>
-                    <div className="mt-1"><Tag t={d.kind ?? "真机"} c={(d.kind ?? "真机") === "真机" ? "blue" : "amber"} dot={false} /></div>
+                    <div className="mt-1 flex items-center gap-1">
+                      <Tag t={d.kind ?? "真机"} c={(d.kind ?? "真机") === "真机" ? "blue" : "amber"} dot={false} />
+                      {d.rootAvailable && <Tag t="Root 可用" c="blue" dot={false} />}
+                    </div>
                   </div>
                   <Tag t={d.status} c={statusTone(d.status)} />
                 </div>
@@ -182,6 +200,7 @@ export function Devices() {
                 <div className="mt-4 flex flex-wrap gap-1 border-t border-ink-100 pt-3">
                   <Btn v="ghost" size="sm" onClick={() => setDetail(d)}>详情</Btn>
                   {d.executor === "maestro-local" && <Btn v="ghost" size="sm" disabled={d.status !== "在线"} onClick={() => setPanel(d)}>设备面板</Btn>}
+                  {d.rootAvailable && <Btn v="ghost" size="sm" disabled={busy === d.id} onClick={() => void rootPreflight(d.id)}>Root 预检</Btn>}
                   <Btn v="ghost" size="sm" disabled={busy === d.id} onClick={() => reserve(d)}>预约</Btn>
                   {d.occupancy === "执行中" ? (
                     <Btn v="ghost" size="sm" disabled={busy === d.id} onClick={() => release(d.id)}>释放</Btn>
@@ -208,6 +227,7 @@ export function Devices() {
           { label: "引擎可用性", value: detail.engines
             ? Object.entries(detail.engines).map(([name, ok]) => `${name}${ok ? " 可用" : " 不可用"}`).join(" / ")
             : "—" },
+          { label: "Root", value: detail.rootAvailable ? "可用（可开 Root 模式）" : "未探测到" },
           { label: "系统", value: detail.os },
           { label: "分辨率", value: detail.resolution },
           { label: "分组", value: detail.group ?? "未分组" },

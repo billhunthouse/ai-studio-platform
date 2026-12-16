@@ -32,6 +32,8 @@ export interface Device {
   engines?: Record<string, boolean>;
   /** 不可用的原因（按引擎名） */
   engineReasons?: Record<string, string>;
+  /** 设备是否有可用 root（su -c id 返回 uid=0） */
+  rootAvailable?: boolean;
 }
 
 /** 执行引擎选择：auto 跟随设备偏好，Maestro / Appium 为本次显式指定 */

@@ -24,6 +24,7 @@ export function AppCases() {
   const runs = useAsync(() => appAutoApi.runs(), [], [] as AppRun[]);
   const [device, setDevice] = useState("");
   const [engine, setEngine] = useState<AppEngineChoice>("auto");
+  const [rootMode, setRootMode] = useState(false);
   const [detail, setDetail] = useState<AppCase | null>(null);
   const [focusCase, setFocusCase] = useState<AppCase | null>(null);
   const [runDetail, setRunDetail] = useState<AppRun | null>(null);
@@ -127,7 +128,7 @@ export function AppCases() {
     if (!device) { toast("请选择在线空闲设备"); return; }
     if (!online.some((d) => d.id === device)) { toast("所选设备当前不可用，请重新选择"); return; }
     try {
-      const result = await appAutoApi.startRun({ caseId: item.id, deviceId: device, mode: engine });
+      const result = await appAutoApi.startRun({ caseId: item.id, deviceId: device, mode: engine, root: rootMode });
       setRunning((prev) => ({ ...prev, [item.id]: result.run.id }));
       setFocusCase(item);
       focusProgress(result.run.id);
@@ -153,7 +154,7 @@ export function AppCases() {
     try {
       const result = await appAutoApi.startRun({
         // 同上：caseId 缺失时归一成空串，避免 pydantic 422
-        caseId: run.caseId ?? "", flow: run.flow, deviceId: run.deviceId, irSteps: subset, mode: engine,
+        caseId: run.caseId ?? "", flow: run.flow, deviceId: run.deviceId, irSteps: subset, mode: engine, root: rootMode,
       });
       setDetail(null);
       setRunDetail(null);
@@ -204,7 +205,7 @@ export function AppCases() {
             // 后端 StartBody.caseId 是 str 而非 Optional[str]，传 null 会被 pydantic 判 422。
             // 历史记录没有 caseId 时必须归一成空串。
             caseId: run.caseId ?? "",
-            flow: run.flow, deviceId: device, irSteps: run.irSteps, mode: engine,
+            flow: run.flow, deviceId: device, irSteps: run.irSteps, mode: engine, root: rootMode,
           });
           submitted += 1;
           if (submitted === 1) focusProgress(result.run.id);
@@ -264,6 +265,7 @@ export function AppCases() {
         cases={cases.data} loading={cases.loading}
         device={device} onDevice={setDevice} deviceOptions={deviceOptions}
         engine={engine} onEngine={setEngine} engineDevice={devices.data.find((d) => d.id === device)}
+        rootMode={rootMode} onRootMode={setRootMode}
         running={running} syncing={syncing} pendingCount={pendingCount} onSync={sync}
         functional={functional.data}
         onOpenDetail={openCase} onConfirm={confirm} onRemove={remove} onRun={start}

@@ -17,13 +17,13 @@ from . import artifact_scan
 
 ALLOWED = {
     "launch", "click", "input", "swipe", "wait",
-    "image", "assert", "screenshot", "design_check",
+    "image", "assert", "screenshot", "design_check", "shell",
 }
 
 NODE_TO_KEYWORD = {
     "启动 App": "launch", "点击": "click", "输入": "input", "滑动": "swipe",
     "等待": "wait", "图像识别": "image", "断言": "assert", "截图": "screenshot",
-    "人工核对": "design_check",
+    "人工核对": "design_check", "Shell 命令": "shell",
 }
 
 DEFAULT_ARGS: dict[str, dict[str, str]] = {
@@ -36,6 +36,7 @@ DEFAULT_ARGS: dict[str, dict[str, str]] = {
     "assert": {"expected": "页面显示预期结果", "layer": "UI"},
     "screenshot": {"filename": "step.png"},
     "design_check": {"note": "请人工补全步骤"},
+    "shell": {"command": "id"},
 }
 
 
@@ -158,12 +159,14 @@ def ir_schema() -> dict[str, Any]:
         "assert": {"expected": "页面应出现的文本，支持正则（如 播客|Podcast）", "layer": "UI"},
         "screenshot": {"filename": "截图文件名"},
         "design_check": {"note": "需人工补全的说明"},
+        "shell": {"command": "设备上执行的命令（需 Root 模式；走 adb shell / su -c）"},
     }
     examples = {
         "launch": {"keyword": "launch", "args": {"package": "com.dejavocab.app"}, "raw": "启动 App"},
         "click": {"keyword": "click", "args": {"value": "text=语料", "locatorStrategy": "语义定位"}, "raw": "点击语料 tab"},
         "assert": {"keyword": "assert", "args": {"expected": "语料|Corpus", "layer": "UI"}, "raw": "断言语料页"},
         "screenshot": {"keyword": "screenshot", "args": {"filename": "corpus"}, "raw": "截图留痕"},
+        "shell": {"keyword": "shell", "args": {"command": "pm clear com.dejavocab.app"}, "raw": "清空 App 数据"},
     }
     return {
         "keywordField": "keyword",
@@ -281,6 +284,9 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
         elif keyword == "screenshot":
             filename = re.sub(r"[^A-Za-z0-9_.-]", "_", str(args.get("filename") or "step.png"))
             lines.append(f"    driver.save_screenshot(str(ARTIFACT_DIR / {filename!r}))")
+        elif keyword == "shell":
+            command = str(args.get("command") or "").replace("\n", " ")
+            lines.append(f"    # [root shell] 平台侧执行：{command}")
         else:
             lines.append(f"    # [人工核对] {str(args.get('note') or '请补全步骤')}")
         lines.append(f"    driver.save_screenshot(str(ARTIFACT_DIR / 'step_{index:02d}.png'))")
@@ -413,6 +419,10 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
             lines.append(f"- takeScreenshot: {json.dumps(filename, ensure_ascii=False)}")
         elif keyword == "image" and allow_manual:
             lines.append(f"# [人工核对] Maestro 不支持图像模板：{args.get('template') or ''}")
+        elif keyword == "shell":
+            # 平台侧执行：无论 Maestro 还是 Appium，shell 步骤都由后端走 adb（Root 模式下 su -c）执行，
+            # 不写进 Maestro flow（Maestro 没有 shell 能力），这里只留注释说明。
+            lines.append(f"# [root shell] {str(args.get('command') or '').replace(chr(10), ' ')}")
         elif keyword == "design_check" and allow_manual:
             note = str(args.get("note") or "请补全步骤")
             lines.append(f"# [人工核对] {note}")

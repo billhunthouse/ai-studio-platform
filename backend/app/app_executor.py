@@ -13,7 +13,7 @@ import subprocess
 import time
 from typing import Any
 
-from . import app_events, app_governance, app_media, task_runner
+from . import app_events, app_governance, app_media, app_root, task_runner
 from .config import settings
 from .logic import now_label
 from .store import store
@@ -530,6 +530,26 @@ def execute(task: dict[str, Any], report) -> str:
     store.put("appRuns", run_id, run)
     app_events.publish(run_id, {"type": "start", "message": f"开始执行（{mode}适配器，{len(steps_in)} 步）"})
 
+    # Root 模式：请求了就探测一次，可用则跑预检（关动画/常亮/解锁/禁 OTA 弹窗/补 Appium 权限），
+    # 不可用就如实记一条日志并按普通模式继续，绝不假装 root 生效。
+    root_requested = bool(payload.get("root"))
+    root_mode = False
+    root_probe: dict[str, Any] = {}
+    root_report: list[dict[str, Any]] = []
+    udid = str(device.get("udid") or payload.get("deviceUdid") or "")
+    if root_requested:
+        root_probe = app_root.probe(udid, force=True)
+        root_mode = bool(root_probe.get("available"))
+        if root_mode:
+            root_report = app_root.preflight(udid)
+            passed = sum(1 for item in root_report if item.get("ok"))
+            app_events.publish(run_id, {"type": "log",
+                                        "message": f"Root 模式已启用：预检 {passed}/{len(root_report)} 项成功"
+                                                   f"（{root_probe.get('context') or 'root'}）"})
+        else:
+            app_events.publish(run_id, {"type": "log",
+                                        "message": f"已请求 Root 模式但设备不可用：{root_probe.get('reason')}；按普通模式继续"})
+
     compatibility = {
         "os": str(device.get("os") or "未知"),
         "resolution": str(device.get("resolution") or "未知"),
@@ -594,7 +614,17 @@ def execute(task: dict[str, Any], report) -> str:
             real = mode == "Appium" and driver is not None
             maestro = mode == "Maestro"
             step_started = time.time()
-            if real:
+            if step["keyword"] == "shell":
+                # shell 步骤由平台直接走 adb（Root 模式用 su -c），两个引擎都适用
+                command = str(step["args"].get("command") or "")
+                rc, out = (app_root.root_shell(udid, command) if root_mode
+                           else app_root.shell(udid, command))
+                status = "通过" if rc == 0 else "失败"
+                error_step = "" if rc == 0 else f"shell 退出码 {rc}：{out[:300]}"
+                screenshot = hierarchy = trace = ""
+                log = app_media.write_text(run_id, f"step_{index:02d}_shell.log", f"$ {command}\n{out}\n")
+                real = maestro = False
+            elif real:
                 status, error_step = _real_step(driver, step)
             elif maestro:
                 from .app_maestro_executor import execute_step
@@ -672,6 +702,24 @@ def execute(task: dict[str, Any], report) -> str:
     category = failed_step.get("failureCategory") if failed_step else ""
     flaky = app_governance.update_flaky(str(payload.get("caseId") or run.get("flow") or run_id),
                                         str(run.get("flow") or "未命名流程"), result)
+    # Root 模式下顺手把应用私有数据目录清单留一份取证（databases / shared_prefs / files）
+    root_app_data = ""
+    if root_mode and package_name and udid:
+        try:
+            root_app_data = app_media.write_text(
+                run_id, "root_app_data.txt", app_root.app_data(udid, package_name))
+        except Exception:  # noqa: BLE001 —— 取证失败不影响执行结论
+            root_app_data = ""
+    root_evidence = {
+        "requested": root_requested,
+        "effective": root_mode,
+        "uid": root_probe.get("uid") or "",
+        "context": root_probe.get("context") or "",
+        "tcpdump": bool(root_probe.get("tcpdump")),
+        "reason": root_probe.get("reason") or "",
+        "preflight": root_report,
+        "appData": root_app_data,
+    }
     run.update({
         "result": result,
         "status": "已完成" if success else "失败",
@@ -682,11 +730,13 @@ def execute(task: dict[str, Any], report) -> str:
         "failureCategory": category,
         "flaky": bool(flaky.get("isolated")),
         "passRate": f"{int(sum(1 for s in results if s['status'] == '通过') / max(len(results), 1) * 100)}%",
+        "rootMode": root_mode,
         "evidence": {
             "screenshots": screenshots, "video": "video.mp4" if video_url else "",
             "videoUrl": video_url, "hierarchy": hierarchies,
             "deviceLog": logs[0] if logs else "", "trace": traces[0] if traces else "",
             "adapter": mode, "compatibility": compatibility,
+            "root": root_evidence,
             "note": ("Maestro 本地节点真实执行；截图与层级由 adb 采集"
                      if mode == "Maestro" else
                      "真实设备证据；接口 trace 仅覆盖 WebView performance 日志，原生流量需配置代理抓包"),

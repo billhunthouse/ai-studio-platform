@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .. import (
-    app_events, app_executor, app_governance, app_media, app_nl_ir,
+    app_events, app_executor, app_governance, app_media, app_nl_ir, app_root,
     app_step_compiler, task_runner, tasks as task_service,
 )
 from ..auth import project_editor_scope, project_scope
@@ -102,6 +102,8 @@ class StartBody(BaseModel):
     appActivity: str = ""
     # 执行引擎：auto（按设备偏好/自动判定）/ Maestro / Appium
     mode: str = "auto"
+    # Root 模式：设备有 root 时执行前预检 + shell 步骤走 su -c + 应用数据取证
+    root: bool = False
 
 
 class DeviceEngineBody(BaseModel):
@@ -580,6 +582,7 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
         }
         store.put("appRuns", run_id, run)
         run["adapter"] = adapter
+        run["rootMode"] = bool(body.root)
         store.put("appRuns", run_id, run)
         task = task_runner.dispatch(
             pid, f"App 自动化：{flow}", "App 自动化", "手动执行",
@@ -599,6 +602,7 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
                 "appActivity": body.appActivity,
                 # 把最终选定的引擎带进任务载荷，执行时不再二次推断
                 "mode": adapter,
+                "root": bool(body.root),
             },
         )
         app_events.publish(run_id, {"type": "log", "message": f"任务 {task['id']} 已排队，等待执行槽位"})
@@ -640,6 +644,30 @@ def get_device_engines(device_id: str, pid: str = Depends(project_scope)) -> dic
         "resolved": app_executor.resolve_mode(device),
         "engines": app_executor.engine_status(device),
     })
+
+
+@router.get("/devices/{device_id}/root")
+def get_device_root(device_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """探测这台设备有没有 root（su -c id）；结果缓存 10 秒。"""
+    device = store.get("devices", device_id)
+    if not device:
+        raise HTTPException(404, "设备不存在")
+    return ok(app_root.probe(str(device.get("udid") or ""), force=True))
+
+
+@router.post("/devices/{device_id}/root/preflight")
+def run_device_root_preflight(device_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """手动跑一次 Root 预检（关动画/常亮/解锁/禁 OTA 弹窗/补 Appium 权限）。"""
+    device = store.get("devices", device_id)
+    if not device:
+        raise HTTPException(404, "设备不存在")
+    udid = str(device.get("udid") or "")
+    probe = app_root.probe(udid, force=True)
+    if not probe.get("available"):
+        raise HTTPException(409, f"设备没有可用 root：{probe.get('reason')}")
+    actions = app_root.preflight(udid)
+    return ok({"probe": probe, "actions": actions,
+               "passed": sum(1 for item in actions if item.get("ok")), "total": len(actions)})
 
 
 @router.get("/runs/{run_id}/events")

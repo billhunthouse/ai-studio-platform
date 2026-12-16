@@ -96,7 +96,17 @@ export const appAutoApi = {
     language?: string; network?: string; platformName?: string; appActivity?: string;
     /** 执行引擎：auto 按设备偏好自动判定；Maestro / Appium 为本次显式指定 */
     mode?: AppEngineChoice;
+    /** Root 模式：执行前预检 + shell 步骤走 su -c + 应用数据取证 */
+    root?: boolean;
   }) => post<AppStartResult>("/app/runs/start", input),
+  /** 探测设备 root 能力 */
+  rootProbe: (deviceId: string) =>
+    get<{ udid: string; available: boolean; uid: string; context: string; tcpdump: boolean; reason: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/root`),
+  /** 手动跑一次 Root 预检（关动画/常亮/解锁/禁 OTA 弹窗/补 Appium 权限） */
+  rootPreflight: (deviceId: string) =>
+    post<{ actions: { action: string; ok: boolean; rc: number; detail: string }[]; passed: number; total: number }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/root/preflight`, {}),
   /** 设备级默认引擎（auto / Maestro / Appium），影响后续自动判定 */
   setDeviceEngine: (deviceId: string, engine: AppEngineChoice) =>
     post<{ device: Device; engine: string; resolved: string; engines: Record<string, { available: boolean; reason: string }> }>(
