@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { appAutoApi } from "@/api";
-import type { AppIrKeyword, AppIrStep, Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
+import type { AppEngineChoice, AppIrKeyword, AppIrStep, Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Input, Select, Skeleton, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { AppCaseGenerateModal } from "./app/AppCaseGenerateModal";
+import { EngineSelect } from "./app/EngineSelect";
 
 const NODE_TYPES: [string, string][] = [
   ["启动 App", "bg-ink-600"],
@@ -88,6 +89,7 @@ export function UiFlow() {
   const [selected, setSelected] = useState<string | null>(null);
   const [flowName, setFlowName] = useState("会员中心巡检");
   const [device, setDevice] = useState("");
+  const [engine, setEngine] = useState<AppEngineChoice>("auto");
   const [genOpen, setGenOpen] = useState(false);
   const { addTask, toast } = useApp();
 
@@ -155,7 +157,7 @@ export function UiFlow() {
     }));
     // 走正式执行入口（真实下发到真机、逐步留证据），旧的 /app/runs 只是占位假成功
     const result = await addTask(`App Flow 试运行 · ${flowName}`, "App", () =>
-      appAutoApi.startRun({ flow: flowName, deviceId: dev.id, irSteps }),
+      appAutoApi.startRun({ flow: flowName, deviceId: dev.id, irSteps, mode: engine }),
     );
     if (!result) return;
     toast(hasCoordinate
@@ -196,6 +198,7 @@ export function UiFlow() {
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-ink-100 px-4">
           <Input className="w-44" value={flowName} onChange={(e) => setFlowName(e.target.value)} aria-label="流程名称" />
           <div className="flex-1" />
+          <EngineSelect value={engine} onChange={setEngine} device={devices.find((d) => d.name === device)} />
           <Select
             opts={availableDevices.length ? availableDevices : ["暂无空闲设备"]}
             value={device}

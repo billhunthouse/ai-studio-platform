@@ -3850,10 +3850,18 @@ def mp_run(case_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, 
 def list_devices(_: str = Depends(project_scope)) -> dict[str, Any]:
     # 真机 + 模拟器 + 云测机器；模拟器/云测在线状态按真实现探测刷新（不伪造在线）
     from ..app_devices import ensure_device_catalog
-    from .. import app_nodes
+    from .. import app_executor, app_nodes
 
     app_nodes.stale_nodes_offline()
-    return ok(ensure_device_catalog())
+    devices = ensure_device_catalog()
+    for device in devices:
+        # 每台设备都能看出「两种引擎哪种现在能跑、跑不了为什么」，前端下拉据此置灰
+        status = app_executor.engine_status(device)
+        device["engine"] = device.get("engine") or "auto"
+        device["resolvedEngine"] = app_executor.resolve_mode(device)
+        device["engines"] = {name: info["available"] for name, info in status.items()}
+        device["engineReasons"] = {name: info["reason"] for name, info in status.items() if info["reason"]}
+    return ok(devices)
 
 
 @router.post("/app/devices/{device_id}/toggle")

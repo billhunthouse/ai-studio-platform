@@ -24,7 +24,18 @@ export interface Device {
   remaining?: string;
   battery?: number;
   remark?: string;
+  /** 设备默认执行引擎：auto / Maestro / Appium（后端 /app/devices 下发） */
+  engine?: AppEngineChoice;
+  /** 当前自动判定落到哪个引擎 */
+  resolvedEngine?: string;
+  /** 两种引擎在这台设备上是否可用 */
+  engines?: Record<string, boolean>;
+  /** 不可用的原因（按引擎名） */
+  engineReasons?: Record<string, string>;
 }
+
+/** 执行引擎选择：auto 跟随设备偏好，Maestro / Appium 为本次显式指定 */
+export type AppEngineChoice = "auto" | "Maestro" | "Appium";
 
 export type FlowLocatorStrategy = "语义定位" | "图像识别" | "坐标";
 export type FlowAssertLayer = "UI" | "接口/DB" | "埋点/日志";

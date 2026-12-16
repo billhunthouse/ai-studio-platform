@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { appAutoApi } from "@/api";
-import type { AppPairCode, Device } from "@/api/app-types";
+import type { AppEngineChoice, AppPairCode, Device } from "@/api/app-types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Input, Modal, Select, Skeleton, Stat, Tag, Toolbar } from "@/components/ui";
 import { DetailDrawer } from "@/components/business";
 import { AppDevicePanel } from "./app/AppDevicePanel";
+import { EngineSelect } from "./app/EngineSelect";
 import { ExecutionNodes } from "./app/ExecutionNodes";
 
 const OS_OPTIONS = ["全部系统", "Android", "iOS"];
@@ -66,6 +67,20 @@ export function Devices() {
     try {
       setData(await appAutoApi.releaseDevice(id));
       toast("设备已释放，可重新分配");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** 设备级默认执行引擎：auto / Maestro / Appium，写入设备记录，后续自动判定优先用它 */
+  const setEngine = async (id: string, engine: AppEngineChoice) => {
+    setBusy(id);
+    try {
+      await appAutoApi.setDeviceEngine(id, engine);
+      toast(`执行引擎已设为 ${engine === "auto" ? "自动判定" : engine}`);
+      reload();
+    } catch (exc) {
+      toast(exc instanceof Error ? exc.message : "引擎设置失败");
     } finally {
       setBusy(null);
     }
@@ -153,6 +168,12 @@ export function Devices() {
                   <Tag t={d.occupancy} c={occupancyTone(d.occupancy)} />
                   {d.occupancy === "执行中" && <span className="truncate text-[11px] text-ink-500">{d.currentRun} · 剩余 {d.remaining ?? "—"}</span>}
                 </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
+                  <span>执行引擎</span>
+                  <EngineSelect value={(d.engine ?? "auto") as AppEngineChoice}
+                    onChange={(v) => void setEngine(d.id, v)} device={d} className="h-7 text-[11px]" />
+                  {d.resolvedEngine && <span>当前落到 {d.resolvedEngine}</span>}
+                </div>
                 <div className="mt-2 flex items-center gap-3 text-[11px] text-ink-500">
                   <span>{d.group ?? "未分组"}</span>
                   <span>电量 {d.battery ?? "—"}%</span>
@@ -183,6 +204,10 @@ export function Devices() {
           { label: "设备 ID", value: <span className="font-mono text-[11px]">{detail.id}</span> },
           { label: "类型", value: detail.kind ?? "真机" },
           { label: "执行目标", value: detail.executor === "maestro-local" ? `Maestro 本地节点（${detail.nodeId ?? "—"}）` : detail.serverUrl || "默认 APPIUM_SERVER_URL" },
+          { label: "执行引擎", value: `${detail.engine ?? "auto"}${detail.resolvedEngine ? ` → ${detail.resolvedEngine}` : ""}` },
+          { label: "引擎可用性", value: detail.engines
+            ? Object.entries(detail.engines).map(([name, ok]) => `${name}${ok ? " 可用" : " 不可用"}`).join(" / ")
+            : "—" },
           { label: "系统", value: detail.os },
           { label: "分辨率", value: detail.resolution },
           { label: "分组", value: detail.group ?? "未分组" },

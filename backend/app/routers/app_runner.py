@@ -100,6 +100,13 @@ class StartBody(BaseModel):
     network: str = "Wi-Fi"
     platformName: str = "Android"
     appActivity: str = ""
+    # 执行引擎：auto（按设备偏好/自动判定）/ Maestro / Appium
+    mode: str = "auto"
+
+
+class DeviceEngineBody(BaseModel):
+    # 设备级默认引擎：auto / Maestro / Appium，持久化到设备记录，影响后续自动判定的结果
+    engine: str = "auto"
 
 
 class BaselineBody(BaseModel):
@@ -500,10 +507,13 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
     device = store.get("devices", body.deviceId)
     if not device:
         raise HTTPException(404, "设备不存在")
-    if device.get("status") != "在线":
-        raise HTTPException(409, "设备离线，无法执行")
     if device.get("occupancy") == "执行中":
         raise HTTPException(409, "设备正在执行其他任务，请稍后重试")
+
+    # 引擎判定：本次请求显式指定 > 设备偏好（device.engine）> 自动判定
+    adapter = app_executor.resolve_mode(device, body.mode)
+    if adapter not in {"Appium", "Maestro"}:
+        raise HTTPException(409, "未配置真实 App 执行器，请配置 Appium 或配对 Maestro 节点")
 
     # 跨项目调度：设备归属与请求项目不一致时如实标注，不静默放行。
     # 多项目并行时 A 项目用例占用 B 项目设备且无提示，排查成本很高。
@@ -550,8 +560,12 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
                     f"该用例正在执行中（任务 {first.get('id', '')}{hint}），请勿重复提交；可在执行进度面板查看",
                 )
 
-        if app_executor.mode_for_device(device) not in {"Appium", "Maestro"}:
-            raise HTTPException(409, "未配置真实 App 执行器，请配置 Appium 或配对 Maestro 节点")
+        # 重复执行拦截优先：同一条用例已经在跑时，先回「正在执行中」而不是设备/引擎原因
+        ready, reason = app_executor.device_ready(device, adapter)
+        if adapter == "Maestro" and device.get("status") != "在线":
+            ready, reason = False, (f"设备离线，无法执行：{reason}" if reason else "设备离线，无法执行")
+        if not ready:
+            raise HTTPException(409, reason or "设备离线，无法执行")
 
         run_id = f"AR-{int(__import__('time').time() * 1000)}"
         run = {
@@ -559,13 +573,12 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
             "result": "排队中", "status": "排队中", "progress": 0, "time": now_label(), "duration": "-",
             "caseId": body.caseId or None, "deviceId": body.deviceId, "irSteps": normalized,
             "kind": "单条", "caseCount": 1, "operator": "当前用户",
-            "steps": [], "evidence": {"adapter": app_executor.mode_for_device(device)},
+            "steps": [], "evidence": {"adapter": adapter},
             # 跨项目调度标记：UI 据此提示「本设备归属 X 项目」
             "crossProject": cross_project,
             "deviceProjectId": device_project,
         }
         store.put("appRuns", run_id, run)
-        adapter = app_executor.mode_for_device(device)
         run["adapter"] = adapter
         store.put("appRuns", run_id, run)
         task = task_runner.dispatch(
@@ -584,6 +597,8 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
                 "deviceKind": device.get("kind") or "真机",
                 "executor": device.get("executor") or "", "nodeId": device.get("nodeId") or "",
                 "appActivity": body.appActivity,
+                # 把最终选定的引擎带进任务载荷，执行时不再二次推断
+                "mode": adapter,
             },
         )
         app_events.publish(run_id, {"type": "log", "message": f"任务 {task['id']} 已排队，等待执行槽位"})
@@ -594,6 +609,37 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
             })
         return ok({"run": run, "taskId": task["id"], "adapter": adapter,
                    "crossProject": cross_project, "deviceProjectId": device_project})
+
+
+@router.post("/devices/{device_id}/engine")
+def set_device_engine(device_id: str, body: DeviceEngineBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """设置设备默认执行引擎：auto / Maestro / Appium。自动判定时优先用这里的偏好。"""
+    device = store.get("devices", device_id)
+    if not device:
+        raise HTTPException(404, "设备不存在")
+    device["engine"] = app_executor.normalize_mode(body.engine) or "auto"
+    device["engineUpdatedAt"] = now_label()
+    store.put("devices", device_id, device)
+    return ok({
+        "device": device,
+        "engine": device["engine"],
+        "resolved": app_executor.resolve_mode(device),
+        "engines": app_executor.engine_status(device),
+    })
+
+
+@router.get("/devices/{device_id}/engines")
+def get_device_engines(device_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """两种引擎在这台设备上的可用性（含不可用原因），前端下拉据此置灰。"""
+    device = store.get("devices", device_id)
+    if not device:
+        raise HTTPException(404, "设备不存在")
+    return ok({
+        "deviceId": device_id,
+        "engine": device.get("engine") or "auto",
+        "resolved": app_executor.resolve_mode(device),
+        "engines": app_executor.engine_status(device),
+    })
 
 
 @router.get("/runs/{run_id}/events")

@@ -7,7 +7,9 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import socket
+import subprocess
 import time
 from typing import Any
 
@@ -15,6 +17,7 @@ from . import app_events, app_governance, app_media, task_runner
 from .config import settings
 from .logic import now_label
 from .store import store
+from .subprocess_env import broker_free_env
 
 KIND = "app_run"
 
@@ -34,6 +37,88 @@ def adapter_mode(server_url: str = "") -> str:
 def mode_for_device(device: dict[str, Any]) -> str:
     """本地节点走 Maestro；其余设备使用真实 Appium。"""
     return "Maestro" if device.get("executor") == "maestro-local" else adapter_mode(str(device.get("serverUrl") or ""))
+
+
+def normalize_mode(value: Any) -> str:
+    """把接口/设备上写的引擎名归一成 Appium / Maestro；空或 auto 返回空串（走自动判定）。"""
+    text = str(value or "").strip().lower()
+    if text in {"appium", "appium-local", "uiautomator2"}:
+        return "Appium"
+    if text in {"maestro", "maestro-local"}:
+        return "Maestro"
+    return ""
+
+
+def resolve_mode(device: dict[str, Any], requested: Any = "") -> str:
+    """执行引擎判定顺序：本次请求显式指定 > 设备偏好（engine 字段） > 自动判定。
+
+    自动判定沿用旧规则（mode_for_device）：本地节点走 Maestro，其余看 Appium Server 是否配置。
+    """
+    want = normalize_mode(requested) or normalize_mode(device.get("engine"))
+    return want or mode_for_device(device)
+
+
+_ADB_CACHE: dict[str, Any] = {"at": 0.0, "udids": set()}
+
+
+def adb_udids(timeout: float = 4.0) -> set[str]:
+    """本机 adb 当前在线的设备序列号；Appium 直连 USB 真机时用它判断设备是否真的在。
+
+    设备池每次刷新都会对每台设备问一次可用性，这里缓存 3 秒，避免一次列表刷出十几次 adb。
+    """
+    from . import app_devices
+
+    now = time.time()
+    if now - float(_ADB_CACHE.get("at") or 0) < 3.0:
+        return set(_ADB_CACHE.get("udids") or set())
+    adb = app_devices._adb_binary()
+    if not adb:
+        return set()
+    try:
+        out = subprocess.run([adb, "devices"], capture_output=True, text=True,
+                             timeout=timeout, env=broker_free_env())
+    except Exception:  # noqa: BLE001 —— 探测失败按「没看到设备」处理
+        return set()
+    udids = {line.split("\t", 1)[0].strip()
+             for line in (out.stdout or "").splitlines() if "\tdevice" in line}
+    _ADB_CACHE.update({"at": now, "udids": udids})
+    return set(udids)
+
+
+def device_ready(device: dict[str, Any], mode: str) -> tuple[bool, str]:
+    """某台设备用指定引擎能不能跑，返回 (可用, 原因)。原因直接回给前端，别让用户猜。"""
+    if mode == "Maestro":
+        node_id = str(device.get("nodeId") or "")
+        if not node_id:
+            return False, "该设备没有配对 Maestro 本地节点，先在设备池「接入助手」配对"
+        node = store.get("appNodes", node_id) or {}
+        if node.get("status") != "在线":
+            return False, (f"Maestro 节点 {node_id} 不在线：先启动 "
+                           "tools/maestro_node.py run（JAVA_HOME 指向 JDK 21）")
+        return True, ""
+    if mode == "Appium":
+        endpoint = hub_url({"deviceServerUrl": device.get("serverUrl") or ""})
+        if not endpoint:
+            return False, ("未配置 Appium Server：在 backend/.env 写入 "
+                           "APPIUM_SERVER_URL=http://127.0.0.1:4723 并重启后端")
+        if not server_ready(endpoint):
+            return False, f"Appium Server 未启动或不可达（{endpoint}）：先执行 appium --port 4723"
+        udid = str(device.get("udid") or "")
+        if not udid:
+            return False, "该设备缺少 UDID，Appium 无法指定目标设备"
+        if udid not in adb_udids():
+            return False, f"adb 未发现设备 {udid}：检查 USB 连接与调试授权后重试"
+        return True, ""
+    return False, "未配置真实 App 执行器，请配置 Appium 或配对 Maestro 节点"
+
+
+def engine_status(device: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """两种引擎的可用性；前端设备池与执行下拉据此显示可选/置灰原因。"""
+    out: dict[str, dict[str, Any]] = {}
+    for mode in ("Maestro", "Appium"):
+        ok, reason = device_ready(device, mode)
+        out[mode] = {"available": ok, "reason": reason}
+    return out
 
 
 def server_ready(url: str, timeout: float = 2.0) -> bool:
@@ -73,20 +158,28 @@ def _connect(payload: dict[str, Any]):
     # Appium 2/4 端点为根路径；需要 /wd/hub 的旧版云测 Hub 请在配置中写全 URL
     url = hub_url(payload) or "http://127.0.0.1:4723"
     platform = str(payload.get("platformName") or "Android")
+    # 设备的 automationName 是给 Maestro 节点看的（值可能是 "Maestro"）。
+    # Appium 侧只认 UiAutomator2 / XCUITest，照抄会报「No driver for automationName 'Maestro'」。
+    automation = str(payload.get("deviceAutomation") or "")
+    if automation in {"", "Maestro"}:
+        automation = "UiAutomator2" if platform == "Android" else "XCUITest"
     if platform == "Android":
         from appium.options.android import UiAutomator2Options
 
         options = UiAutomator2Options()
-        options.automation_name = payload.get("deviceAutomation") or "UiAutomator2"
+        options.automation_name = automation
     else:
         from appium.options.ios import XCUITestOptions
 
         options = XCUITestOptions()
-        options.automation_name = payload.get("deviceAutomation") or "XCUITest"
+        options.automation_name = automation
     options.platform_name = platform
     options.device_name = payload.get("deviceName") or "device"
-    options.app_package = payload.get("packageName") or ""
-    options.app_activity = payload.get("appActivity") or ""
+    # 空字符串 capability 会被 UiAutomator2 当作「启动这个空包名」，只在有值时下发
+    if payload.get("packageName"):
+        options.app_package = str(payload.get("packageName"))
+    if payload.get("appActivity"):
+        options.app_activity = str(payload.get("appActivity"))
     options.new_command_timeout = 180
     # 模拟器冷启动时 instrumentation 首次拉起较慢，默认 30s 容易超时
     options.set_capability("appium:uiautomator2ServerLaunchTimeout", 120000)
@@ -194,11 +287,76 @@ def _scroll_to_find(driver, xpath: str, max_swipes: int = 4):
     return None
 
 
+def _scan_regex_element(driver, pattern):
+    """XPath 1.0 没有正则：取出所有带文案的节点，在 Python 侧用正则筛。
+
+    对应 Maestro 的 ``text=语料|Corpus`` / ``语料|Corpus`` 写法（大小写/多语言二选一）。
+    """
+    AppiumBy = _appium_by()
+    for element in driver.find_elements(AppiumBy.XPATH, "//*[@text or @content-desc]"):
+        values = []
+        try:
+            values.append(element.text or "")
+        except Exception:  # noqa: BLE001 —— 元素已失效就跳过
+            pass
+        try:
+            values.append(element.get_attribute("content-desc") or "")
+        except Exception:  # noqa: BLE001
+            pass
+        if any(v and pattern.fullmatch(v) for v in values):
+            return element
+    return None
+
+
+def _find_by_text(driver, label: str, auto_correct: bool = True):
+    """按可见文案定位：精确/包含 XPath 优先，含 ``|`` 走正则，失败再滚动 + 保守校正。"""
+    AppiumBy = _appium_by()
+    if "|" in label:
+        pattern = re.compile(label)
+        hit = _scan_regex_element(driver, pattern)
+        if hit is not None:
+            return hit
+        if auto_correct:
+            for _ in range(4):
+                try:
+                    size = driver.get_window_size()
+                    width = int(size.get("width") or 1080)
+                    height = int(size.get("height") or 1920)
+                    driver.swipe(width // 2, int(height * 0.78), width // 2, int(height * 0.28), 400)
+                    time.sleep(0.3)
+                except Exception:  # noqa: BLE001 —— 驱动不支持滚动时停止尝试
+                    break
+                hit = _scan_regex_element(driver, pattern)
+                if hit is not None:
+                    return hit
+        raise LookupError(f"页面未找到匹配 /{label}/ 的元素")
+
+    quoted = label.replace("'", "\\'")
+    expr = (f"//*[@text='{quoted}' or @content-desc='{quoted}' "
+            f"or contains(@text, '{quoted}') or contains(@content-desc, '{quoted}')]")
+    try:
+        return driver.find_element(AppiumBy.XPATH, expr)
+    except Exception:  # noqa: BLE001 —— 精确失败再做滚动/保守校正
+        if not auto_correct:
+            raise
+        scrolled = _scroll_to_find(driver, expr)
+        if scrolled is not None:
+            return scrolled
+        actual = _fuzzy_label(label, _visible_labels(driver))
+        if not actual:
+            raise
+        corrected = actual.replace("'", "\\'")
+        return driver.find_element(
+            AppiumBy.XPATH,
+            f"//*[@text='{corrected}' or @content-desc='{corrected}' "
+            f"or contains(@content-desc, '{corrected}')]")
+
+
 def _find_element(driver, value: str, auto_correct: bool = True):
     """统一定位解析：支持 id=/accessibility=/xpath=/text=（按可见文案，兼容 Flutter）。
 
-    text= 精确匹配失败时，若开启 auto_correct，先滚动查找屏幕外目标，再用当前
-    页面真实文案做保守校正；手测文档的叫法与界面文案不一致时也能执行。
+    没有前缀的裸值按文案处理（Maestro 里 ``语料|Corpus`` 就是文案正则），
+    纯 ASCII 标识符（含 _ 或 . 且无 |）才退回 resource-id 查找。
     """
     AppiumBy = _appium_by()
 
@@ -210,28 +368,28 @@ def _find_element(driver, value: str, auto_correct: bool = True):
     if text.startswith("xpath="):
         return driver.find_element(AppiumBy.XPATH, text[len("xpath="):])
     if text.startswith("text="):
-        label = text[len("text="):]
-        # Flutter/原生都把文案渲染到 text 或 content-desc；用 contains 兼容带换行的复合文案。
-        quoted = label.replace("'", "\\'")
-        expr = (f"//*[@text='{quoted}' or @content-desc='{quoted}' "
-                f"or contains(@text, '{quoted}') or contains(@content-desc, '{quoted}')]")
-        try:
-            return driver.find_element(AppiumBy.XPATH, expr)
-        except Exception:  # noqa: BLE001 —— 精确失败再做滚动/保守校正
-            if not auto_correct:
-                raise
-            scrolled = _scroll_to_find(driver, expr)
-            if scrolled is not None:
-                return scrolled
-            actual = _fuzzy_label(label, _visible_labels(driver))
-            if not actual:
-                raise
-            corrected = actual.replace("'", "\\'")
-            return driver.find_element(
-                AppiumBy.XPATH,
-                f"//*[@text='{corrected}' or @content-desc='{corrected}' "
-                f"or contains(@content-desc, '{corrected}')]")
+        return _find_by_text(driver, text[len("text="):], auto_correct)
+    if "|" in text or not re.fullmatch(r"[A-Za-z0-9_.\-]+", text):
+        return _find_by_text(driver, text, auto_correct)
     return driver.find_element(AppiumBy.ID, text)
+
+
+def _regex_hit(pattern: str, text: str) -> bool:
+    """断言期望值按正则匹配（与 Maestro 的 assertVisible 语义对齐）。
+
+    非法正则退回字面子串匹配，避免用户写了半个括号就整条断言失败。
+    """
+    try:
+        return bool(re.search(pattern, text))
+    except re.error:
+        return pattern in text
+
+
+def _is_optional(args: dict[str, Any]) -> bool:
+    value = args.get("optional")
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in {"true", "1", "yes"}
 
 
 def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
@@ -239,7 +397,15 @@ def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
     args = step.get("args") or {}
     try:
         if keyword == "launch":
-            driver.activate_app(str(args.get("package") or ""))
+            package = str(args.get("package") or "")
+            if package:
+                # 与 Maestro 的 launchApp 对齐：先强停再拉起，每次都从首屏开始。
+                # 直接 activate_app 会接着上次的页面（例如停在分类页），断言首屏必挂。
+                try:
+                    driver.terminate_app(package)
+                except Exception:  # noqa: BLE001 —— 应用本来就没在跑，强停失败无妨
+                    pass
+            driver.activate_app(package)
             time.sleep(min(float(args.get("wait") or 1500) / 1000, 30))
         elif keyword == "click":
             strategy = str(args.get("locatorStrategy") or "语义定位")
@@ -267,13 +433,17 @@ def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
             _tap_image(driver, str(args.get("template") or "target.png"))
         elif keyword == "assert":
             expected = str(args.get("expected") or "")
-            if expected not in driver.page_source:
+            page = driver.page_source or ""
+            if not expected or not (expected in page or _regex_hit(expected, page)):
                 raise AssertionError(f"页面未出现预期文本：{expected}")
         elif keyword == "screenshot":
             driver.save_screenshot(str(app_media.run_dir(str(args.get("runId") or "run")) / "manual.png"))
         elif keyword == "design_check":
             return "失败", "抽象步骤未映射为 App 操作，未向设备发送指令；截图为设备当前画面，非本步骤执行结果"
     except Exception as exc:  # noqa: BLE001 —— 执行失败要归因，不让线程崩掉
+        if _is_optional(args):
+            # 与 Maestro 的 optional: true 对齐：引导页/弹窗类步骤目标不出现时跳过，不算失败
+            return "通过", "可选步骤：目标未出现，已跳过"
         return "失败", f"{type(exc).__name__}: {exc}"
     return "通过", ""
 
@@ -334,7 +504,7 @@ def execute(task: dict[str, Any], report) -> str:
         raise RuntimeError(f"执行记录不存在：{run_id}")
     device_id = str(payload.get("deviceId") or "")
     device = store.get("devices", device_id) or {}
-    mode = mode_for_device(device)
+    mode = resolve_mode(device, payload.get("mode"))
     if mode not in {"Appium", "Maestro"}:
         raise RuntimeError("未配置真实 App 执行器，请配置 Appium 或配对 Maestro 节点")
     failed_step: dict[str, Any] | None = None
@@ -342,7 +512,10 @@ def execute(task: dict[str, Any], report) -> str:
     started = time.time()
     steps_in = payload.get("irSteps") or []
     if device and device.get("status") != "在线":
-        raise RuntimeError(f"设备 {device.get('name') or device_id} 不在线，无法执行")
+        # Appium 直连 USB 真机时不依赖节点心跳：节点离线也能跑，前提是 adb 看得到这台设备
+        ok, reason = device_ready(device, mode)
+        if not ok:
+            raise RuntimeError(f"设备 {device.get('name') or device_id} 不在线：{reason}")
 
     if device:
         device["occupancy"] = "执行中"

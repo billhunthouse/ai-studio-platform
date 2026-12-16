@@ -1,21 +1,25 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { appAutoApi } from "@/api";
-import type { AppCase } from "@/api/app-types";
+import type { AppCase, AppEngineChoice, Device } from "@/api/app-types";
 import type { TestCase } from "@/api/types";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Modal, Select, Table, Tag, Toolbar } from "@/components/ui";
 import { OneLinerModal } from "../one-liner/OneLinerModal";
+import { EngineSelect } from "./EngineSelect";
 
 const scanTone = (v: string): "green" | "amber" | "red" => (v === "passed" ? "green" : v === "warned" ? "amber" : "red");
 
 /** 自动化用例库：搜索、列表、批量生成与一句话生成入口。 */
-export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions, running, syncing, pendingCount, onSync, functional, onOpenDetail, onConfirm, onRemove, onRun, onChanged }: {
+export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions, engine, onEngine, engineDevice, running, syncing, pendingCount, onSync, functional, onOpenDetail, onConfirm, onRemove, onRun, onChanged }: {
   cases: AppCase[];
   loading: boolean;
   device: string;
   onDevice: (v: string) => void;
   deviceOptions: { label: string; value: string; disabled?: boolean }[];
+  engine: AppEngineChoice;
+  onEngine: (v: AppEngineChoice) => void;
+  engineDevice?: Device;
   running: Record<string, string>;
   syncing: boolean;
   pendingCount: number;
@@ -69,6 +73,7 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
         <div className="flex items-center gap-2">
           <Select opts={deviceOptions} value={device}
             onChange={(e) => onDevice(e.target.value)} aria-label="执行设备" />
+          <EngineSelect value={engine} onChange={onEngine} device={engineDevice} />
           <Btn v="ghost" onClick={() => navigate(`/project/${projectId}/app/flow`)}>去 UI Flow 编排</Btn>
           <Btn v="secondary" loading={syncing} disabled={!pendingCount} onClick={onSync}>同步 App 用例</Btn>
           <Btn v="secondary" onClick={() => setBatchOpen(true)}>批量生成</Btn>
