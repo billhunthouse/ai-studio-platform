@@ -12,6 +12,7 @@ import { AppCaseDetailDrawer } from "./app/AppCaseDetailDrawer";
 import { AppRunHistory } from "./app/AppRunHistory";
 import { AppRunDetailDrawer } from "./app/AppRunDetailDrawer";
 import { runsOfCase } from "./app/runUtils";
+import { buildDeviceOptions } from "./app/deviceOptions";
 
 /**
  * App 自动化用例主页面：用例库与执行记录合并为单页联动。
@@ -80,17 +81,17 @@ export function AppCases() {
     return () => { alive = false; window.clearInterval(timer); };
   }, []);
 
-  const online = useMemo(() => devices.data.filter((d) => d.status === "在线" && d.occupancy !== "执行中"), [devices.data]);
-  const deviceOptions = useMemo(() => [
-    { label: "选择执行设备", value: "" },
-    ...devices.data.map((d) => {
-      const unavailable = d.status !== "在线" || d.occupancy === "执行中";
-      const suffix = unavailable && d.id !== device
-        ? `（${d.status !== "在线" ? "离线" : "执行中"}）`
-        : "";
-      return { label: `${d.id} · ${d.name}${suffix}`, value: d.id, disabled: unavailable && d.id !== device };
-    }),
-  ], [devices.data, device]);
+  const online = useMemo(
+    () => devices.data.filter((d) => d.status === "在线" && d.occupancy !== "执行中" && !d.isDemo),
+    [devices.data],
+  );
+  const deviceOptions = useMemo(() => buildDeviceOptions(devices.data), [devices.data]);
+
+  const selectedDevice = devices.data.find((d) => d.id === device);
+  // 换到没有 root 的设备时自动关掉 Root 模式，避免带着无效开关去执行
+  useEffect(() => {
+    if (rootMode && selectedDevice && selectedDevice.rootAvailable === false) setRootMode(false);
+  }, [rootMode, selectedDevice]);
 
   const focusProgress = useCallback((id: string) => {
     setLiveId(id);

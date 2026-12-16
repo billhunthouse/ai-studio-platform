@@ -11,7 +11,7 @@ import { EngineSelect } from "./app/EngineSelect";
 import { ExecutionNodes } from "./app/ExecutionNodes";
 
 const OS_OPTIONS = ["全部系统", "Android", "iOS"];
-const GROUP_OPTIONS = ["全部分组", "核心机型", "低端机型", "模拟器", "云测机器"];
+const GROUP_OPTIONS = ["全部分组", "核心机型", "低端机型", "本地节点", "模拟器", "云测机器"];
 const STATUS_OPTIONS = ["全部状态", "在线", "离线"];
 const KIND_OPTIONS = ["全部类型", "真机", "模拟器", "云测机器"];
 
@@ -32,7 +32,7 @@ export function Devices() {
   const [detail, setDetail] = useState<Device | null>(null);
   const [panel, setPanel] = useState<Device | null>(null);
   const [pairOpen, setPairOpen] = useState(false);
-  const [pairName, setPairName] = useState("我的 Mac Android 设备");
+  const [pairName, setPairName] = useState("我的 Android 设备");
   const [pairCode, setPairCode] = useState<AppPairCode | null>(null);
   const [pairing, setPairing] = useState(false);
 
@@ -157,7 +157,7 @@ export function Devices() {
             </>
           }
         >
-          <Btn v="ghost" id="pair-assistant-btn" onClick={() => { setPairCode(null); setPairOpen(true); }}>接入 Mac 助手</Btn>
+          <Btn v="ghost" id="pair-assistant-btn" onClick={() => { setPairCode(null); setPairOpen(true); }}>接入本机助手</Btn>
         </Toolbar>
 
         {loading ? (
@@ -179,9 +179,10 @@ export function Devices() {
                     <div className="mt-0.5 text-[11px] text-ink-500">{d.os} · {d.resolution}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <Tag t={d.kind ?? "真机"} c={(d.kind ?? "真机") === "真机" ? "blue" : "amber"} dot={false} />
+                      {d.isDemo && <Tag t="演示" c="gray" dot={false} />}
                       {d.rootState === "available" && <Tag t="Root 可用" c="blue" dot={false} />}
                       {d.rootState === "no-root" && <Tag t="无 Root" c="gray" dot={false} />}
-                      {d.kind === "真机" && d.adbConnected === false && <Tag t="adb 未连接" c="gray" dot={false} />}
+                      {d.kind === "真机" && !d.isDemo && d.adbConnected === false && <Tag t="adb 未连接" c="gray" dot={false} />}
                     </div>
                   </div>
                   <Tag t={d.status} c={statusTone(d.status)} />
@@ -258,21 +259,21 @@ export function Devices() {
 
       <AppDevicePanel device={panel} onClose={() => setPanel(null)} />
 
-      <Modal open={pairOpen} title="接入 Mac Maestro 助手" onClose={() => setPairOpen(false)}
+      <Modal open={pairOpen} title="接入本机 Maestro 助手" onClose={() => setPairOpen(false)}
         footer={<><Btn v="ghost" onClick={() => setPairOpen(false)}>关闭</Btn><Btn onClick={createPairCode} loading={pairing}>{pairCode ? "重新生成" : "生成一次性接入码"}</Btn></>}>
         <div className="space-y-4 text-xs text-ink-600">
-          <Field label="设备名称"><Input value={pairName} onChange={(e) => setPairName(e.target.value)} placeholder="例如：我的 Pixel 7" /></Field>
+          <Field label="设备名称"><Input value={pairName} onChange={(e) => setPairName(e.target.value)} placeholder="例如：我的 Android 设备" /></Field>
           {pairCode ? <>
             <div className="rounded-lg border border-brand-200 bg-brand-50 p-4">
               <div className="text-[11px] text-brand-700">一次性接入码（10 分钟内有效）</div>
               <div className="mt-1 font-mono text-2xl font-semibold tracking-[0.2em] text-brand-800">{pairCode.code}</div>
             </div>
             <div className="space-y-2 leading-6">
-              <p>1. 在 Mac 终端检查 Java 17+、Maestro CLI、adb 和 Android 7+ 设备。</p>
+              <p>1. 在本机终端检查 Java 17+、Maestro CLI、adb 和 Android 7+ 设备。</p>
               <p>2. 用 adb devices 获取设备 UDID，然后执行：</p>
-              <pre className="overflow-x-auto rounded-md bg-ink-950 p-3 text-[11px] text-white"><code>{`python3 backend/tools/maestro_node.py pair --server <平台API地址> --code ${pairCode.code} --name "${pairName}" --udid <设备UDID>`}</code></pre>
+              <pre className="overflow-x-auto rounded-md bg-ink-950 p-3 text-[11px] text-white"><code>{`python backend/tools/maestro_node.py pair --server <平台API地址> --code ${pairCode.code} --name "${pairName}" --udid <设备UDID>`}</code></pre>
               <p>3. 启动本地助手：</p>
-              <pre className="overflow-x-auto rounded-md bg-ink-950 p-3 text-[11px] text-white"><code>python3 backend/tools/maestro_node.py run</code></pre>
+              <pre className="overflow-x-auto rounded-md bg-ink-950 p-3 text-[11px] text-white"><code>python backend/tools/maestro_node.py run</code></pre>
               <p>4. 返回设备池刷新列表，点击该设备的“设备面板”。</p>
             </div>
           </> : <div className="rounded-md bg-ink-50 p-3 leading-6">本地助手主动外连平台，手机和 App 不上云。接入码仅可使用一次；请勿在公共终端分享。</div>}

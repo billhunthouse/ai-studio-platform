@@ -21,7 +21,7 @@ async function waitCommand(deviceId: string, commandId: string, rounds = 25): Pr
 async function appContext(): Promise<string> {
   const devices = await appAutoApi.devices();
   const node = devices.find((d) => d.executor === "maestro-local" && d.status === "在线");
-  if (!node) throw new Error("没有在线的本地 Maestro 设备，请先在设备池接入 Mac 助手");
+  if (!node) throw new Error("没有在线的本地 Maestro 设备，请先在设备池接入本机助手");
   const cmd = await appAutoApi.panelCommand(node.id, "hierarchy", { udid: node.udid || "" });
   const xml = await waitCommand(node.id, cmd.id);
   const lines: string[] = [];
