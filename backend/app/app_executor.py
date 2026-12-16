@@ -332,24 +332,31 @@ def _find_by_text(driver, label: str, auto_correct: bool = True):
         raise LookupError(f"页面未找到匹配 /{label}/ 的元素")
 
     quoted = label.replace("'", "\\'")
-    expr = (f"//*[@text='{quoted}' or @content-desc='{quoted}' "
-            f"or contains(@text, '{quoted}') or contains(@content-desc, '{quoted}')]")
-    try:
-        return driver.find_element(AppiumBy.XPATH, expr)
-    except Exception:  # noqa: BLE001 —— 精确失败再做滚动/保守校正
-        if not auto_correct:
-            raise
-        scrolled = _scroll_to_find(driver, expr)
-        if scrolled is not None:
-            return scrolled
-        actual = _fuzzy_label(label, _visible_labels(driver))
-        if not actual:
-            raise
+    # 精确匹配必须单独先试：把 contains 和精确写进同一个 XPath 时，find_element 返回的是
+    # 文档顺序里第一个命中的节点。弹窗说明文案（「…小红书和播客 · TED」）常常排在底部
+    # 导航「播客」前面，contains 会先点到说明文案，导航根本没发生（2026-12-16 草稿用例踩到）。
+    exact = f"//*[@text='{quoted}' or @content-desc='{quoted}']"
+    loose = f"//*[contains(@text, '{quoted}') or contains(@content-desc, '{quoted}')]"
+    for expr in (exact, loose):
+        try:
+            return driver.find_element(AppiumBy.XPATH, expr)
+        except Exception:  # noqa: BLE001 —— 本表达式没命中，试下一个
+            continue
+    if not auto_correct:
+        raise LookupError(f"页面未找到文案：{label}")
+    # 滚动查找用 loose 一次就够（contains 已覆盖精确匹配），避免精确/包含各滚一轮
+    scrolled = _scroll_to_find(driver, loose)
+    if scrolled is not None:
+        return scrolled
+    actual = _fuzzy_label(label, _visible_labels(driver))
+    if actual:
         corrected = actual.replace("'", "\\'")
-        return driver.find_element(
-            AppiumBy.XPATH,
-            f"//*[@text='{corrected}' or @content-desc='{corrected}' "
-            f"or contains(@content-desc, '{corrected}')]")
+        try:
+            return driver.find_element(
+                AppiumBy.XPATH, f"//*[@text='{corrected}' or @content-desc='{corrected}']")
+        except Exception:  # noqa: BLE001 —— 退回包含匹配
+            pass
+    raise LookupError(f"页面未找到文案：{label}")
 
 
 def _find_element(driver, value: str, auto_correct: bool = True):

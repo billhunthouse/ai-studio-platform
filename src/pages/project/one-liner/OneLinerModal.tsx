@@ -6,7 +6,7 @@ import { Btn, Empty, Field, Input, Modal, Select, Switch, Tag, Textarea } from "
 import { collectContext } from "./context";
 import { OneLinerDraftList } from "./OneLinerDraftList";
 
-const TARGET_OPTS = ["App 自动化（Maestro）", "WebUI 自动化（Playwright）"];
+const TARGET_OPTS = ["App 自动化（Appium）", "WebUI 自动化（Playwright）"];
 const toKey = (label: string): OneLinerTarget => label.startsWith("WebUI") ? "webui" : "app";
 const toLabel = (key: OneLinerTarget) => key === "webui" ? TARGET_OPTS[1] : TARGET_OPTS[0];
 const scanTone = (v: string) => v === "passed" ? "green" : v === "warned" ? "amber" : "red";
@@ -139,7 +139,7 @@ export function OneLinerModal({ defaultTarget, onClose, onPublished }: {
             <Tag t="默认关闭" c="gray" dot={false} />
           </div>
           <div className="mt-1.5 text-[11px] leading-5 text-ink-500">
-            勾选后仅采集{target === "app" ? "在线 Maestro 设备的控件树（resource-id / text，≤40 条）" : "项目已登记的页面路径与名称（≤40 条）"}，
+            勾选后仅采集{target === "app" ? "在线设备的控件树（resource-id / text，≤40 条）" : "项目已登记的页面路径与名称（≤40 条）"}，
             作为定位候选随文本发给模型；不外发截图、不上传 DOM。关闭时只允许模型使用需求文字里出现的界面文本。
           </div>
           {useContext && contextText &&

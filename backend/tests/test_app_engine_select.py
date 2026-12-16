@@ -154,6 +154,40 @@ def test_regex_locator_prefers_full_match():
     assert hit.text == "播客"
 
 
+class OrderedDriver:
+    """模拟 find_element 的文档顺序：contains 会先命中说明文案，精确匹配命中底部导航。"""
+
+    def __init__(self, exact: bool, loose: bool):
+        self.exact = exact
+        self.loose = loose
+        self.calls: list[str] = []
+
+    def find_element(self, _by, expr):
+        self.calls.append(expr)
+        if "contains(" in expr:
+            if self.loose:
+                return FakeElement("支持普通网页、B站、抖音、小红书和播客 · TED")
+            raise RuntimeError("no such element")
+        if self.exact:
+            return FakeElement("播客")
+        raise RuntimeError("no such element")
+
+
+def test_text_locator_exact_match_wins_over_contains():
+    """精确文案存在时必须先命中它，不能点到文档顺序靠前的说明文案。"""
+    driver = OrderedDriver(exact=True, loose=True)
+    hit = app_executor._find_by_text(driver, "播客", auto_correct=False)
+    assert hit.text == "播客"
+    assert len(driver.calls) == 1 and "contains(" not in driver.calls[0]
+
+
+def test_text_locator_falls_back_to_contains_when_no_exact():
+    driver = OrderedDriver(exact=False, loose=True)
+    hit = app_executor._find_by_text(driver, "播客", auto_correct=False)
+    assert "TED" in hit.text
+    assert len(driver.calls) == 2
+
+
 # ---------------- start_run 落库与载荷 ----------------
 class FakeStore:
     def __init__(self, data):

@@ -230,8 +230,8 @@ export function AppDevicePanel({ device, onClose }: { device: Device | null; onC
     if (!steps.length) return setError("至少添加一个步骤");
     setBusy("save"); setError("");
     try {
-      await appAutoApi.saveCase({ title: title.trim() || "设备面板生成用例", irSteps: steps, note: "Maestro 设备面板生成，需人工确认" });
-      toast("Maestro 用例草稿已保存，请人工确认后执行");
+      await appAutoApi.saveCase({ title: title.trim() || "设备面板生成用例", irSteps: steps, framework: "Appium", note: "Appium 设备面板生成，需人工确认" });
+      toast("Appium 用例草稿已保存，请人工确认后执行");
       onClose();
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : "保存失败");
@@ -240,7 +240,7 @@ export function AppDevicePanel({ device, onClose }: { device: Device | null; onC
 
   return (
     <Modal open={!!device} title={`设备面板 · ${device?.name ?? ""}`} onClose={() => { reset(); onClose(); }} width="max-w-6xl"
-      footer={<><Btn v="ghost" onClick={() => setSteps([])}>清空步骤</Btn><Btn onClick={save} loading={busy === "save"}>保存为 Maestro 草稿</Btn></>}>
+      footer={<><Btn v="ghost" onClick={() => setSteps([])}>清空步骤</Btn><Btn onClick={save} loading={busy === "save"}>保存为 Appium 草稿</Btn></>}>
       {device && <div className="grid grid-cols-[210px_1fr_290px] gap-4">
         <Card title="控件树" extra={<Tag t={`${elements.length} 个`} c="blue" dot={false} />}>
           <div className="mb-3 flex flex-wrap gap-2">

@@ -135,7 +135,7 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
             }) : <Empty text="暂无功能用例" />}
           </div>
         </Field>
-        <div className="mt-2 text-[11px] text-ink-500">已选 {chosenCount} 条；每条生成 App IR、Maestro 脚本草稿与安全扫描结果。</div>
+        <div className="mt-2 text-[11px] text-ink-500">已选 {chosenCount} 条；每条生成 App IR、Appium 脚本草稿与安全扫描结果。</div>
       </Modal>
 
       {oneLinerOpen && <OneLinerModal defaultTarget="app" onClose={() => setOneLinerOpen(false)}

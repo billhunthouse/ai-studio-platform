@@ -124,9 +124,9 @@ def test_real_evidence_uses_driver_payload_not_placeholder(monkeypatch):
         FakeDriver(), "RUN-EVID", 1, "通过", "", {"keyword": "click", "args": {}}, 0.5)
     assert shot and "step_01.png" in shot
     assert b"REAL_SHOT" in app_media.file_path("RUN-EVID", "step_01.png").read_bytes()
-    assert "真实页面" in app_media.file_path("RUN-EVID", "step_01_hierarchy.xml").read_text()
-    assert "REAL_LOG" in app_media.file_path("RUN-EVID", "step_01_device.log").read_text()
-    assert "GET /api/real" in app_media.file_path("RUN-EVID", "step_01_trace.json").read_text()
+    assert "真实页面" in app_media.file_path("RUN-EVID", "step_01_hierarchy.xml").read_text(encoding="utf-8")
+    assert "REAL_LOG" in app_media.file_path("RUN-EVID", "step_01_device.log").read_text(encoding="utf-8")
+    assert "GET /api/real" in app_media.file_path("RUN-EVID", "step_01_trace.json").read_text(encoding="utf-8")
 
 
 def test_media_bytes_and_path_traversal(monkeypatch):

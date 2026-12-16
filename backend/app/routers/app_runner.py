@@ -34,7 +34,7 @@ class CompileBody(BaseModel):
     title: str
     irSteps: list[dict[str, Any]] = []
     caseId: str = ""
-    framework: str = "Maestro"
+    framework: str = "Appium"
 
 
 class CaseSaveBody(BaseModel):
@@ -42,7 +42,7 @@ class CaseSaveBody(BaseModel):
     irSteps: list[dict[str, Any]] = []
     sourceCaseId: str = ""
     note: str = ""
-    framework: str = "Maestro"
+    framework: str = "Appium"
 
 
 class BatchBody(BaseModel):

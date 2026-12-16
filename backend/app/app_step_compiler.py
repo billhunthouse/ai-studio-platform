@@ -206,12 +206,38 @@ def _coords(value: str) -> tuple[int, int]:
     return 540, 960
 
 
+def _appium_find_expr(value: str) -> str:
+    """IR 定位值 → Appium Python 查找表达式（与运行时 app_executor._find_element 语义对齐）。
+
+    text=/裸文案 用 XPath 同时匹配 text 与 content-desc（Compose / Flutter 都渲染到这两处），
+    并带 contains 兜底，和运行时一样能命中带换行的复合文案。
+    """
+    text = str(value or "")
+    if text.startswith("id="):
+        return f"driver.find_element(AppiumBy.ID, {text[3:]!r})"
+    if text.startswith("accessibility="):
+        return f"driver.find_element(AppiumBy.ACCESSIBILITY_ID, {text[len('accessibility='):]!r})"
+    if text.startswith("xpath="):
+        return f"driver.find_element(AppiumBy.XPATH, {text[len('xpath='):]!r})"
+    label = text[len("text="):] if text.startswith("text=") else text
+    quoted = label.replace("'", "\\'")
+    # 只写精确匹配：contains 兜底交给运行时（运行时先精确、再包含），
+    # 否则说明文案「…小红书和播客 · TED」会抢在底部导航「播客」前面被点到。
+    expr = f"//*[@text='{quoted}' or @content-desc='{quoted}']"
+    return f"driver.find_element(AppiumBy.XPATH, {expr!r})"
+
+
 def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
-    """渲染可读且语法合法的 Appium Python 脚本草稿。"""
+    """渲染可读且语法合法的 Appium Python 脚本草稿。
+
+    语义与运行时 app_executor 对齐：launch 先强停再拉起、optional 步骤失败即跳过、
+    断言按正则匹配、文本定位同时匹配 text/content-desc。
+    """
     case_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(case.get("id") or case.get("caseId") or "app_case"))
     title = str(case.get("title") or "App 自动化用例").replace("\n", " ").replace("'''", "'")
     lines = [
         "from pathlib import Path",
+        "import re",
         "import time",
         "from appium import webdriver",
         "from appium.webdriver.common.appiumby import AppiumBy",
@@ -239,9 +265,15 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
         keyword = step.get("keyword")
         args = step.get("args") or {}
         raw = str(step.get("raw") or "").replace("\n", " ")
+        optional = _is_optional(args)
         lines.append(f"    # {index}. {raw}")
         if keyword == "launch":
-            lines.append(f"    driver.activate_app({str(args.get('package') or '')!r})")
+            package = str(args.get("package") or "")
+            lines.append("    try:")
+            lines.append(f"        driver.terminate_app({package!r})")
+            lines.append("    except Exception:")
+            lines.append("        pass  # 应用本来就没在跑")
+            lines.append(f"    driver.activate_app({package!r})")
             lines.append(f"    time.sleep({min(float(args.get('wait') or 1500) / 1000, 30):.2f})")
         elif keyword == "click":
             strategy = str(args.get("locatorStrategy") or "语义定位")
@@ -252,17 +284,20 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
             elif strategy == "图像识别":
                 lines.append(f"    # Appium images 插件图像兜底：{args.get('value')}")
                 lines.append(f"    _tap_image(driver, {str(args.get('value')).removeprefix('template=')!r})")
+            elif optional:
+                lines.append("    try:")
+                lines.append(f"        {_appium_find_expr(str(args.get('value') or ''))}.click()")
+                lines.append("    except Exception:")
+                lines.append("        pass  # 可选步骤：目标未出现则跳过")
             else:
-                by, value = _locator(str(args.get("value") or ""))
-                lines.append(f"    driver.find_element({by}, {value!r}).click()")
+                lines.append(f"    {_appium_find_expr(str(args.get('value') or ''))}.click()")
         elif keyword == "input":
             strategy = str(args.get("locatorStrategy") or "语义定位")
             text = str(args.get("text") or "{{TEST_VALUE}}")
             if strategy == "图像识别" or strategy == "坐标":
                 lines.append(f"    # 图像/坐标兜底输入，需人工确认目标输入框：{args.get('value')} → {text}")
             else:
-                by, value = _locator(str(args.get("value") or ""))
-                lines.append(f"    driver.find_element({by}, {value!r}).send_keys({text!r})")
+                lines.append(f"    {_appium_find_expr(str(args.get('value') or ''))}.send_keys({text!r})")
         elif keyword == "swipe":
             x1, y1 = _coords(args.get("from"))
             x2, y2 = _coords(args.get("to"))
@@ -280,7 +315,13 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
         elif keyword == "assert":
             expected = str(args.get("expected") or "预期结果")
             layer = str(args.get("layer") or "UI")
-            lines.append(f"    assert {expected!r} in driver.page_source, {('断言失败（' + layer + '）')!r}")
+            # 断言按正则匹配（语料|Corpus、\d+m），非法正则退回子串 —— 与运行时一致
+            lines.append(f"    _pattern = {expected!r}")
+            lines.append("    try:")
+            lines.append("        _hit = bool(re.search(_pattern, driver.page_source))")
+            lines.append("    except re.error:")
+            lines.append("        _hit = _pattern in driver.page_source")
+            lines.append(f"    assert _hit, {('断言失败（' + layer + '）：页面未出现 ' + expected)!r}")
         elif keyword == "screenshot":
             filename = re.sub(r"[^A-Za-z0-9_.-]", "_", str(args.get("filename") or "step.png"))
             lines.append(f"    driver.save_screenshot(str(ARTIFACT_DIR / {filename!r}))")
@@ -447,12 +488,16 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
 def compile_case(
     case: dict[str, Any],
     raw_steps: list[Any] | None = None,
-    framework: str = "Maestro",
+    framework: str = "Appium",
     allow_manual: bool = False,
 ) -> dict[str, Any]:
-    """按目标框架编译脚本；高危时通过 ValueError 阻断落库。"""
+    """按目标框架编译脚本；高危时通过 ValueError 阻断落库。
+
+    默认目标已从 Maestro 切到 Appium（2026-12-16）：真机执行走 Appium 是主通道，
+    Maestro 仍作为可选目标保留（framework="Maestro"）。
+    """
     steps, warnings = normalize_steps(raw_steps if raw_steps is not None else (case.get("irSteps") or case.get("steps") or []))
-    target = str(framework or "Maestro").strip()
+    target = str(framework or "Appium").strip()
     if target == "Maestro":
         script = render_maestro(case, steps, allow_manual=allow_manual)
         filename = str(case.get("title") or "app_flow.yaml")

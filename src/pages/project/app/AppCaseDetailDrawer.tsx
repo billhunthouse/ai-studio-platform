@@ -38,7 +38,7 @@ export function AppCaseDetailDrawer({ detail, runs, onClose, onOpenRun, onRerun,
             )}
           </div>
         ))}
-        <div className="pt-2 text-[11px] font-medium text-ink-600">Maestro Flow 草稿（图像步骤需人工替换）</div>
+        <div className="pt-2 text-[11px] font-medium text-ink-600">Appium 脚本草稿（图像步骤需人工替换）</div>
         <pre className="max-h-80 overflow-auto rounded-lg bg-ink-900 p-3 font-mono text-[10px] leading-4 text-emerald-300">
           {detail.script}
         </pre>

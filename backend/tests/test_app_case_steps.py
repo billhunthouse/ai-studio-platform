@@ -111,7 +111,7 @@ def test_text_locator_gives_up_after_bounded_scroll():
     driver = Driver()
     try:
         app_executor._find_element(driver, "text=不存在的按钮")
-    except RuntimeError:
+    except LookupError:
         pass
     else:
         raise AssertionError("滚动耗尽后应抛出定位失败")

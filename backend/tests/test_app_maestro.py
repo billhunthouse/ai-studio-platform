@@ -45,7 +45,8 @@ def test_maestro_compiles_framework_neutral_ir():
         {"index": 3, "keyword": "input", "args": {"value": "id=password", "text": "123456", "locatorStrategy": "语义定位"}},
         {"index": 4, "keyword": "assert", "args": {"expected": "首页"}},
     ]
-    result = app_step_compiler.compile_case(case, steps)
+    # Maestro 仍是可选目标：显式指定 framework="Maestro" 才出 Maestro Flow
+    result = app_step_compiler.compile_case(case, steps, framework="Maestro")
     assert result["framework"] == "Maestro"
     assert "appId: \"com.demo.app\"" in result["script"]
     assert "- launchApp" in result["script"]
@@ -54,11 +55,19 @@ def test_maestro_compiles_framework_neutral_ir():
     assert "- assertVisible: { text: \"首页\" }" in result["script"]
 
 
+def test_default_framework_is_appium():
+    result = app_step_compiler.compile_case({"title": "默认目标"}, [
+        {"index": 1, "keyword": "launch", "args": {"package": "com.demo.app"}},
+    ])
+    assert result["framework"] == "Appium"
+    assert "from appium import webdriver" in result["script"]
+
+
 def test_maestro_rejects_unsupported_image_instead_of_silent_fallback():
     with pytest.raises(ValueError, match="Maestro 编译目标不支持图像模板定位"):
         app_step_compiler.compile_case({"title": "图像"}, [{
             "index": 1, "keyword": "click", "args": {"value": "template=login.png", "locatorStrategy": "图像识别"},
-        }])
+        }], framework="Maestro")
 
 
 def test_preview_keeps_unsupported_steps_as_manual_comments():
@@ -138,7 +147,7 @@ def test_maestro_step_adapter_persists_real_node_evidence(monkeypatch):
     )
     assert (status, error) == ("通过", "")
     assert app_media.file_path("AR-1", "step_01.png").read_bytes() == b"real-png"
-    assert "首页" in app_media.file_path("AR-1", "step_01_hierarchy.xml").read_text()
+    assert "首页" in app_media.file_path("AR-1", "step_01_hierarchy.xml").read_text(encoding="utf-8")
     assert all((shot, hierarchy, log, trace))
 
 
