@@ -288,6 +288,18 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _is_optional(args: dict[str, Any]) -> bool:
+    """IR 的 optional 标记（字符串 "true"/"1"/"yes" 或布尔都认）。
+
+    Maestro 的 optional: true 表示「元素不在就跳过」，适合登录页、
+    权限弹窗、引导页这类时有时无的前置步骤。
+    """
+    value = args.get("optional")
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in {"true", "1", "yes", "y"}
+
+
 def _maestro_text(value: str) -> str:
     """文本 → Maestro 的 text 正则。
 
@@ -353,6 +365,12 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
             else:
                 try:
                     selector = _maestro_selector(str(args.get("value") or ""))
+                    # optional: true —— 元素不在就跳过这一步，不判失败。
+                    # 用于「登录页/权限弹窗可能不出现」这类前置引导：
+                    # 实测 DejaVocab 每次 launchApp 都回登录页，用例需要
+                    # 「有登录页就点『先不登录』，没有就继续」。
+                    if _is_optional(args):
+                        selector = {**selector, "optional": True}
                     lines.append(f"- tapOn: {_maestro_locator_yaml(selector)}")
                 except ValueError as exc:
                     if not allow_manual:

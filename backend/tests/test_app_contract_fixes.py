@@ -171,3 +171,40 @@ def test_list_pairing_codes_isolated_by_project(fake_store):
     app_nodes.create_pairing_code("payment", "B")
     assert [x["name"] for x in app_nodes.list_pairing_codes("ecommerce")] == ["A"]
     assert [x["name"] for x in app_nodes.list_pairing_codes("payment")] == ["B"]
+
+# ---------------- optional 步骤（登录引导/弹窗） ----------------
+def test_optional_click_renders_optional_true():
+    """optional=true 要渲染成 Maestro 的 optional: true。
+
+    DejaVocab 每次 launchApp 都会回登录页（App 行为），用例需要
+    「有登录页就点『先不登录』，没有就继续」——没有 optional 时
+    这一步会在已登录的机器上直接判失败。
+    """
+    yaml = app_step_compiler.render_maestro(
+        {"title": "t", "packageName": "com.dejavocab.app"},
+        [{"index": 1, "keyword": "click",
+          "args": {"value": "text=先不登录，只用本地功能", "locatorStrategy": "语义定位", "optional": "true"},
+          "raw": "skip login"}],
+    )
+    assert "optional: true" in yaml
+    assert "先不登录，只用本地功能" in yaml
+
+
+def test_optional_absent_by_default():
+    """没写 optional 的步骤不能带 optional: true（否则会静默跳过）。"""
+    yaml = app_step_compiler.render_maestro(
+        {"title": "t", "packageName": "com.dejavocab.app"},
+        [{"index": 1, "keyword": "click",
+          "args": {"value": "text=语料", "locatorStrategy": "语义定位"},
+          "raw": "click"}],
+    )
+    assert "optional" not in yaml
+
+
+def test_is_optional_accepts_bool_and_strings():
+    assert app_step_compiler._is_optional({"optional": True}) is True
+    assert app_step_compiler._is_optional({"optional": "true"}) is True
+    assert app_step_compiler._is_optional({"optional": "1"}) is True
+    assert app_step_compiler._is_optional({"optional": "yes"}) is True
+    assert app_step_compiler._is_optional({"optional": "false"}) is False
+    assert app_step_compiler._is_optional({}) is False
