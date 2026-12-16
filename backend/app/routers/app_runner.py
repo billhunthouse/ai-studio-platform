@@ -521,8 +521,15 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
         nodes = store.all("flowNodes", pid)
         if not nodes:
             raise HTTPException(400, "请先编排 UI Flow 或选择自动化用例")
-        ir_steps = [{"keyword": n.get("keyword") or n.get("type"), "args": n.get("params") or {},
-                     "raw": n.get("label") or "", "label": n.get("type")} for n in nodes]
+        # 画布节点的类型是中文（启动 App / 点击 / 断言…），
+        # normalize_steps 靠 `type` 字段做中文→关键字的映射；
+        # 旧写法只给了 keyword=中文类型、label=类型，导致全部降级成 design_check。
+        ir_steps = [{
+            "keyword": n.get("keyword") or "",
+            "type": n.get("type") or "",
+            "args": n.get("params") or {},
+            "raw": n.get("label") or "",
+        } for n in nodes]
         flow = body.flow or "UI Flow 试运行"
     normalized, _ = app_step_compiler.normalize_steps(ir_steps)
     if not normalized:

@@ -3918,12 +3918,21 @@ def list_app_runs(pid: str = Depends(project_scope)) -> dict[str, Any]:
 
 @router.post("/app/runs")
 def run_app_flow(body: AppRunRequest, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
-    run = {
-        "id": uid("AR"), "projectId": pid, "flow": body.flow, "device": body.device,
-        "result": "成功", "time": now_label(), "duration": "58s",
-    }
-    store.put("appRuns", run["id"], run)
-    return ok(run)
+    """旧入口（只给 flow 名 + 设备名）：按名称找到设备后走正式执行入口。
+
+    旧实现直接写一条「成功 / 58s」的假记录，不真正下发设备 ——
+    UI Flow 编排页的「试运行」就是走这里，等于假成功。
+    现在改为：设备名 → 项目内设备 → app_runner.start_run（未传 irSteps 时
+    用项目里保存的 flowNodes 编译），真实执行并逐步留证据。
+    """
+    from . import app_runner
+
+    devices = store.all("devices", pid)
+    device = next((d for d in devices if d.get("name") == body.device), None)
+    if not device:
+        raise HTTPException(409, f"当前项目没有名为「{body.device}」的设备；请在 UI Flow 编排页选择在线设备")
+    start_body = app_runner.StartBody(flow=body.flow, deviceId=str(device.get("id")))
+    return app_runner.start_run(start_body, pid)
 
 
 # ---------------- 平台产物安全扫描（C3） ----------------

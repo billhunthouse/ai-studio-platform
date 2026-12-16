@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { appAutoApi } from "@/api";
-import type { Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
+import type { AppIrKeyword, AppIrStep, Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
 import { useAsync } from "@/hooks/useAsync";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Input, Select, Skeleton, Tag } from "@/components/ui";
@@ -46,6 +46,19 @@ const FIELDS: Record<string, { key: string; label: string; hint?: string }[]> = 
 const LOCATOR_OPTIONS: FlowLocatorStrategy[] = ["语义定位", "图像识别", "坐标"];
 const ASSERT_OPTIONS: FlowAssertLayer[] = ["UI", "接口/DB", "埋点/日志"];
 const LOCATOR_TYPES = ["点击", "输入", "滑动"];
+
+/** 画布节点类型 → App IR 关键字。试运行要走正式执行入口，不能把中文类型直接当 keyword。 */
+const NODE_TO_IR_KEYWORD: Record<string, AppIrKeyword> = {
+  "启动 App": "launch",
+  点击: "click",
+  输入: "input",
+  滑动: "swipe",
+  等待: "wait",
+  图像识别: "image",
+  断言: "assert",
+  截图: "screenshot",
+  人工核对: "design_check",
+};
 
 const stringifyConfig = (n: FlowNode) => {
   const params = n.params;
@@ -129,10 +142,25 @@ export function UiFlow() {
 
   const run = async () => {
     if (nodes.length === 0) { toast("请先添加流程节点"); return; }
-    if (!device) { toast("当前没有在线且空闲的设备，无法试运行"); return; }
+    // 设备下拉存的是名称，正式执行接口要 deviceId
+    const dev = devices.find((d) => d.name === device && d.status === "在线" && d.occupancy !== "执行中");
+    if (!dev) { toast("当前没有在线且空闲的设备，无法试运行"); return; }
     const hasCoordinate = nodes.some((n) => n.locatorStrategy === "坐标");
-    await addTask(`App Flow 试运行 · ${flowName}`, "App", () => appAutoApi.execute(flowName, device));
-    toast(hasCoordinate ? `已在 ${device} 试运行；流程含临时坐标定位，建议尽快改为语义定位` : `已在 ${device} 完成试运行，结果写入「自动化用例」页的执行记录`);
+    const irSteps: AppIrStep[] = nodes.map((n, i) => ({
+      index: i + 1,
+      keyword: NODE_TO_IR_KEYWORD[n.type] ?? "design_check",
+      args: n.params ?? {},
+      raw: n.label || n.type,
+      confidence: "medium",
+    }));
+    // 走正式执行入口（真实下发到真机、逐步留证据），旧的 /app/runs 只是占位假成功
+    const result = await addTask(`App Flow 试运行 · ${flowName}`, "App", () =>
+      appAutoApi.startRun({ flow: flowName, deviceId: dev.id, irSteps }),
+    );
+    if (!result) return;
+    toast(hasCoordinate
+      ? `已在 ${dev.name} 提交试运行；流程含临时坐标定位，建议尽快改为语义定位`
+      : `已在 ${dev.name} 提交试运行，执行记录 ${result.run.id}`);
   };
 
   if (error) {
