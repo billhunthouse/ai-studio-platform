@@ -73,15 +73,15 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
   return (
     <>
       <Card title="App 自动化用例库" extra={
-        <div className="flex items-center gap-2">
-          <Select opts={deviceOptions} value={device}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Select opts={deviceOptions} value={device} className="max-w-[200px]"
             onChange={(e) => onDevice(e.target.value)} aria-label="执行设备" />
           <EngineSelect value={engine} onChange={onEngine} device={engineDevice} />
           <RootToggle checked={rootMode} onChange={onRootMode} available={engineDevice?.rootAvailable} reason={engineDevice?.rootReason} />
-          <Btn v="ghost" onClick={() => navigate(`/project/${projectId}/app/flow`)}>去 UI Flow 编排</Btn>
-          <Btn v="secondary" loading={syncing} disabled={!pendingCount} onClick={onSync}>同步 App 用例</Btn>
-          <Btn v="secondary" onClick={() => setBatchOpen(true)}>批量生成</Btn>
-          <Btn v="primary" onClick={() => setOneLinerOpen(true)}>一句话生成</Btn>
+          <Btn v="ghost" size="sm" onClick={() => navigate(`/project/${projectId}/app/flow`)}>去 UI Flow 编排</Btn>
+          <Btn v="secondary" size="sm" loading={syncing} disabled={!pendingCount} onClick={onSync}>同步 App 用例</Btn>
+          <Btn v="secondary" size="sm" onClick={() => setBatchOpen(true)}>批量生成</Btn>
+          <Btn v="primary" size="sm" onClick={() => setOneLinerOpen(true)}>一句话生成</Btn>
         </div>
       }>
         <Toolbar placeholder="搜索用例标题" onSearch={setKeyword} />

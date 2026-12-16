@@ -40,6 +40,10 @@ export interface Device {
   rootState?: "available" | "no-root" | "disconnected" | "unknown";
   /** rootState 对应的原因说明 */
   rootReason?: string;
+  /** 平台自带演示设备（没有 nodeId，点执行跑不起来） */
+  isDemo?: boolean;
+  /** 设备来源：node / emulator / cloud / demo */
+  source?: string;
 }
 
 /** 执行引擎选择：auto 跟随设备偏好，Maestro / Appium 为本次显式指定 */

@@ -98,12 +98,16 @@ export function UiFlow() {
   const { addTask, toast } = useApp();
 
   useEffect(() => { setNodes(data); }, [data]);
+  // 在线且空闲的候选设备：真实接入的排前面（演示设备/离线设备只作备选，默认不选）
+  const candidates = devices
+    .filter((d) => d.status === "在线" && d.occupancy !== "执行中")
+    .sort((a, b) => Number(Boolean(a.isDemo)) - Number(Boolean(b.isDemo)));
   useEffect(() => {
-    const available = devices.filter((d) => d.status === "在线" && d.occupancy !== "执行中").map((d) => d.name);
+    const available = candidates.map((d) => d.name);
     if (available.length && !available.includes(device)) setDevice(available[0]);
   }, [devices, device]);
 
-  const availableDevices = devices.filter((d) => d.status === "在线" && d.occupancy !== "执行中").map((d) => d.name);
+  const availableDevices = candidates.map((d) => d.name);
   const current = nodes.find((n) => n.id === selected);
   const color = (type: string) => NODE_TYPES.find((n) => n[0] === type)?.[1] ?? "bg-slate-900";
 
@@ -199,21 +203,27 @@ export function UiFlow() {
       </Card>
 
       <section className="flex h-[600px] flex-col overflow-hidden rounded-card border border-line bg-white">
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-ink-100 px-4">
-          <Input className="w-44" value={flowName} onChange={(e) => setFlowName(e.target.value)} aria-label="流程名称" />
-          <div className="flex-1" />
-          <EngineSelect value={engine} onChange={setEngine} device={devices.find((d) => d.name === device)} />
-          <RootToggle checked={rootMode} onChange={setRootMode} available={devices.find((d) => d.name === device)?.rootAvailable} reason={devices.find((d) => d.name === device)?.rootReason} />
-          <Select
-            opts={availableDevices.length ? availableDevices : ["暂无空闲设备"]}
-            value={device}
-            onChange={(e) => setDevice(e.target.value)}
-            aria-label="试运行设备"
-          />
-          <Btn v="secondary" onClick={() => setGenOpen(true)}>从功能用例生成</Btn>
-          <Btn v="ghost" onClick={() => toast("录制草稿需人工复核、转为语义步骤后方可入库")}>录制</Btn>
-          <Btn v="ghost" onClick={save}>保存</Btn>
-          <Btn onClick={run}>试运行</Btn>
+        {/* 工具栏拆两行：上行是流程/引擎/设备，下行是操作按钮。单行放不下时「试运行」会被裁掉 */}
+        <div className="flex shrink-0 flex-col gap-2 border-b border-ink-100 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input className="w-44" value={flowName} onChange={(e) => setFlowName(e.target.value)} aria-label="流程名称" />
+            <div className="min-w-2 flex-1" />
+            <EngineSelect value={engine} onChange={setEngine} device={devices.find((d) => d.name === device)} />
+            <RootToggle checked={rootMode} onChange={setRootMode} available={devices.find((d) => d.name === device)?.rootAvailable} reason={devices.find((d) => d.name === device)?.rootReason} />
+            <Select
+              opts={availableDevices.length ? availableDevices : ["暂无空闲设备"]}
+              value={device}
+              onChange={(e) => setDevice(e.target.value)}
+              aria-label="试运行设备"
+              className="max-w-[220px]"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Btn v="secondary" size="sm" onClick={() => setGenOpen(true)}>从功能用例生成</Btn>
+            <Btn v="ghost" size="sm" onClick={() => toast("录制草稿需人工复核、转为语义步骤后方可入库")}>录制</Btn>
+            <Btn v="ghost" size="sm" onClick={save}>保存</Btn>
+            <Btn size="sm" onClick={run}>试运行</Btn>
+          </div>
         </div>
         <div className="relative flex-1 overflow-auto" style={{ backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)", backgroundSize: "16px 16px" }}>
           {loading ? (
