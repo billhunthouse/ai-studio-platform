@@ -99,9 +99,10 @@ export const appAutoApi = {
     /** Root 模式：执行前预检 + shell 步骤走 su -c + 应用数据取证 */
     root?: boolean;
   }) => post<AppStartResult>("/app/runs/start", input),
-  /** 探测设备 root 能力 */
+  /** 探测设备连接与 root 状态（available / no-root / disconnected / unknown） */
   rootProbe: (deviceId: string) =>
-    get<{ udid: string; available: boolean; uid: string; context: string; tcpdump: boolean; reason: string }>(
+    get<{ udid: string; state: string; available: boolean; connected: boolean; uid: string; context: string;
+      tcpdump: boolean; reason: string; deviceId: string }>(
       `/app/devices/${encodeURIComponent(deviceId)}/root`),
   /** 手动跑一次 Root 预检（关动画/常亮/解锁/禁 OTA 弹窗/补 Appium 权限） */
   rootPreflight: (deviceId: string) =>

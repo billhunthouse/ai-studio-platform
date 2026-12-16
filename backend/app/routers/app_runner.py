@@ -648,11 +648,17 @@ def get_device_engines(device_id: str, pid: str = Depends(project_scope)) -> dic
 
 @router.get("/devices/{device_id}/root")
 def get_device_root(device_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
-    """探测这台设备有没有 root（su -c id）；结果缓存 10 秒。"""
+    """探测这台设备的连接与 root 状态：available / no-root / disconnected / unknown。"""
     device = store.get("devices", device_id)
     if not device:
         raise HTTPException(404, "设备不存在")
-    return ok(app_root.probe(str(device.get("udid") or ""), force=True))
+    udid = str(device.get("udid") or "")
+    connected = bool(udid) and udid in app_executor.adb_udids()
+    if connected:
+        app_root.probe(udid, force=True)
+    state = app_root.root_state(udid, connected)
+    state["deviceId"] = device_id
+    return ok(state)
 
 
 @router.post("/devices/{device_id}/root/preflight")
@@ -662,11 +668,14 @@ def run_device_root_preflight(device_id: str, pid: str = Depends(project_editor_
     if not device:
         raise HTTPException(404, "设备不存在")
     udid = str(device.get("udid") or "")
-    probe = app_root.probe(udid, force=True)
-    if not probe.get("available"):
-        raise HTTPException(409, f"设备没有可用 root：{probe.get('reason')}")
+    connected = bool(udid) and udid in app_executor.adb_udids()
+    if connected:
+        app_root.probe(udid, force=True)
+    state = app_root.root_state(udid, connected)
+    if not state.get("available"):
+        raise HTTPException(409, f"设备 Root 不可用（{state.get('state')}）：{state.get('reason')}")
     actions = app_root.preflight(udid)
-    return ok({"probe": probe, "actions": actions,
+    return ok({"probe": state, "actions": actions,
                "passed": sum(1 for item in actions if item.get("ok")), "total": len(actions)})
 
 

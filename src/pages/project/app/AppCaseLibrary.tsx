@@ -77,7 +77,7 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
           <Select opts={deviceOptions} value={device}
             onChange={(e) => onDevice(e.target.value)} aria-label="执行设备" />
           <EngineSelect value={engine} onChange={onEngine} device={engineDevice} />
-          <RootToggle checked={rootMode} onChange={onRootMode} available={engineDevice?.rootAvailable} />
+          <RootToggle checked={rootMode} onChange={onRootMode} available={engineDevice?.rootAvailable} reason={engineDevice?.rootReason} />
           <Btn v="ghost" onClick={() => navigate(`/project/${projectId}/app/flow`)}>去 UI Flow 编排</Btn>
           <Btn v="secondary" loading={syncing} disabled={!pendingCount} onClick={onSync}>同步 App 用例</Btn>
           <Btn v="secondary" onClick={() => setBatchOpen(true)}>批量生成</Btn>

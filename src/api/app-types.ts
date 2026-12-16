@@ -34,6 +34,12 @@ export interface Device {
   engineReasons?: Record<string, string>;
   /** 设备是否有可用 root（su -c id 返回 uid=0） */
   rootAvailable?: boolean;
+  /** adb 是否看得到这台设备（USB 连接 / 模拟器在线） */
+  adbConnected?: boolean;
+  /** 连接 + root 综合状态：available / no-root / disconnected / unknown */
+  rootState?: "available" | "no-root" | "disconnected" | "unknown";
+  /** rootState 对应的原因说明 */
+  rootReason?: string;
 }
 
 /** 执行引擎选择：auto 跟随设备偏好，Maestro / Appium 为本次显式指定 */

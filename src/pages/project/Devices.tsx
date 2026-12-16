@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { appAutoApi } from "@/api";
 import type { AppEngineChoice, AppPairCode, Device } from "@/api/app-types";
 import { useAsync } from "@/hooks/useAsync";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Input, Modal, Select, Skeleton, Stat, Tag, Toolbar } from "@/components/ui";
 import { DetailDrawer } from "@/components/business";
@@ -19,6 +20,8 @@ const statusTone = (v: string) => (v === "在线" ? "green" : "red");
 
 export function Devices() {
   const { data, setData, loading, error, reload } = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
+  // USB 插拔 / root 授权随时会变：每 10 秒静默刷新一次，不闪骨架屏
+  useAutoRefresh(() => { void appAutoApi.devices().then(setData).catch(() => {}); }, 10000);
   const { toast } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
   const [keyword, setKeyword] = useState("");
@@ -174,9 +177,11 @@ export function Devices() {
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-ink-900">{d.name}</div>
                     <div className="mt-0.5 text-[11px] text-ink-500">{d.os} · {d.resolution}</div>
-                    <div className="mt-1 flex items-center gap-1">
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
                       <Tag t={d.kind ?? "真机"} c={(d.kind ?? "真机") === "真机" ? "blue" : "amber"} dot={false} />
-                      {d.rootAvailable && <Tag t="Root 可用" c="blue" dot={false} />}
+                      {d.rootState === "available" && <Tag t="Root 可用" c="blue" dot={false} />}
+                      {d.rootState === "no-root" && <Tag t="无 Root" c="gray" dot={false} />}
+                      {d.kind === "真机" && d.adbConnected === false && <Tag t="adb 未连接" c="gray" dot={false} />}
                     </div>
                   </div>
                   <Tag t={d.status} c={statusTone(d.status)} />
@@ -227,7 +232,10 @@ export function Devices() {
           { label: "引擎可用性", value: detail.engines
             ? Object.entries(detail.engines).map(([name, ok]) => `${name}${ok ? " 可用" : " 不可用"}`).join(" / ")
             : "—" },
-          { label: "Root", value: detail.rootAvailable ? "可用（可开 Root 模式）" : "未探测到" },
+          { label: "Root", value: detail.rootState === "available"
+            ? "可用（可开 Root 模式）"
+            : `${detail.rootState ?? "未探测"}${detail.rootReason ? `：${detail.rootReason}` : ""}` },
+          { label: "adb 连接", value: detail.adbConnected ? "已连接（adb 可见）" : "未连接" },
           { label: "系统", value: detail.os },
           { label: "分辨率", value: detail.resolution },
           { label: "分组", value: detail.group ?? "未分组" },

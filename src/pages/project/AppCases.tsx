@@ -3,6 +3,7 @@ import { appAutoApi, testcasesApi } from "@/api";
 import type { AppCase, AppEngineChoice, AppRun, AppRunningCase, Device } from "@/api/app-types";
 import type { TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useApp } from "@/store/app";
 import { Btn, Card, Stat } from "@/components/ui";
 import { AppRunLive } from "./app/AppRunLive";
@@ -20,6 +21,7 @@ export function AppCases() {
   const { toast, addTask } = useApp();
   const cases = useAsync(() => appAutoApi.cases(), [], [] as AppCase[]);
   const devices = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
+  useAutoRefresh(() => { void appAutoApi.devices().then(devices.setData).catch(() => {}); }, 10000);
   const functional = useAsync(() => testcasesApi.list().catch(() => []), [], [] as TestCase[]);
   const runs = useAsync(() => appAutoApi.runs(), [], [] as AppRun[]);
   const [device, setDevice] = useState("");

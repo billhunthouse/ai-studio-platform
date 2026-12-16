@@ -538,7 +538,10 @@ def execute(task: dict[str, Any], report) -> str:
     root_report: list[dict[str, Any]] = []
     udid = str(device.get("udid") or payload.get("deviceUdid") or "")
     if root_requested:
-        root_probe = app_root.probe(udid, force=True)
+        connected = bool(udid) and udid in adb_udids()
+        if connected:
+            app_root.probe(udid, force=True)
+        root_probe = app_root.root_state(udid, connected)
         root_mode = bool(root_probe.get("available"))
         if root_mode:
             root_report = app_root.preflight(udid)
@@ -548,7 +551,8 @@ def execute(task: dict[str, Any], report) -> str:
                                                    f"（{root_probe.get('context') or 'root'}）"})
         else:
             app_events.publish(run_id, {"type": "log",
-                                        "message": f"已请求 Root 模式但设备不可用：{root_probe.get('reason')}；按普通模式继续"})
+                                        "message": f"已请求 Root 模式但设备不可用（{root_probe.get('state')}）："
+                                                   f"{root_probe.get('reason')}；按普通模式继续"})
 
     compatibility = {
         "os": str(device.get("os") or "未知"),

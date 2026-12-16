@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { appAutoApi } from "@/api";
 import type { AppEngineChoice, AppIrKeyword, AppIrStep, Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
 import { useAsync } from "@/hooks/useAsync";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Input, Select, Skeleton, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
@@ -85,7 +86,8 @@ const makeNode = (type: string): FlowNode => {
 
 export function UiFlow() {
   const { data, setData, loading, error, reload } = useAsync(() => appAutoApi.flows(), [], [] as FlowNode[]);
-  const { data: devices } = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
+  const { data: devices, setData: setDevices } = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
+  useAutoRefresh(() => { void appAutoApi.devices().then(setDevices).catch(() => {}); }, 10000);
   const [nodes, setNodes] = useState<FlowNode[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [flowName, setFlowName] = useState("会员中心巡检");
@@ -201,7 +203,7 @@ export function UiFlow() {
           <Input className="w-44" value={flowName} onChange={(e) => setFlowName(e.target.value)} aria-label="流程名称" />
           <div className="flex-1" />
           <EngineSelect value={engine} onChange={setEngine} device={devices.find((d) => d.name === device)} />
-          <RootToggle checked={rootMode} onChange={setRootMode} available={devices.find((d) => d.name === device)?.rootAvailable} />
+          <RootToggle checked={rootMode} onChange={setRootMode} available={devices.find((d) => d.name === device)?.rootAvailable} reason={devices.find((d) => d.name === device)?.rootReason} />
           <Select
             opts={availableDevices.length ? availableDevices : ["暂无空闲设备"]}
             value={device}

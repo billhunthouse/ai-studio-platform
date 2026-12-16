@@ -55,6 +55,39 @@ def test_probe_caches_result(monkeypatch):
     assert len(calls) == first
 
 
+# ---------------- 连接 + root 综合状态 ----------------
+def test_root_state_unknown_without_udid():
+    state = app_root.root_state("")
+    assert state["state"] == "unknown"
+    assert state["available"] is False
+
+
+def test_root_state_disconnected():
+    state = app_root.root_state("UDID-X", connected=False)
+    assert state["state"] == "disconnected"
+    assert state["available"] is False
+    assert "adb" in state["reason"]
+
+
+def test_root_state_no_root(monkeypatch):
+    monkeypatch.setattr(app_root, "probe",
+                        lambda udid, force=False: {"available": False, "reason": "su 未授权"})
+    state = app_root.root_state("UDID-X", connected=True)
+    assert state["state"] == "no-root"
+    assert state["available"] is False
+    assert "su" in state["reason"]
+
+
+def test_root_state_available(monkeypatch):
+    monkeypatch.setattr(app_root, "probe", lambda udid, force=False: {
+        "available": True, "uid": "uid=0(root)", "context": "u:r:ksu:s0", "tcpdump": True, "reason": "",
+    })
+    state = app_root.root_state("UDID-X", connected=True)
+    assert state["state"] == "available"
+    assert state["available"] is True
+    assert state["context"] == "u:r:ksu:s0"
+
+
 # ---------------- preflight ----------------
 def test_preflight_reports_each_action(monkeypatch):
     seen = []
@@ -133,6 +166,7 @@ def _run_shell_case(monkeypatch, *, root: bool, root_available: bool = True):
         ("appRuns", "AR-ROOT"): {"id": "AR-ROOT", "flow": "root 冒烟", "status": "排队中", "evidence": {}},
     })
     monkeypatch.setattr(app_executor, "store", fake)
+    monkeypatch.setattr(app_executor, "adb_udids", lambda timeout=4.0: {"3a227748"})
     monkeypatch.setattr(task_runner, "is_cancelled", lambda _id: False)
     monkeypatch.setattr(app_events, "publish", lambda *a, **k: None)
     monkeypatch.setattr(app_governance, "update_flaky", lambda *a, **k: {"isolated": False})

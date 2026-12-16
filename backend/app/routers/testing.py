@@ -3862,9 +3862,15 @@ def list_devices(_: str = Depends(project_scope)) -> dict[str, Any]:
         device["resolvedEngine"] = app_executor.resolve_mode(device)
         device["engines"] = {name: info["available"] for name, info in status.items()}
         device["engineReasons"] = {name: info["reason"] for name, info in status.items() if info["reason"]}
-        # Root 可用性：只有 adb 真看得到的设备才去探 su，避免离线设备每次列表都等超时
+        # 连接与 Root 状态：adb 看到设备 + su -c id 返回 uid=0 才算「Root 可用」，
+        # 未连接 / 无 root / 缺 UDID 各自带原因，前端据此显示与置灰
         udid = str(device.get("udid") or "")
-        device["rootAvailable"] = bool(udid and udid in online_udids and app_root.probe(udid).get("available"))
+        connected = bool(udid and udid in online_udids)
+        state = app_root.root_state(udid, connected)
+        device["adbConnected"] = connected
+        device["rootAvailable"] = bool(state.get("available"))
+        device["rootState"] = state.get("state")
+        device["rootReason"] = state.get("reason") or ""
     return ok(devices)
 
 

@@ -6,16 +6,18 @@ import { cx } from "@/lib/cx";
  *
  * 设备没有 root 时置灰并说明原因，避免勾了却没生效。
  */
-export function RootToggle({ checked, onChange, available, disabled, className }: {
+export function RootToggle({ checked, onChange, available, disabled, reason, className }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   available?: boolean;
   disabled?: boolean;
+  /** 不可用原因（未连接 / 无 root），鼠标悬停可见 */
+  reason?: string;
   className?: string;
 }) {
   const blocked = disabled || available === false;
   const title = available === false
-    ? "该设备未探测到可用 root（su -c id 未返回 uid=0）"
+    ? `该设备当前不可用 Root 模式${reason ? `：${reason}` : "（未探测到可用 root）"}`
     : "Root 模式：执行前预检 + shell 步骤走 su -c + 应用数据取证";
   return (
     <label

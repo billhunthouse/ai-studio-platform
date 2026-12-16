@@ -95,6 +95,33 @@ def probe(udid: str, force: bool = False) -> dict[str, Any]:
     return info
 
 
+def root_state(udid: str, connected: bool | None = None) -> dict[str, Any]:
+    """综合「adb 有没有看到这台设备」与「su 能不能用」给出 root 状态。
+
+    状态机：
+    - ``available``     adb 在线且 ``su -c id`` 返回 uid=0
+    - ``no-root``       adb 在线但拿不到 root（附 su 失败原因）
+    - ``disconnected``  adb 看不到设备（没插 / 没授权 / 掉线）
+    - ``unknown``       设备没有 UDID，无从判断
+    """
+    if not udid:
+        return {"state": "unknown", "available": False, "connected": False,
+                "reason": "设备缺少 UDID，无法判断连接与 root"}
+    if connected is None:
+        # 延迟导入：app_executor 在模块顶层 import 了本模块，避免循环依赖
+        from . import app_executor
+
+        connected = udid in app_executor.adb_udids()
+    if not connected:
+        return {"state": "disconnected", "available": False, "connected": False,
+                "reason": f"adb 未发现设备 {udid}：检查 USB 连接与调试授权"}
+    info = probe(udid)
+    if info.get("available"):
+        return {**info, "state": "available", "available": True, "connected": True, "reason": ""}
+    return {**info, "state": "no-root", "available": False, "connected": True,
+            "reason": info.get("reason") or "su 不可用"}
+
+
 def preflight(udid: str) -> list[dict[str, Any]]:
     """Root 模式执行前预检：把会打断自动化的系统因素一次性清掉。
 
