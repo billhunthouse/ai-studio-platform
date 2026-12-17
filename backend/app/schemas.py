@@ -65,6 +65,7 @@ class TestCaseCreate(BaseModel):
     requestMessages: list[dict[str, Any]] | None = None
     requestHeaders: dict[str, str] | None = None
     requestQuery: str | None = None
+    requirementId: str = ""
 
 
 class TestCaseUpdate(BaseModel):
@@ -98,6 +99,7 @@ class TestCaseUpdate(BaseModel):
     relatedApi: str | None = None
     testData: str | None = None
     dbCheck: str | None = None
+    requirementId: str | None = None
     feature: str | None = None
     story: str | None = None
     tags: list[str] | None = None
@@ -109,6 +111,7 @@ class TestCaseUpdate(BaseModel):
     requestMessages: list[dict[str, Any]] | None = None
     requestHeaders: dict[str, str] | None = None
     requestQuery: str | None = None
+    expectedNote: str | None = None
 
 
 class ApiBatchFilters(BaseModel):
@@ -131,18 +134,6 @@ class ApiBatchRunRequest(BaseModel):
     filters: ApiBatchFilters = Field(default_factory=ApiBatchFilters)
     options: ApiBatchOptions = Field(default_factory=ApiBatchOptions)
     trigger: Literal["batch", "api"] = "batch"
-
-
-class PocMinimalRequest(BaseModel):
-    """最小 POC：一条需求 + 一个已登记接口，自动生成用例/脚本并执行一轮。"""
-    requirementTitle: str = Field(min_length=1)
-    requirementDescription: str = ""
-    priority: Literal["P0", "P1", "P2"] = "P1"
-    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "GET"
-    path: str = Field(min_length=1)
-    requestQuery: str = ""
-    requestBody: dict[str, Any] | None = None
-    assertions: list[dict[str, Any]] | None = None
 
 
 class CaseRunRequest(BaseModel):

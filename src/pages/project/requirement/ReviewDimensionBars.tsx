@@ -10,7 +10,8 @@ export function ReviewDimensionBars({ dimensions }: { dimensions: ReviewDimensio
   return (
     <div className="space-y-2.5">
       {dimensions.map((dim) => {
-        const failed = dim.score != null && dim.score < 60;
+        const aiMissing = dim.status === "failed" || dim.status === "partial";
+        const failed = !aiMissing && dim.score != null && dim.score < 60;
         const expanded = openKey === dim.key;
         return (
           <div key={dim.key}>
@@ -34,8 +35,9 @@ export function ReviewDimensionBars({ dimensions }: { dimensions: ReviewDimensio
               </span>
               <span className="flex items-center gap-1.5">
                 {failed && <Tag t="未达标" c="red" dot={false} />}
+                {aiMissing && <Tag t="AI 未执行" c="gray" dot={false} />}
                 <span className={cx("tabular-nums", dim.score == null ? "text-ink-400" : "text-ink-700")}>
-                  {dim.score == null ? (dim.status === "failed" ? "失败" : "—") : `${dim.score} 分`}
+                  {dim.score == null ? "—" : aiMissing ? `引擎 ${dim.score} 分` : `${dim.score} 分`}
                 </span>
               </span>
             </div>

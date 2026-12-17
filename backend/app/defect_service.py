@@ -73,12 +73,15 @@ def create_draft(
     detail: str = "",
     evidence: dict[str, Any] | None = None,
     dedupe: bool = True,
+    auto_push: bool = True,
 ) -> dict[str, Any]:
     """创建缺陷草稿。dedupe=True 时：同用例 + 同失败原因已有待确认草稿则复用，不重复生成。"""
     if dedupe and case_id:
         for existing in store.all(DRAFTS, pid):
             if (existing.get("status") == "待确认" and existing.get("caseId") == case_id
                     and existing.get("detail") == detail):
+                if auto_push:
+                    _auto_submit(pid, existing)
                 return existing
     draft: dict[str, Any] = {
         "id": _next_id(DRAFTS, "DFT"),
@@ -96,8 +99,29 @@ def create_draft(
         "evidence": evidence or {},
         "createdAt": now_label(),
     }
+    _annotate_cause(draft)
     store.put(DRAFTS, draft["id"], draft)
+    if auto_push:
+        _auto_submit(pid, draft)
     return draft
+
+
+def _annotate_cause(draft: dict[str, Any]) -> None:
+    """草稿落库前补齐失败归因，保证缺陷与执行结论使用同一套口径。"""
+    from . import zentao
+
+    zentao.annotate_draft(draft)
+
+
+def _auto_submit(pid: str, draft: dict[str, Any]) -> None:
+    """已配置禅道时自动提单；外部系统故障只记录，不影响测试执行。"""
+    from . import zentao
+
+    try:
+        zentao.auto_submit(pid, draft)
+    except Exception as exc:  # noqa: BLE001 —— 自动提单失败不阻断草稿入口
+        draft["externalPushError"] = str(exc)[:300]
+        store.put(DRAFTS, draft["id"], draft)
 
 
 def list_drafts(pid: str, status: str | None = None) -> list[dict[str, Any]]:
@@ -136,15 +160,29 @@ def confirm_draft(
         draft_id=draft["id"],
         detail=draft.get("detail", ""),
     )
+    for key in ("failureCause", "failureCauseLabel", "failureReason", "failureConfidence"):
+        if draft.get(key):
+            defect[key] = draft[key]
+    if (draft.get("externalBug") or {}).get("ok"):
+        defect["externalBug"] = draft["externalBug"]
     draft["status"] = "已转正"
     draft["defectId"] = defect["id"]
     draft["resolvedAt"] = now_label()
     store.put(DRAFTS, draft_id, draft)
     # 批次 4：缺陷新增事件回调 + 外部缺陷系统单向推送（失败不阻断）
-    from . import webhooks
+    from . import webhooks, zentao
 
     webhooks.dispatch(pid, "缺陷新增", {"defectId": defect["id"], "title": defect.get("title"), "severity": defect.get("severity")})
     webhooks.push_defect(pid, defect)
+    if not (defect.get("externalBug") or {}).get("ok"):
+        try:
+            pushed = zentao.push_defect(pid, defect)
+            if pushed:
+                defect["externalBug"] = pushed
+                store.put(DEFECTS, defect["id"], defect)
+        except Exception as exc:  # noqa: BLE001 —— 兜底提单失败不影响转正
+            defect["externalPushError"] = str(exc)[:300]
+            store.put(DEFECTS, defect["id"], defect)
     return defect
 
 

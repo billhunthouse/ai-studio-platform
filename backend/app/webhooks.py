@@ -464,6 +464,9 @@ def push_defect(pid: str, defect: dict[str, Any]) -> None:
     systems = [s for s in store.all(DEFECT_SYSTEMS, pid) if s.get("status") == "启用"]
     results = []
     for sys_ in systems:
+        # 禅道走专用适配器（认证/字段映射/关联），这里只处理通用 JSON Webhook。
+        if sys_.get("provider") == "zentao" or "禅道" in str(sys_.get("type", "")):
+            continue
         payload = {
             "title": defect.get("title"),
             "severity": defect.get("severity"),

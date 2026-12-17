@@ -11,6 +11,7 @@ export function ReviewVerdictHeader({
   reviewedAt,
   counts,
   enriching,
+  aiMissing = false,
   reviewing,
   onEnrich,
   onReReview,
@@ -22,6 +23,7 @@ export function ReviewVerdictHeader({
   reviewedAt: string;
   counts: Record<string, number>;
   enriching: boolean;
+  aiMissing?: boolean;
   reviewing: boolean;
   onEnrich: () => void;
   onReReview: () => void;
@@ -34,13 +36,15 @@ export function ReviewVerdictHeader({
     <div>
       <div className="flex items-center gap-3">
         <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-ink-50 ring-1 ring-inset ring-ink-100">
-          <div className={cx("text-[26px] font-bold leading-none tabular-nums", gradeTextClass(score))}>{score}</div>
-          <div className="mt-0.5 text-[11px] text-ink-400">综合分</div>
+          <div className={cx("text-[26px] font-bold leading-none tabular-nums", aiMissing ? "text-ink-400" : gradeTextClass(score))}>{aiMissing ? "—" : score}</div>
+          <div className="mt-0.5 text-[11px] text-ink-400">{aiMissing ? "待 AI" : "综合分"}</div>
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Tag t={grade} c={gradeColor(score)} />
-            <span className={cx("text-[12px] font-medium", gradeTextClass(score))}>结论：{verdict}</span>
+            <Tag t={aiMissing ? "待评估" : grade} c={aiMissing ? "gray" : gradeColor(score)} />
+            <span className={cx("text-[12px] font-medium", aiMissing ? "text-amber-700" : gradeTextClass(score))}>
+              结论：{aiMissing ? "AI 规则未执行，需重新评估" : verdict}
+            </span>
           </div>
           {chips.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1">

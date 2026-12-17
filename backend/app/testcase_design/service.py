@@ -100,6 +100,8 @@ def generate_drafts(
         mapper.map_case(case, output, skill, str(requirement.get("id") or ""), project_id, score)
         for case in selected
     ]
+    from .. import case_experience
+    case_experience.apply_expected_lessons(project_id, drafts)
     return {
         "drafts": drafts,
         "generated": len(drafts),

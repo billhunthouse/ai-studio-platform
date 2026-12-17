@@ -12,6 +12,7 @@ import { RequirementSidebar } from "./requirement/RequirementSidebar";
 import { CoverageSummaryCard } from "./requirement/CoverageSummaryCard";
 import { ReviewCard } from "./requirement/ReviewCard";
 import { RequirementApprovalCard } from "./requirement/RequirementApprovalCard";
+import { DeterministicQualityPanel } from "./requirement/DeterministicQualityPanel";
 import { RelatedCasesCard } from "./requirement/RelatedCasesCard";
 import { RelatedDefectsCard } from "./requirement/RelatedDefectsCard";
 import { PrototypeSection } from "./requirement/PrototypeSection";
@@ -83,6 +84,8 @@ function RequirementDetailContent({ pid, rid }: { pid: string; rid: string }) {
     }
   };
 
+  const openPrd = () => setTab("design");
+
   const exportMd = async () => {
     setExporting(true);
     try {
@@ -137,7 +140,7 @@ function RequirementDetailContent({ pid, rid }: { pid: string; rid: string }) {
               <Card title="当前阶段">
                 <div className="space-y-2 text-[12px]">
                   <div className="flex items-center justify-between rounded-lg bg-ink-50 px-3 py-2.5"><span className="text-ink-500">人工评审</span><Tag t={approvalStatus} c={approvalError ? "amber" : undefined} /></div>
-                  <div className="flex items-center justify-between rounded-lg bg-ink-50 px-3 py-2.5"><span className="text-ink-500">AI 质量评估</span><b className="text-ink-800">{review ? `${review.score} 分` : "未评估"}</b></div>
+                  <div className="flex items-center justify-between rounded-lg bg-ink-50 px-3 py-2.5"><span className="text-ink-500">AI 质量评估</span><b className="text-ink-800">{review ? (review.result?.dimensions?.length && review.result.dimensions.every((d) => d.status === "failed") ? "待评估（AI 未执行）" : `${review.score} 分`) : "未评估"}</b></div>
                   <div className="flex items-center justify-between rounded-lg bg-ink-50 px-3 py-2.5"><span className="text-ink-500">测试用例</span><b className="text-ink-800">{relatedCases.length} 条</b></div>
                   <div className="flex items-center justify-between rounded-lg bg-ink-50 px-3 py-2.5"><span className="text-ink-500">未关闭缺陷</span><b className="text-ink-800">{openDefects} 个</b></div>
                 </div>
@@ -146,9 +149,12 @@ function RequirementDetailContent({ pid, rid }: { pid: string; rid: string }) {
           )}
 
           {tab === "review" && (
-            <div className="grid gap-4 xl:grid-cols-2">
-              <RequirementApprovalCard pid={pid} review={approvalReview} />
-              <ReviewCard requirementId={req.id} title={req.title} onEnriched={() => { void reloadPrd(); }} onReviewed={() => void reloadReview()} />
+            <div className="space-y-4">
+              <div className="grid gap-4 xl:grid-cols-2">
+                <RequirementApprovalCard pid={pid} review={approvalReview} />
+                <ReviewCard requirementId={req.id} title={req.title} onEnriched={() => { void reloadPrd(); }} onReviewed={() => void reloadReview()} />
+              </div>
+              <DeterministicQualityPanel requirementId={req.id} onOpenPrd={openPrd} />
             </div>
           )}
 

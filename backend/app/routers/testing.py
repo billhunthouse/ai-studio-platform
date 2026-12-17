@@ -22,9 +22,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from .. import api_assets, api_scenario, api_versions, app_media, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, task_runner, tasks as task_service
+from .. import api_assets, api_scenario, api_versions, app_media, case_automation, case_experience, case_origin, case_sections, defect_service, environments, git_context, protocols, scenario_authoring, scenario_repair, scenario_runner, ui_page_objects, failure_analysis, failure_cluster, failure_cause, task_runner, tasks as task_service
 from ..api_execution import execute_api_cases, normalize_execution_mode, normalize_task_concurrency, refresh_stale_db_check
-from .. import api_report, automation_reports, case_evidence, poc_minimal
+from .. import api_report, automation_reports, case_evidence
 from ..auth import (
     ROLE_ADMIN, ROLE_REVIEWER,
     get_current_user, project_editor_scope, project_reviewer_scope, project_role, project_scope,
@@ -45,7 +45,7 @@ from ..models import (
 from ..parsing import SUPPORTED_EXTENSIONS, extract_text, safe_filename
 from ..response import ok
 from ..schemas import (
-    AgentCaseGenerateRequest, ApiBatchRunRequest, PocMinimalRequest, ApiDefCreate, ApiSampleRequest, ApiSend, AppRunRequest, CaseRunRequest, ElementCreate, FlowSave, GenerateCasesRequest, GenerateRequest,
+    AgentCaseGenerateRequest, ApiBatchRunRequest, ApiDefCreate, ApiSampleRequest, ApiSend, AppRunRequest, CaseRunRequest, ElementCreate, FlowSave, GenerateCasesRequest, GenerateRequest,
     ImportYaml, RecorderStepIn, ReviewDecision, ReviewSubmit, RunRequest, ScriptCreate, ScriptUpdate, SplitConfirm,
     SuiteCreate, SuiteUpdate, TestCaseCreate, TestCaseUpdate,     ToolRun, YamlSave, RequirementCreate, RequirementUpdate,     UiBatchRequest, UiCompileRequest, UiRunOneRequest, UiRunRequest, UiRunStartRequest,
 )
@@ -1385,12 +1385,38 @@ def requirement_review_result(
 
 
 # ---------------- testcases ----------------
+_CASE_SUMMARY_FIELDS = (
+    "id", "projectId", "title", "module", "type", "priority", "status", "version",
+    "caseType", "requirementId", "relatedRequirementIds", "relatedApi", "designMethod",
+    "sourceSection", "feature", "source", "owner", "updatedAt", "archived",
+    "automationImplementation", "automationVerification", "automationFeasibility",
+)
+
+
+def _case_summary(item: dict[str, Any]) -> dict[str, Any]:
+    """列表摘要：不返回脚本/请求响应/断言全文，避免列表一次传输数 MB。"""
+    row = {key: item.get(key) for key in _CASE_SUMMARY_FIELDS}
+    last = item.get("lastRun")
+    if isinstance(last, dict):
+        row["lastRun"] = {key: last.get(key) for key in (
+            "at", "verdict", "mode", "http", "durationMs", "detail",
+            "assertionsPassed", "uiAssertionCount",
+        ) if last.get(key) is not None}
+    else:
+        row["lastRun"] = None
+    row["hasScript"] = bool(item.get("script"))
+    if row.get("caseType") == "api":
+        case_automation.sync_api_automation(row)
+    return row
+
+
 @router.get("/testcases")
 def list_testcases(
     requirementId: str | None = None,
     section: str | None = None,
     includeArchived: bool = False,
     requirementScope: str = "current",
+    view: str = "full",
     pid: str = Depends(project_scope),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -1404,18 +1430,21 @@ def list_testcases(
     同时生效，不会混进其他需求的用例，也不会混进同需求其他章节的用例。
     """
     items = store.all("testCases", pid)
-    # 惰性回填用例来源证据与指纹（幂等）；旧数据首次读取后即具备来源字段
-    for index, item in enumerate(items):
-        doc = case_origin.backfill_case(item)
-        if doc.get("caseType") == "api" and str(doc.get("relatedApi") or "").strip() and not doc.get("script"):
-            try:
-                from .. import api_case_script
-                doc["script"] = api_case_script.to_pytest(doc)
-            except Exception:  # noqa: BLE001 —— 脚本生成失败不影响列表
-                pass
-        if doc != item:
-            store.put("testCases", doc["id"], doc)
-            items[index] = doc
+    # 摘要视图只读：不回填、不生成脚本，避免列表请求产生写放大。
+    if view != "summary":
+        # 惰性回填用例来源证据与指纹（幂等）；旧数据首次读取后即具备来源字段
+        for index, item in enumerate(items):
+            doc = case_origin.backfill_case(item)
+            if doc.get("caseType") == "api" and str(doc.get("relatedApi") or "").strip() and not doc.get("script"):
+                try:
+                    from .. import api_case_script
+                    doc["script"] = api_case_script.to_pytest(doc)
+                except Exception:  # noqa: BLE001 —— 脚本生成失败不影响列表
+                    pass
+            doc = case_automation.sync_api_automation(doc)
+            if doc != item:
+                store.put("testCases", doc["id"], doc)
+                items[index] = doc
     if not includeArchived:
         items = [item for item in items if not item.get("archived")]
     if requirementId:
@@ -1441,7 +1470,16 @@ def list_testcases(
         if section not in case_sections.SECTION_CN:
             raise HTTPException(400, f"未知的章节: {section}")
         items = [item for item in items if item.get("sourceSection") == section]
+    if view == "summary":
+        rows = [_case_summary(item) for item in items]
+        return ok({"items": rows, "total": len(rows), "view": "summary"})
     return ok(items)
+
+
+@router.get("/testcases/detail/{case_id}")
+def get_testcase_detail(case_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    """用例详情：列表摘要不携带脚本与完整证据，编辑/详情按需读取完整文档。"""
+    return ok(must_doc("testCases", case_id, pid))
 
 
 @router.post("/testcases")
@@ -1470,6 +1508,7 @@ def create_testcase(
             case["script"] = api_case_script.to_pytest(case)
         except Exception:  # noqa: BLE001 —— 脚本生成失败不应阻断用例保存
             pass
+    case = case_automation.sync_api_automation(case)
     store.put("testCases", case["id"], case)
     return ok(case)
 
@@ -1479,9 +1518,13 @@ def update_testcase(
     case_id: str,
     body: TestCaseUpdate,
     pid: str = Depends(project_reviewer_scope),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     case = must_doc("testCases", case_id, pid)
+    old_expected = str(case.get("expected") or "")
     patch = body.model_dump(exclude_unset=True)
+    # expectedNote 只用于沉淀经验，不写入用例字段。
+    expected_note = str(patch.pop("expectedNote", "") or "")
     case.update({key: value for key, value in patch.items() if value is not None})
     case["projectId"] = pid
     case["updatedAt"] = now_label()
@@ -1496,8 +1539,31 @@ def update_testcase(
             case["script"] = api_case_script.to_pytest(case)
         except Exception:  # noqa: BLE001 —— 脚本生成失败不应阻断用例保存
             pass
+    case = case_automation.sync_api_automation(case)
     store.put("testCases", case_id, case)
-    return ok(case)
+    # 人工修正预期结果后沉淀为经验，供后续生成用例参考（同值重复保存不重复记录）。
+    lesson = None
+    if "expected" in patch and str(case.get("expected") or "") != old_expected:
+        lesson = case_experience.record_correction(
+            pid, case, old_expected, str(case.get("expected") or ""),
+            note=expected_note, actor=user.name,
+        )
+    return ok({**case, "expectedLesson": lesson} if lesson else case)
+
+
+@router.get("/testcases/experience")
+def list_case_experience(
+    requirementId: str = "",
+    module: str = "",
+    relatedApi: str = "",
+    limit: int = 20,
+    pid: str = Depends(project_scope),
+) -> dict[str, Any]:
+    """预期修正经验列表：供用例详情/生成页展示，按接口 > 需求 > 模块排序。"""
+    return ok(case_experience.query(
+        pid, requirement_id=requirementId, module=module,
+        related_api=relatedApi, limit=limit,
+    ))
 
 
 @router.delete("/testcases/{case_id}")
@@ -1635,6 +1701,7 @@ def _execute_case(case: dict[str, Any], *, pid: str, env, schema_lookup, force: 
             report = run_api_case(case, schema_lookup=schema_lookup, force=force, env=env, project_id=pid)
             report["mode"] = "api"
             report["executor"] = {"key": "api", "label": "API 接口执行", "framework": "httpx"}
+    failure_cause.annotate([report], source=report.get("mode") or "api")
     return report
 
 
@@ -1732,7 +1799,7 @@ def run_testcase(
     report = _execute_case(case, pid=pid, env=env, schema_lookup=schema_lookup, force=body.force)
     # 执行失败自动提缺陷草稿（地基二两阶段提交：人工确认才转正，同因去重）
     if report.get("verdict") in ("不符", "无法执行"):
-        defect_service.create_draft(
+        draft = defect_service.create_draft(
             pid,
             title=f"{case.get('title', case_id)} 执行失败",
             source="执行失败",
@@ -1751,7 +1818,11 @@ def run_testcase(
                 **git_context.failure_context(pid, case),
             },
         )
+        report["draftId"] = draft.get("id", "")
+        if draft.get("externalBug"):
+            report["externalBug"] = draft["externalBug"]
     case["lastRun"] = _case_last_run(report)
+    case = case_automation.sync_api_automation(case)
     store.put("testCases", case_id, case)
     # 单次运行也进入报告历史，保证证据可追溯（此前只有套件执行写报告）
     doc = api_report.create_report(
@@ -2055,6 +2126,13 @@ def _generate_cases_impl(
         if row:
             prd_doc = row[0]
 
+    lessons_text = case_experience.prompt_block(
+        pid, requirement_id=body.requirementId or "",
+        module=(requirement.title if requirement else ""))
+    if lessons_text:
+        context += ("\n\n本项目历史预期修正经验（生成 expected 时必须参考，"
+                    "避免重复错误）：\n" + lessons_text)
+
     if body.engine == "internal":
         drafts = local_generate(
             title=requirement.title if requirement else body.source,
@@ -2089,6 +2167,8 @@ def _generate_cases_impl(
     # 按策略过滤（外部模型可能不严格遵循，这里强制对齐勾选的策略）
     wanted = {STRATEGY_CN.get(s, s) for s in body.strategies}
     drafts = [d for d in drafts if not wanted or d.get("type") in wanted] or drafts
+    # 同接口已有预期修正经验时，生成草稿直接采用修正后的预期。
+    case_experience.apply_expected_lessons(pid, drafts)
 
     start = next_numeric_id(store.all("testCases", pid), "id", "TC")
     from ..agent_registry import record_agent_run
@@ -3488,6 +3568,7 @@ def generate_api_cases(
                     "dbResult": outcome.get("dbResult"),
                     "review": outcome.get("review"),
                 }
+                case = case_automation.sync_api_automation(case)
                 store.put("testCases", case["id"], case)
                 runs.append({"caseId": case["id"], "title": case["title"],
                              "verdict": outcome["verdict"], "detail": outcome.get("detail", ""),
@@ -4081,15 +4162,6 @@ def run_scenario(
     return ok(task)
 
 
-@router.post("/poc/minimal")
-def run_minimal_poc(body: PocMinimalRequest, pid: str = Depends(project_editor_scope),
-                    user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
-    """最小需求 POC：需求→接口关联→用例→pytest 脚本→执行→报告，全过程确定性。"""
-    try:
-        return ok(poc_minimal.run(db, pid, user, body))
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-
 
 @router.post("/api-cases/run-batch")
 def run_api_cases_batch(
@@ -4179,6 +4251,7 @@ def _batch_executor(task: dict[str, Any], report) -> str | None:
                 attempt = 2
                 outcome = _execute_case(case, pid=pid, env=env, schema_lookup=schema_lookup)
             case["lastRun"] = _case_last_run(outcome)
+            case = case_automation.sync_api_automation(case)
             store.put("testCases", case["id"], case)
             results.append(api_report.build_result(case, outcome, attempts=attempt, started=case_started))
             report(10 + int(80 * index / total),

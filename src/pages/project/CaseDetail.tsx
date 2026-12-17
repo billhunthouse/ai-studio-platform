@@ -70,13 +70,13 @@ function RunReviewCard({ review }: { review?: RunReview }) {
 
 type FormState = {
   title: string; module: string; type: string; priority: string; status: string; version: string;
-  precondition: string; steps: string; expected: string;
+  precondition: string; steps: string; expected: string; expectedNote: string;
   caseType: "api" | "functional"; relatedApi: string; testData: string; dbCheck: string; designMethod: string;
 };
 
 const toForm = (c: TestCase): FormState => ({
   title: c.title, module: c.module, type: c.type, priority: c.priority, status: c.status, version: c.version,
-  precondition: c.precondition, steps: c.steps.join("\n"), expected: c.expected,
+  precondition: c.precondition, steps: c.steps.join("\n"), expected: c.expected, expectedNote: "",
   caseType: caseTypeOf(c), relatedApi: c.relatedApi ?? "", testData: c.testData ?? "",
   dbCheck: c.dbCheck ?? "", designMethod: c.designMethod ?? "",
 });
@@ -147,6 +147,7 @@ export function CaseDetail() {
 
   const save = async () => {
     if (!form) return;
+    const expectedChanged = form.expected.trim() !== c.expected.trim();
     try {
       const updated = await testcasesApi.update(c.id, {
         title: form.title, module: form.module, type: form.type,
@@ -154,13 +155,14 @@ export function CaseDetail() {
         precondition: form.precondition,
         steps: form.steps.split("\n").map((s) => s.trim()).filter(Boolean),
         expected: form.expected,
+        expectedNote: expectedChanged ? form.expectedNote.trim() || undefined : undefined,
         caseType: form.caseType,
         relatedApi: form.relatedApi, testData: form.testData,
         dbCheck: form.dbCheck, designMethod: form.designMethod,
       });
       setData(updated);
       setEditing(false);
-      toast("用例已保存");
+      toast(expectedChanged ? "用例已保存，预期修正已沉淀为经验，后续生成用例会参考" : "用例已保存");
     } catch (e) {
       toast(e instanceof Error ? e.message : "保存失败");
     }
@@ -291,6 +293,20 @@ export function CaseDetail() {
               <Input className="w-full font-mono text-[11px]" value={form.relatedApi} onChange={(e) => setForm({ ...form, relatedApi: e.target.value })} />
             </Field>
             <Field label="设计方法"><Input className="w-full" value={form.designMethod} onChange={(e) => setForm({ ...form, designMethod: e.target.value })} /></Field>
+            <Field label="预期结果" hint="可手动修正 AI 生成的预期；支持 HTTP 500 / 业务码为 50000 等精确写法">
+              <Textarea className="h-20 w-full" value={form.expected} onChange={(e) => setForm({ ...form, expected: e.target.value })} />
+            </Field>
+            {form.expected.trim() !== c.expected.trim() && (
+              <>
+                <Field label="修正说明" hint="可选。说明为什么原预期不对，会随修正一起沉淀为经验">
+                  <Input className="w-full text-[11px]" placeholder="例如：该接口对缺失必填参数的实际契约就是返回 500"
+                    value={form.expectedNote} onChange={(e) => setForm({ ...form, expectedNote: e.target.value })} />
+                </Field>
+                <div className="rounded-md border border-brand-100 bg-brand-50/60 px-2.5 py-2 text-[10px] leading-4 text-brand-700">
+                  保存后本次「原预期 → 新预期」会沉淀为项目经验；同接口后续生成的用例会自动采用修正后的预期。
+                </div>
+              </>
+            )}
             <Field label="测试数据"><Textarea className="h-16 w-full" value={form.testData} onChange={(e) => setForm({ ...form, testData: e.target.value })} /></Field>
             <Field label="数据库校验点"><Textarea className="h-16 w-full" value={form.dbCheck} onChange={(e) => setForm({ ...form, dbCheck: e.target.value })} /></Field>
           </div>
@@ -873,7 +889,14 @@ export function CaseDetail() {
               <div className="mb-1 text-[11px] text-ink-500">测试步骤</div>
               <ol className="list-decimal space-y-1 pl-4">{c.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
             </div>
-            <div><div className="mb-1 text-[11px] text-ink-500">预期结果</div><div>{c.expected}</div></div>
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-[11px] text-ink-500">
+                <span>预期结果</span>
+                <button type="button" className="text-brand-600 underline decoration-dotted" onClick={startEdit}
+                  title="手动修正预期；保存后会沉淀为生成经验">编辑</button>
+              </div>
+              <div>{c.expected}</div>
+            </div>
             {c.dbCheck && (
               <div className="rounded-lg border border-brand-100 bg-brand-50/50 px-3 py-2">
                 <div className="mb-1 text-[11px] font-semibold text-brand-700">数据库校验点</div>

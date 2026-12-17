@@ -449,7 +449,7 @@ def _compose(pid: str) -> dict[str, Any]:
 
     def _judgeable(c: dict[str, Any]) -> bool:
         exp = parse_expectation(c.get("expected") or "")
-        return exp["http"] is not None or exp["code"] is not None
+        return exp["http"] is not None or exp["code"] is not None or exp.get("codeExact") is not None
 
     judge_cases = [
         c for r in unverified for c in by_req.get(r["id"], [])

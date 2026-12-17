@@ -1,16 +1,11 @@
-"""文件视图与热点分析（对照代码分析手册 3.1 / 3.7）。
+"""文件视图（对照代码分析手册 3.1）。
 
 - 文件视图：目录树 + 源码（只读）+ 结构（方法/测试标记）+ 依赖（依赖谁/被谁依赖/哪些测试引用）；
-- 热点：改动次数（最近 N 次提交）× 被依赖次数（跨文件调用）、最多被调、调用最多、最长函数、
-  疑似无用代码、入口函数；
-- 边界：只读仓库副本（防目录穿越）；非 Java 文件不做调用关系，仅可查看源码；
-  改动次数需要 git 历史，没有时不编造。
+- 边界：只读仓库副本（防目录穿越）；非 Java 文件不做调用关系，仅可查看源码。
 """
 from __future__ import annotations
 
-import os
 import re
-import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -137,90 +132,6 @@ def _test_files_referencing(root: Path, names: list[str]) -> list[str]:
             continue
     return sorted(found)[:20]
 
-
-def _git_churn(root: Path, commits: int) -> tuple[dict[str, int], str]:
-    if not (root / ".git").exists():
-        return {}, "没有 git 历史：改动次数不可用（上传/目录副本）"
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(root), "log", "--name-only", "--pretty=format:", f"-{commits}"],
-            capture_output=True, text=True, timeout=30,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return {}, f"git 读取失败：{exc}"
-    if proc.returncode != 0:
-        return {}, f"git 读取失败：{proc.stderr.strip()[:120]}"
-    counts: dict[str, int] = {}
-    for line in proc.stdout.splitlines():
-        rel = line.strip()
-        if rel and Path(rel).suffix.lower() in SOURCE_EXTS:
-            counts[rel] = counts.get(rel, 0) + 1
-    return counts, ""
-
-
-def hotspots(pid: str, repo_id: str, commits: int = 500, db: Session | None = None) -> dict[str, Any]:
-    repo, root = repo_root_for(pid, repo_id)
-    methods = _graph(pid, repo)
-    if not methods:
-        raise HTTPException(400, "该仓库尚未生成调用图：请先扫描")
-
-    reverse: dict[str, list[str]] = {}
-    file_fan_in: dict[str, int] = {}
-    for mid, method in methods.items():
-        for target in method.get("resolved", []):
-            reverse.setdefault(target, []).append(mid)
-            if target in methods and methods[target]["file"] != method["file"]:
-                file_fan_in[methods[target]["file"]] = file_fan_in.get(methods[target]["file"], 0) + 1
-
-    entries: set[str] = set()
-    if db is not None:
-        artifacts = db.scalars(
-            select(TraceCodeArtifact).where(
-                TraceCodeArtifact.project_id == pid, TraceCodeArtifact.status == "active")
-        ).all()
-        entries = {a.entry_point for a in artifacts if a.entry_point}
-
-    def brief(mid: str) -> dict[str, Any]:
-        m = methods[mid]
-        return {"id": mid, "file": m["file"], "line": m.get("line", 0),
-                "covered": bool(m.get("covered")), "fanIn": len(reverse.get(mid, [])),
-                "callees": len(m.get("resolved", [])),
-                "length": max(0, (m.get("endLine") or m.get("line", 0)) - m.get("line", 0) + 1)}
-
-    most_called = sorted((brief(m) for m in methods), key=lambda x: -x["fanIn"])[:20]
-    most_calling = sorted((brief(m) for m in methods), key=lambda x: -x["callees"])[:20]
-    longest = sorted((brief(m) for m in methods), key=lambda x: -x["length"])[:20]
-    dead = [brief(m) for m in methods
-            if len(reverse.get(m, [])) == 0 and m not in entries]
-    dead.sort(key=lambda x: -x["length"])
-    entry_like = [brief(m) for m in methods
-                  if len(reverse.get(m, [])) == 0 and m not in entries and methods[m].get("resolved")]
-    entry_functions = sorted((brief(m) for m in entries if m in methods), key=lambda x: x["id"])
-
-    churn, churn_note = _git_churn(root, max(10, min(commits, 2000)))
-    most_changed = [{"file": f, "churn": c} for f, c in sorted(churn.items(), key=lambda kv: -kv[1])[:20]]
-    quadrant = [
-        {"file": f, "churn": c, "fanIn": file_fan_in.get(f, 0), "score": c * file_fan_in.get(f, 0)}
-        for f, c in churn.items() if file_fan_in.get(f, 0) > 0
-    ]
-    quadrant.sort(key=lambda x: -x["score"])
-
-    return {
-        "repoId": repo["id"], "repoName": repo.get("name", ""),
-        "commitsWindow": commits,
-        "quadrant": quadrant[:30],
-        "mostCalled": most_called, "mostCalling": most_calling, "longest": longest,
-        "mostChanged": most_changed,
-        "deadCode": [{"id": x["id"], "file": x["file"], "line": x["line"]} for x in dead[:50]],
-        "deadCodeTotal": len(dead),
-        "entryFunctions": entry_functions,
-        "entryLike": [{"id": x["id"], "file": x["file"], "line": x["line"]} for x in entry_like[:30]],
-        "notes": {
-            "churn": churn_note or f"最近 {commits} 次提交",
-            "deadCode": "没有调用方的函数只是线索：框架/反射/配置调用静态分析看不到，删除前需人工确认",
-            "quadrant": "横轴改动次数、纵轴跨文件被调用次数；右上角优先回归",
-        },
-    }
 
 # ---------------------------------------------------------------- 星图 / 模块依赖（手册 3.6）
 def _method_module(rel: str, depth: int) -> str:

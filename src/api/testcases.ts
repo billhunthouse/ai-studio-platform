@@ -27,6 +27,21 @@ export interface AgentCasePreview {
   pendingQuestions?: string[];
 }
 
+export type CaseLesson = {
+  id: string;
+  caseId: string;
+  caseTitle?: string;
+  requirementId?: string;
+  module?: string;
+  relatedApi?: string;
+  oldExpected: string;
+  newExpected: string;
+  note?: string;
+  actor?: string;
+  source?: string;
+  createdAt: string;
+};
+
 export const testcasesApi = {
   /** requirementId + section 同时在后端生效，确保列表只含本需求本章节用例 */
   list: (requirementId?: string, section?: string, requirementScope: "current" | "descendants" = "current") => {
@@ -37,10 +52,27 @@ export const testcasesApi = {
     const query = qs.toString();
     return get<TestCase[]>(`/testcases${query ? `?${query}` : ""}`);
   },
+  /** 列表摘要：不携带脚本/请求响应/断言全文，供用例列表首屏使用 */
+  summary: (requirementId?: string, section?: string, requirementScope: "current" | "descendants" = "current") => {
+    const qs = new URLSearchParams({ view: "summary" });
+    if (requirementId) qs.set("requirementId", requirementId);
+    if (section) qs.set("section", section);
+    if (requirementId) qs.set("requirementScope", requirementScope);
+    return get<{ items: TestCase[]; total: number; view: "summary" }>(`/testcases?${qs.toString()}`);
+  },
+  /** 用例详情：编辑/详情按需读取完整文档（含脚本与证据） */
+  detail: (id: string) => get<TestCase>(`/testcases/detail/${encodeURIComponent(id)}`),
   create: (input: Omit<TestCase, "id" | "updatedAt" | "version" | "status">) =>
     post<TestCase>("/testcases", input),
-  update: (id: string, body: Partial<TestCase>) =>
-    put<TestCase>(`/testcases/${encodeURIComponent(id)}`, body),
+  update: (id: string, body: Partial<TestCase> & { expectedNote?: string }) =>
+    put<TestCase & { expectedLesson?: CaseLesson | null }>(`/testcases/${encodeURIComponent(id)}`, body),
+  experience: (params: { requirementId?: string; module?: string; relatedApi?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== "") qs.set(key, String(value));
+    });
+    return get<CaseLesson[]>(`/testcases/experience${qs.toString() ? `?${qs}` : ""}`);
+  },
   remove: (id: string) => del<null>(`/testcases/${encodeURIComponent(id)}`),
   engines: () => get<{
     engines: Array<{ value: "internal" | "external" | "agent"; label: string; available: boolean; desc: string }>;

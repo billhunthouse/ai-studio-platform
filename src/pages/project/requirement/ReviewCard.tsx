@@ -97,6 +97,7 @@ export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
     () => [...issues].sort((a, b) => (SEVERITY_META[a.severity]?.order ?? 9) - (SEVERITY_META[b.severity]?.order ?? 9)),
     [issues],
   );
+  const aiMissing = dimensions.some((dim) => dim.status === "failed" || dim.status === "partial");
 
   return (
     <Card className="h-fit" title="质量评估">
@@ -120,11 +121,18 @@ export function ReviewCard({ requirementId, title, onEnriched, onReviewed }: {
             reviewedAt={review.reviewedAt}
             counts={counts}
             enriching={enriching}
+            aiMissing={dimensions.length > 0 && dimensions.every((dim) => dim.status === "failed" || dim.status === "partial")}
             reviewing={reviewing}
             onEnrich={() => void beginEnrich()}
             onReReview={() => void runReview()}
             onOpenIssues={openIssues}
           />
+          {aiMissing && (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-[10px] leading-4 text-amber-800">
+              AI 语义规则未执行（模型不可用或未配置）。当前维度分只代表引擎规则，不是质量结论；
+              完整性、AC、来源与缺口请看下方「完整性评估（确定性）」。
+            </div>
+          )}
           {dimensions.length > 0 && (
             <div className="mt-3 border-t border-ink-100 pt-3">
               <ReviewDimensionBars dimensions={dimensions} />

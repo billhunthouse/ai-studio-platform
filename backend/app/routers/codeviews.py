@@ -1,4 +1,4 @@
-"""文件视图 / 热点分析 API（对照代码分析手册 3.1 / 3.7）。只读。"""
+"""文件视图 API（对照代码分析手册 3.1 / 3.7）。只读。"""
 from __future__ import annotations
 
 from typing import Any
@@ -44,10 +44,3 @@ def cases_compare(repoId: str = "", pid: str = Depends(project_scope),
                   db: Session = Depends(get_db)) -> dict[str, Any]:
     """接口用例对照：代码接口与平台 API 用例的覆盖/缺口/悬空引用。"""
     return ok(api_case_match.compare(pid, repoId, db))
-
-
-@router.get("/hotspots")
-def hotspots(repoId: str, commits: int = 500, pid: str = Depends(project_scope),
-             db: Session = Depends(get_db)) -> dict[str, Any]:
-    """热点：改动×依赖象限、最多被调/调用最多/最长函数、改动最频繁、疑似无用、入口函数。"""
-    return ok(codeviews.hotspots(pid, repoId, commits=commits, db=db))

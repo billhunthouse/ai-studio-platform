@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiTestApi, testcasesApi, webuiApi } from "@/api";
 import type { UiCaseIndexItem } from "@/api/webui";
@@ -202,7 +202,7 @@ export function CaseList() {
   const sectionFilter = params.get("section") ?? "";
   const requirementScope = params.get("requirementScope") === "descendants" ? "descendants" as const : "current" as const;
   const { data, setData, reload, loading } = useAsync(
-    () => testcasesApi.list(reqFilter || undefined, sectionFilter || undefined, requirementScope),
+    () => testcasesApi.summary(reqFilter || undefined, sectionFilter || undefined, requirementScope).then((r) => r.items),
     [reqFilter, sectionFilter, requirementScope], [] as TestCase[]);
   const { user } = useAuth();
   // 自动化索引：判断每条用例是否已转成可执行脚本（有 PO 映射、步骤可展开）
@@ -218,6 +218,8 @@ export function CaseList() {
   const [status, setStatus] = useState("全部状态");
   const [typeFilter, setTypeFilter] = useState("全部测试类型");
   const [moduleFilter, setModuleFilter] = useState("全部模块");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 50;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
@@ -243,14 +245,19 @@ export function CaseList() {
     && (typeFilter === "全部测试类型" || caseTypeOf(c) === (typeFilter === "API 测试" ? "api" : "functional"))
     && (moduleFilter === "全部模块" || c.module === moduleFilter)
     && (!query || c.title.includes(query) || c.id.includes(query)));
-  const allVisiblePicked = list.length > 0 && list.every((c) => selected.has(c.id));
+  const pageCount = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const pageItems = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const allVisiblePicked = pageItems.length > 0 && pageItems.every((c) => selected.has(c.id));
   const selectedVisible = list.filter((c) => selected.has(c.id)).length;
+  useEffect(() => { setPage(1); }, [query, status, typeFilter, moduleFilter, reqFilter, sectionFilter]);
+  useEffect(() => { if (page > pageCount) setPage(pageCount); }, [page, pageCount]);
 
   const openCreate = () => { setEditing(null); setForm(EMPTY); setOpen(true); };
-  const openEdit = (c: TestCase) => {
-    setEditing(c);
-    setForm({ title: c.title, module: c.module, type: c.type, priority: c.priority, precondition: c.precondition,
-      steps: c.steps.join("\n"), expected: c.expected, sourceSection: c.sourceSection ?? "" });
+  const openEdit = async (c: TestCase) => {
+    const full = await testcasesApi.detail(c.id);
+    setEditing(full);
+    setForm({ title: full.title, module: full.module, type: full.type, priority: full.priority, precondition: full.precondition,
+      steps: full.steps.join("\n"), expected: full.expected, sourceSection: full.sourceSection ?? "" });
     setOpen(true);
   };
 
@@ -288,7 +295,7 @@ export function CaseList() {
   });
 
   const toggleAll = () => setSelected(
-    allVisiblePicked ? new Set() : new Set(list.map((c) => c.id)),
+    allVisiblePicked ? new Set() : new Set(pageItems.map((c) => c.id)),
   );
 
   /** 批量执行：逐条调用同一运行入口；未自动化的功能用例明确跳过。 */
@@ -368,11 +375,8 @@ export function CaseList() {
   return (
     <>
       <Card>
-        <Toolbar placeholder="搜索用例标题/编号" onSearch={setQuery} onStatusChange={setStatus} statusOptions={["全部状态", "通过", "待评审", "草稿"]}>
-          <Select opts={["全部测试类型", "API 测试", "功能测试"]} className="w-36" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} />
-          <Select aria-label="按模块筛选" opts={["全部模块", ...modules]} className="w-32"
-            value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} />
-          <Btn v="ghost" size="sm" onClick={toggleAll}>{allVisiblePicked ? "取消全选" : "全选筛选"}</Btn>
+        <Toolbar placeholder="搜索用例标题/编号" onSearch={setQuery} filters={<></>}>
+          <Btn v="ghost" size="sm" onClick={toggleAll}>{allVisiblePicked ? "取消全选" : "全选本页"}</Btn>
           <Btn v="secondary" size="sm" disabled={batchRunning || selectedVisible === 0}
             onClick={() => void runSelected()}>运行选中（{selectedVisible}）</Btn>
           {reqFilter && (
@@ -410,10 +414,26 @@ export function CaseList() {
           </div>
         )}
         <Table
-          cols={["选择", "ID", "标题", "模块", "测试类型", "自动化", "绑定页面", "类型", "优先级", "关联需求", "来源章节", "状态", "最近运行"]}
-          rows={list.map((c) => {
+          cols={[
+            <input key="all" type="checkbox" aria-label="全选本页" checked={allVisiblePicked} onChange={toggleAll} />,
+            "ID", "标题",
+            <Select key="module" aria-label="按模块筛选" className="h-7 w-24 text-[11px]" opts={["全部模块", ...modules]}
+              value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} />,
+            <Select key="caseType" aria-label="按测试类型筛选" className="h-7 w-24 text-[11px]" opts={["全部测试类型", "API 测试", "功能测试"]}
+              value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} />,
+            "自动化", "绑定页面", "类型", "优先级", "关联需求", "来源章节",
+            <Select key="status" aria-label="按状态筛选" className="h-7 w-24 text-[11px]" opts={["全部状态", "通过", "待评审", "草稿"]}
+              value={status} onChange={(e) => setStatus(e.target.value)} />,
+            "最近运行",
+          ]}
+          rows={pageItems.map((c) => {
             const ct = caseTypeOf(c);
             const run = c.lastRun;
+            const apiAutomated = ct === "api" && !!c.relatedApi;
+            const automated = apiAutomated || c.automationImplementation === "executable";
+            const verificationLabel = c.automationVerification === "passed" ? "已通过"
+              : c.automationVerification === "failed" ? "失败"
+              : c.automationVerification === "blocked" ? "受阻" : "未验证";
             const b = autoMap.get(c.id)?.binding;
             const riskDot: Record<string, string> = {
               confirmed: "bg-emerald-500", guess: "bg-amber-400", mismatch: "bg-rose-500",
@@ -434,8 +454,8 @@ export function CaseList() {
               <span title={ct === "api" ? "API 测试用例：点击运行可真实执行" : "功能测试用例：已转为自动化脚本的可直接驱动浏览器执行"}>
                 <Tag t={CASE_TYPE_CN[ct]} c={ct === "api" ? "blue" : "gray"} dot={false} />
               </span>,
-              c.automationImplementation === "executable"
-                ? <span title={`已验证可执行：${c.automationVerification || "未记录验证状态"}`}><Tag t="是" c="green" dot={false} /></span>
+              automated
+                ? <span title={apiAutomated ? `API 自动化：${c.relatedApi}（${verificationLabel}）` : `UI 自动化：${verificationLabel}`}><Tag t="是" c="green" dot={false} /></span>
                 : <span title={c.automationImplementation ? `自动化实现状态：${c.automationImplementation}` : "尚未完成可执行自动化实现"}><Tag t="否" c="gray" dot={false} /></span>,
               ct === "api"
                 ? <span className="text-[10px] text-ink-300">—</span>
@@ -476,29 +496,36 @@ export function CaseList() {
             linkText: "手工新建",
             onLink: openCreate,
           }}
-          onRowClick={(i) => navigate(`/project/${pid}/testcases/${encodeURIComponent(list[i].id)}`)}
+          onRowClick={(i) => navigate(`/project/${pid}/testcases/${encodeURIComponent(pageItems[i].id)}`)}
           actions={(i) => {
-            const ct = caseTypeOf(list[i]);
-            const auto = autoMap.get(list[i].id);
-            const uiRunnable = ct === "api" || list[i].automationImplementation === "executable";
+            const ct = caseTypeOf(pageItems[i]);
+            const auto = autoMap.get(pageItems[i].id);
+            const uiRunnable = ct === "api" || pageItems[i].automationImplementation === "executable";
             return (
               <>
                 <span title={!uiRunnable ? "尚未转化为自动化脚本，运行按钮不可用" : ct === "api" ? "真实调用后端接口执行" : "驱动真实浏览器执行 UI 步骤"}>
                   <Btn v="secondary" size="sm" disabled={!uiRunnable}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (ct === "api") setRunTarget(list[i]);
-                      else setUiTarget(list[i]);
+                      if (ct === "api") setRunTarget(pageItems[i]);
+                      else setUiTarget(pageItems[i]);
                     }}>
                     运行
                   </Btn>
                 </span>
-                <Btn v="secondary" size="sm" onClick={(e) => { e.stopPropagation(); openEdit(list[i]); }}>编辑</Btn>
-                <Btn v="danger" size="sm" onClick={(e) => { e.stopPropagation(); remove(list[i].id); }}>删除</Btn>
+                <Btn v="secondary" size="sm" onClick={(e) => { e.stopPropagation(); void openEdit(pageItems[i]); }}>编辑</Btn>
+                <Btn v="danger" size="sm" onClick={(e) => { e.stopPropagation(); remove(pageItems[i].id); }}>删除</Btn>
               </>
             );
           }}
         />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-3 text-[11px] text-ink-500">
+          <span>共 {list.length} 条 · 第 {page}/{pageCount} 页</span>
+          <div className="flex items-center gap-1">
+            <Btn v="ghost" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</Btn>
+            <Btn v="ghost" size="sm" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>下一页</Btn>
+          </div>
+        </div>
       </Card>
 
       <Modal open={open} title={editing ? `编辑用例 · ${editing.id}` : "新建用例"} onClose={() => setOpen(false)} width="max-w-2xl" footer={<><Btn v="ghost" onClick={() => setOpen(false)}>取消</Btn><Btn onClick={save}>保存</Btn></>}>
@@ -522,7 +549,9 @@ export function CaseList() {
           </div>
           <Field label="前置条件"><Input className="w-full" value={form.precondition} onChange={(e) => setForm({ ...form, precondition: e.target.value })} /></Field>
           <Field label="测试步骤" hint="每行一个步骤"><Textarea className="w-full h-28" value={form.steps} onChange={(e) => setForm({ ...form, steps: e.target.value })} /></Field>
-          <Field label="预期结果"><Textarea className="w-full h-20" value={form.expected} onChange={(e) => setForm({ ...form, expected: e.target.value })} /></Field>
+          <Field label="预期结果" hint="支持 HTTP 500 / 业务码为 50000 等精确写法；修正后会沉淀为生成经验">
+            <Textarea className="w-full h-20" value={form.expected} onChange={(e) => setForm({ ...form, expected: e.target.value })} />
+          </Field>
         </div>
       </Modal>
 

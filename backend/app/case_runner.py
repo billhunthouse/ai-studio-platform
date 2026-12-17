@@ -317,8 +317,8 @@ def evaluate_assertions(assertions: list[dict], status: int, headers: dict[str, 
 
 
 def parse_expectation(expected: str) -> dict:
-    """从预期文本提取机器可判定条件。"""
-    exp: dict[str, Any] = {"http": None, "code": None, "dataNonEmpty": None}
+    """从预期文本提取机器可判定条件（支持精确 HTTP 状态码与精确业务码）。"""
+    exp: dict[str, Any] = {"http": None, "code": None, "codeExact": None, "dataNonEmpty": None}
     if not expected:
         return exp
     m = re.search(r"HTTP\s*(\d{3})", expected)
@@ -328,7 +328,15 @@ def parse_expectation(expected: str) -> dict:
         exp["http"] = "4xx"
     elif re.search(r"HTTP\s*2xx|2xx", expected):
         exp["http"] = "2xx"
-    if re.search(r"业务码为?0|业务码.{0,4}为\s*0|code\s*=?\s*0(?!0)", expected):
+    # 精确业务码优先：「业务码为 50000」「code=50000」；0 仍走通用成功码规则。
+    exact = re.search(r"(?:业务码|code)\s*(?:为|=|是|:)?\s*(-?\d{1,6})(?!\d)", expected, re.I)
+    if exact:
+        value = int(exact.group(1))
+        if value == 0:
+            exp["code"] = 0
+        else:
+            exp["codeExact"] = value
+    elif re.search(r"业务码为?0|业务码.{0,4}为\s*0|code\s*=?\s*0(?!0)", expected):
         exp["code"] = 0
     elif re.search(r"业务码非?0|业务码.{0,6}非\s*0|非\s*0", expected):
         exp["code"] = "nonzero"
@@ -337,7 +345,8 @@ def parse_expectation(expected: str) -> dict:
     return exp
 
 
-def _judge(exp_http: Any, exp_code: Any, exp_data: Any, status: int, body: dict) -> tuple[bool, str]:
+def _judge(exp_http: Any, exp_code: Any, exp_data: Any, status: int, body: dict,
+           exp_code_exact: int | None = None) -> tuple[bool, str]:
     """返回 (通过, 不通过原因)。"""
     actual_code = body.get("code")
     if exp_http is not None:
@@ -349,7 +358,10 @@ def _judge(exp_http: Any, exp_code: Any, exp_data: Any, status: int, body: dict)
                 return False, f"预期 2xx，实际 HTTP={status}"
         elif status != exp_http:
             return False, f"预期 HTTP={exp_http}，实际 HTTP={status}"
-    if exp_code == 0:
+    if exp_code_exact is not None:
+        if actual_code != exp_code_exact:
+            return False, f"预期业务码 {exp_code_exact}，实际 code={actual_code}/msg={str(body.get('msg'))[:40]}"
+    elif exp_code == 0:
         if actual_code != 0:
             return False, f"预期业务码 0，实际 code={actual_code}/msg={str(body.get('msg'))[:40]}"
         if exp_data and not body.get("data"):
@@ -880,9 +892,11 @@ def run_case(case: dict, schema_lookup=None, force: bool = False, env: Env | Non
             + "；".join(f"{r['type']} {r['expression']} 期望 {r['expected']} 实际 {r['actual']}" for r in failed[:2]))
         exec_log.append(f"断言 {len(assertion_results) - len(failed)}/{len(assertion_results)} 通过")
     else:
-        has_expectation = exp["http"] is not None or exp["code"] is not None
+        has_expectation = (exp["http"] is not None or exp["code"] is not None
+                           or exp.get("codeExact") is not None)
         if has_expectation:
-            passed, reason = _judge(exp["http"], exp["code"], exp["dataNonEmpty"], status, resp)
+            passed, reason = _judge(exp["http"], exp["code"], exp["dataNonEmpty"], status, resp,
+                                    exp.get("codeExact"))
             verdict = "通过" if passed else "不符"
             detail = "" if passed else reason
         else:

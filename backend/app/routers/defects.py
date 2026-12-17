@@ -121,6 +121,7 @@ def create_draft(
     return ok(defect_service.create_draft(
         pid, title=body.title, source="手工", trigger=user.name,
         case_id=body.caseId, requirement_id=body.requirementId, detail=body.detail, dedupe=False,
+        auto_push=False,
     ))
 
 

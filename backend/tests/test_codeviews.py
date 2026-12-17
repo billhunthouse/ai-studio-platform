@@ -90,25 +90,6 @@ def test_path_traversal_rejected(app_client, admin_headers, tmp_path: Path) -> N
     assert missing.status_code == 404
 
 
-def test_hotspots(app_client, admin_headers, tmp_path: Path) -> None:
-    _seed(tmp_path)
-    data = app_client.get("/api/v1/trace/codes/hotspots?repoId=R-FV&commits=100",
-                          headers=admin_headers).json()["data"]
-    assert data["mostCalled"][0]["id"] == "Ctrl#create" or data["mostCalled"][0]["fanIn"] >= 0
-    # 改动最频繁：Helper.java 被两次提交触及
-    assert data["mostChanged"][0]["file"].endswith("Helper.java")
-    # 象限：Helper 有机改动与跨文件被调用
-    files = {q["file"] for q in data["quadrant"]}
-    assert "src/main/java/Helper.java" in files
-    # 疑似无用代码：orphan（无调用方、非入口）
-    dead_ids = {d["id"] for d in data["deadCode"]}
-    assert "Helper#orphan" in dead_ids
-    # 入口函数来自接口入口
-    assert any(e["id"] == "Ctrl#create" for e in data["entryFunctions"])
-    assert data["notes"]["churn"]
-    assert "人工确认" in data["notes"]["deadCode"]
-
-
 def test_graph_and_module_dependencies(app_client, admin_headers, tmp_path: Path) -> None:
     _seed(tmp_path)
     graph = app_client.get("/api/v1/trace/codes/graph?repoId=R-FV&limit=100",

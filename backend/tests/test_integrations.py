@@ -83,7 +83,7 @@ def test_defect_confirm_pushes_external(app_client, admin_headers, monkeypatch) 
     _setup(monkeypatch)
     # 登记外部缺陷系统
     resp = app_client.post("/api/v1/integrations/defect-systems", headers=admin_headers,
-                           json={"name": "禅道", "type": "禅道", "baseUrl": "https://zentao.example.com/api", "credentialRef": "zt-token"})
+                           json={"name": "外部缺陷系统", "type": "自研 Webhook", "baseUrl": "https://zentao.example.com/api", "credentialRef": "zt-token"})
     assert resp.status_code == 200, resp.text
     # 造一条缺陷草稿并确认转正
     drafts = app_client.get("/api/v1/defect-drafts", headers=admin_headers).json()["data"]

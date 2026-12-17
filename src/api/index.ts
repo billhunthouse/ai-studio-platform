@@ -12,7 +12,6 @@ export { requirementsApi } from "./requirements";
 export { requirementRecoveryApi } from "./requirementRecovery";
 export { testcasesApi } from "./testcases";
 export { apiTestApi } from "./api-test";
-export { pocApi } from "./poc";
 export { automationReportsApi } from "./automation-reports";
 export { webuiApi, webuiAuthApi } from "./webui";
 export { appAutoApi } from "./app-auto";

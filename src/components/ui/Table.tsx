@@ -17,7 +17,7 @@ export function Table({
   actionsHeader = "操作",
   actionsAlign = "right",
 }: {
-  cols: string[];
+  cols: ReactNode[];
   rows: ReactNode[][];
   actions?: (i: number) => ReactNode;
   actionsHeader?: string;
@@ -39,8 +39,8 @@ export function Table({
       <table className="w-full min-w-full border-collapse text-[13px]">
         <thead>
           <tr className="border-b border-ink-200 bg-ink-50/80 text-left">
-            {cols.map((c) => (
-              <th key={c} className="whitespace-nowrap px-3 py-3 text-[12px] font-medium text-ink-500">{c}</th>
+            {cols.map((c, index) => (
+              <th key={typeof c === "string" ? c : `col-${index}`} className="whitespace-nowrap px-3 py-3 text-[12px] font-medium text-ink-500">{c}</th>
             ))}
             {actions && <th className={cx("w-px whitespace-nowrap px-3 py-3 text-[12px] font-medium text-ink-500", actionsAlignClass)}>{actionsHeader}</th>}
           </tr>
