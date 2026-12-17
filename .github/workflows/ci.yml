@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [wenxuandev, main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: App automation tests (no device needed)
+        run: |
+          python -m pytest \
+            tests/test_app_maestro.py tests/test_app_executor.py tests/test_app_bcd.py \
+            tests/test_app_contract_fixes.py tests/test_app_engine_select.py tests/test_app_root_mode.py \
+            tests/test_app_hardening.py tests/test_app_case_steps.py tests/test_app_ui_flow_trial.py \
+            tests/test_app_duplicate_run.py tests/test_one_liner.py tests/test_app_devices_sync.py \
+            tests/test_app_adb_trace.py tests/test_app_nl_ir.py tests/test_app_regression_trigger.py -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+      - name: Unit tests
+        run: pnpm test

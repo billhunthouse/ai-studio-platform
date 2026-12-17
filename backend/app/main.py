@@ -48,6 +48,15 @@ async def lifespan(_: FastAPI):
     interrupted = task_runner.mark_interrupted()
     if interrupted:
         logger.warning("服务重启，%d 个进行中任务已标记为中断", interrupted)
+    # App 执行侧清扫：重启后残留的「排队中/执行中」运行记录标失败、设备占用释放、节点命令超时
+    try:
+        from . import app_executor
+        app_runs_interrupted = app_executor.reconcile_on_startup()
+        if app_runs_interrupted:
+            logger.warning("服务重启，%d 条 App 执行记录已标记为中断并释放设备", app_runs_interrupted)
+        app_executor.start_watchdog()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("App 执行清扫失败（不影响服务启动）：%s", exc)
     from .perf import runner as perf_runner
 
     perf_interrupted = perf_runner.mark_interrupted()

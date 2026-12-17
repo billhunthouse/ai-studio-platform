@@ -119,6 +119,11 @@ def _loop() -> None:
             tick()
         except Exception:  # noqa: BLE001 —— 调度循环永不退出
             logger.exception("调度 tick 异常")
+        try:
+            from . import app_schedule
+            app_schedule.tick()
+        except Exception:  # noqa: BLE001 —— App 定时回归失败不影响套件调度
+            logger.exception("App 定时回归 tick 异常")
         _stop.wait(_INTERVAL_SECONDS)
 
 

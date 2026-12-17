@@ -14,8 +14,10 @@ const TYPE_BY_KEYWORD: Record<AppIrKeyword, string> = {
   wait: "等待",
   image: "图像识别",
   assert: "断言",
+  assert_not_visible: "断言不存在",
   screenshot: "截图",
   design_check: "人工核对",
+  shell: "Shell 命令",
 };
 
 const CONF_TONE = { high: "green", medium: "amber", low: "red" } as const;
@@ -120,7 +122,7 @@ export function AppCaseGenerateModal({ onClose, onConfirm }: {
         <Btn disabled={!preview} onClick={confirm}>确认入库</Btn>
       </>}>
       <div className="space-y-3">
-        <Field label="功能用例" hint="生成 App IR + Maestro 脚本草稿：「确认入库」追加到 UI Flow 画布，「保存用例库」写入自动化用例；均需人工复核，不直接执行">
+        <Field label="功能用例" hint="生成 App IR + Appium 脚本草稿：「确认入库」追加到 UI Flow 画布，「保存用例库」写入自动化用例；均需人工复核，不直接执行">
           {loading ? (
             <div className="text-xs text-ink-400">正在加载用例…</div>
           ) : options.length ? (
@@ -145,7 +147,7 @@ export function AppCaseGenerateModal({ onClose, onConfirm }: {
               <Tag t={preview.engine === "llm" ? "LLM 翻译" : preview.engine === "rules" ? "规则编译" : "无结果"}
                 c={preview.engine === "llm" ? "green" : "amber"} dot={false} />
               <span className="text-ink-500">{preview.irSteps.length} 条 App IR 步骤</span>
-              <span className="text-ink-400">· 脚本框架 Maestro（图像步骤需人工替换）</span>
+              <span className="text-ink-400">· 脚本框架 Appium（图像步骤需人工替换）</span>
             </div>
 
             {preview.warnings.length > 0 && (
@@ -167,7 +169,7 @@ export function AppCaseGenerateModal({ onClose, onConfirm }: {
             </div>
 
             <div>
-              <div className="mb-1 text-[11px] font-medium text-ink-600">Maestro 脚本草稿（每步留存截图与页面层级）</div>
+              <div className="mb-1 text-[11px] font-medium text-ink-600">Appium 脚本草稿（每步留存截图与页面层级）</div>
               <pre className="max-h-48 overflow-auto rounded-lg bg-ink-900 p-3 font-mono text-[10px] leading-4 text-emerald-300">
                 {preview.script}
               </pre>

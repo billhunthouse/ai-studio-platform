@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -149,8 +150,17 @@ def delete_repo(
         # 只删除托管目录内的内容，防止路径被篡改后误删
         if path.exists() and root in path.resolve().parents:
             import shutil
+            import stat
 
-            shutil.rmtree(path, ignore_errors=True)
+            def _force_remove(func, target, _exc):
+                # git clone 出来的 .git 对象在 Windows 上是只读的，先清只读位再删
+                try:
+                    os.chmod(target, stat.S_IWRITE)
+                except OSError:
+                    pass
+                func(target)
+
+            shutil.rmtree(path, onexc=_force_remove, ignore_errors=False)
         with SessionLocal() as db:
             project = db.get(Project, pid)
             if project and (project.repo_path or "") == str(path):

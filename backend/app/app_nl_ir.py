@@ -249,9 +249,15 @@ def to_appium_script(case: dict[str, Any]) -> str:
 
 
 def _default_script(case: dict[str, Any]) -> str:
-    from .app_step_compiler import render_maestro
+    """默认脚本目标为 Appium（真机执行主通道），Maestro 仍可显式指定。"""
+    from .app_step_compiler import compile_case
 
-    return render_maestro(case, case.get("steps") or [], allow_manual=True)
+    try:
+        return compile_case(case, case.get("steps") or [], framework="Appium", allow_manual=True)["script"]
+    except Exception:  # noqa: BLE001 —— 草稿预览必须始终可用，编译失败退回注释版
+        from .app_step_compiler import render_maestro
+
+        return render_maestro(case, case.get("steps") or [], allow_manual=True)
 
 
 def compile_nl(

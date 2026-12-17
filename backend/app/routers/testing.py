@@ -5807,10 +5807,28 @@ def mp_run(case_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, 
 def list_devices(_: str = Depends(project_scope)) -> dict[str, Any]:
     # 真机 + 模拟器 + 云测机器；模拟器/云测在线状态按真实现探测刷新（不伪造在线）
     from ..app_devices import ensure_device_catalog
-    from .. import app_nodes
+    from .. import app_executor, app_nodes, app_root
 
     app_nodes.stale_nodes_offline()
-    return ok(ensure_device_catalog())
+    devices = ensure_device_catalog()
+    online_udids = app_executor.adb_udids()
+    for device in devices:
+        # 每台设备都能看出「两种引擎哪种现在能跑、跑不了为什么」，前端下拉据此置灰
+        status = app_executor.engine_status(device)
+        device["engine"] = device.get("engine") or "auto"
+        device["resolvedEngine"] = app_executor.resolve_mode(device)
+        device["engines"] = {name: info["available"] for name, info in status.items()}
+        device["engineReasons"] = {name: info["reason"] for name, info in status.items() if info["reason"]}
+        # 连接与 Root 状态：adb 看到设备 + su -c id 返回 uid=0 才算「Root 可用」，
+        # 未连接 / 无 root / 缺 UDID 各自带原因，前端据此显示与置灰
+        udid = str(device.get("udid") or "")
+        connected = bool(udid and udid in online_udids)
+        state = app_root.root_state(udid, connected)
+        device["adbConnected"] = connected
+        device["rootAvailable"] = bool(state.get("available"))
+        device["rootState"] = state.get("state")
+        device["rootReason"] = state.get("reason") or ""
+    return ok(devices)
 
 
 @router.post("/app/devices/{device_id}/toggle")
@@ -5875,12 +5893,21 @@ def list_app_runs(pid: str = Depends(project_scope)) -> dict[str, Any]:
 
 @router.post("/app/runs")
 def run_app_flow(body: AppRunRequest, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
-    run = {
-        "id": uid("AR"), "projectId": pid, "flow": body.flow, "device": body.device,
-        "result": "成功", "time": now_label(), "duration": "58s",
-    }
-    store.put("appRuns", run["id"], run)
-    return ok(run)
+    """旧入口（只给 flow 名 + 设备名）：按名称找到设备后走正式执行入口。
+
+    旧实现直接写一条「成功 / 58s」的假记录，不真正下发设备 ——
+    UI Flow 编排页的「试运行」就是走这里，等于假成功。
+    现在改为：设备名 → 项目内设备 → app_runner.start_run（未传 irSteps 时
+    用项目里保存的 flowNodes 编译），真实执行并逐步留证据。
+    """
+    from . import app_runner
+
+    devices = store.all("devices", pid)
+    device = next((d for d in devices if d.get("name") == body.device), None)
+    if not device:
+        raise HTTPException(409, f"当前项目没有名为「{body.device}」的设备；请在 UI Flow 编排页选择在线设备")
+    start_body = app_runner.StartBody(flow=body.flow, deviceId=str(device.get("id")))
+    return app_runner.start_run(start_body, pid)
 
 
 # ---------------- 平台产物安全扫描（C3） ----------------

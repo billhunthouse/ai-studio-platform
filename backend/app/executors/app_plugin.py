@@ -1,7 +1,7 @@
-"""App 执行插件：用例 → App IR → Maestro Flow + 本地真机执行。
+"""App 执行插件：用例 → App IR → Appium 脚本 + 真机执行。
 
-草稿预览始终可用；真机执行依赖本地 Maestro 助手，缺环境时如实返回
-verdict=无法执行，不伪造通过。旧 Appium 设备仍走兼容通道。
+草稿预览始终可用；真机执行走 Appium（本地 Server）或 Maestro 本地节点，缺环境时如实返回
+verdict=无法执行，不伪造通过。
 """
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ from .base import ExecutorPlugin
 
 class AppPlugin:
     key = "app"
-    label = "App 自动化（Maestro）"
-    framework = "Maestro"
-    desc = "功能用例编译为 App IR，生成 Maestro Flow；环境齐备时通过本地助手在 Android 真机/模拟器逐步执行并留证"
+    label = "App 自动化（Appium）"
+    framework = "Appium"
+    desc = "功能用例编译为 App IR，生成 Appium Python 脚本；环境齐备时在 Android 真机/模拟器逐步执行并留证"
     case_types = ("app", "functional")
 
     def available(self) -> bool:
@@ -37,7 +37,7 @@ class AppPlugin:
             return {"verdict": "无法执行", "detail": "用例没有可编译的 App 步骤", "preview": preview}
         if not ctx.get("executeOnDevice"):
             return {
-                "verdict": "草稿", "detail": f"已生成 {len(preview['irSteps'])} 步 Maestro Flow 草稿（未接真机）",
+                "verdict": "草稿", "detail": f"已生成 {len(preview['irSteps'])} 步 Appium 脚本草稿（未接真机）",
                 "preview": preview,
             }
         outcome = run_on_device(preview, device=ctx.get("device"), delay_ms=int(ctx.get("delay_ms", 300)))

@@ -124,7 +124,7 @@ export function CaseDetail() {
   const [uiShotOpen, setUiShotOpen] = useState(false);
   const [lastRunShotOpen, setLastRunShotOpen] = useState(false);
   const [transiting, setTransiting] = useState(false);
-  // App 执行器（Maestro）：草稿预览 + 真机执行；环境缺失时如实展示，不伪造
+  // App 执行器（Appium）：草稿预览 + 真机执行；环境缺失时如实展示，不伪造
   const [executorKey, setExecutorKey] = useState<string | null>(null);
   const [appResult, setAppResult] = useState<AppCaseRunResult | null>(null);
   const [appBusy, setAppBusy] = useState(false);
@@ -216,7 +216,7 @@ export function CaseDetail() {
     }
   };
 
-  /** App 用例：默认生成 Maestro 草稿预览；环境齐备时可发起真机/模拟器执行 */
+  /** App 用例：默认生成 Appium 草稿预览；环境齐备时可发起真机/模拟器执行 */
   const runApp = async (executeOnDevice: boolean) => {
     setAppBusy(true);
     try {
@@ -230,13 +230,13 @@ export function CaseDetail() {
       if (executeOnDevice && r.verdict !== "无法执行") {
         setData({ ...c, lastRun: {
           at: new Date().toLocaleString("zh-CN", { hour12: false }).slice(0, 16),
-          mode: "ui", verdict: r.verdict, executor: "Maestro",
+          mode: "ui", verdict: r.verdict, executor: "Appium",
         } });
-        toast(`Maestro 执行完成：${r.verdict}`);
+        toast(`Appium 执行完成：${r.verdict}`);
       } else if (executeOnDevice) {
         toast(`无法执行：${r.detail ?? "环境未就绪"}`);
       } else {
-        toast(`已生成 Maestro 草稿：${r.preview?.irSteps?.length ?? 0} 步`);
+        toast(`已生成 Appium 草稿：${r.preview?.irSteps?.length ?? 0} 步`);
       }
     } catch (e) {
       toast(e instanceof Error ? e.message : "App 执行失败");
@@ -661,7 +661,7 @@ export function CaseDetail() {
                 <p className="text-[10px] leading-4 text-ink-500">
                   {activeExec?.desc ?? "按项目探测平台推荐执行器，可手动切换。"}
                   {isAppExec
-                    ? " 默认生成 Maestro 脚本草稿；环境齐备时可发起真机/模拟器执行，逐步留存截图与页面层级。"
+                    ? " 默认生成 Appium 脚本草稿；环境齐备时可发起真机/模拟器执行，逐步留存截图与页面层级。"
                     : " 把中文步骤按关键字展开为真实操作，逐步执行并返回状态、断言与截图。"}
                 </p>
                 {/* App 执行器：环境未就绪如实提示 + 草稿预览入口 */}
@@ -690,7 +690,7 @@ export function CaseDetail() {
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       <Btn v="secondary" size="sm" onClick={() => void runApp(false)} disabled={appBusy}>
-                        {appBusy ? "生成中…" : "生成 Maestro 草稿"}
+                        {appBusy ? "生成中…" : "生成 Appium 草稿"}
                       </Btn>
                       <select className="h-8 rounded border border-line bg-white px-2 text-[10px] text-ink-700"
                         value={appDeviceId} onChange={(e) => setAppDeviceId(e.target.value)}>
@@ -910,13 +910,13 @@ export function CaseDetail() {
         />
       </Modal>
 
-      {/* Maestro 脚本草稿预览（IR + 脚本，明确标注未真机执行） */}
-      <Modal open={appPreviewOpen} title={`Maestro 脚本草稿 · ${c.id}`} width="max-w-4xl"
+      {/* Appium 脚本草稿预览（IR + 脚本，明确标注未真机执行） */}
+      <Modal open={appPreviewOpen} title={`Appium 脚本草稿 · ${c.id}`} width="max-w-4xl"
         onClose={() => setAppPreviewOpen(false)}
         footer={<Btn v="ghost" onClick={() => setAppPreviewOpen(false)}>关闭</Btn>}>
         <div className="space-y-3">
           <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-700">
-            这是 Maestro 脚本草稿（未真机执行）。定位不确定处已标注，确认前请人工核对；环境齐备后点「真机执行」。
+            这是 Appium 脚本草稿（未真机执行）。定位不确定处已标注，确认前请人工核对；环境齐备后点「真机执行」。
           </div>
           {appResult?.preview?.warnings?.length ? (
             <div className="rounded border border-line bg-ink-50 px-2 py-1.5 text-[10px] leading-4 text-ink-600">

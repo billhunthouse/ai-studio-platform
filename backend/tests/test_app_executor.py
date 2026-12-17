@@ -11,7 +11,7 @@ def test_app_plugin_registered():
     keys = {p["key"] for p in reg.list_plugins()}
     assert "app" in keys
     app = next(p for p in reg.list_plugins() if p["key"] == "app")
-    assert app["framework"] == "Maestro"
+    assert app["framework"] == "Appium"
     assert "app" in app["caseTypes"]
 
 
@@ -43,7 +43,8 @@ def test_build_preview_always_works():
     })
     assert preview["caseId"] == "TC-APP-1"
     assert preview["irSteps"]
-    assert "appId:" in preview["script"]
+    # 默认脚本框架已切到 Appium（Python），不再是 Maestro YAML
+    assert "from appium import webdriver" in preview["script"]
 
 
 def test_run_on_device_without_env_returns_unable(monkeypatch):

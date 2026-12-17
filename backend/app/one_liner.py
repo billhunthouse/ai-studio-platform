@@ -29,7 +29,7 @@ MAX_CONTEXT_LINES = 40
 DRAFTS = "oneLinerDrafts"
 
 TARGET_LABELS = {
-    "app": "App 自动化（Maestro）",
+    "app": "App 自动化（Appium）",
     "webui": "WebUI 自动化（Playwright）",
     "api": "API 测试（接口预留）",
 }
@@ -102,12 +102,12 @@ class TargetAdapter:
 def _app_compile(case: dict, steps: list[dict], ctx: dict) -> dict:
     compiled = app_step_compiler.compile_case(
         {"title": case["title"], "packageName": ctx.get("packageName", "")},
-        steps, framework="Maestro", allow_manual=True,
+        steps, framework="Appium", allow_manual=True,
     )
     unsupported = [s for s in compiled["steps"] if s["keyword"] in ("design_check", "image")]
     warnings = list(compiled["warnings"])
     if unsupported:
-        warnings.append(f"{len(unsupported)} 步需人工补全（Maestro 不支持该能力，脚本中已显式标注为人工核对，不会静默执行）")
+        warnings.append(f"{len(unsupported)} 步需人工核对（脚本中已标注为人工核对/图像模板，不会静默执行）")
     return {"script": compiled["script"], "framework": compiled["framework"],
             "scan": compiled["scan"], "irSteps": compiled["steps"], "warnings": warnings}
 
@@ -167,7 +167,7 @@ def _web_publish(draft: dict, pid: str) -> dict:
 
 
 ADAPTERS: dict[str, TargetAdapter] = {
-    "app": TargetAdapter("app", TARGET_LABELS["app"], "Maestro", APP_KEYWORDS,
+    "app": TargetAdapter("app", TARGET_LABELS["app"], "Appium", APP_KEYWORDS,
                          app_nl_ir._sanitize, _app_compile, _app_publish),
     "webui": TargetAdapter("webui", TARGET_LABELS["webui"], "Playwright", WEB_KEYWORDS,
                            nl_ir._sanitize, _web_compile, _web_publish),

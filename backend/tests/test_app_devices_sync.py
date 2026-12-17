@@ -59,7 +59,8 @@ def test_adb_binary_falls_back_to_android_sdk(monkeypatch):
     real_is_file = Path.is_file
     monkeypatch.setattr(
         Path, "is_file",
-        lambda self: str(self).endswith("platform-tools/adb") or real_is_file(self),
+        # 路径分隔符在 Windows 是反斜杠：先归一成正斜杠再判断，跨平台都成立
+        lambda self: str(self).replace("\\", "/").endswith("platform-tools/adb") or real_is_file(self),
     )
     monkeypatch.setenv("ANDROID_HOME", str(sdk))
     assert app_devices._adb_binary() == str(sdk / "platform-tools" / "adb")
@@ -112,7 +113,9 @@ def test_sync_app_testcases_creates_draft_only(monkeypatch):
     assert created["id"] == "AC-SYNC-TC-APP-1"
     assert created["status"] == "草稿"
     assert created["sourceCaseId"] == "TC-APP-1"
-    assert "appId:" in created["script"]
+    # 默认脚本框架已切到 Appium：生成的是 Python 脚本而不是 Maestro YAML
+    assert created["framework"] == "Appium"
+    assert "from appium import webdriver" in created["script"]
 
     # 重复同步不再生成副本
     again = app_runner_router.sync_cases_from_testcases(app_runner_router.BatchBody(), "P-demo")["data"]

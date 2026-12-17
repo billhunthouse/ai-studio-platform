@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appAutoApi, testcasesApi } from "@/api";
-import type { AppCase, AppRun, AppRunningCase, Device } from "@/api/app-types";
+import type { AppCase, AppEngineChoice, AppRun, AppRunningCase, Device } from "@/api/app-types";
 import type { TestCase } from "@/api/types";
 import { useAsync } from "@/hooks/useAsync";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useApp } from "@/store/app";
 import { Btn, Card, Stat } from "@/components/ui";
 import { AppRunLive } from "./app/AppRunLive";
@@ -11,6 +12,7 @@ import { AppCaseDetailDrawer } from "./app/AppCaseDetailDrawer";
 import { AppRunHistory } from "./app/AppRunHistory";
 import { AppRunDetailDrawer } from "./app/AppRunDetailDrawer";
 import { runsOfCase } from "./app/runUtils";
+import { buildDeviceOptions } from "./app/deviceOptions";
 
 /**
  * App 自动化用例主页面：用例库与执行记录合并为单页联动。
@@ -20,9 +22,13 @@ export function AppCases() {
   const { toast, addTask } = useApp();
   const cases = useAsync(() => appAutoApi.cases(), [], [] as AppCase[]);
   const devices = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
+  useAutoRefresh(() => { void appAutoApi.devices().then(devices.setData).catch(() => {}); }, 10000);
   const functional = useAsync(() => testcasesApi.list().catch(() => []), [], [] as TestCase[]);
   const runs = useAsync(() => appAutoApi.runs(), [], [] as AppRun[]);
   const [device, setDevice] = useState("");
+  const [engine, setEngine] = useState<AppEngineChoice>("auto");
+  const [rootMode, setRootMode] = useState(false);
+  const [resetData, setResetData] = useState(false);
   const [detail, setDetail] = useState<AppCase | null>(null);
   const [focusCase, setFocusCase] = useState<AppCase | null>(null);
   const [runDetail, setRunDetail] = useState<AppRun | null>(null);
@@ -76,17 +82,17 @@ export function AppCases() {
     return () => { alive = false; window.clearInterval(timer); };
   }, []);
 
-  const online = useMemo(() => devices.data.filter((d) => d.status === "在线" && d.occupancy !== "执行中"), [devices.data]);
-  const deviceOptions = useMemo(() => [
-    { label: "选择执行设备", value: "" },
-    ...devices.data.map((d) => {
-      const unavailable = d.status !== "在线" || d.occupancy === "执行中";
-      const suffix = unavailable && d.id !== device
-        ? `（${d.status !== "在线" ? "离线" : "执行中"}）`
-        : "";
-      return { label: `${d.id} · ${d.name}${suffix}`, value: d.id, disabled: unavailable && d.id !== device };
-    }),
-  ], [devices.data, device]);
+  const online = useMemo(
+    () => devices.data.filter((d) => d.status === "在线" && d.occupancy !== "执行中" && !d.isDemo),
+    [devices.data],
+  );
+  const deviceOptions = useMemo(() => buildDeviceOptions(devices.data), [devices.data]);
+
+  const selectedDevice = devices.data.find((d) => d.id === device);
+  // 换到没有 root 的设备时自动关掉 Root 模式，避免带着无效开关去执行
+  useEffect(() => {
+    if (rootMode && selectedDevice && selectedDevice.rootAvailable === false) setRootMode(false);
+  }, [rootMode, selectedDevice]);
 
   const focusProgress = useCallback((id: string) => {
     setLiveId(id);
@@ -126,7 +132,7 @@ export function AppCases() {
     if (!device) { toast("请选择在线空闲设备"); return; }
     if (!online.some((d) => d.id === device)) { toast("所选设备当前不可用，请重新选择"); return; }
     try {
-      const result = await appAutoApi.startRun({ caseId: item.id, deviceId: device });
+      const result = await appAutoApi.startRun({ caseId: item.id, deviceId: device, mode: engine, root: rootMode, resetAppData: resetData });
       setRunning((prev) => ({ ...prev, [item.id]: result.run.id }));
       setFocusCase(item);
       focusProgress(result.run.id);
@@ -152,7 +158,7 @@ export function AppCases() {
     try {
       const result = await appAutoApi.startRun({
         // 同上：caseId 缺失时归一成空串，避免 pydantic 422
-        caseId: run.caseId ?? "", flow: run.flow, deviceId: run.deviceId, irSteps: subset,
+        caseId: run.caseId ?? "", flow: run.flow, deviceId: run.deviceId, irSteps: subset, mode: engine, root: rootMode, resetAppData: resetData,
       });
       setDetail(null);
       setRunDetail(null);
@@ -203,7 +209,7 @@ export function AppCases() {
             // 后端 StartBody.caseId 是 str 而非 Optional[str]，传 null 会被 pydantic 判 422。
             // 历史记录没有 caseId 时必须归一成空串。
             caseId: run.caseId ?? "",
-            flow: run.flow, deviceId: device, irSteps: run.irSteps,
+            flow: run.flow, deviceId: device, irSteps: run.irSteps, mode: engine, root: rootMode, resetAppData: resetData,
           });
           submitted += 1;
           if (submitted === 1) focusProgress(result.run.id);
@@ -262,6 +268,8 @@ export function AppCases() {
       <AppCaseLibrary
         cases={cases.data} loading={cases.loading}
         device={device} onDevice={setDevice} deviceOptions={deviceOptions}
+        engine={engine} onEngine={setEngine} engineDevice={devices.data.find((d) => d.id === device)}
+        rootMode={rootMode} onRootMode={setRootMode} resetData={resetData} onResetData={setResetData}
         running={running} syncing={syncing} pendingCount={pendingCount} onSync={sync}
         functional={functional.data}
         onOpenDetail={openCase} onConfirm={confirm} onRemove={remove} onRun={start}
@@ -280,7 +288,7 @@ export function AppCases() {
 
       <AppCaseDetailDrawer
         detail={detail} runs={runs.data} onClose={() => setDetail(null)}
-        onOpenRun={openRun} onRerun={rerun} onViewAll={viewAllRuns} busy={busy}
+        onOpenRun={openRun} onRerun={rerun} onViewAll={viewAllRuns} onSaved={() => cases.reload()} busy={busy}
       />
       <AppRunDetailDrawer
         run={runDetail} onClose={() => setRunDetail(null)}

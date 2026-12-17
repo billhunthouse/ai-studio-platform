@@ -1,91 +1,49 @@
 import { useEffect, useState } from "react";
 import { appAutoApi } from "@/api";
-import type { Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
+import type { AppEngineChoice, AppIrStep, Device, FlowAssertLayer, FlowLocatorStrategy, FlowNode } from "@/api/app-types";
 import { useAsync } from "@/hooks/useAsync";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useApp } from "@/store/app";
 import { VariableHint } from "@/components/business";
 import { Btn, Card, Empty, Field, Input, Select, Skeleton, Tag } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { AppCaseGenerateModal } from "./app/AppCaseGenerateModal";
-
-const NODE_TYPES: [string, string][] = [
-  ["启动 App", "bg-ink-600"],
-  ["点击", "bg-brand-500"],
-  ["输入", "bg-indigo-500"],
-  ["滑动", "bg-cyan-600"],
-  ["等待", "bg-ink-500"],
-  ["图像识别", "bg-emerald-500"],
-  ["断言", "bg-violet-500"],
-  ["截图", "bg-amber-600"],
-  ["人工核对", "bg-slate-500"],
-];
-
-const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
-  "启动 App": { package: "com.demo.member", wait: "1500" },
-  点击: { value: "id=mine_tab" },
-  输入: { value: "id=phone_input", text: "13800000000" },
-  滑动: { from: "540,1900", to: "540,600" },
-  等待: { ms: "1000" },
-  图像识别: { template: "icon.png", threshold: "0.9" },
-  断言: { expected: "会员昵称", actual: "" },
-  截图: { filename: "step.png" },
-  "人工核对": { note: "请人工补全步骤" },
-};
-
-const FIELDS: Record<string, { key: string; label: string; hint?: string }[]> = {
-  "启动 App": [{ key: "package", label: "包名" }, { key: "wait", label: "等待启动(ms)" }],
-  点击: [{ key: "value", label: "定位表达式", hint: "语义 id=...；图像 template=...；坐标 x=..., y=..." }],
-  输入: [{ key: "value", label: "定位表达式" }, { key: "text", label: "输入文本" }],
-  滑动: [{ key: "from", label: "起点 x,y" }, { key: "to", label: "终点 x,y" }],
-  等待: [{ key: "ms", label: "等待时长(ms)" }],
-  图像识别: [{ key: "template", label: "模板文件" }, { key: "threshold", label: "匹配阈值" }],
-  断言: [{ key: "expected", label: "期望值" }, { key: "actual", label: "实际值（可后补）" }],
-  截图: [{ key: "filename", label: "文件名" }],
-  "人工核对": [{ key: "note", label: "核对说明", hint: "抽象步骤需人工明确页面元素与操作" }],
-};
-
-const LOCATOR_OPTIONS: FlowLocatorStrategy[] = ["语义定位", "图像识别", "坐标"];
-const ASSERT_OPTIONS: FlowAssertLayer[] = ["UI", "接口/DB", "埋点/日志"];
-const LOCATOR_TYPES = ["点击", "输入", "滑动"];
-
-const stringifyConfig = (n: FlowNode) => {
-  const params = n.params;
-  if (!params || Object.keys(params).length === 0) return n.config;
-  return Object.entries(params).map(([k, v]) => `${k}=${v}`).join(", ");
-};
-
-const makeNode = (type: string): FlowNode => {
-  const params = { ...(DEFAULT_PARAMS[type] ?? {}) };
-  return {
-    id: `F-${Date.now()}`,
-    type,
-    label: type,
-    config: Object.entries(params).map(([k, v]) => `${k}=${v}`).join(", "),
-    params,
-    timeoutMs: type === "等待" ? Number(params.ms ?? 1000) + 2000 : 3000,
-    retry: type === "等待" ? 0 : 1,
-    locatorStrategy: LOCATOR_TYPES.includes(type) ? "语义定位" : type === "图像识别" ? "图像识别" : undefined,
-    assertionLayer: type === "断言" ? "UI" : undefined,
-  };
-};
+import { FlowToolbar } from "./app/FlowToolbar";
+import {
+  ASSERT_OPTIONS, FIELDS, LOCATOR_OPTIONS, LOCATOR_TYPES, NODE_TYPES, NODE_TO_IR_KEYWORD,
+  makeNode, stringifyConfig,
+} from "./app/flowMeta";
 
 export function UiFlow() {
   const { data, setData, loading, error, reload } = useAsync(() => appAutoApi.flows(), [], [] as FlowNode[]);
-  const { data: devices } = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
+  const { data: devices, setData: setDevices } = useAsync(() => appAutoApi.devices(), [], [] as Device[]);
+  useAutoRefresh(() => { void appAutoApi.devices().then(setDevices).catch(() => {}); }, 10000);
   const [nodes, setNodes] = useState<FlowNode[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [flowName, setFlowName] = useState("会员中心巡检");
+  const [flowName, setFlowName] = useState("UI Flow 试运行");
   const [device, setDevice] = useState("");
+  const [engine, setEngine] = useState<AppEngineChoice>("auto");
+  const [rootMode, setRootMode] = useState(false);
+  const [resetData, setResetData] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
   const { addTask, toast } = useApp();
 
   useEffect(() => { setNodes(data); }, [data]);
+  // 在线且空闲的候选设备：真实接入的排前面（演示设备/离线设备只作备选，默认不选）
+  const candidates = devices
+    .filter((d) => d.status === "在线" && d.occupancy !== "执行中")
+    .sort((a, b) => Number(Boolean(a.isDemo)) - Number(Boolean(b.isDemo)));
   useEffect(() => {
-    const available = devices.filter((d) => d.status === "在线" && d.occupancy !== "执行中").map((d) => d.name);
+    const available = candidates.map((d) => d.name);
     if (available.length && !available.includes(device)) setDevice(available[0]);
   }, [devices, device]);
 
-  const availableDevices = devices.filter((d) => d.status === "在线" && d.occupancy !== "执行中").map((d) => d.name);
+  const availableDevices = candidates.map((d) => d.name);
+  const currentDevice = devices.find((d) => d.name === device);
+  // 换到没有 root 的设备时自动关掉 Root 模式
+  useEffect(() => {
+    if (rootMode && currentDevice && currentDevice.rootAvailable === false) setRootMode(false);
+  }, [rootMode, currentDevice]);
   const current = nodes.find((n) => n.id === selected);
   const color = (type: string) => NODE_TYPES.find((n) => n[0] === type)?.[1] ?? "bg-slate-900";
 
@@ -130,10 +88,25 @@ export function UiFlow() {
 
   const run = async () => {
     if (nodes.length === 0) { toast("请先添加流程节点"); return; }
-    if (!device) { toast("当前没有在线且空闲的设备，无法试运行"); return; }
+    // 设备下拉存的是名称，正式执行接口要 deviceId
+    const dev = devices.find((d) => d.name === device && d.status === "在线" && d.occupancy !== "执行中" && !d.isDemo);
+    if (!dev) { toast("当前没有在线且空闲的设备，无法试运行"); return; }
     const hasCoordinate = nodes.some((n) => n.locatorStrategy === "坐标");
-    await addTask(`App Flow 试运行 · ${flowName}`, "App", () => appAutoApi.execute(flowName, device));
-    toast(hasCoordinate ? `已在 ${device} 试运行；流程含临时坐标定位，建议尽快改为语义定位` : `已在 ${device} 完成试运行，结果写入「自动化用例」页的执行记录`);
+    const irSteps: AppIrStep[] = nodes.map((n, i) => ({
+      index: i + 1,
+      keyword: NODE_TO_IR_KEYWORD[n.type] ?? "design_check",
+      args: n.params ?? {},
+      raw: n.label || n.type,
+      confidence: "medium",
+    }));
+    // 走正式执行入口（真实下发到真机、逐步留证据），旧的 /app/runs 只是占位假成功
+    const result = await addTask(`App Flow 试运行 · ${flowName}`, "App", () =>
+      appAutoApi.startRun({ flow: flowName, deviceId: dev.id, irSteps, mode: engine, root: rootMode, resetAppData: resetData }),
+    );
+    if (!result) return;
+    toast(hasCoordinate
+      ? `已在 ${dev.name} 提交试运行；流程含临时坐标定位，建议尽快改为语义定位`
+      : `已在 ${dev.name} 提交试运行，执行记录 ${result.run.id}`);
   };
 
   if (error) {
@@ -166,20 +139,18 @@ export function UiFlow() {
       </Card>
 
       <section className="flex h-[600px] flex-col overflow-hidden rounded-card border border-line bg-white">
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-ink-100 px-4">
-          <Input className="w-44" value={flowName} onChange={(e) => setFlowName(e.target.value)} aria-label="流程名称" />
-          <div className="flex-1" />
-          <Select
-            opts={availableDevices.length ? availableDevices : ["暂无空闲设备"]}
-            value={device}
-            onChange={(e) => setDevice(e.target.value)}
-            aria-label="试运行设备"
-          />
-          <Btn v="secondary" onClick={() => setGenOpen(true)}>从功能用例生成</Btn>
-          <Btn v="ghost" onClick={() => toast("录制草稿需人工复核、转为语义步骤后方可入库")}>录制</Btn>
-          <Btn v="ghost" onClick={save}>保存</Btn>
-          <Btn onClick={run}>试运行</Btn>
-        </div>
+        <FlowToolbar
+          flowName={flowName} onFlowName={setFlowName}
+          engine={engine} onEngine={setEngine}
+          rootMode={rootMode} onRootMode={setRootMode}
+          resetData={resetData} onResetData={setResetData}
+          device={device} onDevice={setDevice}
+          devices={devices} deviceNames={availableDevices}
+          onGenerate={() => setGenOpen(true)}
+          onRecord={() => toast("录制草稿需人工复核、转为语义步骤后方可入库")}
+          onSave={() => void save()}
+          onRun={() => void run()}
+        />
         <div className="relative flex-1 overflow-auto" style={{ backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)", backgroundSize: "16px 16px" }}>
           {loading ? (
             <div className="space-y-3 p-6"><Skeleton className="h-20 w-80" /><Skeleton className="h-20 w-80" /><Skeleton className="h-20 w-80" /></div>

@@ -1,8 +1,8 @@
 import { API_BASE, del, get, getAccessToken, getActiveProjectId, patch, post, put } from "./http";
 import type {
-  AppCase, AppCaseRunResult, AppCompileResult, AppGeneratePreview, AppGovernance,
+  AppCase, AppCaseRunResult, AppCompileResult, AppEngineChoice, AppGeneratePreview, AppGovernance,
   AppHealSuggestion, AppIrStep, AppPairCode, AppPanelCommand,
-  AppRunningCase, AppRun, AppRunEvent, AppStartResult, Device, FlowNode,
+  AppRunningCase, AppRun, AppRunEvent, AppStartResult, AppRecording, AppSchedule, Device, FlowNode,
 } from "./app-types";
 
 /** 订阅执行事件：fetch 流可携带 Authorization 头，兼容现有鉴权方式。 */
@@ -94,7 +94,30 @@ export const appAutoApi = {
     caseId?: string; flow?: string; deviceId: string; irSteps?: AppIrStep[];
     appVersion?: string; packageName?: string; rom?: string;
     language?: string; network?: string; platformName?: string; appActivity?: string;
+    /** 执行引擎：auto 按设备偏好自动判定；Maestro / Appium 为本次显式指定 */
+    mode?: AppEngineChoice;
+    /** Root 模式：执行前预检 + shell 步骤走 su -c + 应用数据取证 */
+    root?: boolean;
+    /** 执行前清空应用数据（pm clear） */
+    resetAppData?: boolean;
   }) => post<AppStartResult>("/app/runs/start", input),
+  /** 探测设备连接与 root 状态（available / no-root / disconnected / unknown） */
+  rootProbe: (deviceId: string) =>
+    get<{ udid: string; state: string; available: boolean; connected: boolean; uid: string; context: string;
+      tcpdump: boolean; reason: string; deviceId: string }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/root`),
+  /** 手动跑一次 Root 预检（关动画/常亮/解锁/禁 OTA 弹窗/补 Appium 权限） */
+  rootPreflight: (deviceId: string) =>
+    post<{ actions: { action: string; ok: boolean; rc: number; detail: string }[]; passed: number; total: number }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/root/preflight`, {}),
+  /** 设备级默认引擎（auto / Maestro / Appium），影响后续自动判定 */
+  setDeviceEngine: (deviceId: string, engine: AppEngineChoice) =>
+    post<{ device: Device; engine: string; resolved: string; engines: Record<string, { available: boolean; reason: string }> }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/engine`, { engine }),
+  /** 两种引擎在这台设备上的可用性与原因 */
+  deviceEngines: (deviceId: string) =>
+    get<{ deviceId: string; engine: string; resolved: string; engines: Record<string, { available: boolean; reason: string }> }>(
+      `/app/devices/${encodeURIComponent(deviceId)}/engines`),
   subscribe,
 
   /** 设备面板实时画面：MJPEG 流。用 fetch 读流再转 blob URL —— <img> 无法带鉴权头。 */
@@ -322,6 +345,31 @@ export const appAutoApi = {
   }) => post<{ id: string }>("/app/governance/baseline", input),
   heal: (input: { runId: string; stepIndex: number }) =>
     post<AppHealSuggestion>("/app/governance/heal", input),
+  /** 人工确认后把自愈候选定位写回用例并重编译脚本 */
+  healApply: (input: { runId: string; stepIndex: number; caseId: string; locator: string; locatorStrategy?: string }) =>
+    post<{ caseId: string; stepIndex: number; oldLocator: string; newLocator: string; applied: boolean }>(
+      "/app/governance/heal/apply", input),
   setCategory: (input: { runId: string; category: string; stepIndex?: number }) =>
     post<AppRun>("/app/governance/failure-category", input),
+  /** 批量执行：多设备并行，每台设备按序跑分给它的用例 */
+  startBatch: (input: { caseIds: string[]; deviceIds?: string[]; mode?: AppEngineChoice; root?: boolean; resetAppData?: boolean }) =>
+    post<{ id: string; status: string; items: { caseId: string; datasetIndex?: number | null; label?: string; status: string; runId: string; deviceId: string; note: string }[] }>(
+      "/app/runs/batch", input),
+  batch: (batchId: string) =>
+    get<{ id: string; status: string; items: { caseId: string; datasetIndex?: number | null; label?: string; status: string; runId: string; deviceId: string; note: string }[] }>(
+      `/app/batches/${encodeURIComponent(batchId)}`),
+  /** 保存用例数据集（数据驱动） */
+  saveDatasets: (caseId: string, datasets: { name?: string; values: Record<string, string> }[]) =>
+    put<AppCase>(`/app/cases/${encodeURIComponent(caseId)}/datasets`, { datasets }),
+  /** 定时回归 */
+  schedules: () => get<AppSchedule[]>("/app/schedules"),
+  createSchedule: (input: { name?: string; cron: string; caseIds: string[]; deviceId?: string; mode?: AppEngineChoice; root?: boolean; resetAppData?: boolean }) =>
+    post<AppSchedule>("/app/schedules", input),
+  deleteSchedule: (id: string) => del<{ deleted: string }>(`/app/schedules/${encodeURIComponent(id)}`),
+  /** 设备面板录制 */
+  startRecording: (deviceId: string, name?: string) =>
+    post<AppRecording>("/app/recordings/start", { deviceId, name: name || "设备面板录制" }),
+  stopRecording: (id: string) => post<AppRecording>(`/app/recordings/${encodeURIComponent(id)}/stop`, {}),
+  recordingToCase: (id: string, input: { title?: string; packageName?: string }) =>
+    post<{ case?: AppCase; irSteps: unknown[] }>(`/app/recordings/${encodeURIComponent(id)}/to-case`, input),
 };

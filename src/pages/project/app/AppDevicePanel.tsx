@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appAutoApi } from "@/api";
-import type { AppIrStep, AppPanelCommand, Device } from "@/api/app-types";
+import type { AppIrStep, AppPanelCommand, AppRecording, Device } from "@/api/app-types";
 import { useApp } from "@/store/app";
 import { Btn, Card, Empty, Field, Input, Modal, Tag } from "@/components/ui";
 
@@ -63,6 +63,7 @@ export function AppDevicePanel({ device, onClose }: { device: Device | null; onC
   const [text, setText] = useState("{{TEST_VALUE}}");
   const [expected, setExpected] = useState("");
   const [busy, setBusy] = useState("");
+  const [recording, setRecording] = useState<AppRecording | null>(null);
   const [error, setError] = useState("");
   const frameSize = useRef<FrameSize>({ width: 0, height: 0 });
   const stopRef = useRef<null | (() => void)>(null);
@@ -230,17 +231,50 @@ export function AppDevicePanel({ device, onClose }: { device: Device | null; onC
     if (!steps.length) return setError("至少添加一个步骤");
     setBusy("save"); setError("");
     try {
-      await appAutoApi.saveCase({ title: title.trim() || "设备面板生成用例", irSteps: steps, note: "Maestro 设备面板生成，需人工确认" });
-      toast("Maestro 用例草稿已保存，请人工确认后执行");
+      await appAutoApi.saveCase({ title: title.trim() || "设备面板生成用例", irSteps: steps, framework: "Appium", note: "Appium 设备面板生成，需人工确认" });
+      toast("Appium 用例草稿已保存，请人工确认后执行");
       onClose();
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : "保存失败");
     } finally { setBusy(""); }
   };
 
+  /** 录制：开始后在实时画面上点击/输入/滑动，每一步按当时的层级解析成语义定位，停止后生成 Appium 草稿用例 */
+  const startRec = async () => {
+    if (!device) return;
+    setBusy("rec"); setError("");
+    try {
+      const rec = await appAutoApi.startRecording(device.id, `${device.name} 录制`);
+      setRecording(rec);
+      toast("录制中：在实时画面上操作，完成后点「停止录制并生成用例」");
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "开始录制失败");
+    } finally { setBusy(""); }
+  };
+  const stopRec = async () => {
+    if (!recording) return;
+    setBusy("rec"); setError("");
+    try {
+      const stopped = await appAutoApi.stopRecording(recording.id);
+      setRecording(null);
+      if (!stopped.steps?.length) { toast("录制里没有步骤"); return; }
+      const res = await appAutoApi.recordingToCase(recording.id, { title: `${device?.name ?? "设备"} 录制用例` });
+      toast(`已生成 Appium 草稿用例 ${res.case?.id ?? ""}（${stopped.steps.length} 步），请到用例库确认`);
+      onClose();
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "停止录制失败");
+    } finally { setBusy(""); }
+  };
+
   return (
     <Modal open={!!device} title={`设备面板 · ${device?.name ?? ""}`} onClose={() => { reset(); onClose(); }} width="max-w-6xl"
-      footer={<><Btn v="ghost" onClick={() => setSteps([])}>清空步骤</Btn><Btn onClick={save} loading={busy === "save"}>保存为 Maestro 草稿</Btn></>}>
+      footer={<>
+        <Btn v="ghost" onClick={() => setSteps([])}>清空步骤</Btn>
+        {recording
+          ? <Btn v="danger" loading={busy === "rec"} onClick={() => void stopRec()}>停止录制并生成用例</Btn>
+          : <Btn v="secondary" loading={busy === "rec"} onClick={() => void startRec()}>开始录制</Btn>}
+        <Btn onClick={save} loading={busy === "save"}>保存为 Appium 草稿</Btn>
+      </>}>
       {device && <div className="grid grid-cols-[210px_1fr_290px] gap-4">
         <Card title="控件树" extra={<Tag t={`${elements.length} 个`} c="blue" dot={false} />}>
           <div className="mb-3 flex flex-wrap gap-2">

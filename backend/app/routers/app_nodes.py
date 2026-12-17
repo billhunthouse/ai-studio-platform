@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import app_nodes, app_scrcpy, app_screen
+from .. import app_nodes, app_recorder, app_scrcpy, app_screen
 from ..auth import project_editor_scope, project_scope
 from ..response import ok
 from ..store import store
@@ -320,6 +320,7 @@ def panel_touch(device_id: str, body: TouchBody, pid: str = Depends(project_edit
     device = _device_for_project(device_id, pid)
     _assert_panel_idle(device)
     command = app_screen.touch(str(device["nodeId"]), body.x, body.y)
+    _record_panel(pid, device, "tap", {"x": body.x, "y": body.y})
     return ok({"commandId": command.get("id"), "status": command.get("status"),
                "error": command.get("error") or ""})
 
@@ -329,6 +330,7 @@ def panel_input(device_id: str, body: InputBody, pid: str = Depends(project_edit
     device = _device_for_project(device_id, pid)
     _assert_panel_idle(device)
     command = app_screen.input_text(str(device["nodeId"]), body.x, body.y, body.text)
+    _record_panel(pid, device, "input", {"x": body.x, "y": body.y, "text": body.text})
     return ok({"commandId": command.get("id"), "status": command.get("status"),
                "error": command.get("error") or ""})
 
@@ -339,8 +341,18 @@ def panel_swipe(device_id: str, body: SwipeBody, pid: str = Depends(project_edit
     _assert_panel_idle(device)
     command = app_screen.swipe(str(device["nodeId"]), body.fromX, body.fromY,
                                body.toX, body.toY, body.durationMs)
+    _record_panel(pid, device, "swipe", {"fromX": body.fromX, "fromY": body.fromY,
+                                         "toX": body.toX, "toY": body.toY})
     return ok({"commandId": command.get("id"), "status": command.get("status"),
                "error": command.get("error") or ""})
+
+
+def _record_panel(pid: str, device: dict[str, Any], action: str, payload: dict[str, Any]) -> None:
+    """录制开启时把面板操作落进录制；失败不影响面板操作本身。"""
+    try:
+        app_recorder.record(pid, device, action, payload)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 @router.post("/devices/{device_id}/panel/key")

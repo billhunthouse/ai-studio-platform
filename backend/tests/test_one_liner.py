@@ -57,11 +57,11 @@ def test_app_multi_case_plan(monkeypatch):
     assert result["contextUsed"] is False
     assert len(result["cases"]) == 2
     for case in result["cases"]:
-        assert case["framework"] == "Maestro"
+        assert case["framework"] == "Appium"
         assert case["scan"]["verdict"] == "passed"
-        assert "appId: \"com.android.settings\"" in case["script"]
-        assert "- launchApp" in case["script"]
-        assert "- assertVisible:" in case["script"]
+        assert "from appium import webdriver" in case["script"]
+        assert "driver.activate_app('com.android.settings')" in case["script"]
+        assert "driver.find_element" in case["script"]
         assert len(case["irSteps"]) == 3
         assert [s["index"] for s in case["irSteps"]] == [1, 2, 3]
 
@@ -163,14 +163,14 @@ def test_save_recompiles_and_publishes_to_both_assets(monkeypatch):
     draft_id = saved["created"][0]["id"]
     assert saved["created"][0]["status"] == "草稿"
     assert "os.system" not in saved["created"][0]["script"]
-    assert "- launchApp" in saved["created"][0]["script"]
+    assert "driver.activate_app('com.android.settings')" in saved["created"][0]["script"]
     assert store.get(one_liner.DRAFTS, draft_id, "P-one-liner-test")
 
     published = one_liner.publish_draft("P-one-liner-test", draft_id)
     assert published["collection"] == "appCases"
     asset = store.get("appCases", published["assetId"], "P-one-liner-test")
     assert asset["status"] == "已确认"
-    assert asset["framework"] == "Maestro"
+    assert asset["framework"] == "Appium"
     with pytest.raises(ValueError, match="已发布"):
         one_liner.publish_draft("P-one-liner-test", draft_id)
 

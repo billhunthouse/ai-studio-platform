@@ -51,7 +51,9 @@ def validate_url(url: str) -> str:
     value = url.strip()
     if not value:
         raise HTTPException(400, "仓库地址不能为空")
-    if not value.startswith(ALLOWED_PREFIXES):
+    # Windows 绝对路径（D:\repo / D:/repo）也算本地仓库地址；旧实现只认 POSIX 的 "/"
+    windows_abs = bool(re.match(r"^[A-Za-z]:[\\/]", value))
+    if not value.startswith(ALLOWED_PREFIXES) and not windows_abs:
         raise HTTPException(400, "仓库地址需以 http(s)://、ssh://、git@、file:// 或绝对路径 / 开头")
     if len(value) > 300:
         raise HTTPException(400, "仓库地址过长（≤300 字符）")

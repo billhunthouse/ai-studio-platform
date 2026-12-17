@@ -8,12 +8,12 @@ from app.quality.trajectory_audit import evaluate
 ROOT=Path(__file__).resolve().parents[2]
 
 def receipt(name='commerce-tools'):
-    return json.loads((ROOT/f'docs/agent-platform/evidence/trial-20261206T073005-98c8cc/{name}.json').read_text())
+    return json.loads((ROOT/f'docs/agent-platform/evidence/trial-20261206T073005-98c8cc/{name}.json').read_text(encoding='utf-8'))
 
 
 def raw_evidence(run):
     folder=ROOT/'docs/agent-platform/evidence/trial-20261206T073005-98c8cc'/run['id']
-    return {name:(folder/name).read_text() for name in ('results.jsonl','.exit-code')}
+    return {name:(folder/name).read_text(encoding='utf-8') for name in ('results.jsonl','.exit-code')}
 
 
 def audit(run):return evaluate(run,{a['id']:True for a in run['artifacts']},raw_evidence(run))
