@@ -17,13 +17,13 @@ from . import artifact_scan
 
 ALLOWED = {
     "launch", "click", "input", "swipe", "wait",
-    "image", "assert", "screenshot", "design_check", "shell",
+    "image", "assert", "assert_not_visible", "screenshot", "design_check", "shell",
 }
 
 NODE_TO_KEYWORD = {
     "启动 App": "launch", "点击": "click", "输入": "input", "滑动": "swipe",
-    "等待": "wait", "图像识别": "image", "断言": "assert", "截图": "screenshot",
-    "人工核对": "design_check", "Shell 命令": "shell",
+    "等待": "wait", "图像识别": "image", "断言": "assert", "断言不存在": "assert_not_visible",
+    "截图": "screenshot", "人工核对": "design_check", "Shell 命令": "shell",
 }
 
 DEFAULT_ARGS: dict[str, dict[str, str]] = {
@@ -34,6 +34,7 @@ DEFAULT_ARGS: dict[str, dict[str, str]] = {
     "wait": {"ms": "1000"},
     "image": {"template": "target.png", "threshold": "0.9"},
     "assert": {"expected": "页面显示预期结果", "layer": "UI"},
+    "assert_not_visible": {"expected": "不应出现的文本", "layer": "UI"},
     "screenshot": {"filename": "step.png"},
     "design_check": {"note": "请人工补全步骤"},
     "shell": {"command": "id"},
@@ -94,6 +95,8 @@ def normalize_steps(raw_steps: list[Any]) -> tuple[list[dict[str, Any]], list[st
             "raw": str(raw.get("raw") or raw.get("label") or f"步骤 {i}"),
             "confidence": confidence,
             "note": note,
+            # 步骤级重试次数（画布节点的 retry 字段；0 表示不重试）
+            "retry": max(0, min(int(float(raw.get("retry") or 0)), 3)),
             # 保留用户原本写的 keyword 与误用字段，报错时能指出「你写的是 X」
             "originalKeyword": str(raw.get("keyword") or "").strip(),
             "wrongField": next((k for k in ("action", "command", "step", "op") if raw.get(k)), ""),
@@ -322,6 +325,14 @@ def render_script(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
             lines.append("    except re.error:")
             lines.append("        _hit = _pattern in driver.page_source")
             lines.append(f"    assert _hit, {('断言失败（' + layer + '）：页面未出现 ' + expected)!r}")
+        elif keyword == "assert_not_visible":
+            expected = str(args.get("expected") or "不应出现的文本")
+            lines.append(f"    _pattern = {expected!r}")
+            lines.append("    try:")
+            lines.append("        _hit = bool(re.search(_pattern, driver.page_source))")
+            lines.append("    except re.error:")
+            lines.append("        _hit = _pattern in driver.page_source")
+            lines.append(f"    assert not _hit, {('断言失败：页面不应出现 ' + expected)!r}")
         elif keyword == "screenshot":
             filename = re.sub(r"[^A-Za-z0-9_.-]", "_", str(args.get("filename") or "step.png"))
             lines.append(f"    driver.save_screenshot(str(ARTIFACT_DIR / {filename!r}))")
@@ -455,6 +466,10 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
             else:
                 selector = {"text": _maestro_text(expected)}
             lines.append(f"- assertVisible: {_maestro_locator_yaml(selector)}")
+        elif keyword == "assert_not_visible":
+            expected = str(args.get("expected") or "")
+            selector = {"text": _maestro_text(expected)}
+            lines.append(f"- assertNotVisible: {_maestro_locator_yaml(selector)}")
         elif keyword == "screenshot":
             filename = re.sub(r"[^A-Za-z0-9_.-]", "_", str(args.get("filename") or "step.png"))
             lines.append(f"- takeScreenshot: {json.dumps(filename, ensure_ascii=False)}")

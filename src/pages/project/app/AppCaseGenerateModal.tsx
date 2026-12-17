@@ -14,8 +14,10 @@ const TYPE_BY_KEYWORD: Record<AppIrKeyword, string> = {
   wait: "等待",
   image: "图像识别",
   assert: "断言",
+  assert_not_visible: "断言不存在",
   screenshot: "截图",
   design_check: "人工核对",
+  shell: "Shell 命令",
 };
 
 const CONF_TONE = { high: "green", medium: "amber", low: "red" } as const;

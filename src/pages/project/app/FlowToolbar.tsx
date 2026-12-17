@@ -9,7 +9,7 @@ import { RootToggle } from "./RootToggle";
  * 所以上行放参数、下行放操作按钮，并允许 flex-wrap 在窄屏折行。
  */
 export function FlowToolbar({
-  flowName, onFlowName, engine, onEngine, rootMode, onRootMode, device, onDevice,
+  flowName, onFlowName, engine, onEngine, rootMode, onRootMode, resetData, onResetData, device, onDevice,
   devices, deviceNames, onGenerate, onRecord, onSave, onRun,
 }: {
   flowName: string;
@@ -18,6 +18,8 @@ export function FlowToolbar({
   onEngine: (v: AppEngineChoice) => void;
   rootMode: boolean;
   onRootMode: (v: boolean) => void;
+  resetData: boolean;
+  onResetData: (v: boolean) => void;
   device: string;
   onDevice: (v: string) => void;
   devices: Device[];
@@ -35,6 +37,12 @@ export function FlowToolbar({
         <div className="min-w-2 flex-1" />
         <EngineSelect value={engine} onChange={onEngine} device={current} />
         <RootToggle checked={rootMode} onChange={onRootMode} available={current?.rootAvailable} reason={current?.rootReason} />
+        <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-[12px] text-ink-700 shadow-sm"
+          title="执行前先 pm clear 被测应用，清掉登录态/本地库/弹窗计数，保证用例之间状态隔离">
+          <input type="checkbox" className="h-3.5 w-3.5 accent-brand-500" checked={resetData}
+            onChange={(e) => onResetData(e.target.checked)} aria-label="执行前清应用数据" />
+          清应用数据
+        </label>
         <Select
           opts={deviceNames.length ? deviceNames : ["暂无空闲设备"]}
           value={device}

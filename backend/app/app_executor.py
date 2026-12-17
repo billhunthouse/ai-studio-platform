@@ -10,16 +10,95 @@ import os
 import re
 import socket
 import subprocess
+import threading
 import time
 from typing import Any
 
-from . import app_events, app_governance, app_media, app_root, task_runner
+from . import app_events, app_governance, app_media, app_record, app_root, task_runner
 from .config import settings
 from .logic import now_label
 from .store import store
 from .subprocess_env import broker_free_env
 
 KIND = "app_run"
+# 执行中超过这么久没有进展（没有新步骤）就判定为卡死，看门狗自动标失败并释放设备
+RUN_STALE_SECONDS = 1800
+_WATCHDOG_STARTED = False
+
+
+def reconcile_on_startup() -> int:
+    """启动清扫：上次进程中断留下的 排队中/执行中 记录标失败、设备释放、节点命令超时。
+
+    旧实现只清 tasks（task_runner.mark_interrupted），appRuns.status 与 devices.occupancy
+    没人清理 → 设备永远「执行中」，start_run 永远 409。这里补齐 app 侧的清理。
+    """
+    count = 0
+    for run in store.all("appRuns"):
+        if run.get("status") in ("排队中", "执行中"):
+            run["status"] = "失败"
+            run["result"] = "失败"
+            run["note"] = "服务重启，执行中断（启动时自动标记）"
+            run["time"] = now_label()
+            run["updatedAtEpoch"] = time.time()
+            store.put("appRuns", run["id"], run)
+            count += 1
+    for device in store.all("devices"):
+        if device.get("occupancy") == "执行中":
+            device["occupancy"] = "空闲"
+            device["currentRun"] = ""
+            device["remaining"] = ""
+            store.put("devices", device["id"], device)
+    for cmd in store.all("appNodeCommands"):
+        if cmd.get("status") == "执行中":
+            cmd["status"] = "超时"
+            cmd["error"] = "服务重启，执行中断"
+            store.put("appNodeCommands", cmd["id"], cmd)
+    return count
+
+
+def watch_stale_runs(now: float | None = None) -> int:
+    """看门狗：把超过 RUN_STALE_SECONDS 没有进展的「执行中」记录标失败并释放设备。"""
+    now = now if now is not None else time.time()
+    count = 0
+    for run in store.all("appRuns"):
+        if run.get("status") != "执行中":
+            continue
+        stamp = float(run.get("updatedAtEpoch") or run.get("startedAtEpoch") or 0)
+        if not stamp or now - stamp <= RUN_STALE_SECONDS:
+            continue
+        run["status"] = "失败"
+        run["result"] = "失败"
+        run["note"] = f"执行超过 {RUN_STALE_SECONDS} 秒无进展，看门狗判定卡死"
+        run["time"] = now_label()
+        run["updatedAtEpoch"] = now
+        store.put("appRuns", run["id"], run)
+        device_id = str(run.get("deviceId") or "")
+        device = store.get("devices", device_id) if device_id else None
+        if device and device.get("occupancy") == "执行中":
+            device["occupancy"] = "空闲"
+            device["currentRun"] = ""
+            device["remaining"] = ""
+            store.put("devices", device_id, device)
+        count += 1
+    return count
+
+
+def start_watchdog(interval: float = 60.0) -> None:
+    """后台看门狗线程（进程内单例）。"""
+    global _WATCHDOG_STARTED
+    if _WATCHDOG_STARTED:
+        return
+    _WATCHDOG_STARTED = True
+
+    def _loop() -> None:
+        while True:
+            try:
+                watch_stale_runs()
+            except Exception:  # noqa: BLE001 —— 看门狗自己不能把进程带崩
+                pass
+            time.sleep(interval)
+
+    threading.Thread(target=_loop, name="app-run-watchdog", daemon=True).start()
 
 
 def hub_url(payload: dict[str, Any] | None = None) -> str:
@@ -381,6 +460,33 @@ def _find_element(driver, value: str, auto_correct: bool = True):
     return driver.find_element(AppiumBy.ID, text)
 
 
+def _find_with_wait(driver, value: str, timeout: float = 5.0, auto_correct: bool = True):
+    """元素等待：在 timeout 内轮询，找不到再走滚动/模糊校正（失败才抛错）。
+
+    Appium 默认没有隐式等待，find_element 立即失败；页面动画慢一点用例就红。
+    可选步骤（optional）只等很短时间，避免每个不存在的引导页都耗 5 秒。
+    """
+    deadline = time.time() + max(0.0, float(timeout or 0))
+    last_exc: Exception | None = None
+    while True:
+        try:
+            return _find_element(driver, value, auto_correct=False)
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            if time.time() >= deadline:
+                break
+            time.sleep(0.3)
+    try:
+        return _find_element(driver, value, auto_correct=auto_correct)
+    except Exception:  # noqa: BLE001
+        raise last_exc if last_exc is not None else LookupError(f"页面未找到元素：{value}")
+
+
+def _is_placeholder(text: str) -> bool:
+    """{{TEST_VALUE}} 是「未填写真实输入」的占位符，不能原样打到设备上。"""
+    return "{{TEST_VALUE}}" in str(text or "")
+
+
 def _regex_hit(pattern: str, text: str) -> bool:
     """断言期望值按正则匹配（与 Maestro 的 assertVisible 语义对齐）。
 
@@ -417,16 +523,21 @@ def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
         elif keyword == "click":
             strategy = str(args.get("locatorStrategy") or "语义定位")
             value = str(args.get("value") or "")
+            wait = float(args.get("timeout") or (1.0 if _is_optional(args) else 5.0))
             if strategy == "坐标":
                 nums = [int(n) for n in __import__("re").findall(r"-?\d+", value)][:2]
                 driver.tap([tuple(nums)]) if len(nums) == 2 else driver.tap([(540, 960)])
             elif strategy == "图像识别":
                 _tap_image(driver, value.removeprefix("template="))
             else:
-                _find_element(driver, value).click()
+                _find_with_wait(driver, value, wait).click()
         elif keyword == "input":
             value = str(args.get("value") or "")
-            _find_element(driver, value).send_keys(str(args.get("text") or ""))
+            text_value = str(args.get("text") or "")
+            if _is_placeholder(text_value):
+                return "失败", "输入值为占位符 {{TEST_VALUE}}，未填写真实测试数据；已阻止向设备输入"
+            wait = float(args.get("timeout") or (1.0 if _is_optional(args) else 5.0))
+            _find_with_wait(driver, value, wait).send_keys(text_value)
         elif keyword == "swipe":
             from re import findall
 
@@ -440,9 +551,17 @@ def _real_step(driver, step: dict[str, Any]) -> tuple[str, str]:
             _tap_image(driver, str(args.get("template") or "target.png"))
         elif keyword == "assert":
             expected = str(args.get("expected") or "")
+            layer = str(args.get("layer") or "UI")
+            if layer not in {"UI", ""}:
+                return "失败", f"断言层「{layer}」需要设备侧执行，由平台调度处理；当前步骤未按 UI 层执行"
             page = driver.page_source or ""
             if not expected or not (expected in page or _regex_hit(expected, page)):
                 raise AssertionError(f"页面未出现预期文本：{expected}")
+        elif keyword == "assert_not_visible":
+            expected = str(args.get("expected") or "")
+            page = driver.page_source or ""
+            if expected and (expected in page or _regex_hit(expected, page)):
+                raise AssertionError(f"页面不应出现但出现了：{expected}")
         elif keyword == "screenshot":
             driver.save_screenshot(str(app_media.run_dir(str(args.get("runId") or "run")) / "manual.png"))
         elif keyword == "design_check":
@@ -502,6 +621,37 @@ def _capture_step_evidence(driver, run_id: str, index: int, status: str, error: 
     return screenshot, hierarchy_url, log_url, trace_url
 
 
+def _audit_shell(payload: dict[str, Any], run_id: str, command: str, rc: int, out: str, root_mode: bool) -> None:
+    """shell 步骤审计：谁、在哪个项目/设备、执行了什么命令、结果如何。"""
+    try:
+        audit = {
+            "id": f"SA-{int(time.time() * 1000)}-{os.urandom(3).hex()}",
+            "runId": run_id, "projectId": str(payload.get("projectId") or ""),
+            "deviceId": str(payload.get("deviceId") or ""),
+            "operatorId": str(payload.get("operatorId") or ""),
+            "operatorName": str(payload.get("operatorName") or ""),
+            "command": command, "rc": rc, "root": bool(root_mode),
+            "output": str(out or "")[:500], "at": now_label(),
+        }
+        store.put("appShellAudit", audit["id"], audit)
+    except Exception:  # noqa: BLE001 —— 审计写入失败不影响执行
+        pass
+
+
+def _log_assert(udid: str, args: dict[str, Any]) -> tuple[str, str]:
+    """日志层断言：读设备 logcat 最近 800 行做正则匹配。其它非 UI 层明确报未实现。"""
+    layer = str(args.get("layer") or "")
+    expected = str(args.get("expected") or "")
+    if layer in {"日志", "埋点/日志", "log", "logcat"}:
+        rc, out = app_root.logcat(udid, 800)
+        if rc != 0:
+            return "失败", f"logcat 读取失败：{out[:200]}"
+        if expected and _regex_hit(expected, out):
+            return "通过", ""
+        return "失败", f"logcat 中未出现预期文本：{expected}"
+    return "失败", f"断言层「{layer}」暂未实现（支持 UI / 埋点/日志），未按 UI 层伪造通过"
+
+
 def execute(task: dict[str, Any], report) -> str:
     """任务执行器入口：signature 与 task_runner.register 对齐。"""
     payload = task.get("payload") or {}
@@ -534,6 +684,8 @@ def execute(task: dict[str, Any], report) -> str:
     run["progress"] = 10
     run["result"] = "执行中"
     run["adapter"] = mode
+    run["startedAtEpoch"] = started
+    run["updatedAtEpoch"] = started
     store.put("appRuns", run_id, run)
     app_events.publish(run_id, {"type": "start", "message": f"开始执行（{mode}适配器，{len(steps_in)} 步）"})
 
@@ -572,13 +724,26 @@ def execute(task: dict[str, Any], report) -> str:
         "strategy": "语义定位优先，图像/OCR 兜底，坐标为临时手段",
     }
     driver = None
-    recording = False
     package_name = str(payload.get("packageName") or "")
     if not package_name:
         for raw_step in steps_in:
             if raw_step.get("keyword") == "launch":
                 package_name = str((raw_step.get("args") or {}).get("package") or "")
                 break
+    rec_handle: dict[str, Any] | None = None
+    pcap_handle: dict[str, Any] | None = None
+    reset_note = ""
+    # 执行前重置应用数据（可选）：清掉登录态/本地库/弹窗计数，保证用例之间状态隔离
+    if payload.get("resetAppData") and package_name and udid:
+        rc, out = app_root.shell(udid, f"pm clear {package_name}")
+        reset_note = "已清空应用数据" if rc == 0 and "Success" in out else f"清空应用数据失败：{out[:120]}"
+        app_events.publish(run_id, {"type": "log", "message": reset_note})
+    # 录屏：adb screenrecord（Appium 自带录屏在 Android 16 上抛异常被吞）
+    if udid:
+        rec_handle = app_record.start_screenrecord(udid, run_id)
+    # Root 抓包：仅 Root 模式且设备有 tcpdump 时启用
+    if root_mode and udid and root_probe.get("tcpdump"):
+        pcap_handle = app_record.start_tcpdump(udid, run_id)
     results: list[dict[str, Any]] = []
     screenshots: list[str] = []
     hierarchies: list[str] = []
@@ -605,11 +770,6 @@ def execute(task: dict[str, Any], report) -> str:
                 "automationName": str(caps.get("automationName") or ""),
                 "udid": str(caps.get("udid") or ""),
             })
-            try:
-                driver.start_recording_screen()
-                recording = True
-            except Exception:  # noqa: BLE001 - 录屏能力可选
-                recording = False
 
         total = max(len(steps_in), 1)
         for index, raw in enumerate(steps_in, 1):
@@ -625,36 +785,85 @@ def execute(task: dict[str, Any], report) -> str:
             real = mode == "Appium" and driver is not None
             maestro = mode == "Maestro"
             step_started = time.time()
-            if step["keyword"] == "shell":
-                # shell 步骤由平台直接走 adb（Root 模式用 su -c），两个引擎都适用
-                command = str(step["args"].get("command") or "")
-                rc, out = (app_root.root_shell(udid, command) if root_mode
-                           else app_root.shell(udid, command))
-                status = "通过" if rc == 0 else "失败"
-                error_step = "" if rc == 0 else f"shell 退出码 {rc}：{out[:300]}"
-                screenshot = hierarchy = trace = ""
-                log = app_media.write_text(run_id, f"step_{index:02d}_shell.log", f"$ {command}\n{out}\n")
-                real = maestro = False
-            elif real:
-                status, error_step = _real_step(driver, step)
-            elif maestro:
-                from .app_maestro_executor import execute_step
+            first_started = step_started
+            retry_count = max(0, min(int(float(raw.get("retry") or 0)), 3))
+            attempts = 0
+            baseline_info: dict[str, Any] = {}
+            while True:
+                attempts += 1
+                real = mode == "Appium" and driver is not None
+                maestro = mode == "Maestro"
+                step_started = time.time()
+                if step["keyword"] == "shell":
+                    # shell 步骤由平台直接走 adb（Root 模式用 su -c），两个引擎都适用
+                    command = str(step["args"].get("command") or "")
+                    danger = app_root.dangerous_command(command)
+                    if danger and str(step["args"].get("dangerous") or "").lower() not in {"true", "1", "yes"}:
+                        status, error_step = "失败", f"危险命令（命中「{danger}」）需在 args 显式写 dangerous=true 确认后才执行"
+                        screenshot = hierarchy = log = trace = ""
+                    else:
+                        rc, out = (app_root.root_shell(udid, command) if root_mode
+                                   else app_root.shell(udid, command))
+                        status = "通过" if rc == 0 else "失败"
+                        error_step = "" if rc == 0 else f"shell 退出码 {rc}：{out[:300]}"
+                        screenshot = hierarchy = trace = ""
+                        log = app_media.write_text(run_id, f"step_{index:02d}_shell.log", f"$ {command}\n{out}\n")
+                        _audit_shell(payload, run_id, command, rc, out, root_mode)
+                    real = maestro = False
+                elif step["keyword"] == "input" and _is_placeholder((step["args"] or {}).get("text")):
+                    status, error_step = "失败", "输入值为占位符 {{TEST_VALUE}}，未填写真实测试数据；已阻止向设备输入"
+                    screenshot = hierarchy = log = trace = ""
+                    real = maestro = False
+                elif step["keyword"] == "assert" and str(step["args"].get("layer") or "UI") not in {"UI", ""}:
+                    # 日志层断言由平台读 logcat 判定（两个引擎通用）；其它层明确报未实现
+                    status, error_step = _log_assert(udid, step["args"])
+                    screenshot = hierarchy = log = trace = ""
+                    real = maestro = False
+                elif real:
+                    status, error_step = _real_step(driver, step)
+                elif maestro:
+                    from .app_maestro_executor import execute_step
 
-                step["udid"] = device.get("udid") or payload.get("deviceUdid") or ""
-                status, error_step, screenshot, hierarchy, log, trace = execute_step(
-                    str(device.get("nodeId") or ""), step, run_id, index,
-                    package=package_name,
-                )
-            else:
-                raise RuntimeError("真实 App 执行器未就绪")
-            elapsed = round(time.time() - step_started, 2)
+                    step["udid"] = device.get("udid") or payload.get("deviceUdid") or ""
+                    status, error_step, screenshot, hierarchy, log, trace = execute_step(
+                        str(device.get("nodeId") or ""), step, run_id, index,
+                        package=package_name,
+                    )
+                else:
+                    raise RuntimeError("真实 App 执行器未就绪")
+                if real:
+                    screenshot, hierarchy, log, trace = _capture_step_evidence(
+                        driver, run_id, index, status, error_step, step, round(time.time() - step_started, 2))
+                if status == "通过" or attempts > retry_count:
+                    break
+                app_events.publish(run_id, {
+                    "type": "log",
+                    "message": f"步骤 {index} 第 {attempts} 次失败，重试（共 {retry_count} 次）：{str(error_step)[:120]}",
+                })
+                time.sleep(0.8)
+            elapsed = round(time.time() - first_started, 2)
             step_name = str(step["raw"])[:60] or f"步骤 {index}"
             duration = f"{elapsed:.1f}s"
-            if real:
-                screenshot, hierarchy, log, trace = _capture_step_evidence(
-                    driver, run_id, index, status, error_step, step, elapsed)
-            elif maestro:
-                pass
+            # 视觉基线比对：仅当该用例该步骤保存过基线且本步通过、有截图
+            if real and status == "通过" and screenshot and payload.get("caseId"):
+                try:
+                    shot_path = app_media.file_path(run_id, f"step_{index:02d}.png")
+                    bl = app_governance.find_baseline(str(payload.get("caseId")), index)
+                    if bl and shot_path and shot_path.is_file():
+                        cmp = app_governance.compare_baseline_pixels(bl, shot_path.read_bytes())
+                        diff_url = ""
+                        if cmp.get("diffBytes"):
+                            diff_url = app_media.write_bytes(run_id, f"step_{index:02d}_diff.png", cmp["diffBytes"])
+                        baseline_info = {
+                            "baselineId": bl.get("id"), "matched": cmp.get("matched"),
+                            "diffPercent": cmp.get("diffPercent"), "allowedPercent": cmp.get("allowedPercent"),
+                            "note": cmp.get("note") or "", "diffUrl": diff_url, "skipped": bool(cmp.get("skipped")),
+                        }
+                        if cmp.get("matched") is False:
+                            status = "失败"
+                            error_step = cmp.get("note") or "视觉基线不一致"
+                except Exception as exc:  # noqa: BLE001 —— 比对异常不影响执行结论
+                    baseline_info = {"error": f"基线比对异常：{type(exc).__name__}: {exc}"}
             screenshots.append(screenshot)
             hierarchies.append(hierarchy)
             logs.append(log)
@@ -666,10 +875,12 @@ def execute(task: dict[str, Any], report) -> str:
                 "assertion": str(step["args"].get("expected") or ""),
                 "note": error_step, "screenshotUrl": screenshot, "hierarchyUrl": hierarchy,
                 "logUrl": log, "traceUrl": trace, "failureCategory": category,
+                "attempts": attempts, "baseline": baseline_info,
             }
             results.append(result_step)
             run["steps"] = results
             run["progress"] = min(95, int(index / total * 90) + 5)
+            run["updatedAtEpoch"] = time.time()
             store.put("appRuns", run_id, run)
             app_events.publish(run_id, {"type": "step", "step": result_step, "progress": run["progress"],
                                         "message": f"步骤 {index}/{total} {status}：{step_name}"})
@@ -691,13 +902,18 @@ def execute(task: dict[str, Any], report) -> str:
         app_events.publish(run_id, {"type": "error", "message": error})
     finally:
         video_url = ""
+        video_note = ""
+        pcap_url = ""
+        pcap_note = ""
+        try:
+            video_url, video_note = app_record.stop_screenrecord(rec_handle)
+        except Exception as exc:  # noqa: BLE001
+            video_note = f"录屏收尾异常：{type(exc).__name__}: {exc}"
+        try:
+            pcap_url, pcap_note = app_record.stop_tcpdump(pcap_handle)
+        except Exception as exc:  # noqa: BLE001
+            pcap_note = f"抓包收尾异常：{type(exc).__name__}: {exc}"
         if driver:
-            if recording:
-                try:
-                    raw_video = driver.stop_recording_screen()
-                    video_url = app_media.write_bytes(run_id, "video.mp4", base64.b64decode(raw_video))
-                except Exception:  # noqa: BLE001
-                    pass
             try:
                 driver.quit()
             except Exception:  # noqa: BLE001
@@ -742,15 +958,20 @@ def execute(task: dict[str, Any], report) -> str:
         "flaky": bool(flaky.get("isolated")),
         "passRate": f"{int(sum(1 for s in results if s['status'] == '通过') / max(len(results), 1) * 100)}%",
         "rootMode": root_mode,
+        "updatedAtEpoch": time.time(),
         "evidence": {
             "screenshots": screenshots, "video": "video.mp4" if video_url else "",
-            "videoUrl": video_url, "hierarchy": hierarchies,
+            "videoUrl": video_url, "videoNote": video_note if not video_url else "",
+            "hierarchy": hierarchies,
             "deviceLog": logs[0] if logs else "", "trace": traces[0] if traces else "",
             "adapter": mode, "compatibility": compatibility,
             "root": root_evidence,
+            "network": {"pcapUrl": pcap_url, "note": pcap_note if not pcap_url else "",
+                        "tcpdump": bool(root_probe.get("tcpdump"))},
+            "resetAppData": reset_note,
             "note": ("Maestro 本地节点真实执行；截图与层级由 adb 采集"
                      if mode == "Maestro" else
-                     "真实设备证据；接口 trace 仅覆盖 WebView performance 日志，原生流量需配置代理抓包"),
+                     "真实设备证据；接口 trace 仅覆盖 WebView performance 日志，原生流量见 network.pcap（Root 模式）"),
         },
     })
     store.put("appRuns", run_id, run)

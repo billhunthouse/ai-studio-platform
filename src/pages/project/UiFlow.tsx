@@ -23,6 +23,7 @@ export function UiFlow() {
   const [device, setDevice] = useState("");
   const [engine, setEngine] = useState<AppEngineChoice>("auto");
   const [rootMode, setRootMode] = useState(false);
+  const [resetData, setResetData] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
   const { addTask, toast } = useApp();
 
@@ -99,7 +100,7 @@ export function UiFlow() {
     }));
     // 走正式执行入口（真实下发到真机、逐步留证据），旧的 /app/runs 只是占位假成功
     const result = await addTask(`App Flow 试运行 · ${flowName}`, "App", () =>
-      appAutoApi.startRun({ flow: flowName, deviceId: dev.id, irSteps, mode: engine, root: rootMode }),
+      appAutoApi.startRun({ flow: flowName, deviceId: dev.id, irSteps, mode: engine, root: rootMode, resetAppData: resetData }),
     );
     if (!result) return;
     toast(hasCoordinate
@@ -141,6 +142,7 @@ export function UiFlow() {
           flowName={flowName} onFlowName={setFlowName}
           engine={engine} onEngine={setEngine}
           rootMode={rootMode} onRootMode={setRootMode}
+          resetData={resetData} onResetData={setResetData}
           device={device} onDevice={setDevice}
           devices={devices} deviceNames={availableDevices}
           onGenerate={() => setGenOpen(true)}

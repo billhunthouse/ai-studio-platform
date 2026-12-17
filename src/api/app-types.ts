@@ -85,18 +85,48 @@ export interface AppRunStep {
   traceUrl?: string;
   failureCategory?: string;
   healSuggestion?: string;
+  /** 步骤实际尝试次数（>1 表示发生过重试） */
+  attempts?: number;
+  /** 视觉基线比对结果（仅当该用例该步骤保存过基线时存在） */
+  baseline?: {
+    baselineId?: string;
+    matched?: boolean;
+    diffPercent?: number;
+    allowedPercent?: number;
+    note?: string;
+    diffUrl?: string;
+    skipped?: boolean;
+    error?: string;
+  };
 }
 
 export interface AppRunEvidence {
   screenshots?: string[];
   video?: string;
   videoUrl?: string;
+  /** 没录到视频时的原因 */
+  videoNote?: string;
   hierarchy?: string[];
   deviceLog?: string;
   trace?: string;
   note?: string;
   adapter?: string;
   compatibility?: AppCompatSnapshot;
+  /** Root 模式证据：是否生效、预检逐项、应用数据清单 */
+  root?: {
+    requested?: boolean;
+    effective?: boolean;
+    uid?: string;
+    context?: string;
+    tcpdump?: boolean;
+    reason?: string;
+    preflight?: { action: string; ok: boolean; rc: number; detail?: string }[];
+    appData?: string;
+  };
+  /** Root 抓包结果 */
+  network?: { pcapUrl?: string; note?: string; tcpdump?: boolean };
+  /** 执行前清应用数据的结果说明 */
+  resetAppData?: string;
 }
 
 export interface AppCompatSnapshot {
@@ -142,12 +172,16 @@ export interface AppRun {
   flaky?: boolean;
   steps?: AppRunStep[];
   evidence?: AppRunEvidence;
+  /** Root 模式是否实际生效（执行后由后端回写） */
+  rootMode?: boolean;
+  /** 执行前是否清空了应用数据 */
+  resetAppData?: boolean;
 }
 
 /* ============ 阶段 A：功能用例生成预览 ============ */
 export type AppIrKeyword =
   | "launch" | "click" | "input" | "swipe" | "wait"
-  | "image" | "assert" | "screenshot" | "design_check";
+  | "image" | "assert" | "assert_not_visible" | "screenshot" | "design_check" | "shell";
 
 export type AppIrConfidence = "high" | "medium" | "low";
 

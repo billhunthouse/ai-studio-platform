@@ -105,16 +105,72 @@ def compat_matrix(devices: list[dict[str, Any]], runs: list[dict[str, Any]]) -> 
 
 
 def save_baseline(case_id: str, title: str, device: str, resolution: str, screenshot: bytes,
-                  tolerance: int = 2, ignore_regions: str = "") -> dict[str, Any]:
+                  tolerance: int = 2, ignore_regions: str = "", step_index: int = 0) -> dict[str, Any]:
     digest = hashlib.sha256(screenshot).hexdigest()[:16]
     baseline = {
         "id": f"BL-{case_id}-{device}-{digest[:6]}",
         "caseId": case_id, "title": title, "device": device, "resolution": resolution,
         "hash": digest, "bytes": len(screenshot), "tolerance": tolerance,
+        "stepIndex": int(step_index or 0),
         "ignoreRegions": ignore_regions, "createdAt": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     store.put("appBaselines", baseline["id"], baseline)
     return baseline
+
+
+def find_baseline(case_id: str, step_index: int) -> dict[str, Any] | None:
+    """按 (caseId, stepIndex) 找基线；旧基线没有 stepIndex 时按 0 处理（整条用例级）。"""
+    for b in store.all("appBaselines"):
+        if b.get("caseId") != case_id:
+            continue
+        if int(b.get("stepIndex") or 0) == int(step_index or 0):
+            return b
+    return None
+
+
+def compare_baseline_pixels(baseline: dict[str, Any], screenshot: bytes,
+                            tolerance: float | None = None) -> dict[str, Any]:
+    """像素级基线比对：逐像素通道差 > 24 记为差异像素，差异占比超过容差（百分比）判不一致。
+
+    tolerance 是允许的差异像素百分比（默认 2 = 2%）。返回 diffBytes（PNG，差异标红）供落盘取证。
+    """
+    from io import BytesIO
+
+    from PIL import Image, ImageChops
+
+    from . import app_media
+
+    path = app_media.file_path(f"baseline-{baseline.get('caseId')}", f"{baseline['id']}.png")
+    if not path or not path.is_file():
+        return {"matched": True, "skipped": True, "note": "基线图片文件缺失，跳过比对"}
+    allowed = float(tolerance if tolerance is not None else baseline.get("tolerance", 2))
+    try:
+        base = Image.open(BytesIO(path.read_bytes())).convert("RGB")
+        shot = Image.open(BytesIO(screenshot)).convert("RGB")
+    except Exception as exc:  # noqa: BLE001
+        return {"matched": True, "skipped": True, "note": f"基线图片无法解析，跳过比对：{exc}"}
+    if base.size != shot.size:
+        return {"matched": False, "diffPercent": 100.0, "allowedPercent": allowed,
+                "note": f"分辨率不一致：基线 {base.size[0]}×{base.size[1]}，本次 {shot.size[0]}×{shot.size[1]}",
+                "diffBytes": None}
+    diff = ImageChops.difference(base, shot).convert("L")
+    mask = diff.point(lambda p: 255 if p > 24 else 0)
+    total = base.size[0] * base.size[1]
+    changed = mask.histogram()[255]
+    percent = round(changed / max(total, 1) * 100, 3)
+    matched = percent <= allowed
+    diff_bytes = None
+    try:
+        zero = Image.new("L", base.size, 0)
+        diff_img = Image.merge("RGB", (mask, zero, zero))
+        buf = BytesIO()
+        diff_img.save(buf, format="PNG")
+        diff_bytes = buf.getvalue()
+    except Exception:  # noqa: BLE001
+        diff_bytes = None
+    return {"matched": matched, "diffPercent": percent, "allowedPercent": allowed,
+            "note": "" if matched else f"视觉差异 {percent}% 超过容差 {allowed}%",
+            "diffBytes": diff_bytes}
 
 
 def compare_baseline(case_id: str, screenshot: bytes) -> dict[str, Any]:

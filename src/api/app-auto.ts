@@ -98,6 +98,8 @@ export const appAutoApi = {
     mode?: AppEngineChoice;
     /** Root 模式：执行前预检 + shell 步骤走 su -c + 应用数据取证 */
     root?: boolean;
+    /** 执行前清空应用数据（pm clear） */
+    resetAppData?: boolean;
   }) => post<AppStartResult>("/app/runs/start", input),
   /** 探测设备连接与 root 状态（available / no-root / disconnected / unknown） */
   rootProbe: (deviceId: string) =>
@@ -343,6 +345,17 @@ export const appAutoApi = {
   }) => post<{ id: string }>("/app/governance/baseline", input),
   heal: (input: { runId: string; stepIndex: number }) =>
     post<AppHealSuggestion>("/app/governance/heal", input),
+  /** 人工确认后把自愈候选定位写回用例并重编译脚本 */
+  healApply: (input: { runId: string; stepIndex: number; caseId: string; locator: string; locatorStrategy?: string }) =>
+    post<{ caseId: string; stepIndex: number; oldLocator: string; newLocator: string; applied: boolean }>(
+      "/app/governance/heal/apply", input),
   setCategory: (input: { runId: string; category: string; stepIndex?: number }) =>
     post<AppRun>("/app/governance/failure-category", input),
+  /** 批量执行：多设备并行，每台设备按序跑分给它的用例 */
+  startBatch: (input: { caseIds: string[]; deviceIds?: string[]; mode?: AppEngineChoice; root?: boolean; resetAppData?: boolean }) =>
+    post<{ id: string; status: string; items: { caseId: string; status: string; runId: string; deviceId: string; note: string }[] }>(
+      "/app/runs/batch", input),
+  batch: (batchId: string) =>
+    get<{ id: string; status: string; items: { caseId: string; status: string; runId: string; deviceId: string; note: string }[] }>(
+      `/app/batches/${encodeURIComponent(batchId)}`),
 };

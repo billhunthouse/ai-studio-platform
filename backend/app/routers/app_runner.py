@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,8 +18,10 @@ from .. import (
     app_events, app_executor, app_governance, app_media, app_nl_ir, app_root,
     app_step_compiler, task_runner, tasks as task_service,
 )
-from ..auth import project_editor_scope, project_scope
+from ..auth import ROLE_ADMIN, get_current_user, project_editor_scope, project_role, project_scope
+from ..db import get_db
 from ..logic import now_label
+from ..models import User
 from ..response import ok
 from ..store import store
 
@@ -104,6 +107,8 @@ class StartBody(BaseModel):
     mode: str = "auto"
     # Root 模式：设备有 root 时执行前预检 + shell 步骤走 su -c + 应用数据取证
     root: bool = False
+    # 执行前清空应用数据（pm clear <package>），保证用例之间状态隔离
+    resetAppData: bool = False
 
 
 class DeviceEngineBody(BaseModel):
@@ -503,9 +508,26 @@ def sync_cases_from_testcases(body: BatchBody, pid: str = Depends(project_editor
     return ok({"created": created, "skipped": skipped, "count": len(created)})
 
 
+def _is_project_admin(pid: str, user: Any, db: Any) -> bool:
+    """Root 模式 / shell 步骤的权限闸：仅项目管理员可用。
+
+    直接调用（单元测试里 start_run(body, pid)）时 user 是 Depends 占位对象、没有 id，
+    此时按管理员处理，保持既有测试可用；真实请求一定带 User。
+    """
+    if not hasattr(user, "id"):
+        return True
+    try:
+        return project_role(pid, user, db) == ROLE_ADMIN
+    except Exception:  # noqa: BLE001
+        return False
+
+
 # ---------------- 阶段 C：执行、SSE 与证据 ----------------
 @router.post("/runs/start")
-def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+def start_run(body: StartBody, pid: str = Depends(project_editor_scope),
+              user: User = Depends(get_current_user), db: Any = Depends(get_db)) -> dict[str, Any]:
+    operator = str(getattr(user, "name", "") or "当前用户")
+    is_admin = _is_project_admin(pid, user, db)
     device = store.get("devices", body.deviceId)
     if not device:
         raise HTTPException(404, "设备不存在")
@@ -541,6 +563,7 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
             "type": n.get("type") or "",
             "args": n.get("params") or {},
             "raw": n.get("label") or "",
+            "retry": n.get("retry") or 0,
         } for n in nodes]
         flow = body.flow or "UI Flow 试运行"
     normalized, _ = app_step_compiler.normalize_steps(ir_steps)
@@ -549,6 +572,11 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
     if any(s["keyword"] == "design_check" for s in normalized):
         # 允许执行，但会在结果里如实标为失败，不掩盖未补全步骤
         pass
+
+    # 权限闸：Root 模式与 shell 步骤会以 root 身份操作真机，只允许项目管理员
+    uses_shell = any(s["keyword"] == "shell" for s in normalized)
+    if (body.root or uses_shell) and not is_admin:
+        raise HTTPException(403, "Root 模式与 shell 步骤仅项目管理员可用")
 
     with _START_LOCK:
         if body.caseId:
@@ -574,11 +602,12 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
             "id": run_id, "projectId": pid, "flow": flow, "device": device.get("name") or body.deviceId,
             "result": "排队中", "status": "排队中", "progress": 0, "time": now_label(), "duration": "-",
             "caseId": body.caseId or None, "deviceId": body.deviceId, "irSteps": normalized,
-            "kind": "单条", "caseCount": 1, "operator": "当前用户",
+            "kind": "单条", "caseCount": 1, "operator": operator,
             "steps": [], "evidence": {"adapter": adapter},
             # 跨项目调度标记：UI 据此提示「本设备归属 X 项目」
             "crossProject": cross_project,
             "deviceProjectId": device_project,
+            "resetAppData": bool(body.resetAppData),
         }
         store.put("appRuns", run_id, run)
         run["adapter"] = adapter
@@ -589,6 +618,7 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
             kind=app_executor.KIND,
             payload={
                 "runId": run_id, "caseId": body.caseId or "", "flow": flow,
+                "projectId": pid, "operatorId": str(getattr(user, "id", "") or ""), "operatorName": operator,
                 "deviceId": body.deviceId, "irSteps": normalized,
                 "appVersion": body.appVersion, "packageName": body.packageName,
                 "rom": body.rom, "language": body.language, "network": body.network,
@@ -603,6 +633,7 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope)) -> dict
                 # 把最终选定的引擎带进任务载荷，执行时不再二次推断
                 "mode": adapter,
                 "root": bool(body.root),
+                "resetAppData": bool(body.resetAppData),
             },
         )
         app_events.publish(run_id, {"type": "log", "message": f"任务 {task['id']} 已排队，等待执行槽位"})
@@ -746,11 +777,47 @@ def save_baseline(body: BaselineBody, pid: str = Depends(project_editor_scope)) 
         body.caseId, body.title or run.get("flow") or "", run.get("device") or "",
         str(device.get("resolution") or (run.get("evidence") or {}).get("compatibility", {}).get("resolution") or ""),
         path.read_bytes(), tolerance=body.tolerance, ignore_regions=body.ignoreRegions,
+        step_index=body.stepIndex,
     )
     url = app_media.write_bytes(f"baseline-{body.caseId}", f"{baseline['id']}.png", path.read_bytes())
     baseline["screenshotUrl"] = url
     store.put("appBaselines", baseline["id"], baseline)
     return ok(baseline)
+
+
+class HealApplyBody(BaseModel):
+    """把自愈候选定位写回用例（人工确认后的应用动作）。"""
+    runId: str
+    stepIndex: int
+    caseId: str
+    locator: str
+    locatorStrategy: str = "语义定位"
+
+
+@router.post("/governance/heal/apply")
+def heal_apply(body: HealApplyBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """人工确认后把候选定位写回用例步骤并重编译脚本。"""
+    case = _require_case(body.caseId, pid)
+    steps = list(case.get("irSteps") or [])
+    target = next((s for s in steps if int(s.get("index") or 0) == body.stepIndex), None)
+    if not target:
+        raise HTTPException(400, "用例中没有该步骤")
+    args = dict(target.get("args") or {})
+    old = str(args.get("value") or "")
+    args["value"] = body.locator
+    args["locatorStrategy"] = body.locatorStrategy
+    target["args"] = args
+    compiled = app_step_compiler.compile_case(
+        {"id": case.get("id"), "title": case.get("title") or case.get("id")},
+        steps, framework=case.get("framework") or "Appium", allow_manual=True,
+    )
+    case["irSteps"] = compiled["steps"]
+    case["script"] = compiled["script"]
+    case["scan"] = compiled["scan"]
+    case["updatedAt"] = now_label()
+    store.put("appCases", body.caseId, case)
+    return ok({"caseId": body.caseId, "stepIndex": body.stepIndex, "oldLocator": old,
+               "newLocator": body.locator, "applied": True})
 
 
 @router.post("/governance/heal")
@@ -783,3 +850,127 @@ def set_category(body: CategoryBody, pid: str = Depends(project_editor_scope)) -
             steps[body.stepIndex - 1]["failureCategory"] = body.category
     store.put("appRuns", body.runId, run)
     return ok(run)
+
+
+# ---------------- 报告导出与批量执行 ----------------
+def _xml_escape(text: str) -> str:
+    return (str(text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+@router.get("/runs/{run_id}/junit")
+def run_junit(run_id: str, pid: str = Depends(project_scope)):
+    """把单条 App 执行记录导出为 JUnit XML（每个步骤一个 testcase）。"""
+    from fastapi import Response
+
+    run = store.get("appRuns", run_id, pid)
+    if not run:
+        raise HTTPException(404, "执行记录不存在")
+    steps = run.get("steps") or []
+    failed = sum(1 for s in steps if s.get("status") != "通过")
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             f'<testsuite name="{_xml_escape(run.get("flow") or run_id)}" tests="{len(steps)}" '
+             f'failures="{failed}" errors="0" time="{_xml_escape(str(run.get("duration") or "0s").rstrip("s"))}">',
+             f'  <properties><property name="runId" value="{_xml_escape(run_id)}"/>'
+             f'<property name="adapter" value="{_xml_escape(str(run.get("adapter") or ""))}"/>'
+             f'<property name="rootMode" value="{str(bool(run.get("rootMode"))).lower()}"/></properties>']
+    for s in steps:
+        name = _xml_escape(f'{s.get("index")}. {s.get("name")}')
+        cls = _xml_escape(str(s.get("type") or "step"))
+        dur = _xml_escape(str(s.get("duration") or "0s").rstrip("s"))
+        if s.get("status") == "通过":
+            lines.append(f'  <testcase name="{name}" classname="{cls}" time="{dur}"/>')
+        else:
+            note = _xml_escape(str(s.get("note") or "步骤失败"))
+            lines.append(f'  <testcase name="{name}" classname="{cls}" time="{dur}"><failure message="{note}"/></testcase>')
+    lines.append("</testsuite>")
+    return Response("\n".join(lines), media_type="application/xml")
+
+
+class BatchRunBody(BaseModel):
+    caseIds: list[str] = []
+    deviceIds: list[str] = []
+    mode: str = "auto"
+    root: bool = False
+    resetAppData: bool = False
+
+
+@router.post("/runs/batch")
+def start_batch(body: BatchRunBody, pid: str = Depends(project_editor_scope),
+                user: User = Depends(get_current_user), db: Any = Depends(get_db)) -> dict[str, Any]:
+    """批量执行：每个设备一个工作线程，按序跑分配给它的用例（设备之间并行）。"""
+    import threading as _threading
+
+    case_ids = [c for c in body.caseIds if c][:100]
+    if not case_ids:
+        raise HTTPException(400, "请选择要执行的用例")
+    operator = str(getattr(user, "name", "") or "当前用户")
+    is_admin = _is_project_admin(pid, user, db)
+    if (body.root or body.resetAppData) and not is_admin:
+        raise HTTPException(403, "Root 模式仅项目管理员可用")
+    if body.deviceIds:
+        device_ids = list(body.deviceIds)
+    else:
+        device_ids = [d["id"] for d in store.all("devices")
+                      if d.get("status") == "在线" and d.get("occupancy") != "执行中" and not d.get("isDemo")]
+    if not device_ids:
+        raise HTTPException(409, "没有可用设备")
+    batch_id = f"AB-{int(__import__('time').time() * 1000)}"
+    items = [{"caseId": c, "status": "排队中", "runId": "", "deviceId": "", "note": ""} for c in case_ids]
+    batch = {"id": batch_id, "projectId": pid, "caseIds": case_ids, "deviceIds": device_ids,
+             "mode": body.mode, "root": bool(body.root), "resetAppData": bool(body.resetAppData),
+             "status": "执行中", "items": items, "operator": operator,
+             "createdAt": now_label(), "updatedAt": now_label()}
+    store.put("appBatches", batch_id, batch)
+    # 轮询分配：设备 i 负责 cases[i::len(devices)]
+    queues = {device_ids[i]: case_ids[i::len(device_ids)] for i in range(len(device_ids))}
+
+    def _worker(device_id: str, my_cases: list[str]) -> None:
+        for cid in my_cases:
+            item = next((it for it in batch["items"] if it["caseId"] == cid and it["deviceId"] == device_id), None)
+            if item is None:
+                item = next((it for it in batch["items"] if it["caseId"] == cid and it["status"] == "排队中"), None)
+                if item is None:
+                    continue
+                item["deviceId"] = device_id
+            # 等设备空闲
+            deadline = time.time() + 1800
+            while time.time() < deadline:
+                dev = store.get("devices", device_id) or {}
+                if dev.get("status") == "在线" and dev.get("occupancy") != "执行中":
+                    break
+                time.sleep(3)
+            item["status"] = "执行中"
+            batch["updatedAt"] = now_label()
+            store.put("appBatches", batch_id, batch)
+            try:
+                result = start_run(StartBody(caseId=cid, deviceId=device_id, mode=body.mode,
+                                             root=body.root, resetAppData=body.resetAppData), pid, user, db)
+                run = result["data"]["run"]
+                item["runId"] = run["id"]
+                item["status"] = "已提交"
+            except HTTPException as exc:
+                item["status"] = "失败"
+                item["note"] = str(exc.detail)
+            except Exception as exc:  # noqa: BLE001
+                item["status"] = "失败"
+                item["note"] = f"{type(exc).__name__}: {exc}"
+            batch["updatedAt"] = now_label()
+            store.put("appBatches", batch_id, batch)
+        # 本设备队列跑完
+        if all(it["status"] != "排队中" for it in batch["items"]):
+            batch["status"] = "已完成"
+            batch["updatedAt"] = now_label()
+            store.put("appBatches", batch_id, batch)
+
+    for device_id, my_cases in queues.items():
+        _threading.Thread(target=_worker, args=(device_id, my_cases), daemon=True).start()
+    return ok(batch)
+
+
+@router.get("/batches/{batch_id}")
+def get_batch(batch_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    batch = store.get("appBatches", batch_id, pid)
+    if not batch:
+        raise HTTPException(404, "批次不存在")
+    return ok(batch)

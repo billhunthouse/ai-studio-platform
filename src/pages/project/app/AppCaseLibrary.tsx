@@ -12,7 +12,7 @@ import { RootToggle } from "./RootToggle";
 const scanTone = (v: string): "green" | "amber" | "red" => (v === "passed" ? "green" : v === "warned" ? "amber" : "red");
 
 /** 自动化用例库：搜索、列表、批量生成与一句话生成入口。 */
-export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions, engine, onEngine, engineDevice, rootMode, onRootMode, running, syncing, pendingCount, onSync, functional, onOpenDetail, onConfirm, onRemove, onRun, onChanged }: {
+export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions, engine, onEngine, engineDevice, rootMode, onRootMode, resetData, onResetData, running, syncing, pendingCount, onSync, functional, onOpenDetail, onConfirm, onRemove, onRun, onChanged }: {
   cases: AppCase[];
   loading: boolean;
   device: string;
@@ -23,6 +23,8 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
   engineDevice?: Device;
   rootMode: boolean;
   onRootMode: (v: boolean) => void;
+  resetData: boolean;
+  onResetData: (v: boolean) => void;
   running: Record<string, string>;
   syncing: boolean;
   pendingCount: number;
@@ -70,6 +72,22 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
     </span>
   );
 
+  /** 批量执行：把所有已确认用例提交给后端批量调度（多设备并行，每台设备按序跑） */
+  const runBatch = async () => {
+    const ids = cases.filter((c) => c.status === "已确认").map((c) => c.id);
+    if (!ids.length) { toast("没有已确认的用例可执行"); return; }
+    if (!device) { toast("请先选择执行设备"); return; }
+    setBusy(true);
+    try {
+      const batch = await appAutoApi.startBatch({
+        caseIds: ids, deviceIds: [device], mode: engine, root: rootMode, resetAppData: resetData,
+      });
+      toast(`已提交批量执行 ${ids.length} 条（批次 ${batch.id}），设备空闲时自动开跑`);
+      onChanged();
+    } catch (e) { toast(e instanceof Error ? e.message : "批量执行提交失败"); }
+    finally { setBusy(false); }
+  };
+
   return (
     <>
       <Card title="App 自动化用例库" extra={<span className="text-[11px] text-ink-500">{list.length} / {cases.length} 条</span>}>
@@ -79,8 +97,15 @@ export function AppCaseLibrary({ cases, loading, device, onDevice, deviceOptions
             onChange={(e) => onDevice(e.target.value)} aria-label="执行设备" />
           <EngineSelect value={engine} onChange={onEngine} device={engineDevice} />
           <RootToggle checked={rootMode} onChange={onRootMode} available={engineDevice?.rootAvailable} reason={engineDevice?.rootReason} />
+          <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-[12px] text-ink-700 shadow-sm"
+            title="执行前先 pm clear 被测应用，清掉登录态/本地库/弹窗计数，保证用例之间状态隔离">
+            <input type="checkbox" className="h-3.5 w-3.5 accent-brand-500" checked={resetData}
+              onChange={(e) => onResetData(e.target.checked)} aria-label="执行前清应用数据" />
+            清应用数据
+          </label>
           <div className="min-w-2 flex-1" />
           <Btn v="ghost" size="sm" onClick={() => navigate(`/project/${projectId}/app/flow`)}>去 UI Flow 编排</Btn>
+          <Btn v="secondary" size="sm" loading={busy} onClick={() => void runBatch()}>批量执行</Btn>
           <Btn v="secondary" size="sm" loading={syncing} disabled={!pendingCount} onClick={onSync}>同步 App 用例</Btn>
           <Btn v="secondary" size="sm" onClick={() => setBatchOpen(true)}>批量生成</Btn>
           <Btn v="primary" size="sm" onClick={() => setOneLinerOpen(true)}>一句话生成</Btn>

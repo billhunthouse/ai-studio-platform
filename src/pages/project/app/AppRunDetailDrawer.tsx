@@ -48,6 +48,9 @@ export function AppRunDetailDrawer({ run, onClose, onRerun, onLive, busy }: {
           { label: "执行人", value: run.operator ?? "—" },
           { label: "失败分类", value: run.failureCategory ?? "-" },
           { label: "执行适配器", value: run.evidence?.adapter ?? "-" },
+          { label: "Root 模式", value: run.evidence?.root?.effective
+            ? `已生效（${run.evidence.root.uid || "root"}${run.evidence.root.context ? ` · ${run.evidence.root.context}` : ""}）`
+            : run.rootMode ? "已请求但未生效" : "未启用" },
           { label: "适配快照", value: run.evidence?.compatibility ? `${run.evidence.compatibility.os} · ${run.evidence.compatibility.resolution} · ${run.evidence.compatibility.network}` : "-" },
           { label: "执行时间", value: run.time || "—" },
           { label: "耗时", value: displayDuration(run.duration) },
@@ -82,10 +85,19 @@ export function AppRunDetailDrawer({ run, onClose, onRerun, onLive, busy }: {
                         <span className="w-5 font-mono text-ink-400">{s.index}</span>
                         <span className="min-w-0 flex-1 truncate text-ink-700">{s.name}</span>
                         <span className="font-mono text-[10px] text-ink-400">{s.duration}</span>
+                        {(s.attempts ?? 1) > 1 && <Tag t={`重试 ${s.attempts} 次`} c="amber" dot={false} />}
                         <Tag t={s.status} c={s.status === "通过" ? "green" : failed ? "red" : "gray"} />
                       </div>
                       {(s.locator || s.assertion) && <div className="mt-1 pl-7 font-mono text-[10px] text-ink-500">{s.locator ?? s.assertion}</div>}
                       {s.note && <div className="mt-1 pl-7 text-[11px] text-amber-700">{s.note}</div>}
+                      {s.baseline && !s.baseline.skipped && !s.baseline.error && (
+                        <div className="mt-1 pl-7 text-[10px] text-ink-500">
+                          视觉基线：差异 {s.baseline.diffPercent ?? 0}% / 容差 {s.baseline.allowedPercent ?? 0}%
+                          {s.baseline.diffUrl && (
+                            <a href={s.baseline.diffUrl} target="_blank" rel="noreferrer" className="ml-2 text-brand-600">差异图</a>
+                          )}
+                        </div>
+                      )}
                       {failed && s.logUrl && (
                         <div className="mt-1 pl-7 text-[10px] text-brand-600">
                           <a href={s.logUrl} target="_blank" rel="noreferrer">日志</a>
@@ -137,10 +149,53 @@ export function AppRunDetailDrawer({ run, onClose, onRerun, onLive, busy }: {
             ) : (
               <div className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-[11px] text-ink-400">
                 <div>本次执行未录制视频</div>
-                {run.evidence?.note && <div className="mt-1 text-[10px]">{run.evidence.note}</div>}
+                {(run.evidence?.videoNote || run.evidence?.note) && (
+                  <div className="mt-1 text-[10px]">{run.evidence?.videoNote || run.evidence?.note}</div>
+                )}
               </div>
             )}
           </div>
+
+          {(run.evidence?.root?.requested || run.rootMode) && (
+            <div>
+              <div className="mb-2 text-ink-500">Root 模式证据</div>
+              {run.evidence?.root?.effective ? (
+                <div className="space-y-2 rounded-lg border border-line p-3">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <Tag t="已生效" c="green" dot={false} />
+                    <span className="font-mono text-ink-600">{run.evidence.root.uid || "uid=0(root)"}</span>
+                    <span className="text-ink-400">{run.evidence.root.context}</span>
+                    {run.evidence.root.tcpdump && <Tag t="tcpdump 可用" c="blue" dot={false} />}
+                  </div>
+                  {(run.evidence.root.preflight?.length ?? 0) > 0 && (
+                    <div className="text-[11px] text-ink-600">
+                      预检 {run.evidence.root.preflight!.filter((a) => a.ok).length}/{run.evidence.root.preflight!.length} 项成功
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {run.evidence.root.preflight!.map((a) => (
+                          <Tag key={a.action} t={a.ok ? a.action : `${a.action}（失败）`} c={a.ok ? "green" : "amber"} dot={false} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-3 text-[11px]">
+                    {run.evidence.root.appData && (
+                      <a href={run.evidence.root.appData} target="_blank" rel="noreferrer" className="text-brand-600">应用数据清单</a>
+                    )}
+                    {run.evidence.network?.pcapUrl && (
+                      <a href={run.evidence.network.pcapUrl} target="_blank" rel="noreferrer" className="text-brand-600">网络抓包 pcap</a>
+                    )}
+                    {!run.evidence.network?.pcapUrl && run.evidence.network?.note && (
+                      <span className="text-ink-400">抓包：{run.evidence.network.note}</span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-line px-3 py-3 text-[11px] text-ink-400">
+                  已请求 Root 模式但未生效{run.evidence?.root?.reason ? `：${run.evidence.root.reason}` : ""}
+                </div>
+              )}
+            </div>
+          )}
 
           {(run.result === "失败" || run.steps?.some((s) => s.status === "失败")) && run.evidence?.deviceLog && (
             <div>

@@ -160,3 +160,25 @@ def app_data(udid: str, package: str) -> str:
                f"/data/data/{package}/files 2>&1")
     rc, out = root_shell(udid, command)
     return f"$ {command}\n[rc={rc}]\n{out}\n"
+
+
+# 危险命令：命中即要求步骤显式写 args.dangerous=true 才执行（防误删数据/变砖）
+DANGEROUS_PATTERNS = (
+    "rm -rf", "rm -r", "mkfs", "dd if=", "reboot", "shutdown", "pm uninstall",
+    "pm clear", "svc power", "svc wifi", "wipe", "format ", "chmod 777 /",
+    "> /system", "> /data/system",
+)
+
+
+def dangerous_command(command: str) -> str:
+    """命中危险命令返回命中的模式，否则返回空串。"""
+    text = " ".join(str(command or "").split()).lower()
+    for pattern in DANGEROUS_PATTERNS:
+        if pattern in text:
+            return pattern.strip()
+    return ""
+
+
+def logcat(udid: str, lines: int = 500) -> tuple[int, str]:
+    """取设备最近 N 行 logcat（普通 adb shell 即可，不需要 root）。"""
+    return _adb(udid, ["logcat", "-d", "-t", str(int(lines))], timeout=15)
