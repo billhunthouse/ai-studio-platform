@@ -2,7 +2,7 @@ import { API_BASE, del, get, getAccessToken, getActiveProjectId, patch, post, pu
 import type {
   AppCase, AppCaseRunResult, AppCompileResult, AppEngineChoice, AppGeneratePreview, AppGovernance,
   AppHealSuggestion, AppIrStep, AppPairCode, AppPanelCommand,
-  AppRunningCase, AppRun, AppRunEvent, AppStartResult, Device, FlowNode,
+  AppRunningCase, AppRun, AppRunEvent, AppStartResult, AppRecording, AppSchedule, Device, FlowNode,
 } from "./app-types";
 
 /** 订阅执行事件：fetch 流可携带 Authorization 头，兼容现有鉴权方式。 */
@@ -353,9 +353,23 @@ export const appAutoApi = {
     post<AppRun>("/app/governance/failure-category", input),
   /** 批量执行：多设备并行，每台设备按序跑分给它的用例 */
   startBatch: (input: { caseIds: string[]; deviceIds?: string[]; mode?: AppEngineChoice; root?: boolean; resetAppData?: boolean }) =>
-    post<{ id: string; status: string; items: { caseId: string; status: string; runId: string; deviceId: string; note: string }[] }>(
+    post<{ id: string; status: string; items: { caseId: string; datasetIndex?: number | null; label?: string; status: string; runId: string; deviceId: string; note: string }[] }>(
       "/app/runs/batch", input),
   batch: (batchId: string) =>
-    get<{ id: string; status: string; items: { caseId: string; status: string; runId: string; deviceId: string; note: string }[] }>(
+    get<{ id: string; status: string; items: { caseId: string; datasetIndex?: number | null; label?: string; status: string; runId: string; deviceId: string; note: string }[] }>(
       `/app/batches/${encodeURIComponent(batchId)}`),
+  /** 保存用例数据集（数据驱动） */
+  saveDatasets: (caseId: string, datasets: { name?: string; values: Record<string, string> }[]) =>
+    put<AppCase>(`/app/cases/${encodeURIComponent(caseId)}/datasets`, { datasets }),
+  /** 定时回归 */
+  schedules: () => get<AppSchedule[]>("/app/schedules"),
+  createSchedule: (input: { name?: string; cron: string; caseIds: string[]; deviceId?: string; mode?: AppEngineChoice; root?: boolean; resetAppData?: boolean }) =>
+    post<AppSchedule>("/app/schedules", input),
+  deleteSchedule: (id: string) => del<{ deleted: string }>(`/app/schedules/${encodeURIComponent(id)}`),
+  /** 设备面板录制 */
+  startRecording: (deviceId: string, name?: string) =>
+    post<AppRecording>("/app/recordings/start", { deviceId, name: name || "设备面板录制" }),
+  stopRecording: (id: string) => post<AppRecording>(`/app/recordings/${encodeURIComponent(id)}/stop`, {}),
+  recordingToCase: (id: string, input: { title?: string; packageName?: string }) =>
+    post<{ case?: AppCase; irSteps: unknown[] }>(`/app/recordings/${encodeURIComponent(id)}/to-case`, input),
 };

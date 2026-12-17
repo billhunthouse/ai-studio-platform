@@ -500,6 +500,31 @@ def render_maestro(case: dict[str, Any], steps: list[dict[str, Any]], allow_manu
     return "\n".join(lines) + "\n"
 
 
+def apply_vars(steps: list[dict[str, Any]], values: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """把 IR 步骤 args 里的 {{变量}} 替换成数据集值（数据驱动/参数化）。
+
+    {{TEST_VALUE}} 是「未填真实输入」的占位符，不参与替换（运行时会被拦截判失败）。
+    """
+    if not values:
+        return steps
+    out: list[dict[str, Any]] = []
+    for step in steps or []:
+        args = dict(step.get("args") or {})
+        for key, value in list(args.items()):
+            if not isinstance(value, str) or "{{" not in value:
+                continue
+            text = value
+            for name, val in values.items():
+                if str(name) == "TEST_VALUE":
+                    continue
+                text = text.replace("{{" + str(name) + "}}", str(val))
+            args[key] = text
+        cloned = dict(step)
+        cloned["args"] = args
+        out.append(cloned)
+    return out
+
+
 def compile_case(
     case: dict[str, Any],
     raw_steps: list[Any] | None = None,

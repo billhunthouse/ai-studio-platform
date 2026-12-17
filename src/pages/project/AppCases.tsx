@@ -288,7 +288,7 @@ export function AppCases() {
 
       <AppCaseDetailDrawer
         detail={detail} runs={runs.data} onClose={() => setDetail(null)}
-        onOpenRun={openRun} onRerun={rerun} onViewAll={viewAllRuns} busy={busy}
+        onOpenRun={openRun} onRerun={rerun} onViewAll={viewAllRuns} onSaved={() => cases.reload()} busy={busy}
       />
       <AppRunDetailDrawer
         run={runDetail} onClose={() => setRunDetail(null)}

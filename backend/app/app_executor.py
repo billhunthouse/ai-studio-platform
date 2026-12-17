@@ -639,17 +639,73 @@ def _audit_shell(payload: dict[str, Any], run_id: str, command: str, rc: int, ou
 
 
 def _log_assert(udid: str, args: dict[str, Any]) -> tuple[str, str]:
-    """日志层断言：读设备 logcat 最近 800 行做正则匹配。其它非 UI 层明确报未实现。"""
+    """日志层断言：读设备 logcat 最近 800 行做正则匹配。"""
+    expected = str(args.get("expected") or "")
+    rc, out = app_root.logcat(udid, 800)
+    if rc != 0:
+        return "失败", f"logcat 读取失败：{out[:200]}"
+    if expected and _regex_hit(expected, out):
+        return "通过", ""
+    return "失败", f"logcat 中未出现预期文本：{expected}"
+
+
+def _http_assert(args: dict[str, Any]) -> tuple[str, str]:
+    """接口层断言：对 args.url 发 HTTP 请求，校验状态码与响应体正则。"""
+    import httpx
+
+    url = str(args.get("url") or "")
+    expected = str(args.get("expected") or "")
+    method = str(args.get("method") or "GET").upper()
+    headers: dict[str, str] = {}
+    raw_headers = str(args.get("headers") or "").strip()
+    if raw_headers:
+        try:
+            parsed = json.loads(raw_headers)
+            if isinstance(parsed, dict):
+                headers = {str(k): str(v) for k, v in parsed.items()}
+        except Exception:  # noqa: BLE001 —— 头写错按无头处理
+            headers = {}
+    body = str(args.get("body") or "")
+    kwargs: dict[str, Any] = {"headers": headers, "timeout": float(args.get("timeout") or 10)}
+    if body:
+        if body.lstrip().startswith(("{", "[")):
+            kwargs["content"] = body.encode("utf-8")
+            headers.setdefault("Content-Type", "application/json")
+        else:
+            kwargs["content"] = body.encode("utf-8")
+    try:
+        resp = httpx.request(method, url, **kwargs)
+    except Exception as exc:  # noqa: BLE001
+        return "失败", f"接口断言请求失败：{type(exc).__name__}: {exc}"
+    want_status = str(args.get("status") or "").strip()
+    if want_status and str(resp.status_code) != want_status:
+        return "失败", f"接口状态码 {resp.status_code} 与期望 {want_status} 不符"
+    if not want_status and resp.status_code >= 400:
+        return "失败", f"接口返回 {resp.status_code}：{resp.text[:200]}"
+    if expected and not _regex_hit(expected, resp.text):
+        return "失败", f"接口响应中未出现预期文本：{expected}"
+    return "通过", ""
+
+
+def _non_ui_assert(udid: str, args: dict[str, Any], root_mode: bool = False) -> tuple[str, str]:
+    """非 UI 断言统一入口：埋点/日志 → logcat；接口/DB → HTTP 或设备命令（sqlite3 等）。"""
     layer = str(args.get("layer") or "")
     expected = str(args.get("expected") or "")
     if layer in {"日志", "埋点/日志", "log", "logcat"}:
-        rc, out = app_root.logcat(udid, 800)
-        if rc != 0:
-            return "失败", f"logcat 读取失败：{out[:200]}"
-        if expected and _regex_hit(expected, out):
-            return "通过", ""
-        return "失败", f"logcat 中未出现预期文本：{expected}"
-    return "失败", f"断言层「{layer}」暂未实现（支持 UI / 埋点/日志），未按 UI 层伪造通过"
+        return _log_assert(udid, args)
+    if layer in {"接口/DB", "接口", "DB", "api", "db"}:
+        if str(args.get("url") or "").strip():
+            return _http_assert(args)
+        command = str(args.get("command") or "").strip()
+        if command:
+            rc, out = (app_root.root_shell(udid, command) if root_mode else app_root.shell(udid, command))
+            if rc != 0 and not out.strip():
+                return "失败", f"DB/设备命令执行失败（rc={rc}）"
+            if expected and _regex_hit(expected, out):
+                return "通过", ""
+            return "失败", f"命令输出中未出现预期文本：{expected}"
+        return "失败", "接口/DB 断言需要 args.url（接口）或 args.command（DB/设备命令）"
+    return "失败", f"断言层「{layer}」暂未实现（支持 UI / 埋点/日志 / 接口/DB），未按 UI 层伪造通过"
 
 
 def execute(task: dict[str, Any], report) -> str:
@@ -815,8 +871,8 @@ def execute(task: dict[str, Any], report) -> str:
                     screenshot = hierarchy = log = trace = ""
                     real = maestro = False
                 elif step["keyword"] == "assert" and str(step["args"].get("layer") or "UI") not in {"UI", ""}:
-                    # 日志层断言由平台读 logcat 判定（两个引擎通用）；其它层明确报未实现
-                    status, error_step = _log_assert(udid, step["args"])
+                    # 非 UI 层断言由平台调度：日志读 logcat，接口走 HTTP，DB 走设备命令
+                    status, error_step = _non_ui_assert(udid, step["args"], root_mode)
                     screenshot = hierarchy = log = trace = ""
                     real = maestro = False
                 elif real:

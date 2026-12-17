@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .. import (
-    app_events, app_executor, app_governance, app_media, app_nl_ir, app_root,
+    app_events, app_executor, app_governance, app_media, app_nl_ir, app_recorder, app_root,
     app_step_compiler, task_runner, tasks as task_service,
 )
 from ..auth import ROLE_ADMIN, get_current_user, project_editor_scope, project_role, project_scope
@@ -109,6 +109,8 @@ class StartBody(BaseModel):
     root: bool = False
     # 执行前清空应用数据（pm clear <package>），保证用例之间状态隔离
     resetAppData: bool = False
+    # 数据驱动：用例 datasets 的下标（None = 不带数据跑原始步骤）
+    datasetIndex: int | None = None
 
 
 class DeviceEngineBody(BaseModel):
@@ -548,6 +550,16 @@ def start_run(body: StartBody, pid: str = Depends(project_editor_scope),
         case = _require_case(body.caseId, pid)
         ir_steps = case["irSteps"]
         flow = case["title"]
+        datasets = case.get("datasets") or []
+        if datasets and body.datasetIndex is not None:
+            idx = int(body.datasetIndex)
+            if not 0 <= idx < len(datasets):
+                raise HTTPException(400, "datasetIndex 超出数据集范围")
+            row = datasets[idx] if isinstance(datasets[idx], dict) else {}
+            values = row.get("values") if isinstance(row.get("values"), dict) else row
+            ir_steps = app_step_compiler.apply_vars(ir_steps, values)
+            label = str(row.get("name") or f"数据 {idx + 1}")
+            flow = f"{case['title']} [{label}]"
     elif body.irSteps:
         ir_steps = body.irSteps
         flow = body.flow or "临时流程"
@@ -916,23 +928,30 @@ def start_batch(body: BatchRunBody, pid: str = Depends(project_editor_scope),
     if not device_ids:
         raise HTTPException(409, "没有可用设备")
     batch_id = f"AB-{int(__import__('time').time() * 1000)}"
-    items = [{"caseId": c, "status": "排队中", "runId": "", "deviceId": "", "note": ""} for c in case_ids]
+    # 数据驱动展开：带 datasets 的用例按数据集行展开成多个条目（每条一行数据一次执行）
+    items: list[dict[str, Any]] = []
+    for cid in case_ids:
+        case = store.get("appCases", cid, pid) or {}
+        datasets = case.get("datasets") or []
+        if datasets:
+            for i, row in enumerate(datasets):
+                label = str(row.get("name") or f"数据 {i + 1}") if isinstance(row, dict) else f"数据 {i + 1}"
+                items.append({"caseId": cid, "datasetIndex": i, "label": label, "status": "排队中",
+                              "runId": "", "deviceId": "", "note": ""})
+        else:
+            items.append({"caseId": cid, "datasetIndex": None, "label": "", "status": "排队中",
+                          "runId": "", "deviceId": "", "note": ""})
     batch = {"id": batch_id, "projectId": pid, "caseIds": case_ids, "deviceIds": device_ids,
              "mode": body.mode, "root": bool(body.root), "resetAppData": bool(body.resetAppData),
              "status": "执行中", "items": items, "operator": operator,
              "createdAt": now_label(), "updatedAt": now_label()}
     store.put("appBatches", batch_id, batch)
-    # 轮询分配：设备 i 负责 cases[i::len(devices)]
-    queues = {device_ids[i]: case_ids[i::len(device_ids)] for i in range(len(device_ids))}
+    # 轮询分配：设备 i 负责 items[i::len(devices)]
+    queues = {device_ids[i]: items[i::len(device_ids)] for i in range(len(device_ids))}
 
-    def _worker(device_id: str, my_cases: list[str]) -> None:
-        for cid in my_cases:
-            item = next((it for it in batch["items"] if it["caseId"] == cid and it["deviceId"] == device_id), None)
-            if item is None:
-                item = next((it for it in batch["items"] if it["caseId"] == cid and it["status"] == "排队中"), None)
-                if item is None:
-                    continue
-                item["deviceId"] = device_id
+    def _worker(device_id: str, my_items: list[dict[str, Any]]) -> None:
+        for item in my_items:
+            item["deviceId"] = device_id
             # 等设备空闲
             deadline = time.time() + 1800
             while time.time() < deadline:
@@ -944,8 +963,9 @@ def start_batch(body: BatchRunBody, pid: str = Depends(project_editor_scope),
             batch["updatedAt"] = now_label()
             store.put("appBatches", batch_id, batch)
             try:
-                result = start_run(StartBody(caseId=cid, deviceId=device_id, mode=body.mode,
-                                             root=body.root, resetAppData=body.resetAppData), pid, user, db)
+                result = start_run(StartBody(caseId=item["caseId"], deviceId=device_id, mode=body.mode,
+                                             root=body.root, resetAppData=body.resetAppData,
+                                             datasetIndex=item.get("datasetIndex")), pid, user, db)
                 run = result["data"]["run"]
                 item["runId"] = run["id"]
                 item["status"] = "已提交"
@@ -963,8 +983,8 @@ def start_batch(body: BatchRunBody, pid: str = Depends(project_editor_scope),
             batch["updatedAt"] = now_label()
             store.put("appBatches", batch_id, batch)
 
-    for device_id, my_cases in queues.items():
-        _threading.Thread(target=_worker, args=(device_id, my_cases), daemon=True).start()
+    for device_id, my_items in queues.items():
+        _threading.Thread(target=_worker, args=(device_id, my_items), daemon=True).start()
     return ok(batch)
 
 
@@ -974,3 +994,149 @@ def get_batch(batch_id: str, pid: str = Depends(project_scope)) -> dict[str, Any
     if not batch:
         raise HTTPException(404, "批次不存在")
     return ok(batch)
+
+
+# ---------------- 数据驱动（参数化） ----------------
+class DatasetsBody(BaseModel):
+    datasets: list[dict[str, Any]] = []
+
+
+@router.put("/cases/{case_id}/datasets")
+def save_datasets(case_id: str, body: DatasetsBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    """保存用例数据集：[{name, values:{变量: 值}}]；步骤里用 {{变量}} 引用。"""
+    case = _require_case(case_id, pid)
+    clean: list[dict[str, Any]] = []
+    for i, item in enumerate((body.datasets or [])[:50]):
+        if not isinstance(item, dict):
+            continue
+        values = item.get("values") if isinstance(item.get("values"), dict) else {
+            k: v for k, v in item.items() if k != "name"
+        }
+        clean.append({
+            "name": str(item.get("name") or f"数据 {i + 1}"),
+            "values": {str(k): str(v) for k, v in (values or {}).items()},
+        })
+    case["datasets"] = clean
+    case["updatedAt"] = now_label()
+    store.put("appCases", case_id, case)
+    return ok(case)
+
+
+# ---------------- 定时回归 ----------------
+def _valid_cron(expr: str) -> bool:
+    parts = str(expr or "").split()
+    if len(parts) != 5:
+        return False
+    from ..scheduler import _parse_field
+
+    try:
+        # _parse_field 会静默丢弃越界值（61 分钟 → 空集合），所以每段必须非空
+        if not _parse_field(parts[0], 0, 59):
+            return False
+        if not _parse_field(parts[1], 0, 23):
+            return False
+        if not _parse_field(parts[2], 1, 31):
+            return False
+        if not _parse_field(parts[3], 1, 12):
+            return False
+        if not _parse_field(parts[4].replace("7", "0"), 0, 6):
+            return False
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+class ScheduleBody(BaseModel):
+    name: str = "App 定时回归"
+    cron: str = "0 2 * * *"
+    caseIds: list[str] = []
+    deviceId: str = ""
+    mode: str = "auto"
+    root: bool = False
+    resetAppData: bool = False
+    enabled: bool = True
+
+
+@router.post("/schedules")
+def save_schedule(body: ScheduleBody, pid: str = Depends(project_editor_scope),
+                  user: User = Depends(get_current_user), db: Any = Depends(get_db)) -> dict[str, Any]:
+    if not _valid_cron(body.cron):
+        raise HTTPException(400, "cron 表达式非法（标准 5 段：分 时 日 月 周，例如 0 2 * * *）")
+    if not body.caseIds:
+        raise HTTPException(400, "请选择至少一条用例")
+    if body.root and not _is_project_admin(pid, user, db):
+        raise HTTPException(403, "Root 模式仅项目管理员可用")
+    sid = f"AS-{int(time.time() * 1000)}"
+    sched = {
+        "id": sid, "projectId": pid, "name": body.name or "App 定时回归", "cron": body.cron.strip(),
+        "caseIds": list(body.caseIds)[:50], "deviceId": body.deviceId, "mode": body.mode,
+        "root": bool(body.root), "resetAppData": bool(body.resetAppData), "enabled": bool(body.enabled),
+        "lastScheduleAt": "", "lastTriggeredAt": "", "lastFinishedAt": "", "lastResults": [],
+        "operator": str(getattr(user, "name", "") or "当前用户"), "createdAt": now_label(),
+    }
+    store.put("appSchedules", sid, sched)
+    return ok(sched)
+
+
+@router.get("/schedules")
+def list_schedules(pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(store.all("appSchedules", pid))
+
+
+@router.delete("/schedules/{schedule_id}")
+def delete_schedule(schedule_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    if not store.get("appSchedules", schedule_id, pid):
+        raise HTTPException(404, "定时任务不存在")
+    store.delete("appSchedules", schedule_id)
+    return ok({"deleted": schedule_id})
+
+
+# ---------------- 设备面板录制 → 用例 ----------------
+class RecordingStartBody(BaseModel):
+    deviceId: str
+    name: str = "设备面板录制"
+
+
+class RecordingToCaseBody(BaseModel):
+    title: str = ""
+    packageName: str = ""
+
+
+@router.post("/recordings/start")
+def recording_start(body: RecordingStartBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    device = store.get("devices", body.deviceId)
+    if not device:
+        raise HTTPException(404, "设备不存在")
+    existing = app_recorder.active(pid, body.deviceId)
+    if existing:
+        return ok(existing)
+    return ok(app_recorder.start(pid, body.deviceId, body.name or "设备面板录制"))
+
+
+@router.get("/recordings/active")
+def recording_active(deviceId: str = "", pid: str = Depends(project_scope)) -> dict[str, Any]:
+    return ok(app_recorder.active(pid, deviceId) if deviceId else None)
+
+
+@router.post("/recordings/{rec_id}/stop")
+def recording_stop(rec_id: str, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    try:
+        return ok(app_recorder.stop(pid, rec_id))
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/recordings/{rec_id}")
+def recording_get(rec_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
+    rec = app_recorder.get(pid, rec_id)
+    if not rec:
+        raise HTTPException(404, "录制不存在")
+    return ok(rec)
+
+
+@router.post("/recordings/{rec_id}/to-case")
+def recording_to_case(rec_id: str, body: RecordingToCaseBody, pid: str = Depends(project_editor_scope)) -> dict[str, Any]:
+    try:
+        return ok(app_recorder.to_case(pid, rec_id, title=body.title, package=body.packageName))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc

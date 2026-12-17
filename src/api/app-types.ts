@@ -267,6 +267,39 @@ export interface AppCase {
   flaky?: boolean;
   createdAt?: string;
   updatedAt?: string;
+  /** 数据驱动（参数化）数据集：步骤里用 {{变量名}} 引用 */
+  datasets?: { name?: string; values: Record<string, string> }[];
+}
+
+/** App 定时回归任务（cron 5 段） */
+export interface AppSchedule {
+  id: string;
+  name: string;
+  cron: string;
+  caseIds: string[];
+  deviceId: string;
+  mode?: string;
+  root?: boolean;
+  resetAppData?: boolean;
+  enabled: boolean;
+  lastScheduleAt?: string;
+  lastTriggeredAt?: string;
+  lastFinishedAt?: string;
+  lastResults?: { caseId: string; runId?: string; result: string }[];
+  createdAt?: string;
+}
+
+/** 设备面板录制会话 */
+export interface AppRecording {
+  id: string;
+  deviceId: string;
+  name: string;
+  status: "录制中" | "已停止";
+  steps: Record<string, unknown>[];
+  startedAt?: string;
+  stoppedAt?: string;
+  stepCount?: number;
+  caseId?: string;
 }
 
 /* ============ 阶段 C：执行与 SSE ============ */

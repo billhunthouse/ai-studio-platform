@@ -122,8 +122,8 @@ def test_log_layer_assert_uses_logcat(monkeypatch):
     assert status == "通过"
     status, note = app_executor._log_assert("UDID", {"layer": "埋点/日志", "expected": "NOPE"})
     assert status == "失败" and "logcat" in note
-    status, note = app_executor._log_assert("UDID", {"layer": "接口/DB", "expected": "x"})
-    assert status == "失败" and "暂未实现" in note
+    status, note = app_executor._non_ui_assert("UDID", {"layer": "接口/DB", "expected": "x"})
+    assert status == "失败" and ("args.url" in note or "args.command" in note)
 
 
 def test_maestro_renders_assert_not_visible():
