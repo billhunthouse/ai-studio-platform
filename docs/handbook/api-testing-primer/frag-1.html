@@ -1,0 +1,497 @@
+<!-- ============ P1 COVER ============ -->
+<section class="page cover" id="p1">
+  <div class="cover-inner">
+    <svg class="cover-art" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="cg1" cx="82%" cy="18%" r="70%">
+          <stop offset="0%" stop-color="#274453"/><stop offset="55%" stop-color="#162832"/><stop offset="100%" stop-color="#101c24"/>
+        </radialGradient>
+        <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+          <circle cx="1.5" cy="1.5" r="1" fill="#ffffff" opacity=".08"/>
+        </pattern>
+      </defs>
+      <rect width="794" height="1123" fill="url(#cg1)"/>
+      <rect x="430" y="0" width="364" height="520" fill="url(#dots)"/>
+      <g fill="none" stroke="#e9a27f" opacity=".22">
+        <circle cx="806" cy="246" r="150" stroke-width="1.2"/>
+        <circle cx="806" cy="246" r="238" stroke-width="1" stroke-dasharray="3 9"/>
+        <circle cx="806" cy="246" r="330" stroke-width="1.2"/>
+        <circle cx="806" cy="246" r="430" stroke-width=".8" stroke-dasharray="2 12"/>
+      </g>
+      <g stroke="#e9a27f" opacity=".4" stroke-width="1">
+        <path d="M622 118 L704 170 L668 286 L560 292 Z" fill="none"/>
+        <circle cx="622" cy="118" r="4" fill="#e9a27f"/>
+        <circle cx="704" cy="170" r="4" fill="#e9a27f"/>
+        <circle cx="668" cy="286" r="4" fill="#e9a27f"/>
+        <circle cx="560" cy="292" r="4" fill="#e9a27f"/>
+      </g>
+      <g opacity=".35" stroke="#8fb2b8" stroke-width="1">
+        <path d="M0 940 H794" stroke-dasharray="1 7"/>
+        <path d="M0 962 H794" stroke-dasharray="1 7"/>
+      </g>
+    </svg>
+
+    <div class="cover-top">
+      <span class="brand">AI Test Platform · Field Handbook</span>
+      <span>NO. 01 / 2026</span>
+    </div>
+
+    <div class="cover-title">
+      <div class="cover-kicker">写给测试新人的图文讲义</div>
+      <h1>接口测试<br><span>入门</span></h1>
+      <div class="sub">从一次 HTTP 请求，<br>到可复用的测试平台</div>
+      <div class="desc">以 AI 测试开发平台的 API 测试模块为蓝本，先跟随“调试 → 保存用例 → 场景串联 → 执行报告”完成一次完整实践，再系统学习来源、设计、执行、架构与底层原理。零基础也能知道点哪里、填什么、怎样算完成。</div>
+    </div>
+
+    <div class="stamp">
+      <div class="inner"><b>API</b><span>TESTING</span><span>FIELD NOTES</span></div>
+    </div>
+
+    <div style="position:absolute;right:17mm;bottom:44mm;width:66mm;">
+      <div style="font-family:var(--mono);font-size:7pt;letter-spacing:.18em;color:#8fa1a8;margin-bottom:2.5mm;">EXAMPLE IN THIS BOOK</div>
+      <div style="background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:2mm;padding:3mm 3.4mm;color:#e8e0cf;">
+        <div style="font-family:var(--mono);font-size:8pt;color:#f0b18f;letter-spacing:.03em;">POST /api/orders</div>
+        <div style="font-size:7.4pt;color:#aeb9bd;line-height:1.65;margin-top:1.2mm;">创建订单 · 贯穿全书</div>
+        <div style="display:flex;gap:1.5mm;margin-top:2.6mm;flex-wrap:wrap;">
+          <span style="font-family:var(--mono);font-size:6.6pt;padding:.7mm 1.6mm;border-radius:1mm;background:rgba(18,99,107,.5);color:#cfe8e5;">HTTP 200</span>
+          <span style="font-family:var(--mono);font-size:6.6pt;padding:.7mm 1.6mm;border-radius:1mm;background:rgba(18,99,107,.5);color:#cfe8e5;">code=0</span>
+          <span style="font-family:var(--mono);font-size:6.6pt;padding:.7mm 1.6mm;border-radius:1mm;background:rgba(189,74,48,.55);color:#ffd9cc;">3/3 断言</span>
+          <span style="font-family:var(--mono);font-size:6.6pt;padding:.7mm 1.6mm;border-radius:1mm;background:rgba(190,152,80,.4);color:#f3e2bc;">通过</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-meta">
+      <div class="item"><b>5 页实操 · 8 章 · 2 个附录 · 40 页</b>新手路线 / 系统知识 / 平台架构 / 大模型扩展</div>
+      <div class="item"><b>面向读者</b>零基础测试新人；无需先懂 HTTP 或平台代码</div>
+      <div class="date">2026.12 · v2.0</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ P2 TOC ============ -->
+<section class="page" id="p2">
+  <div class="ph"><div class="left"><span class="ch">CONTENTS</span><span>目录与阅读说明</span></div><div class="right">API 接口测试入门讲义</div></div>
+  <div class="pb">
+    <div class="toc-head">
+      <h2>目录</h2>
+      <div class="en">FROM REQUEST TO PLATFORM</div>
+    </div>
+
+    <div class="toc-list" style="gap:0;">
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">00</div><div class="body"><span class="title">导读：先建立一张地图</span><span class="desc">学习路径 · 全书结构 · 贯穿示例</span></div><div class="dots"></div><div class="pg">03</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">01</div><div class="body"><span class="title">概念定位：接口测试到底在测什么</span><span class="desc">测试金字塔 · 请求解剖 · 三层判定</span></div><div class="dots"></div><div class="pg">04</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">练</div><div class="body"><span class="title">新手实操：从第一次调试到读懂报告</span><span class="desc">首次调试 · 一正一负 · 导航 · 场景 · 批量执行</span></div><div class="dots"></div><div class="pg">07</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">02</div><div class="body"><span class="title">接口来源与构成：测试对象从哪来</span><span class="desc">六种来源 · 契约 · 文档评审与拆点</span></div><div class="dots"></div><div class="pg">12</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">03</div><div class="body"><span class="title">用例设计维度：把风险翻译成检查点</span><span class="desc">五类方法 · 断言 · 数据 · 场景 · 机制</span></div><div class="dots"></div><div class="pg">16</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">04</div><div class="body"><span class="title">执行流程：一条用例如何真正跑起来</span><span class="desc">旅程 · 环境身份 · 判定并发 · 归因</span></div><div class="dots"></div><div class="pg">22</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">05</div><div class="body"><span class="title">代码模块分层设计（进阶）</span><span class="desc">五层架构 · 模块地图 · 内核 · 场景</span></div><div class="dots"></div><div class="pg">26</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">06</div><div class="body"><span class="title">测试平台产品化思路：从脚本到闭环</span><span class="desc">能力模型 · 生命周期 · 编排 · 闭环</span></div><div class="dots"></div><div class="pg">30</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">07</div><div class="body"><span class="title">底层原理（进阶）：协议、身份、数据与并发</span><span class="desc">HTTP · 安全 · 数据校验 · 并发</span></div><div class="dots"></div><div class="pg">34</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">08</div><div class="body"><span class="title">扩展：大模型接口怎么测</span><span class="desc">双层模型 · 五类场景 · 平台映射</span></div><div class="dots"></div><div class="pg">38</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;"><div class="no">A</div><div class="body"><span class="title">附录 A　术语表 · 新人检查清单 · 误区速查</span><span class="desc">术语 · 清单 · 误区速查</span></div><div class="dots"></div><div class="pg">39</div></div>
+      <div class="toc-item" style="padding:2.45mm 0;border-bottom:none;"><div class="no">B</div><div class="body"><span class="title">附录 B　全书一页图</span><span class="desc">完整闭环海报</span></div><div class="dots"></div><div class="pg">40</div></div>
+    </div>
+
+    <div class="card soft mt3" style="margin-top:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2.2mm;">
+        <h4 style="margin:0;font-size:9.2pt;">阅读这本讲义的方式</h4>
+        <span class="tiny" style="font-family:var(--mono);letter-spacing:.1em;">HOW TO READ</span>
+      </div>
+      <div class="g4">
+        <div><div class="pill">先跟我做</div><div class="tiny" style="margin-top:1.4mm;color:var(--ink-2);line-height:1.6;">实操页先给入口和点击顺序，零基础也能获得一次成功体验。</div></div>
+        <div><div class="pill teal">再看结果</div><div class="tiny" style="margin-top:1.4mm;color:var(--ink-2);line-height:1.6;">每一步都写清应看到什么、失败先查什么，不用猜是否完成。</div></div>
+        <div><div class="pill gold">再懂原理</div><div class="tiny" style="margin-top:1.4mm;color:var(--ink-2);line-height:1.6;">用“一分钟原理”解释刚才的动作，再进入系统化设计方法。</div></div>
+        <div><div class="pill ink">按需进阶</div><div class="tiny" style="margin-top:1.4mm;color:var(--ink-2);line-height:1.6;">代码架构、底层机制与大模型扩展后移，读完主线再选读。</div></div>
+      </div>
+      <div class="divider" style="margin:2.6mm 0;"></div>
+      <div class="tiny" style="color:var(--muted);line-height:1.6;">推荐顺序：第 1 章建立最小概念 → 第 7–11 页跟着平台完成实操 → 第 2–4 章系统补课 → 按需阅读进阶章节。全书使用同一个示例接口 <code>POST /api/orders</code>；平台操作以当前页面为准，代码引用来自 <code>backend/app/</code> 与 <code>src/</code>。</div>
+    </div>
+  </div>
+  <div class="pf"><span>AI 测试开发平台 · API 测试模块学习手册</span><span class="pn"><b>02</b> / 35</span></div>
+</section>
+
+<!-- ============ P3 导读 ============ -->
+<section class="page" id="p3">
+  <div class="ph"><div class="left"><span class="ch">INTRODUCTION</span><span>导读</span></div><div class="right">先建立一张地图</div></div>
+  <div class="pb">
+    <div class="chapter-head plain">
+      <div class="meta"><span class="kicker">READING MAP</span></div>
+      <h2>先建立一张地图</h2>
+      <div class="deck">即使你没听过 GET、POST，也没写过任何测试用例，也可以从这本讲义开始。先认识一次请求和三层判定，再跟随平台完成“调试 → 用例 → 场景 → 报告”；架构与原理放在后面，等你有了真实操作体验再读。</div>
+    </div>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 156" class="diagram" aria-label="先实操后进阶的学习路径">
+        <line x1="42" y1="58" x2="658" y2="58" stroke="#d9d1c2" stroke-width="2"/>
+        <g>
+          <circle cx="42" cy="58" r="13" fill="#bd4a30"/><text x="42" y="62" text-anchor="middle" font-size="11" fill="#fff" class="mono">01</text>
+          <circle cx="145" cy="58" r="13" fill="#fffdf8" stroke="#12636b" stroke-width="1.5"/><text x="145" y="62" text-anchor="middle" font-size="11" fill="#12636b" class="mono">02</text>
+          <circle cx="248" cy="58" r="13" fill="#fffdf8" stroke="#12636b" stroke-width="1.5"/><text x="248" y="62" text-anchor="middle" font-size="11" fill="#12636b" class="mono">03</text>
+          <circle cx="351" cy="58" r="13" fill="#fffdf8" stroke="#12636b" stroke-width="1.5"/><text x="351" y="62" text-anchor="middle" font-size="11" fill="#12636b" class="mono">04</text>
+          <circle cx="454" cy="58" r="13" fill="#fffdf8" stroke="#12636b" stroke-width="1.5"/><text x="454" y="62" text-anchor="middle" font-size="11" fill="#12636b" class="mono">05</text>
+          <circle cx="557" cy="58" r="13" fill="#fffdf8" stroke="#12636b" stroke-width="1.5"/><text x="557" y="62" text-anchor="middle" font-size="11" fill="#12636b" class="mono">06</text>
+          <circle cx="652" cy="58" r="13" fill="#fffdf8" stroke="#12636b" stroke-width="1.5"/><text x="652" y="62" text-anchor="middle" font-size="11" fill="#12636b" class="mono">07</text>
+        </g>
+        <g font-size="10.5" fill="#18232c" class="dh" text-anchor="middle">
+          <text x="42" y="30">最小概念</text><text x="145" y="30">首次调试</text><text x="248" y="30">保存用例</text>
+          <text x="351" y="30">场景与报告</text><text x="454" y="30">来源与设计</text><text x="557" y="30">执行流程</text><text x="652" y="30">进阶选读</text>
+        </g>
+        <g font-size="9" fill="#6a7480" text-anchor="middle">
+          <text x="42" y="88">请求与判定</text><text x="145" y="88">点哪里</text><text x="248" y="88">一正一负</text>
+          <text x="351" y="88">变量与证据</text><text x="454" y="88">系统覆盖</text><text x="557" y="88">为何可信</text><text x="652" y="88">架构 / 原理</text>
+        </g>
+        <rect x="112" y="105" width="476" height="22" rx="11" fill="#e3efed"/>
+        <text x="350" y="120" text-anchor="middle" font-size="9.2" fill="#0c4e55" class="dh">第 7–11 页先完成完整实操，再进入第 2 章系统学习</text>
+        <text x="350" y="145" text-anchor="middle" font-size="8.6" fill="#8b8377">每一页都回答：在哪里操作 · 跟我做 · 应看到什么 · 如果失败 · 一分钟原理</text>
+      </svg>
+      <div class="figcap"><span><b>图 0-1</b>先实操、后系统、按需进阶</span><span>阅读顺序与新手任务一致</span></div>
+    </div>
+
+    <div class="g-3-2">
+      <div>
+        <h3 class="sec"><span class="tag">WHY</span>为什么从“平台模块”学接口测试</h3>
+        <p>接口测试的入门材料常常停留在“发一个请求、看返回是不是 200”。这能让你跑通第一次调用，却解释不了真正的工作难点：<strong>测哪些接口、断言到什么程度、数据写在哪儿、失败究竟是谁的问题</strong>。测试平台把这些经验固化成了资产、流程与证据，所以沿着一个真实平台的模块走一遍，等于把“老手的判断过程”拆开看。</p>
+        <p>本讲义取自本项目的 API 测试模块：接口资产台账、契约驱动用例生成、分层断言、场景执行、环境与身份管理、报告与失败归因。你不必先读代码——每讲到一处，都会先解释它解决什么问题，再对应到具体模块。</p>
+        <div class="note tip mt1"><span class="lab">贯穿示例</span><p>全书只有一个主示例：商城的 <code>POST /api/orders</code>（创建订单），配合 <code>GET /api/orders/{id}</code>、<code>POST /api/orders/{id}/pay</code> 两个配角，覆盖查询、写入、状态流转与数据校验。</p></div>
+      </div>
+      <div class="card warm">
+        <div class="card-label">先懂三个词</div>
+        <h4>被测系统、契约、用例</h4>
+        <p class="small"><b>被测系统（SUT，System Under Test）</b>：正在被验证的服务。对我们来说就是接收请求的那套后端服务。</p>
+        <p class="small"><b>契约（Contract）</b>：接口对外的承诺——路径、方法、参数、返回字段、鉴权要求。契约不是“文档”本身，而是双方都应按此交互的约定。</p>
+        <p class="small" style="margin-bottom:0;"><b>测试用例（Test Case）</b>：一组可复现的输入 + 前置条件 + 判定标准。在接口测试里，它必须能被机器执行并给出明确结论。</p>
+      </div>
+    </div>
+
+    <div class="card mt2" style="border-style:dashed;">
+      <div class="card-label">贯穿示例 · 一分钟档案</div>
+      <div class="row" style="gap:6mm;">
+        <div class="col">
+          <h4 style="font-family:var(--mono);font-size:10.5pt;color:var(--accent);">POST /api/orders</h4>
+          <p class="small" style="margin-bottom:1.2mm;">业务规则：商品在售且有库存；<code>quantity</code> 是 1–99 的整数；金额 = 单价 × 数量 − 优惠；成功后生成订单，状态为 <code>PENDING_PAYMENT</code>（待支付）。</p>
+          <div class="terms-row" style="margin:0;">
+            <span class="termchip"><b>幂等</b>同一请求重复执行，不产生额外副作用</span>
+            <span class="termchip"><b>状态机</b>订单状态只能按规定路径迁移</span>
+            <span class="termchip"><b>落库</b>数据真正写入数据库</span>
+          </div>
+        </div>
+        <div class="col" style="flex:1.1;">
+          <div class="code" style="font-size:6.9pt;line-height:1.55;"><span class="cm">// 示例请求（后续章节反复引用）</span>
+POST /api/orders
+Authorization: Bearer &lt;customer-token&gt;
+Content-Type: application/json
+
+{"productId":"P10086","quantity":2,"couponCode":"NEW10"}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note"><span>读法建议：第 1 章不必死背，带着三个词进入实操；第 5、7 章是进阶阅读，第一次学习可先跳过代码路径。</span><span>主线实操约 45–60 分钟</span></div>
+  </div>
+  <div class="pf"><span>AI 测试开发平台 · API 测试模块学习手册</span><span class="pn"><b>03</b> / 35</span></div>
+</section>
+
+<!-- ============ P4 CH1 1.1 ============ -->
+<section class="page" id="p4">
+  <div class="ph"><div class="left"><span class="ch">01 · 概念定位</span><span>接口测试到底在测什么</span></div><div class="right">1.1 三层测试</div></div>
+  <div class="pb">
+    <div class="chapter-head">
+      <div style="display:flex;align-items:flex-end;gap:4mm;">
+        <div class="num">01</div>
+        <div>
+          <div class="kicker">CONCEPT &amp; POSITION</div>
+          <h2>接口测试到底在测什么</h2>
+        </div>
+      </div>
+      <div class="deck">在写第一条用例之前，先搞清楚接口测试站在测试体系的哪一层，以及它验证的那份“承诺”。</div>
+    </div>
+
+    <div class="glossary">
+      <div class="gl-title">本章术语 · 先用再讲</div>
+      <p><b>接口（API）</b>：系统对外暴露的调用入口，由“方法 + 路径 + 参数 + 返回 + 鉴权”描述。<b>请求 / 响应</b>：客户端发给服务端的一条消息，以及服务端回给客户端的一条消息。<b>断言（Assertion）</b>：对结果提出的、可以用真或假判断的要求，例如“状态码等于 200”。</p>
+    </div>
+
+    <h3 class="sec"><span class="tag">1.1</span>三层测试：接口测试站在哪里</h3>
+    <p>一个软件系统通常从三个高度被检验：最底层看函数和类是否正确，中间层看服务对外承诺是否正确，最上层看用户在界面上能否走通流程。它们不是互相替代，而是覆盖不同风险、付出不同成本。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 218" class="diagram" aria-label="测试金字塔：单元测试、接口测试、UI 测试">
+        <defs>
+          <linearGradient id="pg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8e8e1"/><stop offset="100%" stop-color="#f2d8cc"/></linearGradient>
+          <linearGradient id="pg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e3efed"/><stop offset="100%" stop-color="#cfe4e1"/></linearGradient>
+          <linearGradient id="pg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5ecd8"/><stop offset="100%" stop-color="#ecdfc2"/></linearGradient>
+        </defs>
+        <!-- pyramid tiers -->
+        <polygon points="170,20 228,82 112,82" fill="url(#pg1)" stroke="#bd4a30" stroke-width="1.2"/>
+        <polygon points="112,86 228,86 292,150 48,150" fill="url(#pg2)" stroke="#12636b" stroke-width="1.4"/>
+        <polygon points="48,154 292,154 356,214 -16,214" fill="url(#pg3)" stroke="#a77928" stroke-width="1.2"/>
+        <!-- labels -->
+        <text x="170" y="62" text-anchor="middle" font-size="11.5" fill="#8f3320" class="dh">UI 测试</text>
+        <text x="170" y="116" text-anchor="middle" font-size="12.5" fill="#0c4e55" class="dh">接口测试</text>
+        <text x="170" y="136" text-anchor="middle" font-size="9" fill="#2b5a60">服务边界 · 一次请求</text>
+        <text x="170" y="186" text-anchor="middle" font-size="11.5" fill="#7d5920" class="dh">单元测试</text>
+        <text x="170" y="203" text-anchor="middle" font-size="9" fill="#6d5a34">函数 / 类 · 代码内部</text>
+        <!-- right annotations -->
+        <line x1="370" y1="52" x2="404" y2="52" stroke="#bd4a30" stroke-width="1"/>
+        <circle cx="370" cy="52" r="2.5" fill="#bd4a30"/>
+        <text x="414" y="47" font-size="11.5" fill="#18232c" class="dh">UI 测试 — 最少、最慢、最接近用户</text>
+        <text x="414" y="63" font-size="9.3" fill="#6a7480">验证页面与交互，页面一改脚本就易碎</text>
+
+        <line x1="370" y1="112" x2="404" y2="112" stroke="#12636b" stroke-width="1"/>
+        <circle cx="370" cy="112" r="2.5" fill="#12636b"/>
+        <text x="414" y="107" font-size="11.5" fill="#18232c" class="dh">接口测试 — 性价比最高的一层</text>
+        <text x="414" y="123" font-size="9.3" fill="#6a7480">直接验证服务承诺，稳定、快、定位清楚</text>
+
+        <line x1="370" y1="182" x2="404" y2="182" stroke="#a77928" stroke-width="1"/>
+        <circle cx="370" cy="182" r="2.5" fill="#a77928"/>
+        <text x="414" y="177" font-size="11.5" fill="#18232c" class="dh">单元测试 — 最多、最快、看得最细</text>
+        <text x="414" y="193" font-size="9.3" fill="#6a7480">由开发编写，验证单个函数与分支逻辑</text>
+
+        <!-- axis arrow -->
+        <line x1="468" y1="211" x2="678" y2="211" stroke="#9a9386" stroke-width="1"/>
+        <polygon points="678,207 686,211 678,215" fill="#9a9386"/>
+        <text x="572" y="203" text-anchor="middle" font-size="8.4" fill="#7a7468">越往下：数量越多 · 越快 · 越稳定 · 越便宜</text>
+      </svg>
+      <div class="figcap"><span><b>图 1-1</b>测试金字塔：接口测试位于服务边界</span><span>项目对应：用例 <code>caseType: "api"</code></span></div>
+    </div>
+
+    <div class="card soft mb2">
+      <div class="card-label">定义</div>
+      <p style="font-size:9.8pt;line-height:1.75;margin-bottom:1.4mm;"><strong>接口测试</strong>就是绕过页面，直接扮演客户端向被测服务发送请求，检查返回在<em>协议层、业务层、数据层</em>是否符合契约与业务规则。</p>
+      <p class="small" style="margin-bottom:0;color:var(--muted);">例如“创建订单”接口：我们关心的不是按钮长什么样，而是传入合法参数时订单是否被正确创建、金额是否算对、库存是否扣减、非法参数是否被拒绝且没有留下脏数据。</p>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:15%;">维度</th><th style="width:28%;">单元测试</th><th style="width:30%;">接口测试</th><th style="width:27%;">UI 测试</th></tr></thead>
+        <tbody>
+          <tr><td><b>测试对象</b></td><td>函数、类、模块内部逻辑</td><td>服务暴露的 HTTP / RPC 接口</td><td>浏览器或 App 页面与交互</td></tr>
+          <tr><td><b>关注风险</b></td><td>算法、分支、边界处理</td><td>契约、参数校验、鉴权、业务结果、数据一致性</td><td>视觉、布局、用户路径、前后端联动</td></tr>
+          <tr><td><b>执行速度</b></td><td>毫秒级，可在本机运行</td><td>通常几十毫秒到数秒，依赖环境</td><td>秒到分钟级，依赖浏览器与页面</td></tr>
+          <tr><td><b>稳定性</b></td><td>高，不依赖外部环境</td><td>较高，不受页面改版影响</td><td>较低，元素与样式变化易导致失败</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 1-1 三类测试对比。接口测试不替代另外两层，而是用较低成本覆盖“服务之间的承诺”。</div>
+    </div>
+
+    <div class="fourq">
+      <div class="q"><div class="qk">是什么</div><p>绕过界面，直接向服务发请求并验证返回的测试方式，验证对象是接口契约与业务规则。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>构造请求（方法、路径、头、体）→ 发送到真实环境 → 用断言检查状态码、业务码、字段与数据。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>比 UI 稳定、比单元更贴近真实契约，能在联调阶段最早发现“服务之间对不上”。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>接口是服务边界上的输入输出约定；只要请求结构与真实客户端一致，就能独立验证服务行为。</p></div>
+    </div>
+  </div>
+  <div class="pf"><span>01 · 概念定位：接口测试到底在测什么</span><span class="pn"><b>04</b> / 35</span></div>
+</section>
+
+<!-- ============ P5 CH1 1.2 ============ -->
+<section class="page" id="p5">
+  <div class="ph"><div class="left"><span class="ch">01 · 概念定位</span><span>1.2 请求的解剖与三层判定</span></div><div class="right">HTTP 200 不等于通过</div></div>
+  <div class="pb">
+    <div class="figure" style="margin-top:1mm;">
+      <div class="figcap" style="margin:0 0 2.2mm;"><span><b>先懂术语</b>报文、业务码、JSONPath、traceId</span><span>这几个词会贯穿全书</span></div>
+      <div class="glossary" style="margin-bottom:0;">
+        <p><b>请求报文 / 响应报文</b>：一次 HTTP 交互的完整文本，由起始行、头部（Header）与可选的消息体（Body）组成。<b>业务码</b>：响应体里表示业务结果的字段，如 <code>code=0</code> 成功、<code>code=40001</code> 参数错误；它与 HTTP 状态码是两层信号。<b>JSONPath</b>：从 JSON 中定位字段的表达式，如 <code>$.data.orderId</code>。<b>traceId</b>：贯穿一次请求的追踪标识，这里通过请求头 <code>X-Request-Id</code> 透传。</p>
+      </div>
+    </div>
+
+    <h3 class="sec"><span class="tag">1.2</span>把一次请求拆开看</h3>
+    <p>接口测试的最小单元是“一次请求 + 一次判定”。下面这条真实格式的 HTTP 交互贯穿了后续的断言设计——先认识每一部分，再谈怎么检查它。</p>
+
+    <div class="g-2" style="gap:3.4mm;">
+      <div class="code light" style="font-size:6.8pt;line-height:1.55;padding:2.6mm 3mm;">
+        <div class="code-label" style="color:#7a7263;"><b>REQUEST</b><span>①–⑤ 对应右侧说明</span></div>① <span class="k">POST</span> /api/orders HTTP/1.1
+② Host: api.shop.test
+③ Authorization: Bearer &lt;token&gt;
+④ Content-Type: application/json
+   X-Request-Id: aitp-7f3a9c2e
+⑤ {"productId":"P10086","quantity":2,
+    "couponCode":"NEW10"}
+     </div>
+      <div class="code" style="font-size:6.8pt;line-height:1.55;padding:2.6mm 3mm;">
+        <div class="code-label"><b>RESPONSE</b><span>⑥–⑨ 对应右侧说明</span></div>⑥ HTTP/1.1 <span class="n">200</span> OK
+⑦ Content-Type: application/json
+⑧ {"code":0,"msg":"ok",
+     "data":{"orderId":"O202612160001",
+             "amount":179.80,
+             "status":"PENDING_PAYMENT"}}
+⑨ 耗时 86 ms · traceId 同请求
+      </div>
+    </div>
+
+    <div class="g-2" style="margin-top:2.6mm;gap:3mm;">
+      <div class="card" style="padding:2.8mm 3.4mm;">
+        <div class="card-label">请求的五个部分</div>
+        <div class="kv" style="font-size:7.5pt;">
+          <dt style="color:var(--accent);font-family:var(--mono);">① 方法 + 路径</dt><dd>做什么 &amp; 对谁做：<code>POST</code> 创建资源，<code>/api/orders</code> 是资源集合。</dd>
+          <dt style="color:var(--accent);font-family:var(--mono);">② Host</dt><dd>目标服务地址；执行时由环境台账的 <code>base_url</code> 拼接，不写死在用例里。</dd>
+          <dt style="color:var(--accent);font-family:var(--mono);">③ 鉴权头</dt><dd>证明“我是谁”。缺省或角色不对，是安全用例的重点。</dd>
+          <dt style="color:var(--accent);font-family:var(--mono);">④ 内容类型 / 追踪</dt><dd><code>Content-Type</code> 告诉服务端如何解析消息体；<code>X-Request-Id</code> 便于串联日志。</dd>
+          <dt style="color:var(--accent);font-family:var(--mono);">⑤ 消息体</dt><dd>业务入参，通常为 JSON；字段是否必填、类型和边界由契约声明。</dd>
+        </div>
+      </div>
+      <div class="card" style="padding:2.8mm 3.4mm;">
+        <div class="card-label">响应的四个部分</div>
+        <div class="kv" style="font-size:7.5pt;">
+          <dt style="color:var(--teal);font-family:var(--mono);">⑥ HTTP 状态码</dt><dd>传输与协议级的结果：200 成功、4xx 客户端错误、5xx 服务端异常。</dd>
+          <dt style="color:var(--teal);font-family:var(--mono);">⑦ 响应头</dt><dd>内容类型、缓存、链路信息；平台可断言 <code>Content-Type</code> 包含 json。</dd>
+          <dt style="color:var(--teal);font-family:var(--mono);">⑧ 业务响应体</dt><dd>平台约定 <code>code</code> 为业务码、<code>msg</code> 为提示、<code>data</code> 为负载。业务结果看这里。</dd>
+          <dt style="color:var(--teal);font-family:var(--mono);">⑨ 耗时与追踪</dt><dd>性能基线用耗时；问题排查靠 <code>traceId</code> 把请求、服务日志与报告连起来。</dd>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sec mt2"><span class="tag">判定</span>三层判定：为什么 HTTP 200 不等于通过</h3>
+    <p>服务端可能用两种风格表达“参数不合法”：返回 HTTP 400，或者返回 HTTP 200 但业务码非 0。只看 HTTP 状态码会漏掉后者；只断业务码又可能忽略服务端真实异常。平台因此把判定拆成三层，<strong>所有断言都通过才算通过</strong>。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 126" class="diagram" aria-label="三层判定示意">
+        <defs><marker id="arT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker></defs>
+        <rect x="2" y="10" width="204" height="96" rx="8" fill="#fffdf8" stroke="#cfc6b5" stroke-width="1.2"/>
+        <rect x="2" y="10" width="204" height="24" rx="8" fill="#e8f0ef"/>
+        <text x="16" y="27" font-size="10.5" fill="#0c4e55" class="dh">① 协议层 · HTTP 说什么</text>
+        <text x="16" y="53" font-size="9.4" fill="#34424d">HTTP 状态码 · 响应头</text>
+        <text x="16" y="69" font-size="9.4" fill="#34424d">响应时间 · 内容类型</text>
+        <text x="16" y="92" font-size="8.8" fill="#68737d" class="mono">例：200 · Content-Type: json</text>
+
+        <line x1="212" y1="58" x2="240" y2="58" stroke="#12636b" stroke-width="1.6" marker-end="url(#arT)"/>
+
+        <rect x="246" y="10" width="204" height="96" rx="8" fill="#fffdf8" stroke="#cfc6b5" stroke-width="1.2"/>
+        <rect x="246" y="10" width="204" height="24" rx="8" fill="#e8f0ef"/>
+        <text x="260" y="27" font-size="10.5" fill="#0c4e55" class="dh">② 业务层 · 业务是否成功</text>
+        <text x="260" y="53" font-size="9.4" fill="#34424d">code = 0 成功 / 非 0 失败</text>
+        <text x="260" y="69" font-size="9.4" fill="#34424d">msg 提示 · “被拒绝”语义</text>
+        <text x="260" y="92" font-size="8.8" fill="#68737d" class="mono">例：code=0，而非 200 即成功</text>
+
+        <line x1="456" y1="58" x2="484" y2="58" stroke="#12636b" stroke-width="1.6" marker-end="url(#arT)"/>
+
+        <rect x="490" y="10" width="208" height="96" rx="8" fill="#fffdf8" stroke="#cfc6b5" stroke-width="1.2"/>
+        <rect x="490" y="10" width="208" height="24" rx="8" fill="#e8f0ef"/>
+        <text x="504" y="27" font-size="10.5" fill="#0c4e55" class="dh">③ 数据层 · 结果对不对</text>
+        <text x="504" y="53" font-size="9.4" fill="#34424d">data 非空 · 关键字段存在</text>
+        <text x="504" y="69" font-size="9.4" fill="#34424d">金额准确 · 与数据库一致</text>
+        <text x="504" y="92" font-size="8.8" fill="#68737d" class="mono">例：orderId 存在、amount=179.80</text>
+      </svg>
+      <div class="figcap"><span><b>图 1-2</b>三层判定：每一层回答不同的问题</span><span>平台实现：协议/业务/结构/数据/安全五类断言（见 3.3）</span></div>
+    </div>
+
+    <div class="note warn"><span class="lab">反例</span><p>响应 <code>HTTP 200</code> + <code>{"code":40001,"msg":"库存不足"}</code>：协议层是“成功收到响应”，业务层却是“请求被拒绝”。如果用例只写“状态码 200”，它会把一次失败判成通过——这就是<strong>弱断言造成的假通过</strong>。</p></div>
+
+    <div class="footer-note"><span>怎么测：像读合同一样先读请求，再决定检查哪几层；不要只盯一个信号。</span><span>对应实现：<code>evaluate_assertions</code>（case_runner.py）</span></div>
+  </div>
+  <div class="pf"><span>01 · 概念定位：接口测试到底在测什么</span><span class="pn"><b>05</b> / 35</span></div>
+</section>
+
+<!-- ============ P6 CH1 1.3 ============ -->
+<section class="page" id="p6">
+  <div class="ph"><div class="left"><span class="ch">01 · 概念定位</span><span>1.3 贯穿全文的示例接口</span></div><div class="right">POST /api/orders</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">1.3</span>示例接口档案：创建订单</h3>
+    <p>为了让概念始终落在同一个对象上，后文都围绕商城订单接口展开。它是按本平台数据模型与判定口径构造的教学示例。</p>
+
+    <div class="example-band">
+      <div class="eb-k">RUNNING EXAMPLE · 贯穿全书</div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:5mm;">
+        <div>
+          <h3 style="font-family:var(--mono);font-size:15pt;letter-spacing:.01em;">POST /api/orders</h3>
+          <p>业务动作：创建一个待支付订单。它是典型的<em>写接口</em>——既有参数校验、鉴权，也会修改数据库状态。</p>
+        </div>
+        <div style="display:flex;gap:1.6mm;flex-shrink:0;">
+          <span style="font-family:var(--mono);font-size:6.8pt;padding:1mm 2mm;border-radius:1mm;background:rgba(240,163,127,.18);color:#f3c0a5;">写操作</span>
+          <span style="font-family:var(--mono);font-size:6.8pt;padding:1mm 2mm;border-radius:1mm;background:rgba(168,208,165,.16);color:#bfdcbb;">需鉴权</span>
+          <span style="font-family:var(--mono);font-size:6.8pt;padding:1mm 2mm;border-radius:1mm;background:rgba(232,196,119,.16);color:#ead09a;">关联 orders</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="g-2 mt2" style="gap:4mm;">
+      <div>
+        <h4 class="sub">请求：参数与约束</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:24%;">字段 / 位置</th><th style="width:18%;">类型</th><th style="width:14%;">必填</th><th>说明与约束</th></tr></thead>
+            <tbody>
+              <tr><td><code>Authorization</code><br><span class="tiny">Header</span></td><td>string</td><td>是</td><td>顾客身份令牌，<code>Bearer &lt;token&gt;</code></td></tr>
+              <tr><td><code>productId</code><br><span class="tiny">Body</span></td><td>string</td><td>是</td><td>商品编号，必须在售且存在</td></tr>
+              <tr><td><code>quantity</code><br><span class="tiny">Body</span></td><td>integer</td><td>是</td><td>购买数量，整数 1–99，且不超过库存</td></tr>
+              <tr><td><code>couponCode</code><br><span class="tiny">Body</span></td><td>string</td><td>否</td><td>优惠券码；有效时抵扣，金额精度保留两位小数</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card teal" style="padding:2.8mm 3.4mm;">
+          <div class="card-label" style="color:var(--teal);">业务规则 · 比字段更重要</div>
+          <ul class="clean" style="margin-bottom:0;font-size:8pt;line-height:1.62;">
+            <li>数量不是 1–99 的整数 → 拒绝，且不能产生订单。</li>
+            <li>库存不足 → 拒绝；成功后库存扣减数量值。</li>
+            <li>金额 = 商品单价 × 数量 − 优惠券抵扣，保留两位小数。</li>
+            <li>成功后写入 <code>orders</code> 表，订单状态为 <code>PENDING_PAYMENT</code>。</li>
+            <li>后续状态只能从待支付到已支付或已取消，不能逆向。</li>
+          </ul>
+        </div>
+      </div>
+      <div>
+        <h4 class="sub">成功与失败长什么样</h4>
+        <div class="code" style="font-size:6.7pt;line-height:1.55;padding:2.6mm 3mm;">
+          <div class="code-label"><b>200 · 成功</b><span>HTTP 200 + code 0</span></div>{
+  <span class="p">"code"</span>: <span class="n">0</span>,
+  <span class="p">"msg"</span>: <span class="s">"ok"</span>,
+  <span class="p">"data"</span>: {
+    <span class="p">"orderId"</span>: <span class="s">"O202612160001"</span>,
+    <span class="p">"amount"</span>: <span class="n">179.80</span>,
+    <span class="p">"status"</span>: <span class="s">"PENDING_PAYMENT"</span>
+  }
+}
+        </div>
+        <div class="code" style="font-size:6.7pt;line-height:1.55;padding:2.6mm 3mm;margin-top:2.2mm;">
+          <div class="code-label"><b>被拒绝 · 参数错误</b><span>HTTP 200 + code 非 0</span></div>{
+  <span class="p">"code"</span>: <span class="n">40001</span>,
+  <span class="p">"msg"</span>: <span class="s">"quantity 必须在 1 到 99 之间"</span>,
+  <span class="p">"data"</span>: <span class="n">null</span>
+}
+        </div>
+        <div class="note mt2" style="padding:2.4mm 3mm;"><span class="lab">注意</span><p style="font-size:7.8pt;">两种拒绝风格都可能存在：HTTP 4xx，或 HTTP 200 + 业务码非 0。平台把两者统一判定为“被拒绝”，但绝不会把 HTTP 200 + <code>code=0</code> 当成拒绝。</p></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <h4 class="sub">配角接口：让示例能串成一条业务流</h4>
+    <div class="g3">
+      <div class="card" style="padding:2.8mm 3.2mm;">
+        <div class="card-label">读取 · 查询详情</div>
+        <div class="mono" style="font-size:8.4pt;color:var(--teal);font-weight:700;">GET /api/orders/{id}</div>
+        <p class="small" style="margin:1.2mm 0 0;">用路径参数 <code>{id}</code> 定位订单；用于验证“创建后能查到”、响应字段与数据库行一致。</p>
+      </div>
+      <div class="card" style="padding:2.8mm 3.2mm;">
+        <div class="card-label">写入 · 状态迁移</div>
+        <div class="mono" style="font-size:8.4pt;color:var(--teal);font-weight:700;">POST /api/orders/{id}/pay</div>
+        <p class="small" style="margin:1.2mm 0 0;">把订单从 <code>PENDING_PAYMENT</code> 改为 <code>PAID</code>；涉及状态校验、重复支付幂等。</p>
+      </div>
+      <div class="card" style="padding:2.8mm 3.2mm;">
+        <div class="card-label">写入 · 清理路径</div>
+        <div class="mono" style="font-size:8.4pt;color:var(--teal);font-weight:700;">POST /api/orders/{id}/cancel</div>
+        <p class="small" style="margin:1.2mm 0 0;">取消待支付订单并释放库存；也用于场景结束后的数据清理与非法迁移验证。</p>
+      </div>
+    </div>
+
+    <div class="card soft mt2" style="display:flex;gap:4mm;align-items:center;">
+      <div style="flex:0 0 auto;">
+        <div class="card-label">这个示例将如何变化</div>
+        <div class="tiny" style="letter-spacing:.04em;">同一接口，七种视角</div>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;gap:1.6mm;font-size:7.4pt;color:var(--ink-2);flex-wrap:wrap;">
+        <span class="pill ink">01 契约</span><span class="muted">→</span>
+        <span class="pill teal">02 资产</span><span class="muted">→</span>
+        <span class="pill gold">03 6 条用例</span><span class="muted">→</span>
+        <span class="pill">04 一次执行</span><span class="muted">→</span>
+        <span class="pill ink">05 代码调用</span><span class="muted">→</span>
+        <span class="pill teal">06 平台资产</span><span class="muted">→</span>
+        <span class="pill gold">07 数据校验</span>
+      </div>
+    </div>
+
+    <div class="footer-note"><span>读法建议：把上面的请求体、成功响应与业务规则记住；后文每条用例都会回到这三样东西。</span><span>示例性质：教学构造，非特定业务库</span></div>
+  </div>
+  <div class="pf"><span>01 · 概念定位：接口测试到底在测什么</span><span class="pn"><b>06</b> / 35</span></div>
+</section>

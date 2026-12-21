@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ApiReport } from "@/api/types";
 import { downloadText } from "@/lib/download";
 import { Btn, Progress, Tag } from "@/components/ui";
@@ -26,7 +26,7 @@ const CLUSTER_HINT: Record<string, string> = {
 };
 
 /** 执行记录详情：通过率、聚类、三分法、AI 归因与逐条请求/响应/断言。 */
-export function ExecutionDetailDrawer({ report, open, onClose, analyzing = false, onAnalyze, onRetriage, onFileDraft, readOnly = false }: {
+export function ExecutionDetailDrawer({ report, open, onClose, analyzing = false, onAnalyze, onRetriage, onFileDraft, readOnly = false, extraFooter }: {
   report: ApiReport | null;
   open: boolean;
   onClose: () => void;
@@ -36,6 +36,8 @@ export function ExecutionDetailDrawer({ report, open, onClose, analyzing = false
   onFileDraft?: (report: ApiReport, caseName: string, error: string) => void;
   /** 只读：隐藏归因、改判与提单动作（用于执行记录内嵌查看）。 */
   readOnly?: boolean;
+  /** 额外底部动作（如 Allure 报告入口）。 */
+  extraFooter?: ReactNode;
 }) {
   const [logOpen, setLogOpen] = useState(false);
   if (!report) return <DetailDrawer open={false} title="" onClose={onClose} />;
@@ -55,9 +57,12 @@ export function ExecutionDetailDrawer({ report, open, onClose, analyzing = false
         { label: "耗时", value: report.duration },
         { label: "开始时间", value: report.startedAt ?? report.createdAt ?? report.time },
       ]}
-      footer={<Btn v="ghost" onClick={() => {
-        downloadText(`${report.name}.json`, JSON.stringify(report, null, 2), "application/json");
-      }}>导出报告</Btn>}
+      footer={<>
+        {extraFooter}
+        <Btn v="ghost" onClick={() => {
+          downloadText(`${report.name}.json`, JSON.stringify(report, null, 2), "application/json");
+        }}>导出报告</Btn>
+      </>}
     >
       <div className="space-y-4">
         <div>

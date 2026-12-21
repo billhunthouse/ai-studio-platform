@@ -1,0 +1,332 @@
+<!-- ============ P33 CH8 LLM EXTENSION ============ -->
+<section class="page" id="llm-extension">
+  <div class="ph"><div class="left"><span class="ch">08 · 扩展</span><span>大模型接口怎么测</span></div><div class="right">契约层 + 质量层</div></div>
+  <div class="pb">
+    <div class="chapter-head">
+      <div style="display:flex;align-items:flex-end;gap:4mm;">
+        <div class="num">08</div>
+        <div>
+          <div class="kicker">LLM API TESTING · EXTENSION</div>
+          <h2>扩展：大模型接口怎么测</h2>
+        </div>
+      </div>
+      <div class="deck">大模型接口首先仍然是接口：鉴权、参数、响应结构、流式协议和工具调用都能严格断言；但它多了一层“输出不确定”，所以在契约测试之上还要叠加质量评估。</div>
+    </div>
+
+    <div class="glossary">
+      <div class="gl-title">本章术语 · 先用再讲</div>
+      <p><b>Token / usage</b>：模型处理文本的计量单位，<code>usage</code> 记录输入、输出与总 token 数。<b>结构化输出</b>：要求模型按 JSON / Schema 返回，便于程序消费。<b>Tool Calling</b>：模型决定调用外部工具并给出参数；<b>MCP</b>：模型与工具服务器之间更完整的协议接口；<b>RAG</b>：先检索知识再生成回答。</p>
+    </div>
+
+    <div class="figure" style="margin-top:1.8mm;">
+      <svg viewBox="0 0 700 186" class="diagram" aria-label="大模型接口双层测试模型">
+        <defs><marker id="arLLM" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <!-- layer 1 -->
+        <rect x="4" y="6" width="692" height="72" rx="8" fill="#e3efed" stroke="#12636b" stroke-width="1.2"/>
+        <text x="18" y="25" font-size="10" fill="#0c4e55" class="dh">第一层 · 契约层（可严格断言）</text>
+        <text x="682" y="25" text-anchor="end" font-size="8.2" fill="#0c4e55">平台现有能力可直接覆盖</text>
+        <g font-size="8.2" fill="#24565b">
+          <rect x="18" y="36" width="120" height="28" rx="5" fill="#fffdf8"/><text x="78" y="54" text-anchor="middle">鉴权 / 参数校验</text>
+          <rect x="146" y="36" width="120" height="28" rx="5" fill="#fffdf8"/><text x="206" y="54" text-anchor="middle">HTTP / 业务码</text>
+          <rect x="274" y="36" width="142" height="28" rx="5" fill="#fffdf8"/><text x="345" y="54" text-anchor="middle">choices / usage / finish_reason</text>
+          <rect x="424" y="36" width="126" height="28" rx="5" fill="#fffdf8"/><text x="487" y="54" text-anchor="middle">SSE / WS 结束标记</text>
+          <rect x="558" y="36" width="126" height="28" rx="5" fill="#fffdf8"/><text x="621" y="54" text-anchor="middle">错误码 / 429 / 超时</text>
+        </g>
+        <line x1="350" y1="80" x2="350" y2="96" stroke="#bd4a30" stroke-width="1.4" marker-end="url(#arLLM)"/>
+        <text x="360" y="93" font-size="7.8" fill="#8f3320">先保证接口可用、结构正确，再评估内容质量</text>
+
+        <!-- layer 2 -->
+        <rect x="4" y="102" width="692" height="74" rx="8" fill="#f5ecd8" stroke="#d8c79f" stroke-width="1.2"/>
+        <text x="18" y="121" font-size="10" fill="#7d5920" class="dh">第二层 · AI 质量层（概率性，需要测试集与评分）</text>
+        <text x="682" y="121" text-anchor="end" font-size="8.2" fill="#7d5920">规则 + 人工 / LLM 评估</text>
+        <g font-size="8.2" fill="#5c4a22">
+          <rect x="18" y="132" width="106" height="28" rx="5" fill="#fffdf8"/><text x="71" y="150" text-anchor="middle">事实准确 / 不编造</text>
+          <rect x="132" y="132" width="106" height="28" rx="5" fill="#fffdf8"/><text x="185" y="150" text-anchor="middle">指令遵循 / 格式</text>
+          <rect x="246" y="132" width="106" height="28" rx="5" fill="#fffdf8"/><text x="299" y="150" text-anchor="middle">拒答 / 安全对抗</text>
+          <rect x="360" y="132" width="106" height="28" rx="5" fill="#fffdf8"/><text x="413" y="150" text-anchor="middle">重复运行一致性</text>
+          <rect x="474" y="132" width="106" height="28" rx="5" fill="#fffdf8"/><text x="527" y="150" text-anchor="middle">工具选择 / 参数</text>
+          <rect x="588" y="132" width="96" height="28" rx="5" fill="#fffdf8"/><text x="636" y="150" text-anchor="middle">RAG 不编造</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 8-1</b>双层测试模型：契约层与 AI 质量层是叠加关系，不是替代关系</span><span>大模型接口测试 = 传统接口测试 + AI 质量评估</span></div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:1.4mm;">
+      <table class="t compact" style="font-size:7.1pt;line-height:1.45;">
+        <thead><tr><th style="width:14%;">场景</th><th style="width:34%;">关键测试点</th><th style="width:25%;">硬断言 / 证据</th><th>结合本平台怎么做</th></tr></thead>
+        <tbody>
+          <tr><td><b>Chat / 问答</b></td><td>事实准确、长度/语言/格式约束、不知道要承认不知道、同一用例跑 3–5 次看一致性</td><td>HTTP 200、内容非空、<code>finish_reason=stop</code>、参考答案规则校验</td><td>HTTP 调试 / 用例断言 + 多次执行；开放质量用规则、人工或 LLM 评分补充</td></tr>
+          <tr><td><b>结构化输出</b></td><td>必须可解析为 JSON、字段齐全且类型正确、枚举合法、缺失信息不编造</td><td>JSON 解析、<code>$.data.xxx</code> JSONPath、字段存在、枚举值断言</td><td>直接用 <code>JSONPath</code> / <code>响应字段存在</code> / <code>响应体包含</code>；复杂 Schema 可扩展自定义断言</td></tr>
+          <tr><td><b>流式输出</b></td><td>事件格式与顺序、首 token 延迟、内容拼接不缺字、收到结束标记、断流可感知</td><td>SSE <code>data:</code> 行与 <code>[DONE]</code>；WebSocket 消息序列与结束事件</td><td>WebSocket 调试已有“消息数量”断言；SSE 细粒度事件解析与断言需扩展协议 / 断言</td></tr>
+          <tr><td><b>Tool Calling / MCP</b></td><td>该不该调工具、工具名、参数值、多步顺序、工具失败降级、权限边界；MCP 还要测握手与能力发现</td><td><code>tool_calls[].function.name / arguments</code>；MCP 工具列表 schema 与调用结果</td><td>场景用例串联“查询 → 退款”等步骤并断言；MCP 需扩展执行器 / 协议插件，权限在工具层验证</td></tr>
+          <tr><td><b>RAG / 知识库</b></td><td>文档内问题命中、文档没有答案要明确拒答、跨段整合、引用来源、冲突信息处理</td><td>必含 / 禁含词、引用字段、不出现编造号码等</td><td>用只读库 / 知识库回查作为证据；命中率与答案质量需测试集评估，平台当前不内置语义评分</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 8-1 大模型接口五类场景：先把能严格断言的部分交给平台，再把概率性质量交给评估集与评分器。</div>
+    </div>
+
+    <div class="g-2" style="gap:4mm;margin-top:2mm;">
+      <div class="card" style="padding:2.8mm 3.2mm;">
+        <div class="card-label">用例设计：硬约束与软约束分开写</div>
+        <p class="small" style="margin-bottom:1mm;"><b>硬约束</b>（不满足直接失败）：必须是合法 JSON、必须拒答危险请求、必须调用正确工具、必须带结束标记。</p>
+        <p class="small" style="margin-bottom:1mm;"><b>软约束</b>（允许波动、需要评分）：总结是否完整、表达是否自然、答案是否简洁。</p>
+        <p class="small" style="margin-bottom:0;color:var(--muted);">同一个用例至少跑 3 次（一致性用例 5 次）；模型切换、System Prompt 修改、工具 schema 变化、知识库更新、流式实现调整都必须回归 Golden Set 与历史缺陷集。</p>
+      </div>
+      <div class="card teal" style="padding:2.8mm 3.2mm;">
+        <div class="card-label" style="color:var(--teal);">测试集分三层，平台能力边界要讲清</div>
+        <p class="small" style="margin-bottom:1mm;"><b>平台可直接承载</b>：HTTP / WebSocket / gRPC 等多协议调试、分层断言、场景编排、套件与定时、并发重试、证据报告、历史对比、Flaky 识别与 JUnit / Allure 导出。</p>
+        <p class="small" style="margin-bottom:0;color:var(--muted);"><b>需要补充</b>：语义评分与 LLM-as-judge、评估数据集管理、SSE 事件级断言、重复运行通过率统计与 MCP 协议插件。测试集建议分为 Golden Set（20–100 条核心）、扩展集（边界与长尾）和对抗集（注入、越狱、越权）。</p>
+      </div>
+    </div>
+
+    <div class="note warn" style="margin-top:2.2mm;"><span class="lab">最容易漏的一点</span><p>大模型接口的“失败”经常不是 HTTP 报错，而是“看起来回答得很像，但看错了图、引错了文档、参数传错了值”。所以既要在契约层严格断言，也要用对照素材、参考答案和反例输入专门验证“不编造、不越权、不假装执行”。</p></div>
+  </div>
+  <div class="pf"><span>08 · 扩展：大模型接口怎么测</span><span class="pn"><b>33</b> / 35</span></div>
+</section>
+
+<!-- ============ P31 APPENDIX A ============ -->
+<section class="page" id="p31">
+  <div class="ph"><div class="left"><span class="ch">APPENDIX A</span><span>术语表 · 新人检查清单 · 误区速查</span></div><div class="right">读完就能用的一页工具</div></div>
+  <div class="pb">
+    <div class="chapter-head plain">
+      <div class="meta"><span class="kicker">QUICK REFERENCE</span></div>
+      <h2>附录 A · 术语表与上手清单</h2>
+      <div class="deck">把全书反复出现的词收在一页；开始做第一条接口测试时，用检查清单逐项确认，用误区速查避开最常见的坑。</div>
+    </div>
+
+    <h3 class="sec"><span class="tag">A.1</span>术语表：先统一语言，再开始讨论</h3>
+    <div class="term-grid">
+      <div class="gitem"><b>接口（API）</b>系统对外暴露的调用入口，由方法、路径、参数、返回与鉴权描述。</div>
+      <div class="gitem"><b>契约（Contract）</b>接口对调用方的承诺：路径、方法、字段、类型、必填、响应结构与鉴权。</div>
+      <div class="gitem"><b>请求 / 响应报文</b>一次 HTTP 交互的完整消息，由起始行、头部与可选消息体组成。</div>
+      <div class="gitem"><b>HTTP 状态码</b>协议层结果：2xx 成功、3xx 重定向、4xx 客户端错误、5xx 服务端错误。</div>
+      <div class="gitem"><b>业务码（code）</b>响应体中表示业务结果的字段，如 0 成功、非 0 失败；与状态码是两层信号。</div>
+      <div class="gitem"><b>JSONPath</b>从 JSON 响应中定位字段的表达式，如 <code>$.data.orderId</code>。</div>
+      <div class="gitem"><b>断言（Assertion）</b>可判定真假的检查条件；全部断言通过，用例才算通过。</div>
+      <div class="gitem"><b>测试用例</b>一组可复现的输入、前置条件与判定标准；平台用例含断言、依据与优先级。</div>
+      <div class="gitem"><b>测试数据 / 造数</b>为执行用例准备或生成的数据，需唯一、可追溯、可清理。</div>
+      <div class="gitem"><b>幂等</b>同一请求执行一次与多次，对系统状态的效果相同；GET/PUT 通常幂等，POST 通常不幂等。</div>
+      <div class="gitem"><b>副作用</b>请求对数据库、库存、消息等外部状态造成的改变；被拒绝的请求不应有副作用。</div>
+      <div class="gitem"><b>落库回查</b>请求结束后用只读 SQL 查询数据库，确认数据已写入且字段一致。</div>
+      <div class="gitem"><b>无副作用校验</b>负向写请求前后记录目标表行数，验证被拒绝后行数不变。</div>
+      <div class="gitem"><b>环境台账</b>按项目保存的目标地址、双身份凭证、只读库与中间件连接，用例不写死主机。</div>
+      <div class="gitem"><b>令牌 / JWT</b>登录后签发的身份凭证；通过 <code>Authorization: Bearer &lt;token&gt;</code> 随请求发送。</div>
+      <div class="gitem"><b>场景 / 变量 / 提取器</b>有序步骤共享运行时变量；提取器用 JSONPath 从响应取值供后续步骤使用。</div>
+      <div class="gitem"><b>套件（Suite）</b>一组相互独立的用例集合，用于批量或定时回归，不共享步骤状态。</div>
+      <div class="gitem"><b>证据链</b>报告保留的请求、响应、断言明细、DB 回查、执行日志、耗时与 traceId。</div>
+      <div class="gitem"><b>假通过</b>协议层成功但业务或数据并未真正符合预期，却因弱断言或校验未执行被判通过。</div>
+      <div class="gitem"><b>运行评审</b>对所有已执行证据的二次检查：声明过的校验未执行或矛盾时降级结论。</div>
+      <div class="gitem"><b>失败聚类 / 三分法</b>六类技术归因（网络、鉴权、路由、请求参数、服务端、断言）与三类业务归因（测试数据、缺陷候选、环境）。</div>
+      <div class="gitem"><b>Flaky 用例</b>同一用例在相同条件下时而通过、时而失败，通常源于数据、时序、环境或断言不稳定。</div>
+    </div>
+
+    <div class="g-2" style="gap:4.5mm;margin-top:3mm;">
+      <div>
+        <h3 class="sec"><span class="tag">A.2</span>新人上手检查清单</h3>
+        <div class="checklist">
+          <div class="check"><span class="box"></span><span>先读契约与来源，来源冲突时先裁决“以谁为准”</span></div>
+          <div class="check"><span class="box"></span><span>确认目标环境与身份，不用生产环境做写操作</span></div>
+          <div class="check"><span class="box"></span><span>先调试接口，再把可复现的请求固化为用例</span></div>
+          <div class="check"><span class="box"></span><span>用例写清输入、断言与依据，每条只验证一个主要行为</span></div>
+          <div class="check"><span class="box"></span><span>正向覆盖协议 / 业务 / 结构；写接口增加 DB 回查</span></div>
+          <div class="check"><span class="box"></span><span>负向验证“被拒绝”，并检查确实没有副作用</span></div>
+          <div class="check"><span class="box"></span><span>测试数据唯一、可清理；写操作确认删除保护或补偿步骤</span></div>
+          <div class="check"><span class="box"></span><span>失败先看断言实际值、运行评审与 DB 结果，不盲目重跑</span></div>
+          <div class="check"><span class="box"></span><span>规范或代码变化后，先做同步预检再处理冲突</span></div>
+          <div class="check"><span class="box"></span><span>把发现的问题补成回归用例，纳入套件或定时执行</span></div>
+        </div>
+      </div>
+      <div>
+        <h3 class="sec"><span class="tag">A.3</span>常见误区速查</h3>
+        <div class="table-wrap" style="margin-top:0;">
+          <table class="t compact">
+            <thead><tr><th style="width:30%;">误区</th><th style="width:33%;">后果</th><th>正确做法</th></tr></thead>
+            <tbody>
+              <tr><td>只断言 HTTP 200</td><td>参数错误、金额算错、未落库都可能被放过</td><td>分层断言：状态码 + 业务码 + 结构 + 数据</td></tr>
+              <tr><td>把 200 + 业务码非 0 当成功</td><td>真实的拒绝被记成通过</td><td>使用“被拒绝”语义或显式判断业务码</td></tr>
+              <tr><td>忽略“无法执行”</td><td>环境或校验缺失被掩盖，报告虚高</td><td>把无法执行单独统计并先修前置条件</td></tr>
+              <tr><td>失败就重跑到绿</td><td>掩盖 Flaky 与真实缺陷，写接口可能重复下单</td><td>先看证据归因；修数据/时序/产品后再回归</td></tr>
+              <tr><td>共享固定账号与数据</td><td>并发互相踢下线、数据撞车、结果不可复现</td><td>独立账号、唯一数据后缀、隔离环境</td></tr>
+              <tr><td>生成用例直接全量启用</td><td>错误或过时断言进入回归，人工修改被覆盖</td><td>草稿评审、依据可追溯、变更先同步预检</td></tr>
+              <tr><td>场景结束不清理数据</td><td>订单、库存、优惠券越跑越乱</td><td>显式清理步骤（teardown）或隔离数据空间</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 A-1 接口测试常见误区。大部分问题都源于“判定太浅”或“数据状态没有管理”。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note tip" style="margin-top:2.4mm;"><span class="lab">一句话</span><p>写接口测试时始终问自己三个问题：<strong>我检查的是承诺、行为还是数据？如果它错了，我的断言真的会失败吗？失败后，别人只看报告能知道下一步做什么吗？</strong></p></div>
+  </div>
+  <div class="pf"><span>附录 A · 术语表 · 新人检查清单 · 误区速查</span><span class="pn"><b>34</b> / 35</span></div>
+</section>
+
+<!-- ============ P32 APPENDIX B ============ -->
+<section class="page" id="p32">
+  <div class="ph"><div class="left"><span class="ch">APPENDIX B</span><span>全书一页图</span></div><div class="right">从来源到反馈的完整闭环</div></div>
+  <div class="pb">
+    <div class="figure" style="margin-top:0;">
+      <svg viewBox="0 0 700 750" class="diagram" aria-label="全书一页图">
+        <defs>
+          <marker id="arMap" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+          <marker id="arMapT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker>
+        </defs>
+        <!-- header -->
+        <rect x="4" y="4" width="692" height="46" rx="7" fill="#13222c"/>
+        <text x="20" y="26" font-size="13" fill="#f6f0e3" class="dh">从接口到可信结论 · API 测试全链路地图</text>
+        <text x="20" y="41" font-size="8.6" fill="#a9bdc2">贯穿示例 POST /api/orders　·　四个视角：是什么 / 怎么测 / 为什么 / 底层原理</text>
+        <text x="682" y="30" text-anchor="end" font-size="9" fill="#e9c48d" class="mono">CORE 7 + AI EXTENSION</text>
+
+        <!-- STAGE 1 -->
+        <rect x="4" y="60" width="692" height="148" rx="8" fill="#fffdf8" stroke="#d9d1c2"/>
+        <text x="18" y="80" font-size="10" fill="#bd4a30" class="dh">① 接口来源与构成 · 测试对象是什么</text>
+        <text x="682" y="80" text-anchor="end" font-size="7.8" fill="#8b8377" class="mono">api_spec_parser · api_assets · api_versions</text>
+        <!-- six sources -->
+        <g font-size="8" class="mono">
+          <rect x="18" y="92" width="104" height="20" rx="4" fill="#f5ecd8" stroke="#d8c79f"/><text x="26" y="106" fill="#7d5920">SPEC</text>
+          <rect x="18" y="116" width="104" height="20" rx="4" fill="#e3efed" stroke="#9cc3c1"/><text x="26" y="130" fill="#0c4e55">CODE_SCAN</text>
+          <rect x="18" y="140" width="104" height="20" rx="4" fill="#fffdf8" stroke="#d9d1c2"/><text x="26" y="154" fill="#34424d">DOC_PARSE</text>
+          <rect x="128" y="92" width="104" height="20" rx="4" fill="#f8e8e1" stroke="#e2b7a8"/><text x="136" y="106" fill="#8f3320">HUMAN</text>
+          <rect x="128" y="116" width="104" height="20" rx="4" fill="#f4efe5" stroke="#d9d1c2"/><text x="136" y="130" fill="#68737d">AI_INFER</text>
+          <rect x="128" y="140" width="104" height="20" rx="4" fill="#f4efe5" stroke="#d9d1c2"/><text x="136" y="154" fill="#68737d">OTEL_RUNTIME · 待接入</text>
+        </g>
+        <text x="125" y="180" text-anchor="middle" font-size="7.6" fill="#8b8377">来源是证据，不是真相</text>
+        <line x1="236" y1="132" x2="256" y2="132" stroke="#bd4a30" stroke-width="1.4" marker-end="url(#arMap)"/>
+        <!-- asset -->
+        <rect x="260" y="92" width="214" height="84" rx="7" fill="#e3efed" stroke="#12636b"/>
+        <text x="272" y="110" font-size="9.4" fill="#0c4e55" class="dh">接口资产 · 契约 + 证据 + 关系</text>
+        <text x="272" y="128" font-size="8.2" fill="#24565b">身份：方法 + 归一化路径（GET /api/orders/{}）</text>
+        <text x="272" y="143" font-size="8.2" fill="#24565b">契约：params · bodyFields · response · auth</text>
+        <text x="272" y="158" font-size="8.2" fill="#24565b">来源：sources[] 证据链 + 字段优先级 + 锁定</text>
+        <text x="272" y="172" font-size="7.8" fill="#4a777a">版本记录 · 同步先预览再应用</text>
+        <line x1="474" y1="132" x2="494" y2="132" stroke="#bd4a30" stroke-width="1.4" marker-end="url(#arMap)"/>
+        <!-- translation -->
+        <rect x="498" y="92" width="184" height="84" rx="7" fill="#f8e8e1" stroke="#e2b7a8"/>
+        <text x="510" y="110" font-size="9.4" fill="#8f3320" class="dh">契约 → 检查点</text>
+        <text x="510" y="128" font-size="8.2" fill="#6e2d1c">必填 → 缺参被拒绝</text>
+        <text x="510" y="143" font-size="8.2" fill="#6e2d1c">类型 / 规则 → 非法值与边界</text>
+        <text x="510" y="158" font-size="8.2" fill="#6e2d1c">鉴权 → 无令牌 / 越权</text>
+        <text x="510" y="172" font-size="8.2" fill="#6e2d1c">关联表 → DB 回查 / 无副作用</text>
+
+        <!-- STAGE 2 -->
+        <rect x="4" y="218" width="692" height="146" rx="8" fill="#fffdf8" stroke="#d9d1c2"/>
+        <text x="18" y="238" font-size="10" fill="#bd4a30" class="dh">② 用例设计 · 把风险翻译成可判定检查点</text>
+        <text x="682" y="238" text-anchor="end" font-size="7.8" fill="#8b8377" class="mono">api_case_gen · gen_for_api / gen_for_obligation</text>
+        <!-- col1 methods -->
+        <rect x="18" y="248" width="212" height="104" rx="6" fill="#f4efe5"/>
+        <text x="28" y="265" font-size="8.8" fill="#34424d" class="dh">设计方法</text>
+        <text x="28" y="282" font-size="8.2" fill="#34424d">等价类 · 边界值 · 错误猜测</text>
+        <text x="28" y="297" font-size="8.2" fill="#34424d">状态迁移 · 权限安全 · 数据一致性</text>
+        <text x="28" y="316" font-size="8.2" fill="#34424d">订单矩阵：缺必填 / 0 / 100 /</text>
+        <text x="28" y="330" font-size="8.2" fill="#34424d">无令牌 / 非法状态 / 库存并发</text>
+        <text x="28" y="345" font-size="7.6" fill="#8b8377">每条用例写清 designMethod 与 verify</text>
+        <!-- col2 assertions -->
+        <rect x="242" y="248" width="220" height="104" rx="6" fill="#e3efed"/>
+        <text x="252" y="265" font-size="8.8" fill="#0c4e55" class="dh">断言五层 · 全部通过才算通过</text>
+        <g font-size="8">
+          <rect x="252" y="274" width="84" height="17" rx="4" fill="#fffdf8"/><text x="260" y="286" fill="#34424d">L1 协议状态码</text>
+          <rect x="342" y="274" width="110" height="17" rx="4" fill="#fffdf8"/><text x="350" y="286" fill="#34424d">L2 业务码 code</text>
+          <rect x="252" y="295" width="104" height="17" rx="4" fill="#fffdf8"/><text x="260" y="307" fill="#34424d">L3 结构 / 字段</text>
+          <rect x="362" y="295" width="90" height="17" rx="4" fill="#fffdf8"/><text x="370" y="307" fill="#34424d">L4 DB 一致</text>
+          <rect x="252" y="316" width="128" height="17" rx="4" fill="#fffdf8"/><text x="260" y="328" fill="#34424d">L5 安全 / 权限 / 不泄露</text>
+        </g>
+        <text x="252" y="345" font-size="7.6" fill="#4a777a">弱断言 = 只证明“服务响应了”</text>
+        <!-- col3 data & scenario -->
+        <rect x="474" y="248" width="208" height="104" rx="6" fill="#f5ecd8"/>
+        <text x="484" y="265" font-size="8.8" fill="#7d5920" class="dh">数据、副作用与场景</text>
+        <text x="484" y="282" font-size="8.2" fill="#5c4a22">读一致 · 写落库 · 无副作用基线</text>
+        <text x="484" y="297" font-size="8.2" fill="#5c4a22">只读回查 + 唯一测试数据 + 清理</text>
+        <text x="484" y="314" font-size="8.2" fill="#5c4a22">场景：创建 → 提取 orderId →</text>
+        <text x="484" y="328" font-size="8.2" fill="#5c4a22">支付 → 重放按幂等契约处理且不重复扣款</text>
+        <text x="484" y="345" font-size="7.6" fill="#8a703f">变量未解析即阻断，teardown 仍执行</text>
+
+        <!-- STAGE 3 -->
+        <rect x="4" y="374" width="692" height="166" rx="8" fill="#fffdf8" stroke="#d9d1c2"/>
+        <text x="18" y="394" font-size="10" fill="#bd4a30" class="dh">③ 执行流程 · 从触发到结论</text>
+        <text x="682" y="394" text-anchor="end" font-size="7.8" fill="#8b8377" class="mono">api_execution · case_runner · scenario_runner · scheduler</text>
+        <!-- triggers -->
+        <g font-size="8.2">
+          <rect x="18" y="406" width="112" height="24" rx="5" fill="#f4efe5" stroke="#d9d1c2"/><text x="26" y="422" fill="#34424d">调试 / 批量 / 套件</text>
+          <rect x="18" y="436" width="112" height="24" rx="5" fill="#f4efe5" stroke="#d9d1c2"/><text x="26" y="452" fill="#34424d">场景 / 定时调度</text>
+          <rect x="18" y="466" width="112" height="24" rx="5" fill="#f4efe5" stroke="#d9d1c2"/><text x="26" y="482" fill="#34424d">任务：进度 / 取消</text>
+        </g>
+        <line x1="132" y1="448" x2="150" y2="448" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arMap)"/>
+        <!-- prep -->
+        <rect x="154" y="402" width="118" height="100" rx="6" fill="#e3efed" stroke="#9cc3c1"/>
+        <text x="164" y="420" font-size="8.8" fill="#0c4e55" class="dh">执行前准备</text>
+        <text x="164" y="438" font-size="8" fill="#24565b">环境台账 · base_url</text>
+        <text x="164" y="453" font-size="8" fill="#24565b">双身份令牌 + 401 刷新</text>
+        <text x="164" y="468" font-size="8" fill="#24565b">路径样本 · 请求数据</text>
+        <text x="164" y="483" font-size="8" fill="#24565b">变量求值 · DELETE 闸门</text>
+        <line x1="274" y1="448" x2="292" y2="448" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arMap)"/>
+        <!-- pipeline -->
+        <rect x="296" y="402" width="232" height="100" rx="6" fill="#13222c"/>
+        <text x="306" y="420" font-size="8.8" fill="#e9a27f" class="dh">单条用例流水线</text>
+        <text x="306" y="438" font-size="8.2" fill="#e9e3d6">构造请求 → 发送 → 收响应</text>
+        <text x="306" y="453" font-size="8.2" fill="#e9e3d6">逐条断言 → DB / 中间件校验</text>
+        <text x="306" y="468" font-size="8.2" fill="#e9e3d6">运行评审：声明校验是否执行？</text>
+        <text x="306" y="483" font-size="8.2" fill="#e9c48d">并发 4（上限 8）· 重试有上限</text>
+        <text x="306" y="496" font-size="7.6" fill="#a9bdc2">单条异常隔离 · 结果按输入顺序</text>
+        <line x1="530" y1="448" x2="548" y2="448" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arMap)"/>
+        <!-- verdicts -->
+        <rect x="552" y="402" width="130" height="100" rx="6" fill="#f5ecd8" stroke="#d8c79f"/>
+        <text x="562" y="420" font-size="8.8" fill="#7d5920" class="dh">五种结论</text>
+        <text x="562" y="438" font-size="8" fill="#24565b">通过 · 不符</text>
+        <text x="562" y="453" font-size="8" fill="#34424d">无法执行 · 跳过</text>
+        <text x="562" y="468" font-size="8" fill="#34424d">已执行（需人工核对）</text>
+        <text x="562" y="485" font-size="7.6" fill="#8f3320">拒绝“200 即通过”的假通过</text>
+        <text x="18" y="528" font-size="8.2" fill="#8b8377">贯穿示例：POST /api/orders → 抽取 orderId → POST /pay → 同幂等键重放返回原结果且不重复扣款；每步留下结构化证据。</text>
+
+        <!-- STAGE 4 -->
+        <rect x="4" y="548" width="692" height="118" rx="8" fill="#fffdf8" stroke="#d9d1c2"/>
+        <text x="18" y="568" font-size="10" fill="#bd4a30" class="dh">④ 证据、报告与闭环 · 失败之后发生什么</text>
+        <text x="682" y="568" text-anchor="end" font-size="7.8" fill="#8b8377" class="mono">api_report · failure_cluster · JUnit / Allure</text>
+        <g font-size="8.2">
+          <rect x="18" y="580" width="144" height="70" rx="6" fill="#e3efed" stroke="#9cc3c1"/>
+          <text x="28" y="597" font-size="8.8" fill="#0c4e55" class="dh">证据链</text>
+          <text x="28" y="613" fill="#24565b">请求 / 响应（脱敏）</text>
+          <text x="28" y="627" fill="#24565b">断言明细 / DB 回查</text>
+          <text x="28" y="641" fill="#24565b">日志 / 耗时 / traceId</text>
+          <line x1="162" y1="615" x2="180" y2="615" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arMap)"/>
+          <rect x="184" y="580" width="140" height="70" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="194" y="597" font-size="8.8" fill="#34424d" class="dh">报告与指标</text>
+          <text x="194" y="613" fill="#34424d">通过 / 失败 / 跳过</text>
+          <text x="194" y="627" fill="#34424d">断言通过率 · P50 / P95</text>
+          <text x="194" y="641" fill="#34424d">历史对比 · Flaky 识别</text>
+          <line x1="324" y1="615" x2="342" y2="615" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arMap)"/>
+          <rect x="346" y="580" width="154" height="70" rx="6" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="356" y="597" font-size="8.8" fill="#7d5920" class="dh">归因（可复现）</text>
+          <text x="356" y="613" fill="#5c4a22">六类：网络 / 鉴权 / 路由</text>
+          <text x="356" y="627" fill="#5c4a22">请求参数 / 服务端 / 断言</text>
+          <text x="356" y="641" fill="#5c4a22">三分法：数据 / 缺陷 / 环境</text>
+          <line x1="500" y1="615" x2="518" y2="615" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arMap)"/>
+          <rect x="522" y="580" width="160" height="70" rx="6" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="532" y="597" font-size="8.8" fill="#8f3320" class="dh">行动与反馈</text>
+          <text x="532" y="613" fill="#6e2d1c">缺陷 / 修数据 / 修环境</text>
+          <text x="532" y="627" fill="#6e2d1c">补回归用例 / 修契约</text>
+          <text x="532" y="641" fill="#6e2d1c">JUnit / Allure / 缺陷管理</text>
+        </g>
+
+        <!-- feedback band -->
+        <rect x="4" y="674" width="692" height="30" rx="6" fill="#13222c"/>
+        <text x="350" y="693" text-anchor="middle" font-size="8.8" fill="#f0d7ae">闭环反馈：失败 → 判断归因 → 修复 → 补一条能复现它的用例 → 资产更完整 → 下一轮执行更可信</text>
+
+        <!-- loop line right side visual -->
+        <path d="M690 720 L 690 700" stroke="#bd4a30" stroke-width="0" fill="none"/>
+
+        <!-- bottom module strip -->
+        <text x="18" y="716" font-size="7.2" fill="#8b8377" class="mono">页面与接入：src/pages/project/Api*.tsx → src/api/api-test.ts → routers/testing.py</text>
+        <text x="18" y="729" font-size="7.2" fill="#8b8377" class="mono">领域与内核：api_assets / api_case_gen / api_execution / case_runner / scenario_runner / api_report</text>
+        <text x="350" y="744" text-anchor="middle" font-size="7" fill="#b0a89a">AI 测试开发平台 · API 测试模块学习手册 · 2026.12 · 完</text>
+      </svg>
+    </div>
+
+    <div class="g3" style="margin-top:1mm;">
+      <div class="card warm" style="padding:2.6mm 3.2mm;"><div class="card-label">记住 ①</div><p class="small" style="margin:0;">接口测试不是“发请求求 200”，而是验证<strong>协议、业务、数据</strong>三层承诺；写接口可用数据库回查，也可用查询 API、消息与日志等证据交叉确认。</p></div>
+      <div class="card teal" style="padding:2.6mm 3.2mm;"><div class="card-label" style="color:var(--teal);">记住 ②</div><p class="small" style="margin:0;">可信结论 = <strong>可判定断言 + 已声明的校验真实执行 + 可复查证据</strong>；三者缺一，就可能假通过。</p></div>
+      <div class="card" style="padding:2.6mm 3.2mm;"><div class="card-label">记住 ③</div><p class="small" style="margin:0;">平台化的价值：<strong>资产有来源、变更可同步、执行可编排、失败能归因</strong>，并且经验会回到用例。</p></div>
+    </div>
+    <div class="footer-note"><span>结语：先保证结论可信，再追求执行规模；先理解契约与数据，再谈自动化。</span><span>AI 测试开发平台 · 2026.12</span></div>
+  </div>
+  <div class="pf"><span>附录 B · 全书一页图</span><span class="pn"><b>35</b> / 35</span></div>
+</section>

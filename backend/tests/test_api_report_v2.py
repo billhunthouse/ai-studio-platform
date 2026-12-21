@@ -185,3 +185,30 @@ def test_filter_and_read_only_helpers() -> None:
     assert [c["id"] for c in testing._filter_cases(cases, {"keyword": "下单"})] == ["B"]
     assert [c["id"] for c in testing._filter_cases(cases, {"caseIds": ["B", "C"]})] == ["B", "C"]
     assert testing._read_only(cases[0]) and not testing._read_only(cases[1]) and not testing._read_only(cases[2])
+
+
+def test_backfill_report_bdd_fills_missing_fields_without_overwriting() -> None:
+    from app import api_report
+
+    doc = {
+        "id": "R-BDD-BACKFILL",
+        "details": [
+            {"caseId": "TC-1", "title": "旧用例", "verdict": "不符"},
+            {"caseId": "TC-2", "title": "已有字段", "feature": "显式模块", "story": "显式故事", "scenario": "显式场景"},
+        ],
+        "results": [{"caseId": "TC-1", "title": "旧用例", "verdict": "不符"}],
+    }
+    cases = {
+        "TC-1": {"id": "TC-1", "title": "旧用例", "module": "订单", "relatedApi": "GET /api/orders", "requirementId": "REQ-1"},
+        "TC-2": {"id": "TC-2", "title": "已有字段", "module": "支付", "relatedApi": "POST /pay"},
+    }
+    assert api_report.backfill_report_bdd(doc, cases) is True
+    detail = doc["details"][0]
+    assert detail["feature"] == "订单"
+    assert detail["story"] == "GET /api/orders"
+    assert detail["scenario"] == "旧用例"
+    assert doc["results"][0]["feature"] == "订单"
+    assert doc["details"][1]["feature"] == "显式模块"
+    assert doc["details"][1]["story"] == "显式故事"
+    assert doc["details"][1]["scenario"] == "显式场景"
+    assert api_report.backfill_report_bdd(doc, cases) is False

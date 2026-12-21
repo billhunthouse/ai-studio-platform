@@ -1,0 +1,1569 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接口测试入门：从一次 HTTP 请求到可复用的测试平台（结构化版）</title>
+<link rel="stylesheet" href="handbook.css">
+<link rel="stylesheet" href="structured.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#46535e"/></marker>
+<marker id="arA" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+<marker id="arT" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker>
+<marker id="arG" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a77928"/></marker>
+</defs></svg>
+<!-- ============ P1 COVER ============ -->
+<section class="page cover" id="st-cover">
+  <div class="cover-inner">
+    <svg class="cover-art" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="stCoverBg" cx="82%" cy="18%" r="70%"><stop offset="0%" stop-color="#274453"/><stop offset="55%" stop-color="#162832"/><stop offset="100%" stop-color="#101c24"/></radialGradient>
+        <pattern id="stDots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#ffffff" opacity=".08"/></pattern>
+      </defs>
+      <rect width="794" height="1123" fill="url(#stCoverBg)"/>
+      <rect x="430" y="0" width="364" height="520" fill="url(#stDots)"/>
+      <g fill="none" stroke="#e9a27f" opacity=".2"><circle cx="806" cy="246" r="150"/><circle cx="806" cy="246" r="238" stroke-dasharray="3 9"/><circle cx="806" cy="246" r="330"/></g>
+      <g opacity=".16" stroke="#8fb2b8"><path d="M0 940 H794" stroke-dasharray="1 7"/><path d="M0 962 H794" stroke-dasharray="1 7"/></g>
+    </svg>
+    <div class="cover-top"><span class="brand">AI Test Platform · Field Handbook</span><span>NO. 01 / 2026 · STRUCTURED</span></div>
+    <div class="cover-title">
+      <div class="cover-kicker">结构化精简版 · 写给测试新人</div>
+      <h1>接口测试<br><span>入门</span></h1>
+      <div class="sub">从一次 HTTP 请求，<br>到可复用的测试平台</div>
+      <div class="desc">先看一张 8 章总览，再逐章对应展开：每页只抓核心问题、一句话答案、看什么与本页产出。用同一条订单接口，从看懂、调通，一直走到可重复、可解释。</div>
+    </div>
+    <div style="position:absolute;right:17mm;bottom:44mm;width:66mm;">
+      <div style="font-family:var(--mono);font-size:7pt;letter-spacing:.18em;color:#8fa1a8;margin-bottom:2.5mm;">RUNNING EXAMPLE</div>
+      <div style="background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:2mm;padding:3mm 3.4mm;color:#e8e0cf;">
+        <div style="font-family:var(--mono);font-size:8pt;color:#f0b18f;">POST /api/orders</div>
+        <div style="font-size:7.4pt;color:#aeb9bd;line-height:1.65;margin-top:1.2mm;">创建订单 · 贯穿 8 章与 5 个实操页</div>
+      </div>
+    </div>
+    <div class="cover-meta">
+      <div class="item"><b>35 页 · 8 章 + 实操篇 + 2 附录</b>先总览，再对应，最后复盘自测</div>
+      <div class="item"><b>适合读者</b>知道基本 HTTP 概念，尚未系统做过接口测试</div>
+      <div class="date">2026.12 · v5.0</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ P2 STRUCTURED OVERVIEW ============ -->
+<section class="page st-page" id="st-overview">
+  <div class="ph"><div class="left"><span class="ch">COURSE MAP</span><span>全书总览</span></div><div class="right">每一章都与本页同一行对应</div></div>
+  <div class="pb">
+    <div class="st-ov-head">
+      <div class="k">ONE MAIN LINE · EIGHT CHAPTERS</div>
+      <h2>先看全局：一条主线，六重支撑</h2>
+      <p>全书 8 章 + 实操篇；每章只回答一个核心问题，并产出一个可检查的结果。后文每页都会回到这里同一行。</p>
+    </div>
+
+    <div class="st-formula">
+      <b>读懂对象</b><i>→</i><b>设计检查点</b><i>→</i><b>执行判定</b><i>→</i><b>用证据改进</b>
+      <span>接口测试 = 构造输入 + 明确预期 + 执行验证 + 保留证据</span>
+    </div>
+
+    <div class="st-group-title">主线 · 把一次接口测试做完 <span>01 — 04</span></div>
+    <div class="st-map-grid">
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">01</span><span class="mc-title">概念定位</span><span class="mc-pg">P.04–05</span></div>
+        <div class="mc-q">接口测试到底在测什么？</div>
+        <div class="mc-ans">绕过界面，直接验证接口的<strong>协议、业务与数据</strong>三层承诺。</div>
+        <div class="mc-out">产出：<b>能用三层判定描述一次调用</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">02</span><span class="mc-title">接口来源与构成</span><span class="mc-pg">P.11–14</span></div>
+        <div class="mc-q">测试对象从哪来，由什么构成？</div>
+        <div class="mc-ans">多来源证据按字段裁决成一份<strong>可追溯的接口资产</strong>。</div>
+        <div class="mc-out">产出：<b>看懂契约、能评审文档并拆测试点</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">03</span><span class="mc-title">用例设计维度</span><span class="mc-pg">P.15–20</span></div>
+        <div class="mc-q">怎样把风险翻译成检查点？</div>
+        <div class="mc-ans">从契约与规则推导用例，用<strong>分层断言与数据校验</strong>兜底。</div>
+        <div class="mc-out">产出：<b>正常/边界/场景/机制风险用例</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">04</span><span class="mc-title">执行流程</span><span class="mc-pg">P.21–24</span></div>
+        <div class="mc-q">一条用例如何真正跑起来？</div>
+        <div class="mc-ans">准备环境、身份与样本，执行后用<strong>证据与评审</strong>给出可信结论。</div>
+        <div class="mc-out">产出：<b>能解释通过 / 失败 / 无法执行</b></div>
+      </div>
+    </div>
+
+    <div class="st-group-title" style="margin-top:2.8mm;">支撑与延伸 · 让测试可信、可维护、可迁移 <span>05 — 08</span></div>
+    <div class="st-map-grid">
+      <div class="st-map-card" style="--mc:var(--gold);">
+        <div class="mc-top"><span class="mc-no">05</span><span class="mc-title">代码模块分层</span><span class="mc-pg">P.25–26</span></div>
+        <div class="mc-q">平台代码内部如何分工？</div>
+        <div class="mc-ans">交互→路由→领域→执行内核→基础设施，<strong>依赖单向向下</strong>。</div>
+        <div class="mc-out">产出：<b>知道每个能力与数据在哪层实现</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--gold);">
+        <div class="mc-top"><span class="mc-no">06</span><span class="mc-title">产品化思路</span><span class="mc-pg">P.27–28</span></div>
+        <div class="mc-q">怎样从个人脚本变成团队能力？</div>
+        <div class="mc-ans">资产、生产、执行、洞察四层闭环，让<strong>判断与证据标准化</strong>。</div>
+        <div class="mc-out">产出：<b>理解生命周期、编排与质量闭环</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--gold);">
+        <div class="mc-top"><span class="mc-no">07</span><span class="mc-title">底层原理</span><span class="mc-pg">P.29–32</span></div>
+        <div class="mc-q">这些设计为什么成立？</div>
+        <div class="mc-ans">协议语义、身份边界、数据一致性与<strong>并发隔离</strong>决定可信度。</div>
+        <div class="mc-out">产出：<b>能解释超时、越权、假通过与偶发失败</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--teal);">
+        <div class="mc-top"><span class="mc-no">08</span><span class="mc-title">大模型接口扩展</span><span class="mc-pg">P.33</span></div>
+        <div class="mc-q">方法如何迁移到大模型接口？</div>
+        <div class="mc-ans"><strong>契约层严格断言</strong> + 质量层用测试集与评分评估。</div>
+        <div class="mc-out">产出：<b>Chat / 结构化 / 流式 / 工具 / RAG 测试点</b></div>
+      </div>
+    </div>
+
+    <div class="st-bridge">
+      <b>实操桥 · P.06–10</b>
+      <div class="path"><span>01 概念</span><i>→</i><span>实操 5 页：首次调试 / 一正一负 / 平台导航 / 场景串联 / 批量报告</span><i>→</i><span>02–08 章展开</span><i>→</i><span>P.34 复盘</span></div>
+      <div class="bridge-note">每页固定：一句话 → 怎么做 → 看什么 → 回到总览</div>
+    </div>
+  </div>
+  <div class="pf"><span>课程总览 · 一条主线，六重支撑</span><span class="pn"><b>02</b> / 35</span></div>
+</section>
+
+<!-- ============ P3 SHARED EXAMPLE ============ -->
+<section class="page st-page" id="st-example">
+  <div class="ph"><div class="left"><span class="ch">BEFORE CLASS</span><span>贯穿示例与阅读方式</span></div><div class="right">POST /api/orders</div></div>
+  <div class="pb">
+    <div class="st-ov-head">
+      <div class="k">ONE EXAMPLE · EIGHT VIEWS</div>
+      <h2>只认识这一条接口</h2>
+      <p>不换业务背景：后文只在这条订单接口上，每次增加一个新视角、新动作或新机制。</p>
+    </div>
+
+    <div class="st-example-band">
+      <div class="k">RUNNING EXAMPLE · 创建订单</div>
+      <h3>POST /api/orders</h3>
+      <p>业务规则：商品在售且有库存；<code>quantity</code> 为 1–99 的整数；金额 = 单价 × 数量 − 优惠；成功后生成订单，状态为 <code>PENDING_PAYMENT</code>。</p>
+    </div>
+
+    <div class="st-code-grid">
+      <div class="code light">
+        <div class="code-label" style="color:#5d6871;"><b>请求</b><span>方法 + 路径 + 头 + 体</span></div>POST /api/orders
+Authorization: Bearer &lt;会员令牌&gt;
+Content-Type: application/json
+
+{
+  "productId": "P10086",
+  "quantity": 2,
+  "couponCode": "NEW10"
+}</div>
+      <div class="code">
+        <div class="code-label"><b>成功响应</b><span>三层判定看这里</span></div>HTTP/1.1 200 OK
+
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "orderId": "O202612160001",
+    "status": "PENDING_PAYMENT"
+  }
+}</div>
+    </div>
+
+    <div class="st-rules">
+      <div class="st-rule"><b>只在测试环境</b><span>教学中的写操作，只在测试环境演示。</span></div>
+      <div class="st-rule"><b>只用会员身份</b><span>创建订单使用 C 端会员令牌，不用管理员。</span></div>
+      <div class="st-rule"><b>200 不是通过</b><span>还要看业务码与关键字段；三层都过才算。</span></div>
+    </div>
+
+    <div class="st-group-title" style="margin-top:1mm;">怎么读：先看总览，再跟做，最后系统展开</div>
+    <div class="st-readpath">
+      <div class="st-readstep"><b>STEP 1 · P.04–05</b><strong>建立概念</strong><span>读懂请求与三层判定。</span></div>
+      <div class="st-readstep"><b>STEP 2 · P.06–10</b><strong>跟着实操</strong><span>调试 → 用例 → 导航 → 场景 → 报告。</span></div>
+      <div class="st-readstep"><b>STEP 3 · P.11–24</b><strong>系统方法</strong><span>资产、用例设计、执行流程。</span></div>
+      <div class="st-readstep"><b>STEP 4 · P.25–35</b><strong>按需进阶</strong><span>代码、产品、原理、LLM 与复盘。</span></div>
+    </div>
+
+    <div class="st-tip teal" style="margin-top:auto;"><b>同名对照</b>　之后每章第一页都会出现一条“总览 XX”横幅，写出该章的<strong>核心问题</strong>与<strong>本章产出</strong>；页尾回到同一行。读不下去时，先翻回 P.02 看全局。</div>
+  </div>
+  <div class="pf"><span>贯穿示例 · 创建订单</span><span class="pn"><b>03</b> / 35</span></div>
+</section>
+
+<!-- ============ P4 CH1.1 ============ -->
+<section class="page st-page" id="st-ch1-a">
+  <div class="ph"><div class="left"><span class="ch">01 · 概念定位</span><span>接口测试到底在测什么</span></div><div class="right">对应总览 01</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 01 · 概念定位</span><span class="q">核心问题：接口测试到底在测什么？</span><span class="out">本章产出：能用三层判定描述一次调用</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">01</div>
+      <div>
+        <div class="k">CHAPTER 01 · 概念定位</div>
+        <h2>接口测试到底在测什么？</h2>
+      </div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>绕过界面，直接向服务发请求，验证接口的协议、业务与数据三层承诺。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">三层测试 · 接口站在哪里</div>
+        <div class="st-layer"><span class="ly">UI 测试</span><span class="lv">最接近用户</span><span class="ld">验证页面与交互；慢、易碎、定位成本高</span></div>
+        <div class="st-layer on"><span class="ly">接口测试</span><span class="lv">性价比最高 ★</span><span class="ld">验证服务边界上的契约、业务与数据</span></div>
+        <div class="st-layer"><span class="ly">单元测试</span><span class="lv">最快最细</span><span class="ld">验证函数 / 类内部逻辑，由开发编写</span></div>
+        <div class="st-tip teal" style="margin-top:3mm;"><b>记住</b>　接口测试不替代另外两层；它覆盖的是“服务之间的承诺”，不能靠 UI 测试代替。</div>
+      </div>
+
+      <div class="st-card">
+        <div class="st-label">测什么 / 不测什么</div>
+        <h4>它验证服务边界，不验证像素和样式</h4>
+        <p><b>重点测：</b>协议与参数校验、鉴权与权限、业务规则、响应结构、数据一致性、幂等与克制副作用、性能基线。</p>
+        <p><b>不负责：</b>页面布局、视觉样式、交互细节、前端路由。</p>
+        <div class="st-pills" style="margin-top:2mm;">
+          <span class="st-pill hi">协议层</span><span class="st-pill hi">业务层</span><span class="st-pill hi">数据层</span>
+          <span class="st-pill">快</span><span class="st-pill">稳</span><span class="st-pill">定位准</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 01</span><span>记住：接口测试 = 服务边界上的承诺验证。</span><span class="next">下一节：一次调用怎样判定成功？ →</span></div>
+  </div>
+  <div class="pf"><span>01 · 概念定位</span><span class="pn"><b>04</b> / 35</span></div>
+</section>
+
+<!-- ============ P5 CH1.2 ============ -->
+<section class="page st-page" id="st-ch1-b">
+  <div class="ph"><div class="left"><span class="ch">01 · 概念定位</span><span>请求要素与三层判定</span></div><div class="right">对应总览 01</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 01 · 概念定位</span><span class="q">核心问题：接口测试到底在测什么？</span><span class="out">本章产出：能用三层判定描述一次调用</span></div>
+    <div class="st-title"><span class="no">1.2</span><h2>一次调用，三层判定</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>不是发出去了，也不是看到 200，而是三层信号全部符合预期。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-card soft" style="margin-bottom:2.6mm;">
+          <div class="st-label">请求四要素</div>
+          <div class="st-kv">
+            <dt>方法 + 路径</dt><dd><code>POST /api/orders</code></dd>
+            <dt>请求头</dt><dd><code>Authorization</code> · <code>Content-Type</code> · <code>X-Request-Id</code></dd>
+            <dt>请求体</dt><dd><code>productId</code> · <code>quantity</code> · <code>couponCode</code></dd>
+            <dt>响应里看三件事</dt><dd>状态码 · 业务码 <code>code</code> · <code>data</code></dd>
+          </div>
+        </div>
+        <div class="st-tip"><b>反例</b>　<code>HTTP 200 + code=40001</code>：服务响应了，但业务拒绝了——<strong>这不是通过</strong>。</div>
+      </div>
+
+      <div>
+        <div class="st-label">结论从三层信号一起得出</div>
+        <div class="st-layer on"><span class="ly">协议层</span><span class="lv">HTTP 200</span><span class="ld">服务收到并正常响应</span></div>
+        <div class="st-layer on"><span class="ly">业务层</span><span class="lv">code = 0</span><span class="ld">业务接受这次请求</span></div>
+        <div class="st-layer on"><span class="ly">结果层</span><span class="lv">orderId 非空</span><span class="ld">关键结果已经产生</span></div>
+        <div class="st-stamp">3 / 3 通过 → 判定：通过</div>
+        <p class="small" style="margin:2.4mm 0 0;color:var(--muted);font-size:7.8pt;line-height:1.55;">响应头 <code>Content-Type: application/json</code> 与耗时也属于协议层信号；只有全部断言通过，用例才算通过。</p>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 01</span><span>产出：能用三层判定描述一次调用。</span><span class="next">下一站：跟着实操页，走一遍真实动作 →</span></div>
+  </div>
+  <div class="pf"><span>01 · 概念定位</span><span class="pn"><b>05</b> / 35</span></div>
+</section>
+
+<!-- ============ P6 HANDS-ON 1 ============ -->
+<section class="page st-page st-teal" id="st-lab1">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>01 第一次调试</span></div><div class="right">对应总览 01–02</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 01 · 约 15 分钟</span><span class="q">把概念变成第一次成功调用</span><span class="out">对应总览 01–02</span></div>
+    <div class="st-title"><span class="no">01</span><h2>跑通第一条接口</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>在测试环境发出一次请求，并用三条断言说明：这次调用确实成功。</div>
+    <div class="st-lab-goal"><b>本节目标</b><span>完成 <code>POST /api/orders</code> 调试，看到 <code>200 OK</code>、<code>code=0</code>、<code>orderId 非空</code>，断言 <b>3/3 通过</b>。</span></div>
+
+    <div class="st-lab-grid">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 四步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>选择接口</b><span>在接口列表选 <code>POST /api/orders</code>；列表为空先到“接口来源 / 接口管理”登记。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>回填请求并确认身份</b><span>点击“样本回填”核对请求体；<code>/api/</code> 路径使用 C 端会员令牌。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>检查三条断言</b><span>状态码 <code>200</code>；<code>$.code = 0</code>；<code>$.data.orderId</code> 非空。</span></div></div>
+          <div class="st-step"><div class="n">4</div><div><b>发送并核对</b><span>先看响应，再看断言命中数；不要只看到 200 就结束。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="st-shot">
+          <img src="assets/api-debug-detail.png" alt="API 调试面板示例">
+          <div class="cap"><span><b>界面示例</b> 当前前端渲染 + 教学数据</span><span>非真实执行证明</span></div>
+        </div>
+        <div class="st-tip teal" style="margin-top:2.2mm;"><b>失败先查</b>　连接失败→环境；401/403→身份；404→路径；200 但 code 非 0→参数或业务状态。</div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">实操 01</span><span>完成标志：HTTP 200 + code=0 + orderId 非空，3/3 断言通过。</span><span class="next">下一站：把这次成功保存成用例 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 第一次调试</span><span class="pn"><b>06</b> / 35</span></div>
+</section>
+
+<!-- ============ P7 HANDS-ON 2 ============ -->
+<section class="page st-page st-teal" id="st-lab2">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>02 保存与负向用例</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 02 · 一正一负</span><span class="q">从一次性调试到可重复验证</span><span class="out">对应总览 03</span></div>
+    <div class="st-title"><span class="no">02</span><h2>保存一正一负用例</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>调试回答“现在能通”；用例回答“以后还能重复验证”。</div>
+    <div class="st-lab-goal"><b>本节目标</b><span>保存正常调用，再增加一条缺少必填 <code>quantity</code> 的负向用例，得到<strong>最小回归集</strong>。</span></div>
+
+    <div class="st-lab-grid">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 三步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>保存正常调用</b><span>点击“保存为用例”，标题写“创建订单-正常调用”，保留请求体与三条断言。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>复制为缺参用例</b><span>新建“创建订单-缺少必填 quantity”，请求体只保留 <code>productId</code>。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>改写预期并运行</b><span>负向用例期待“被拒绝”（HTTP 4xx，或 200 + 业务码非 0）；分别运行，两条都应通过。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <table class="st-table">
+          <thead><tr><th>对比</th><th>正常调用</th><th>缺必填 quantity</th></tr></thead>
+          <tbody>
+            <tr><td>输入</td><td>完整请求体</td><td>只传 <code>productId</code></td></tr>
+            <tr><td>预期</td><td><code>200</code> + <code>code=0</code> + <code>orderId</code></td><td>被拒绝：4xx，或 200 + 业务码非 0</td></tr>
+            <tr><td>“通过”含义</td><td>成功真实发生</td><td>拒绝真实发生，不代表创建成功</td></tr>
+          </tbody>
+        </table>
+        <div class="st-tip"><b>分类要清楚</b>　缺 <code>quantity</code> 是必填校验负向；<code>quantity=0 / 100</code> 才是边界值。</div>
+      </div>
+    </div>
+
+    <div class="st-quote">用例 = 可复现输入 + 前置条件 + 机器可判定预期；一正一负，就是你的第一条回归线。</div>
+    <div class="st-foot"><span class="ref">实操 02</span><span>完成标志：正常与缺参两条用例都能独立运行并“通过”。</span><span class="next">下一站：知道每个动作去哪个页签 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 保存与负向用例</span><span class="pn"><b>07</b> / 35</span></div>
+</section>
+
+<!-- ============ P8 HANDS-ON 3 ============ -->
+<section class="page st-page st-teal" id="st-lab3">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>03 平台导航地图</span></div><div class="right">对应总览 01–06</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 03 · 九个页签</span><span class="q">知道每个动作去哪里</span><span class="out">对应总览 01–06</span></div>
+    <div class="st-title"><span class="no">03</span><h2>九个页签，一条主线</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>不用背九个菜单，只问：我现在处于哪一步？</div>
+
+    <div class="st-nav-grid">
+      <div class="st-nav-col">
+        <h4>资产 · 测试对象<small>先确认“要测什么”</small></h4>
+        <div class="st-nav-item"><b>接口来源</b><span>规范、代码扫描、需求、人工等来源与同步入口。</span></div>
+        <div class="st-nav-item"><b>接口管理</b><span>维护方法、路径、契约、目录与状态。</span></div>
+        <div class="st-nav-item"><b>接口版本</b><span>查看契约变化，判断旧用例是否仍适用。</span></div>
+      </div>
+      <div class="st-nav-col">
+        <h4>设计 · 单点与链路<small>把检查点组织起来</small></h4>
+        <div class="st-nav-item"><b>调试面板</b><span>自由构造请求并即时看响应；不等同正式回归。</span></div>
+        <div class="st-nav-item"><b>接口用例</b><span>保存单接口输入、断言，支持重复运行。</span></div>
+        <div class="st-nav-item"><b>场景用例</b><span>编排有序步骤、变量提取与清理步骤。</span></div>
+      </div>
+      <div class="st-nav-col">
+        <h4>执行 · 回归与证据<small>批量跑，并留下结论</small></h4>
+        <div class="st-nav-item"><b>套件与定时任务</b><span>组织一组用例，做批量或定时回归。</span></div>
+        <div class="st-nav-item"><b>执行记录</b><span>查看汇总、请求、响应、断言、日志与证据。</span></div>
+        <div class="st-nav-item dim"><b>代码覆盖率</b><span>从覆盖视角辅助分析，不是首次上手必经步骤。</span></div>
+      </div>
+    </div>
+
+    <div class="st-tip teal" style="margin-top:3.4mm;"><b>先记四个高频入口</b>　调试面板 · 接口用例 · 场景用例 · 执行记录。其余页签按任务需要进入。</div>
+    <div class="st-foot"><span class="ref">实操 03</span><span>练习：补接口、改断言、串步骤、查失败，分别去哪个页签？</span><span class="next">下一站：把接口串成一条业务链 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 平台导航地图</span><span class="pn"><b>08</b> / 35</span></div>
+</section>
+
+<!-- ============ P9 HANDS-ON 4 ============ -->
+<section class="page st-page st-teal" id="st-lab4">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>04 场景串联</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 04 · 变量传递</span><span class="q">让前一步的结果服务后一步</span><span class="out">对应总览 04</span></div>
+    <div class="st-title"><span class="no">04</span><h2>串起一条订单链</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>场景只学两个动作：提取变量、引用变量。</div>
+    <div class="st-lab-goal"><b>本节目标</b><span>创建订单 → 提取 <code>orderId</code> → 支付与查询引用 <code>${orderId}</code>，每一步都有断言。</span></div>
+
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>STEP 1 · 创建订单</span><b>POST /api/orders</b><code>断言 200 · code=0 · orderId 非空</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>提取器 · 中间变量</span><b>orderId</b><code>$.data.orderId → 写入运行时变量</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>STEP 2 / 3 · 支付与查询</span><b>使用 ${orderId}</b><code>POST /api/orders/${orderId}/pay</code></div>
+    </div>
+
+    <div class="st-body even">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 三步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>添加创建步骤</b><span>选择创建订单接口，保留正常请求体和断言；提取器写 <code>orderId = $.data.orderId</code>。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>后续步骤引用变量</b><span>支付与查询路径都写 <code>${orderId}</code>；支付后断言 <code>status=PAID</code>，查询结果一致。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>先单步，再全跑</b><span>先执行到目标步骤，确认变量真实有值；再运行完整场景。</span></div></div>
+        </div>
+      </div>
+      <div class="st-card">
+        <div class="st-label">应看到什么 · 4 个检查点</div>
+        <ul class="st-checks">
+          <li>创建后，变量表出现<b>本次订单号</b>，不是空字符串。</li>
+          <li>支付前，路径已替换为<b>同一订单号</b>。</li>
+          <li>支付后 <code>PAID</code>，查询结果与支付一致。</li>
+          <li>任一步失败：后续普通步骤跳过，<b>teardown 清理步骤仍执行</b>。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="st-tip" style="margin-top:3mm;"><b>两条底线</b>　未解析的 <code>${orderId}</code> 必须阻断，不能替换成空字符串继续；待支付订单可取消，已支付订单不要假定还能取消，应使用补偿或隔离数据。</div>
+    <div class="st-foot"><span class="ref">实操 04</span><span>完成标志：订单号从第一步流向支付与查询，未解析即阻断。</span><span class="next">下一站：批量执行并读懂报告 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 场景串联</span><span class="pn"><b>09</b> / 35</span></div>
+</section>
+
+<!-- ============ P10 HANDS-ON 5 ============ -->
+<section class="page st-page st-teal" id="st-lab5">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>05 批量执行与报告</span></div><div class="right">对应总览 05–06</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 05 · 证据优先</span><span class="q">从“跑完了”到“知道为什么”</span><span class="out">对应总览 05–06</span></div>
+    <div class="st-title"><span class="no">05</span><h2>跑一批用例，读懂一份报告</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>报告数字只是索引；请求、响应、断言与日志才是判断依据。</div>
+
+    <div class="st-lab-grid">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 三步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>选最小回归集</b><span>选正常调用、缺参用例与订单场景；确认目标环境与身份。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>启动并等待完成</b><span>批量运行或用例套件执行，在任务进度中等到明确完成状态。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>先汇总，再下钻</b><span>看通过 / 失败 / 跳过 → 打开失败用例 → 查请求、响应、断言表、日志与 traceId。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="st-card soft">
+          <div class="st-label">教学示例 · 3 条用例的结果</div>
+          <div class="st-stat-row">
+            <div class="st-stat"><b>3</b><span>总数</span></div>
+            <div class="st-stat pass"><b>2</b><span>通过</span></div>
+            <div class="st-stat fail"><b>1</b><span>失败</span></div>
+            <div class="st-stat"><b>0</b><span>跳过</span></div>
+          </div>
+          <div class="st-rate">页面通过率 = <b>2 ÷ 3 = 66.7%</b>（分母不扣跳过；无法执行会落入失败数，需进明细辨别）。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-label" style="margin-top:3mm;">失败排查：先看信号，再决定动作</div>
+    <div class="st-grid4">
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">无响应 / 超时</h4><p style="font-size:7.7pt;margin:0;">查环境、服务状态与网络；修好后再复跑。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">401 / 403</h4><p style="font-size:7.7pt;margin:0;">查身份选择、令牌、角色与资源归属。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">404</h4><p style="font-size:7.7pt;margin:0;">查路径、路径变量与部署版本。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">断言不符</h4><p style="font-size:7.7pt;margin:0;">比较实际值与期望值；<b>不删断言换绿色</b>。</p></div>
+    </div>
+
+    <div class="st-foot"><span class="ref">实操 05</span><span>完成标志：能用三句话解释一次失败：期待什么、证据是什么、下一步修什么。</span><span class="next">进入第 2 章：系统学习接口资产 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 批量执行与报告</span><span class="pn"><b>10</b> / 35</span></div>
+</section>
+
+<!-- ============ P11 CH2.1 ============ -->
+<section class="page st-page st-gold" id="st-ch2-a">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>2.1 六种来源</span></div><div class="right">对应总览 02</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 02 · 接口来源与构成</span><span class="q">核心问题：测试对象从哪来，由什么构成？</span><span class="out">本章产出：看懂契约、评审文档并拆测试点</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">02</div>
+      <div><div class="k">CHAPTER 02 · 接口来源与构成</div><h2>测试对象从哪来，由什么构成？</h2></div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>来源是证据，不是真相：保留 sources[]，按字段裁决，人工锁定不可覆盖。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">六种来源 · 各回答一个问题</div>
+        <table class="st-table tight">
+          <thead><tr><th style="width:22%;">来源</th><th style="width:31%;">回答什么</th><th>平台怎么用</th></tr></thead>
+          <tbody>
+            <tr><td>SPEC</td><td>规范“声明”了什么</td><td>OpenAPI / Swagger 解析；契约字段优先</td></tr>
+            <tr><td>CODE_SCAN</td><td>代码“实际”有什么</td><td>路由与注解扫描；判断存在性与服务归属</td></tr>
+            <tr><td>DOC_PARSE</td><td>业务“希望”有什么</td><td>关联需求与验收场景</td></tr>
+            <tr><td>HUMAN</td><td>人确认了什么</td><td>冲突裁决；锁定字段，自动同步不覆盖</td></tr>
+            <tr><td>AI_INFER</td><td>“可能”还有什么</td><td>只作线索草稿，必须经人评审</td></tr>
+            <tr><td>OTEL_RUNTIME</td><td>线上“真实”怎么用</td><td>运行时流量来源；<strong>当前待接入</strong>（规划）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="st-label">三层证据 · 离真实执行越来越近</div>
+        <div class="st-layer"><span class="ly">声明层</span><span class="lv">应当是什么</span><span class="ld">规范、需求、AI 推断；可能滞后或理想化</span></div>
+        <div class="st-layer on"><span class="ly">实现层</span><span class="lv">实际是什么</span><span class="ld">代码扫描；准确，但缺少业务意图</span></div>
+        <div class="st-layer"><span class="ly">使用层</span><span class="lv">真实怎么用</span><span class="ld">运行时流量；最贴近事实，但可能不全</span></div>
+        <div class="st-layer"><span class="ly">人工</span><span class="lv">冲突裁决</span><span class="ld">人工确认后进入 lockedFields</span></div>
+        <div class="st-tip teal"><b>一句话记住</b>　代码回答“实际是什么”，规范回答“声明是什么”；字段按用途选源，来源证据全部保留。</div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 02</span><span>产出：面对多个来源时，知道该信哪一份、为什么。</span><span class="next">下一节：一条接口资产由什么组成 →</span></div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成</span><span class="pn"><b>11</b> / 35</span></div>
+</section>
+
+<!-- ============ P12 CH2.2 ============ -->
+<section class="page st-page st-gold" id="st-ch2-b">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>2.2 接口资产构成</span></div><div class="right">对应总览 02</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 02 · 接口来源与构成</span><span class="q">核心问题：测试对象从哪来，由什么构成？</span><span class="out">本章产出：看懂契约、评审文档并拆测试点</span></div>
+    <div class="st-title"><span class="no">2.2</span><h2>一条接口资产 = 身份 + 契约 + 来源 + 关系</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>接口资产不是接口清单，而是能被调试、生成、执行、统计复用的结构化契约。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">资产卡 · 以 POST /api/orders 为例</div>
+        <table class="st-table tight">
+          <thead><tr><th style="width:21%;">资产字段</th><th style="width:42%;">订单接口示例</th><th>测试时用来做什么</th></tr></thead>
+          <tbody>
+            <tr><td>身份</td><td><code>POST</code> + <code>/api/orders</code></td><td>用例关联、报告归组、覆盖率定位</td></tr>
+            <tr><td>请求结构</td><td><code>bodyFields</code>：productId、quantity（必填）、couponCode</td><td>构造请求体、生成必填/边界/类型用例</td></tr>
+            <tr><td>响应结构</td><td><code>shape: object</code>；orderId、amount、status</td><td>字段存在、JSONPath 值与结构断言</td></tr>
+            <tr><td>鉴权要求</td><td><code>authenticated</code>；C 端会员令牌</td><td>决定是否生成“未携带令牌”安全用例</td></tr>
+            <tr><td>来源与版本</td><td><code>sources[]</code> 证据 + 每次编辑版本</td><td>追溯依据、判断契约何时变化</td></tr>
+            <tr><td>关联表</td><td><code>orders</code>、<code>inventory</code></td><td>读一致、写落库、无副作用校验</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="st-card soft">
+          <div class="st-label">路径归一化 · 先统一身份，再谈合并</div>
+          <div class="st-pills" style="margin-bottom:1.6mm;">
+            <span class="st-pill">GET /api/orders/{orderId}</span><span class="st-pill">/api/orders/:id</span><span class="st-pill">/api/orders/&lt;id&gt;</span>
+          </div>
+          <p style="font-size:8pt;line-height:1.5;margin:0 0 1.4mm;color:var(--muted);">去掉主机 / query / hash，参数段统一为 <code>{}</code> →</p>
+          <div style="background:var(--navy);color:#f5efe2;border-radius:1.8mm;padding:2.2mm 3mm;font-family:var(--mono);font-size:8.6pt;"><span style="color:#9fb2b8;">endpoint_key =</span> GET /api/orders/{}</div>
+        </div>
+        <div class="st-card" style="margin-top:2.6mm;">
+          <div class="st-label">契约字段 → 用例的翻译表</div>
+          <div class="st-kv">
+            <dt>必填字段</dt><dd>→ 缺参被拒绝</dd>
+            <dt>类型 + 范围</dt><dd>→ 非法类型 / 边界值</dd>
+            <dt>鉴权要求</dt><dd>→ 401 / 403 / 越权</dd>
+            <dt>关联表</dt><dd>→ 写后回查 / 读一致 / 无副作用</dd>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 02</span><span>记住：契约里没有声明的字段或规则，平台不会臆造，会标记 needsTestData。</span><span class="next">下一节：多份来源如何合成一份资产 →</span></div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成</span><span class="pn"><b>12</b> / 35</span></div>
+</section>
+
+<!-- ============ P13 CH2.3 ============ -->
+<section class="page st-page st-gold" id="st-ch2-c">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>2.3 合并流水线与同步</span></div><div class="right">对应总览 02</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 02 · 接口来源与构成</span><span class="q">核心问题：测试对象从哪来，由什么构成？</span><span class="out">本章产出：看懂契约、评审文档并拆测试点</span></div>
+    <div class="st-title"><span class="no">2.3</span><h2>从多份来源到一份可信资产</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>先统一身份，再逐字段裁决，最后版本留痕；同步之前一定先预览。</div>
+
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>输入 · 六类证据</span><b>规范 / 代码 / 需求</b><code>人工 / AI / 运行时</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>STEP 1 · 解析归一</span><b>统一接口身份</b><code>endpoint_key = 方法 + 归一化路径</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>STEP 2 · 字段裁决</span><b>按用途选优先级</b><code>sources[] 保留证据；锁定字段不可覆盖</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>STEP 3 · 台账与版本</span><b>apiDefs + versions</b><code>供调试 / 用例 / 场景 / 覆盖 / 对比</code></div>
+    </div>
+
+    <div class="st-label" style="margin-top:2.4mm;">三种同步策略 · 对应三种谨慎程度</div>
+    <div class="st-grid3">
+      <div class="st-card"><div class="st-label">add_only</div><h4>只补新增</h4><p style="margin:0;">已有接口一个字都不改；适合只想知道“漏了哪些接口”。</p></div>
+      <div class="st-card"><div class="st-label">merge_contract</div><h4>只合并契约字段</h4><p style="margin:0;">补充新增接口；已有接口只更新参数/响应结构，人工锁定保留。</p></div>
+      <div class="st-card"><div class="st-label">apply_all</div><h4>全面合并</h4><p style="margin:0;">按字段优先级全面合并（仍不覆盖锁定字段）；适合首次纳管。</p></div>
+    </div>
+
+    <div class="st-tip teal" style="margin-top:3mm;"><b>先预览，再应用</b>　<code>sync-preview</code> 只计算新增 / 更新 / 冲突 / 未变，不写回；人工确认后再 <code>sync-apply</code>。冲突不自动吞掉人工判断。</div>
+    <div class="st-foot"><span class="ref">总览 02</span><span>产出：能判断同步策略与冲突处理方式。</span><span class="next">下一节：拿到文档，怎样拆出测试点 →</span></div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成</span><span class="pn"><b>13</b> / 35</span></div>
+</section>
+
+<!-- ============ P14 CH2.4 ============ -->
+<section class="page st-page st-gold" id="st-ch2-d">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>2.4 文档评审与测试点</span></div><div class="right">对应总览 02</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 02 · 接口来源与构成</span><span class="q">核心问题：测试对象从哪来，由什么构成？</span><span class="out">本章产出：看懂契约、评审文档并拆测试点</span></div>
+    <div class="st-title"><span class="no">2.4</span><h2>文档评审：先拆测试点，再写用例</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>用例往往来自读文档时问出的问题，而不是拿到 URL 就急着发请求。</div>
+
+    <div class="st-label">评审一份接口文档，先问四个问题</div>
+    <div class="st-grid4" style="margin-bottom:3mm;">
+      <div class="st-card" style="padding:2.4mm 2.8mm;"><h4 style="font-size:8.6pt;">① 解决什么业务问题？</h4><p style="font-size:7.6pt;margin:0;">成功标准是什么，在哪个业务链路里。</p></div>
+      <div class="st-card" style="padding:2.4mm 2.8mm;"><h4 style="font-size:8.6pt;">② 哪些输入合法 / 非法？</h4><p style="font-size:7.6pt;margin:0;">必填、类型、长度、枚举、精度、默认值。</p></div>
+      <div class="st-card" style="padding:2.4mm 2.8mm;"><h4 style="font-size:8.6pt;">③ 成功 / 失败长什么样？</h4><p style="font-size:7.6pt;margin:0;">状态码、业务码、错误文案、失败示例。</p></div>
+      <div class="st-card" style="padding:2.4mm 2.8mm;"><h4 style="font-size:8.6pt;">④ 调用后有什么副作用？</h4><p style="font-size:7.6pt;margin:0;">落库、扣库存、发消息，以及幂等与重试。</p></div>
+    </div>
+
+    <div class="st-label">测试点六层拆法 · 用订单接口走一遍</div>
+    <table class="st-table tight">
+      <thead><tr><th style="width:12%;">层次</th><th style="width:33%;">关注问题</th><th>POST /api/orders 的测试点示例</th></tr></thead>
+      <tbody>
+        <tr><td>协议层</td><td>方法、路径、请求头、Content-Type 是否符合约定</td><td>用错 Content-Type 提交 JSON；尾部斜杠差异</td></tr>
+        <tr><td>参数层</td><td>必填、类型、长度、格式、枚举、精度</td><td><code>quantity</code> 缺省 / <code>"abc"</code> / <code>0</code> / <code>100</code></td></tr>
+        <tr><td>业务层</td><td>业务规则是否真的执行</td><td>库存不足应拒绝；优惠券过期不能抵扣</td></tr>
+        <tr><td>状态层</td><td>前置状态与合法迁移</td><td>已取消订单再次支付应被拒绝</td></tr>
+        <tr><td>副作用层</td><td>落库、缓存、消息、第三方调用</td><td>订单表 +1、库存预占、待支付消息发出</td></tr>
+        <tr><td>安全层</td><td>认证、授权、越权、敏感信息与签名</td><td>无令牌 401；顾客 A 查顾客 B 订单 → 403/404</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-tip"><b>文档常见坑</b>　只写成功不写失败；字段没有约束；状态条件缺失；接口变了文档没更新；对幂等、重试、回调与异步补偿只字未提。</div>
+    <div class="st-foot"><span class="ref">总览 02</span><span>产出：拿一份接口文档，能直接列出六层测试点。</span><span class="next">进入第 3 章：把测试点变成可执行用例 →</span></div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成</span><span class="pn"><b>14</b> / 35</span></div>
+</section>
+
+<!-- ============ P15 CH3.1 ============ -->
+<section class="page st-page" id="st-ch3-a">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.1 用例解剖</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 03 · 用例设计维度</span><span class="q">核心问题：怎样把风险翻译成检查点？</span><span class="out">本章产出：正常/边界/场景/机制风险用例</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">03</div>
+      <div><div class="k">CHAPTER 03 · 用例设计维度</div><h2>怎样把风险翻译成检查点？</h2></div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>调试验证“现在能通”；用例保证“以后还能重复验证”。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">一条可执行用例的六个部分</div>
+        <table class="st-table tight">
+          <thead><tr><th style="width:22%;">字段</th><th style="width:45%;">示例：缺少必填 quantity</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr><td>标题 / 关联接口</td><td>创建订单-缺少必填 quantity · <code>POST /api/orders</code></td><td>可读、可回归、可定位</td></tr>
+            <tr><td>前置条件</td><td>目标环境可用；C 端会员令牌就绪</td><td>避免把环境问题当产品缺陷</td></tr>
+            <tr><td>请求数据</td><td><code>{"productId":"P10086"}</code>（故意不传 quantity）</td><td>精确控制输入</td></tr>
+            <tr><td>预期 + 断言</td><td>被拒绝；订单表计数不变（有条件时）</td><td>机器逐条判定，全部通过才算通过</td></tr>
+            <tr><td>依据 <code>verify</code></td><td>契约 <code>bodyFields.quantity.required=true</code></td><td>可追溯“为什么测这一条”</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="st-label">四条金线 · 判断用例是否合格</div>
+        <div class="st-grid2">
+          <div class="st-card" style="padding:2.6mm 3mm;"><h4 style="font-size:9.2pt;">可判定</h4><p style="font-size:7.8pt;margin:0;">预期能变成机器可比较的断言，不写“返回正确”。</p></div>
+          <div class="st-card" style="padding:2.6mm 3mm;"><h4 style="font-size:9.2pt;">可复现</h4><p style="font-size:7.8pt;margin:0;">输入、身份、前置数据明确；不依赖别人刚跑过。</p></div>
+          <div class="st-card" style="padding:2.6mm 3mm;"><h4 style="font-size:9.2pt;">有依据</h4><p style="font-size:7.8pt;margin:0;">能指回契约字段、业务规则或风险点。</p></div>
+          <div class="st-card" style="padding:2.6mm 3mm;"><h4 style="font-size:9.2pt;">单一职责</h4><p style="font-size:7.8pt;margin:0;">一条只验证一个主要行为，失败能定位原因。</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-tip"><b>反例</b>　“调用创建订单，检查是否成功”——没有请求体、断言与依据，只能人工看响应，最多算“已执行”，不是“通过”。</div>
+    <div class="st-foot"><span class="ref">总览 03</span><span>产出：一条好用例 = 可复现输入 + 前置条件 + 可判定预期 + 依据。</span><span class="next">下一节：五种方法系统覆盖风险 →</span></div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度</span><span class="pn"><b>15</b> / 35</span></div>
+</section>
+
+<!-- ============ P16 CH3.2 ============ -->
+<section class="page st-page" id="st-ch3-b">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.2 功能设计维度</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 03 · 用例设计维度</span><span class="q">核心问题：怎样把风险翻译成检查点？</span><span class="out">本章产出：正常/边界/场景/机制风险用例</span></div>
+    <div class="st-title"><span class="no">3.2</span><h2>五种方法，系统覆盖一个接口</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>输入空间无限，用等价类取样，用边界值和状态迁移抓住高发缺陷。</div>
+
+    <table class="st-table">
+      <thead><tr><th style="width:14%;">方法</th><th style="width:22%;">核心问题</th><th style="width:40%;">POST /api/orders 的取值</th><th>预期</th></tr></thead>
+      <tbody>
+        <tr><td>等价类划分</td><td>哪些输入会被同样处理？</td><td>有效：<code>quantity=2</code>、商品在售有库存；无效：<code>"abc"</code>、商品不存在</td><td>有效成功；无效被拒绝</td></tr>
+        <tr><td>边界值分析</td><td>端点及邻近值会怎样？</td><td><code>quantity</code> 取 0、1、2、99、100（规则 1–99）</td><td>1/99 成功；0/100 被拒绝</td></tr>
+        <tr><td>错误猜测</td><td>哪些地方最容易写错？</td><td>缺必填字段、错误 Content-Type、畸形 JSON、重复提交</td><td>明确拒绝或幂等；不 500</td></tr>
+        <tr><td>状态迁移</td><td>哪些状态变化合法？</td><td>已取消订单再支付；已支付订单重复支付或取消</td><td>合法迁移成功；非法被拒，状态不变</td></tr>
+        <tr><td>安全 / 权限</td><td>谁有资格做这件事？</td><td>无令牌、过期令牌、顾客 A 访问顾客 B 的订单</td><td>401 / 403 / 404，不泄露数据</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-grid2" style="margin-top:3mm;">
+      <div class="st-tip teal" style="margin:0;"><b>分类别混淆</b>　缺 <code>quantity</code> 是“必填校验负向”；<code>quantity=0 / 100</code> 才是边界值。</div>
+      <div class="st-tip" style="margin:0;"><b>优先级</b>　资金、库存、认证、下单等关键路径为 <strong>P0</strong>；每条用例记录 designMethod 与 verify。</div>
+    </div>
+    <div class="st-foot"><span class="ref">总览 03</span><span>练习：给同一接口再补 2 条安全用例、2 条状态用例。</span><span class="next">下一节：断言写到什么程度才算够 →</span></div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度</span><span class="pn"><b>16</b> / 35</span></div>
+</section>
+
+<!-- ============ P17 CH3.3 ============ -->
+<section class="page st-page" id="st-ch3-c">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.3 断言分层</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 03 · 用例设计维度</span><span class="q">核心问题：怎样把风险翻译成检查点？</span><span class="out">本章产出：正常/边界/场景/机制风险用例</span></div>
+    <div class="st-title"><span class="no">3.3</span><h2>断言分层：从“返回 200”到“数据正确”</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>所有断言全部通过才算通过；越靠近数据，越接近真相。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">五层断言阶梯 · 每一层回答不同问题</div>
+        <div class="st-layer on"><span class="ly">L1 协议层</span><span class="lv">HTTP 200 · Content-Type</span><span class="ld">服务是否正常响应</span></div>
+        <div class="st-layer on"><span class="ly">L2 业务层</span><span class="lv">code = 0 / 被拒绝</span><span class="ld">业务是否接受请求</span></div>
+        <div class="st-layer on"><span class="ly">L3 结构层</span><span class="lv">orderId 非空</span><span class="ld">关键字段是否存在</span></div>
+        <div class="st-layer on"><span class="ly">L4 数据层</span><span class="lv">DB 金额 / 库存一致</span><span class="ld">状态是否真正持久化</span></div>
+        <div class="st-layer on"><span class="ly">L5 安全层</span><span class="lv">401 / 403 不泄露</span><span class="ld">该拒绝的是否拒绝</span></div>
+      </div>
+      <div>
+        <div class="st-card" style="border-left:.9mm solid var(--accent);margin-bottom:2.6mm;">
+          <div class="st-label" style="color:var(--accent);">弱断言 · 反例</div>
+          <p style="margin:0;font-size:8.4pt;"><code>状态码 == 200</code> 只能发现服务崩溃，发现不了参数没校验、金额算错、订单没落库。</p>
+        </div>
+        <div class="st-card" style="border-left:.9mm solid var(--teal);">
+          <div class="st-label" style="color:var(--teal);">强断言 · 最小组合</div>
+          <p style="margin:0;font-size:8.4pt;"><code>200</code> + <code>$.code=0</code> + <code>$.data.orderId 非空</code> + <code>DB: amount=179.80</code>；任一条失败，整条用例失败。</p>
+        </div>
+        <div class="st-tip teal"><b>“被拒绝”怎么断</b>　HTTP 4xx，或 HTTP 200 且业务码非 0；HTTP 200 + <code>code=0</code> 不算拒绝。</div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 03</span><span>记住：稳定字段才写死断言；自增 ID、精确时间、易变文案不要硬断。</span><span class="next">下一节：写接口如何验证数据与副作用 →</span></div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度</span><span class="pn"><b>17</b> / 35</span></div>
+</section>
+
+<!-- ============ P18 CH3.4 ============ -->
+<section class="page st-page" id="st-ch3-d">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.4 数据与副作用</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 03 · 用例设计维度</span><span class="q">核心问题：怎样把风险翻译成检查点？</span><span class="out">本章产出：正常/边界/场景/机制风险用例</span></div>
+    <div class="st-title"><span class="no">3.4</span><h2>写接口测试：数据造得出，副作用收得回</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>响应可以“装出来”，数据库才是业务事实。</div>
+
+    <div class="st-grid3">
+      <div class="st-card" style="border-top:.9mm solid var(--teal);">
+        <div class="st-label" style="color:var(--teal);">① 读一致</div>
+        <h4>响应 vs 数据库同一行</h4>
+        <p>按路径 id 或列表筛选定位同一行，逐字段比对响应与库值。</p>
+        <p style="color:var(--muted);">发现：字段映射错、缓存脏数据。</p>
+      </div>
+      <div class="st-card" style="border-top:.9mm solid var(--accent);">
+        <div class="st-label" style="color:var(--accent);">② 写落库</div>
+        <h4>用响应主键回查新建行</h4>
+        <p>创建订单返回 <code>orderId</code>，按该 id 查询 <code>orders</code> 表，核对 amount / status。</p>
+        <p style="color:var(--muted);">发现：假成功、字段未落库、精度丢失。</p>
+      </div>
+      <div class="st-card" style="border-top:.9mm solid var(--gold);">
+        <div class="st-label" style="color:var(--gold);">③ 无副作用</div>
+        <h4>前后计数不变</h4>
+        <p>负向请求前记录目标表行数基线；被拒绝后再次计数应相等。</p>
+        <p style="color:var(--muted);">发现：校验不完整、半写入脏数据。</p>
+      </div>
+    </div>
+
+    <div class="st-label" style="margin-top:3.4mm;">数据规则 · 四条底线</div>
+    <div class="st-grid2">
+      <div class="st-card soft" style="padding:2.6mm 3.2mm;"><h4 style="font-size:8.9pt;">显式优先，缺契约不臆造</h4><p style="margin:0;font-size:7.9pt;">用例显式 <code>requestBody</code> / <code>requestQuery</code> 优先；契约缺字段标 <code>needsTestData</code>，执行返回“无法执行”。</p></div>
+      <div class="st-card soft" style="padding:2.6mm 3.2mm;"><h4 style="font-size:8.9pt;">唯一、只读、可清理</h4><p style="margin:0;font-size:7.9pt;">数据加唯一后缀防碰撞；DB 校验用只读连接；DELETE 默认跳过；场景 <code>teardown</code> 负责清理。</p></div>
+    </div>
+
+    <div class="st-tip"><b>为什么用只读连接</b>　校验只证明事实，不负责改数据；写数据必须走真实接口，才不会绕过业务校验。</div>
+    <div class="st-foot"><span class="ref">总览 03</span><span>产出：负向写用例同时证明“被拒绝”与“无副作用”。</span><span class="next">下一节：把接口串成业务链 →</span></div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度</span><span class="pn"><b>18</b> / 35</span></div>
+</section>
+
+<!-- ============ P19 CH3.5 ============ -->
+<section class="page st-page" id="st-ch3-e">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.5 从单接口到业务场景</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 03 · 用例设计维度</span><span class="q">核心问题：怎样把风险翻译成检查点？</span><span class="out">本章产出：正常/边界/场景/机制风险用例</span></div>
+    <div class="st-title"><span class="no">3.5</span><h2>场景：让数据在步骤间流动</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>场景 = 有序步骤 + 运行时变量；套件 = 一组相互独立的用例。</div>
+
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>STEP 1</span><b>创建订单</b><code>POST /api/orders → orderId</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>提取器</span><b>orderId</b><code>$.data.orderId</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>STEP 2 / 3</span><b>支付 → 查询</b><code>${orderId}</code></div>
+    </div>
+
+    <div class="st-body even">
+      <div class="st-card">
+        <div class="st-label">场景引擎的四条规则</div>
+        <ul class="st-checks">
+          <li><b>未解析变量必须阻断</b>：仍出现 <code>${x}</code> 就判“无法执行”，不替换成空串。</li>
+          <li><b>空默认值不算已赋值</b>：默认空串不初始化，避免掩盖提取失败。</li>
+          <li><b>提取支持候选路径</b>：<code>a|b</code> 取第一个非空值；入参登记为 <code>stepN.requestBody.xxx</code>。</li>
+          <li><b>失败与清理</b>：前序失败后续普通步骤跳过；<code>teardown</code> 清理步骤仍执行。</li>
+        </ul>
+      </div>
+      <div class="st-card soft">
+        <div class="st-label">什么时候用哪种组织方式</div>
+        <table class="st-table tight" style="font-size:7.8pt;">
+          <thead><tr><th>维度</th><th>场景</th><th>套件</th></tr></thead>
+          <tbody>
+            <tr><td>单元</td><td>有序步骤</td><td>多条独立用例</td></tr>
+            <tr><td>数据</td><td>提取 → <code>${var}</code> 引用</td><td>用例相互独立</td></tr>
+            <tr><td>用途</td><td>下单 → 支付 → 查询</td><td>批量 / 定时回归</td></tr>
+          </tbody>
+        </table>
+        <p style="margin:2mm 0 0;font-size:7.8pt;color:var(--muted);">清理边界：待支付订单可取消；已支付不要假定可取消，改用补偿或隔离数据。</p>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 03</span><span>产出：能设计“创建 → 支付 → 重复支付被拒绝”的场景。</span><span class="next">下一节：系统机制类风险怎么测 →</span></div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度</span><span class="pn"><b>19</b> / 35</span></div>
+</section>
+
+<!-- ============ P20 CH3.6 ============ -->
+<section class="page st-page" id="st-ch3-f">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.6 接口设计机制与专项风险</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 03 · 用例设计维度</span><span class="q">核心问题：怎样把风险翻译成检查点？</span><span class="out">本章产出：正常/边界/场景/机制风险用例</span></div>
+    <div class="st-title"><span class="no">3.6</span><h2>系统机制，也是测试点</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>字段只覆盖表面，机制风险才最容易造成线上事故。</div>
+
+    <div class="st-grid2">
+      <div class="st-card" style="padding:2.8mm 3.2mm;border-left:.9mm solid var(--accent);">
+        <div class="st-label" style="color:var(--accent);">幂等性</div>
+        <h4 style="font-size:9pt;">同一请求重复发送，只执行一次</h4>
+        <p style="font-size:7.9pt;margin:0;">连发 2–5 次 + 并发：同一单号、DB 只有 1 行、库存只扣 1 次。实现：唯一业务键 / <code>Idempotency-Key</code> / 状态机 / 去重锁。</p>
+      </div>
+      <div class="st-card" style="padding:2.8mm 3.2mm;border-left:.9mm solid var(--teal);">
+        <div class="st-label" style="color:var(--teal);">事务与一致性</div>
+        <h4 style="font-size:9pt;">多动作链路与补偿</h4>
+        <p style="font-size:7.9pt;margin:0;">下单 = 写订单 + 扣库存 + 发消息。构造下游超时/失败，查回滚、补偿与最终一致；补偿本身也必须幂等。</p>
+      </div>
+      <div class="st-card" style="padding:2.8mm 3.2mm;border-left:.9mm solid var(--gold);">
+        <div class="st-label" style="color:var(--gold);">状态流转</div>
+        <h4 style="font-size:9pt;">合法迁移与非法操作</h4>
+        <p style="font-size:7.9pt;margin:0;">合法迁移、跳过中间态、重复操作、并发改状态；如已取消再支付、已支付再退款，用场景串联断言状态字段。</p>
+      </div>
+      <div class="st-card" style="padding:2.8mm 3.2mm;border-left:.9mm solid var(--teal);">
+        <div class="st-label" style="color:var(--teal);">分页、排序、过滤</div>
+        <h4 style="font-size:9pt;">翻页不重不漏、顺序稳定</h4>
+        <p style="font-size:7.9pt;margin:0;">对比 <code>page=1/2</code> 去重；<code>size=0/1/100/101</code>；相同排序值；组合筛选；不臆造未声明的参数名。</p>
+      </div>
+      <div class="st-card" style="padding:2.8mm 3.2mm;border-left:.9mm solid var(--gold);">
+        <div class="st-label" style="color:var(--gold);">超时、重试、限流</div>
+        <h4 style="font-size:9pt;">重试不天然安全</h4>
+        <p style="font-size:7.9pt;margin:0;">仅非通过结论重试且记录 attempts；写接口慎用，先证明幂等。关注 429 限流、依赖故障降级、失败聚类。</p>
+      </div>
+      <div class="st-card" style="padding:2.8mm 3.2mm;border-left:.9mm solid var(--accent);">
+        <div class="st-label" style="color:var(--accent);">版本兼容与异步</div>
+        <h4 style="font-size:9pt;">旧客户端不被打挂</h4>
+        <p style="font-size:7.9pt;margin:0;">删字段、改类型、新增枚举、默认行为变化都要回归；异步查任务状态机、重复回调、签名、超时补偿。</p>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 03</span><span>记住：输入、状态、数据、机制四类风险都覆盖，才叫测过。</span><span class="next">进入第 4 章：一条用例如何真正跑起来 →</span></div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度</span><span class="pn"><b>20</b> / 35</span></div>
+</section>
+
+<!-- ============ P21 CH4.1 ============ -->
+<section class="page st-page st-teal" id="st-ch4-a">
+  <div class="ph"><div class="left"><span class="ch">04 · 执行流程</span><span>4.1 全局旅程</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 04 · 执行流程</span><span class="q">核心问题：一条用例如何真正跑起来？</span><span class="out">本章产出：能解释通过 / 失败 / 无法执行</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">04</div>
+      <div><div class="k">CHAPTER 04 · 执行流程</div><h2>一条用例如何真正跑起来？</h2></div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>一次执行 = 准备环境与数据 → 单条用例流水线 → 证据与报告。</div>
+
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>① 触发</span><b>调试 / 批量 / 套件</b><code>场景 / 定时调度</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>② 准备</span><b>环境 + 身份 + 样本</b><code>环境台账 / 双身份令牌 / 路径样本 / 变量</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>③ 单条用例流水线</span><b>构造 → 发送 → 断言</b><code>DB / 中间件校验 → 运行评审</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>④ 结果</span><b>证据与报告</b><code>汇总 / 对比 / 归因 / 导出</code></div>
+    </div>
+
+    <div class="st-label" style="margin-top:2.4mm;">五种执行入口 · 先选对路径</div>
+    <table class="st-table tight">
+      <thead><tr><th style="width:16%;">入口</th><th style="width:15%;">方式</th><th style="width:43%;">关键点</th><th>产出</th></tr></thead>
+      <tbody>
+        <tr><td>接口调试</td><td>同步请求</td><td>自由构造请求即时看响应；不写正式报告</td><td>响应 + 断言命中数</td></tr>
+        <tr><td>批量 / 套件</td><td>异步任务</td><td>筛选或固定用例集合；可配并发、重试、失败停止</td><td>正式报告 + 任务进度</td></tr>
+        <tr><td>场景</td><td>异步任务</td><td>有序步骤共享运行时变量；单步可调试前缀</td><td>每一步证据的报告</td></tr>
+        <tr><td>定时调度</td><td>定时 → 任务</td><td>5 段 cron；按分钟去重；同套件运行中则跳过</td><td>周期报告与历史趋势</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-tip teal"><b>为什么两条路径</b>　调试追求即时反馈；正式执行追求隔离、重试、并发与证据。二者共享同一套断言口径，避免“调试通过、执行失败”的分歧。</div>
+    <div class="st-foot"><span class="ref">总览 04</span><span>产出：能说明一次执行从触发到报告的完整路径。</span><span class="next">下一节：执行前要准备什么 →</span></div>
+  </div>
+  <div class="pf"><span>04 · 执行流程</span><span class="pn"><b>21</b> / 35</span></div>
+</section>
+
+<!-- ============ P22 CH4.2 ============ -->
+<section class="page st-page st-teal" id="st-ch4-b">
+  <div class="ph"><div class="left"><span class="ch">04 · 执行流程</span><span>4.2 执行前：环境、身份与样本</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 04 · 执行流程</span><span class="q">核心问题：一条用例如何真正跑起来？</span><span class="out">本章产出：能解释通过 / 失败 / 无法执行</span></div>
+    <div class="st-title"><span class="no">4.2</span><h2>执行前：不带着猜测发请求</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>同一用例换环境不改代码；准备不满足就明确“无法执行”。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">环境台账 · 去哪跑、用谁跑</div>
+        <table class="st-table tight">
+          <thead><tr><th style="width:27%;">字段</th><th>含义与用途</th></tr></thead>
+          <tbody>
+            <tr><td><code>base_url</code></td><td>被测服务根地址；切换环境只改这里</td></tr>
+            <tr><td>管理端 / 顾客凭据</td><td>加密存储；用例与报告不出现明文密码</td></tr>
+            <tr><td><code>db_url</code></td><td>只读数据库连接，仅用于落库 / 一致性校验</td></tr>
+            <tr><td><code>redis_url / mq_*</code></td><td>可选中间件校验连接</td></tr>
+          </tbody>
+        </table>
+        <div class="st-tip"><b>预检失败</b>　无 <code>base_url</code>；声明了 DB 校验但凭据解密失败或未配置 <code>db_url</code> → 判“无法执行”，不能按协议层 200 放行。</div>
+      </div>
+      <div>
+        <div class="st-card">
+          <div class="st-label">身份与样本 · 准备到位再发送</div>
+          <ul class="st-checks">
+            <li><b>路径前缀选身份</b>：<code>/api/</code> 用顾客令牌（手机号 + 验证码登录）；其余默认管理端。</li>
+            <li><b>令牌缓存</b>：按 <code>(base_url, 身份)</code> 隔离；401 时失效缓存并刷新重试一次。</li>
+            <li><b>鉴权缺失用例</b>：设计方法含“鉴权缺失”时故意不带令牌，验证是否 401/403。</li>
+            <li><b>路径样本</b>：<code>{id}</code> 调父列表取真实样本；取不到 → 无法执行；列表默认 <code>page=1&amp;size=5</code>，显式 query 优先。</li>
+            <li><b>请求数据</b>：显式 <code>requestBody</code> 优先；否则按契约必填字段构造；缺字段且 <code>needsTestData</code> → 无法执行。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 04</span><span>记住：环境、身份、样本三件事任一缺失，都应显式失败，而不是猜。</span><span class="next">下一节：执行中的判定与假通过拦截 →</span></div>
+  </div>
+  <div class="pf"><span>04 · 执行流程</span><span class="pn"><b>22</b> / 35</span></div>
+</section>
+
+<!-- ============ P23 CH4.3 ============ -->
+<section class="page st-page st-teal" id="st-ch4-c">
+  <div class="ph"><div class="left"><span class="ch">04 · 执行流程</span><span>4.3 执行中：判定、评审与并发</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 04 · 执行流程</span><span class="q">核心问题：一条用例如何真正跑起来？</span><span class="out">本章产出：能解释通过 / 失败 / 无法执行</span></div>
+    <div class="st-title"><span class="no">4.3</span><h2>执行中：五段流水线，五种结论</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>不是发出去就通过；声明过的校验没执行，结论必须降级。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">单条用例流水线</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>解析与安全闸门</b><span>解析 <code>relatedApi</code>；DELETE 默认跳过，显式强制才执行。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>构造请求</b><span>占位替换、query、请求体：显式配置优先，否则按契约构造。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>变量、身份与发送</b><span>变量函数求值；按路径选令牌；401 刷新令牌仅重试一次。</span></div></div>
+          <div class="st-step"><div class="n">4</div><div><b>断言 + DB / 中间件校验</b><span>逐条断言全部执行（不因首条失败提前停）；只读回查数据库。</span></div></div>
+          <div class="st-step"><div class="n">5</div><div><b>运行评审</b><span>检查“声明过的校验是否真的执行、是否自相矛盾”。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="st-label">五种结论</div>
+        <table class="st-table tight">
+          <thead><tr><th style="width:25%;">结论</th><th>什么时候得到</th></tr></thead>
+          <tbody>
+            <tr><td>通过</td><td>断言全过，且评审未降级</td></tr>
+            <tr><td>不符</td><td>断言失败；DB 查无此行；评审发现矛盾</td></tr>
+            <tr><td>无法执行</td><td>环境、样本、变量、测试数据缺失；声明校验未执行 / 查询失败</td></tr>
+            <tr><td>跳过</td><td>DELETE 未强制；前序失败导致后续步骤跳过</td></tr>
+            <tr><td>已执行</td><td>没有机器可判定断言，需人工核对</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="st-tip" style="margin-top:3mm;"><b>拦截三类假通过</b>　声明了 DB 校验却没跑成 → “无法执行”；查询报错 → “无法执行”；查询成功但 0 行 → “不符”。<br><b>并发与重试</b>　默认并发 4（上限 8），结果按输入顺序回收，单条异常隔离；重试仅针对非通过结论并记录 <code>attempts</code>。</div>
+    <div class="st-foot"><span class="ref">总览 04</span><span>产出：看到一条结果，能说出它属于五种结论中的哪一种、为什么。</span><span class="next">下一节：执行后如何用证据归因 →</span></div>
+  </div>
+  <div class="pf"><span>04 · 执行流程</span><span class="pn"><b>23</b> / 35</span></div>
+</section>
+
+<!-- ============ P24 CH4.4 ============ -->
+<section class="page st-page st-teal" id="st-ch4-d">
+  <div class="ph"><div class="left"><span class="ch">04 · 执行流程</span><span>4.4 执行后：证据链与失败归因</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 04 · 执行流程</span><span class="q">核心问题：一条用例如何真正跑起来？</span><span class="out">本章产出：能解释通过 / 失败 / 无法执行</span></div>
+    <div class="st-title"><span class="no">4.4</span><h2>执行后：把结果变成证据和判断</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>先有证据，再有结论；同一通过率，不代表同样的可信度。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">证据链 · 一条结果的审计包</div>
+        <ul class="st-checks">
+          <li><b>请求</b>：方法、路径、query、请求体；令牌仅保留占位。</li>
+          <li><b>响应</b>：HTTP 状态、业务码、msg、body；超长会截断。</li>
+          <li><b>判定</b>：逐条断言 actual / expected；DB 回查结果；中间件校验。</li>
+          <li><b>上下文</b>：执行日志、耗时、<code>traceId</code>、<code>attempts</code>、运行评审检查点。</li>
+          <li><b>脱敏</b>：<code>token / password / secret / api_key</code> 整值打码；手机号保留前后位。</li>
+        </ul>
+      </div>
+      <div>
+        <div class="st-card soft">
+          <div class="st-label">报告指标 · 数字只是索引</div>
+          <p style="margin:0 0 1.2mm;font-size:8.2pt;"><b>汇总</b>：通过 / 失败 / 跳过；<b>断言通过率</b>；<b>延迟 P50 / P95</b>；<b>历史对比</b>；<b>Flaky 用例</b>。</p>
+          <p style="margin:0;font-size:8pt;color:var(--muted);">无法执行不是通过，也不等于失败；要进明细辨别。可导出 JUnit / Allure、合并报告；AI 分析只做解释，不改变确定性分类。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-label" style="margin-top:3mm;">失败六类 · 先确定性分类，再业务归因（人工可改判并留痕）</div>
+    <div class="st-grid3">
+      <div class="st-card" style="padding:2.2mm 2.8mm;"><h4 style="font-size:8.8pt;">网络 → 环境问题</h4><p style="font-size:7.6pt;margin:0;">请求未发出 / 连接失败 / 超时：查地址、服务与网络。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.8mm;"><h4 style="font-size:8.8pt;">鉴权 → 测试数据问题</h4><p style="font-size:7.6pt;margin:0;">HTTP 401/403 或业务码 401xx：查令牌、角色与登录态。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.8mm;"><h4 style="font-size:8.8pt;">路由 → 缺陷候选</h4><p style="font-size:7.6pt;margin:0;">HTTP 404：查路径漂移与部署版本。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.8mm;"><h4 style="font-size:8.8pt;">请求参数 → 测试数据问题</h4><p style="font-size:7.6pt;margin:0;">其余 HTTP 4xx：查构造体与契约变化。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.8mm;"><h4 style="font-size:8.8pt;">服务端 → 缺陷候选</h4><p style="font-size:7.6pt;margin:0;">HTTP 5xx：带 traceId 查服务日志。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.8mm;"><h4 style="font-size:8.8pt;">断言 → 缺陷候选</h4><p style="font-size:7.6pt;margin:0;">请求成功但判定不符：看断言实际值 / DB 证据。</p></div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 04</span><span>产出：能用证据解释通过或失败，并给出下一步动作。</span><span class="next">进入第 5 章（进阶）：代码如何实现这些能力 →</span></div>
+  </div>
+  <div class="pf"><span>04 · 执行流程</span><span class="pn"><b>24</b> / 35</span></div>
+</section>
+
+<!-- ============ P25 CH5.1 ============ -->
+<section class="page st-page st-gold" id="st-ch5-a">
+  <div class="ph"><div class="left"><span class="ch">05 · 代码模块分层设计</span><span>5.1 五层架构与模块地图</span></div><div class="right">对应总览 05</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 05 · 代码模块分层</span><span class="q">核心问题：平台代码内部如何分工？</span><span class="out">本章产出：知道每个能力与数据在哪层实现</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">05</div>
+      <div><div class="k">CHAPTER 05 · 代码模块分层设计（进阶）</div><h2>平台代码内部如何分工？</h2></div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>交互→路由→领域→执行内核→基础设施，依赖单向向下。</div>
+
+    <table class="st-table tight">
+      <thead><tr><th style="width:12%;">层</th><th style="width:34%;">关键模块</th><th>职责与边界</th></tr></thead>
+      <tbody>
+        <tr><td>交互层</td><td><code>src/pages/project/Api*.tsx</code> · <code>src/api/api-test.ts</code></td><td>展示接口、编辑用例/场景、发起执行、展示报告与任务进度；不写判定规则。</td></tr>
+        <tr><td>路由层</td><td><code>backend/app/routers/testing.py</code></td><td>参数校验、项目权限、任务派发、响应封装；薄层，不实现业务算法。</td></tr>
+        <tr><td>领域服务</td><td><code>api_assets</code> · <code>api_spec_parser</code> · <code>api_case_gen</code> · <code>api_report</code> · <code>scheduler</code></td><td>资产合并、契约解析、用例生成、报告统计、失败聚类、定时调度。</td></tr>
+        <tr><td>执行内核</td><td><code>api_execution</code> · <code>case_runner</code> · <code>scenario_runner</code> · <code>db_check</code></td><td>构造发送请求、分层断言、DB/中间件校验、运行评审、并发与重试；不依赖页面。</td></tr>
+        <tr><td>基础设施</td><td><code>store</code> · <code>task_runner</code> · <code>environments</code> · <code>crypto</code></td><td>持久化、任务队列与进度、环境与凭证、网络策略。</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-grid2" style="margin-top:3mm;">
+      <div class="st-card tint">
+        <div class="st-label">依赖规则</div>
+        <h4>只允许上层调用下层</h4>
+        <p style="margin:0;">路由保持薄；领域服务编排业务；执行内核不懂页面、不反向调用路由；内核可被单元测试与插件复用。</p>
+      </div>
+      <div class="st-card soft">
+        <div class="st-label">数据对象链</div>
+        <h4 style="font-family:var(--mono);font-size:8.4pt;line-height:1.7;">TraceApi → apiDefs → TestCase / ApiScenario → Suite → Task → Report</h4>
+        <p style="margin:0;">报告与任务同时记录 <code>projectId</code>，实现项目级隔离；<code>Env</code> 由环境台账注入，不写进用例。</p>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 05</span><span>读代码路线：从 <code>routers/testing.py</code> 入口 → 领域服务 → 执行内核。</span><span class="next">下一节：一条用例的代码旅程 →</span></div>
+  </div>
+  <div class="pf"><span>05 · 代码模块分层设计</span><span class="pn"><b>25</b> / 35</span></div>
+</section>
+
+<!-- ============ P26 CH5.2 ============ -->
+<section class="page st-page st-gold" id="st-ch5-b">
+  <div class="ph"><div class="left"><span class="ch">05 · 代码模块分层设计</span><span>5.2 执行内核与场景引擎</span></div><div class="right">对应总览 05</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 05 · 代码模块分层</span><span class="q">核心问题：平台代码内部如何分工？</span><span class="out">本章产出：知道每个能力与数据在哪层实现</span></div>
+    <div class="st-title"><span class="no">5.2</span><h2>一条用例的代码旅程</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>显式断言优先，契约查询注入，环境与身份作为参数；场景引擎只负责步骤间变量。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">执行内核 · run_case 五段旅程</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>解析 &amp; 安全闸门</b><span><span style="font-family:var(--mono);font-size:7.6pt;">relatedApi</span> 解析方法/路径；DELETE 未强制则返回“跳过”。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>构造请求</b><span>显式 <code>requestBody</code> 优先，否则经 <code>schema_lookup</code> 回调按契约构造；缺字段标记无法执行。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>变量、身份与发送</b><span>变量函数求值；按路径选令牌；401 刷新一次；记录耗时与 traceId。</span></div></div>
+          <div class="st-step"><div class="n">4</div><div><b>断言判定 + DB / 中间件</b><span><code>evaluate_assertions</code> 逐条判定；<code>db_check.run_full</code> 只读回查；中间件校验可选。</span></div></div>
+          <div class="st-step"><div class="n">5</div><div><b>二次评审</b><span><code>review_run</code> 检查声明校验是否执行；未完成 / 0 行 / 查询失败都会降级结论。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="st-card">
+          <div class="st-label">场景执行器 · 只做三件事</div>
+          <ul class="st-checks">
+            <li><b>替换</b>：<code>substitute()</code> 递归替换 <code>${var}</code>；整串是变量时保留数字 / 布尔 / 对象类型。</li>
+            <li><b>阻断</b>：发请求前检查未解析变量；存在则本步“无法执行”。</li>
+            <li><b>提取与登记</b>：<code>extract_value</code> 按 <code>a|b</code> 取首个非空；步骤入参登记为 <code>stepN.requestBody.xxx</code>。</li>
+            <li><b>复用</b>：每一步仍调用 <code>case_runner.run_case</code>；不重新实现 HTTP 与断言，避免两套口径。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-tip"><b>扩展点</b>　新断言改 <code>evaluate_assertions</code> + 前端断言编辑器；新义务改 <code>api_case_gen.gen_for_obligation</code>；新协议改 <code>protocols / executors</code>；新执行模式改 <code>api_execution</code>。</div>
+    <div class="st-foot"><span class="ref">总览 05</span><span>产出：能指出“准备 / 构造 / 判定 / 评审”分别在哪段代码实现。</span><span class="next">进入第 6 章：从脚本到平台产品 →</span></div>
+  </div>
+  <div class="pf"><span>05 · 代码模块分层设计</span><span class="pn"><b>26</b> / 35</span></div>
+</section>
+
+<!-- ============ P27 CH6.1+6.2 ============ -->
+<section class="page st-page st-gold" id="st-ch6-a">
+  <div class="ph"><div class="left"><span class="ch">06 · 测试平台产品化思路</span><span>6.1 四层能力 + 6.2 资产生命周期</span></div><div class="right">对应总览 06</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 06 · 产品化思路</span><span class="q">核心问题：怎样从个人脚本变成团队能力？</span><span class="out">本章产出：理解生命周期、编排与质量闭环</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">06</div>
+      <div><div class="k">CHAPTER 06 · 测试平台产品化思路</div><h2>怎样从个人脚本变成团队能力？</h2></div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>资产、生产、执行、洞察四层闭环，让判断与证据标准化。</div>
+
+    <div class="st-grid4">
+      <div class="st-card" style="border-top:.9mm solid var(--accent);"><div class="st-label" style="color:var(--accent);">① 资产层</div><h4>有什么可测</h4><p style="margin:0;">接口规范 / 接口台账 / 来源证据；用例 / 场景 / 套件 / 环境台账。</p></div>
+      <div class="st-card" style="border-top:.9mm solid var(--teal);"><div class="st-label" style="color:var(--teal);">② 生产层</div><h4>用例从哪来</h4><p style="margin:0;">契约与义务驱动生成草稿；人工评审、断言有依据；变化先同步预检，版本留痕。</p></div>
+      <div class="st-card" style="border-top:.9mm solid var(--gold);"><div class="st-label" style="color:var(--gold);">③ 执行层</div><h4>怎么稳定地跑</h4><p style="margin:0;">调试 / 批量 / 场景 / 套件 / 定时；环境隔离、双身份、并发重试、任务可观测。</p></div>
+      <div class="st-card" style="border-top:.9mm solid #5f6b74;"><div class="st-label" style="color:#5f6b74;">④ 洞察层</div><h4>结果说明什么</h4><p style="margin:0;">证据链、报告指标、历史对比、Flaky、聚类归因与缺陷闭环。</p></div>
+    </div>
+
+    <div class="st-label" style="margin-top:3mm;">资产生命周期 · 不要“一次生成，永久使用”</div>
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>采集与归一</span><b>多来源证据</b><code>规范 / 代码 / 需求 / 人工 / AI</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>草稿</span><b>生成用例</b><code>每条写 verify 依据</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>人工评审</span><b>确认后启用</b><code>补业务规则与测试数据</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>同步与版本</span><b>先预览再应用</b><code>冲突人工裁决；人工锁定不覆盖</code></div>
+    </div>
+
+    <div class="st-grid2" style="margin-top:2.4mm;">
+      <div class="st-card soft" style="padding:2.6mm 3.2mm;"><h4 style="font-size:8.8pt;">接口资产同步策略</h4><p style="margin:0;font-size:7.9pt;"><code>add_only</code> 只补新增 · <code>merge_contract</code> 只合并契约字段 · <code>apply_all</code> 全面合并（仍不覆盖锁定字段）。</p></div>
+      <div class="st-card soft" style="padding:2.6mm 3.2mm;"><h4 style="font-size:8.8pt;">用例同步策略</h4><p style="margin:0;font-size:7.9pt;"><code>append_missing</code> 追加缺失断言 · <code>adopt_source</code> 采用规范建议 · <code>skip</code> 暂不处理；冲突与孤立项可见。</p></div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 06</span><span>闭环：洞察层的失败要回到资产和用例，否则经验不会沉淀。</span><span class="next">下一节：执行编排与质量闭环 →</span></div>
+  </div>
+  <div class="pf"><span>06 · 测试平台产品化思路</span><span class="pn"><b>27</b> / 35</span></div>
+</section>
+
+<!-- ============ P28 CH6.3+6.4 ============ -->
+<section class="page st-page st-gold" id="st-ch6-b">
+  <div class="ph"><div class="left"><span class="ch">06 · 测试平台产品化思路</span><span>6.3 执行编排 + 6.4 质量闭环</span></div><div class="right">对应总览 06</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 06 · 产品化思路</span><span class="q">核心问题：怎样从个人脚本变成团队能力？</span><span class="out">本章产出：理解生命周期、编排与质量闭环</span></div>
+    <div class="st-title"><span class="no">6.3 / 6.4</span><h2>从一次调试到团队级运行</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>让测试可持续：执行可控、失败可归因、经验回到用例。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">执行编排 · 能力阶梯与护栏</div>
+        <div class="st-pills" style="margin-bottom:2.4mm;">
+          <span class="st-pill">单接口调试</span><span class="st-pill">接口用例</span><span class="st-pill">批量 / 套件</span><span class="st-pill hi">场景</span><span class="st-pill">定时 / CI 回归</span>
+        </div>
+        <ul class="st-checks">
+          <li><b>任务化</b>：异步任务返回进度，可取消；结果进执行记录。</li>
+          <li><b>并发与重试</b>：默认 4、上限 8；仅非通过重试且有上限；结果保序。</li>
+          <li><b>调度保护</b>：5 段 cron；按分钟去重；同套件运行中跳过；全局并发槽位。</li>
+          <li><b>安全与权限</b>：环境隔离、DELETE 默认跳过、项目权限与审计。</li>
+        </ul>
+        <div class="st-tip"><b>为什么</b>　团队共用环境与数据；没有并发上限、防重入与权限，测试本身就会成为不稳定源。</div>
+      </div>
+      <div>
+        <div class="st-label">质量闭环 · 报告不是终点</div>
+        <div class="st-pills" style="margin-bottom:2.2mm;">
+          <span class="st-pill">执行</span><span>→</span><span class="st-pill">证据 / 报告</span><span>→</span><span class="st-pill hi">聚类 / 归因</span><span>→</span><span class="st-pill">缺陷 / 修复 / 补用例</span>
+        </div>
+        <ul class="st-checks">
+          <li><b>确定性分类</b>：网络 / 鉴权 / 路由 / 请求参数 / 服务端 / 断言；AI 只解释不改分类。</li>
+          <li><b>三分法归因</b>：测试数据问题 / 缺陷候选 / 环境问题；人工可改判并留痕。</li>
+          <li><b>报告出口</b>：JUnit XML、Allure、合并报告、历史对比、Flaky 识别。</li>
+          <li><b>指标怎么读</b>：不把无法执行当失败；不靠重跑到绿掩盖不稳定。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="st-quote">产品化是否成立：新人不必先成为老手，也能按流程完成一次可信的回归。</div>
+    <div class="st-foot"><span class="ref">总览 06</span><span>产出：能说清一条失败如何从报告走到修复与回归用例。</span><span class="next">进入第 7 章（进阶）：底层原理 →</span></div>
+  </div>
+  <div class="pf"><span>06 · 测试平台产品化思路</span><span class="pn"><b>28</b> / 35</span></div>
+</section>
+
+<!-- ============ P29 CH7.1 ============ -->
+<section class="page st-page st-teal" id="st-ch7-a">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>7.1 HTTP 请求生命周期</span></div><div class="right">对应总览 07</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 07 · 底层原理</span><span class="q">核心问题：这些设计为什么成立？</span><span class="out">本章产出：能解释超时、越权、假通过与偶发失败</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">07</div>
+      <div><div class="k">CHAPTER 07 · 底层原理（进阶）</div><h2>这些设计为什么成立？</h2></div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>协议语义、身份边界、数据一致性与并发隔离，共同决定测试结论是否可信。</div>
+
+    <div class="st-arrowflow" style="margin-top:1.6mm;">
+      <div class="st-arrownode"><span>CLIENT</span><b>构造请求</b><code>方法 + 路径 + 头 + 体</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>TRANSPORT</span><b>连接与传输</b><code>DNS → TCP → TLS（HTTPS）</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>SERVER</span><b>路由 → 鉴权 → 业务 → DB</b><code>组装 code / msg / data</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>CLIENT</span><b>响应与断言</b><code>超时 / 连接失败 → 无法执行</code></div>
+    </div>
+
+    <div class="st-label" style="margin-top:2.2mm;">7.1 方法语义决定“重试是否安全”</div>
+    <table class="st-table tight">
+      <thead><tr><th style="width:14%;">方法</th><th style="width:28%;">语义</th><th style="width:10%;">幂等</th><th>测试关注</th></tr></thead>
+      <tbody>
+        <tr><td>GET</td><td>读取资源，不应改变状态</td><td>是</td><td>分页、越权读取、响应与 DB 一致</td></tr>
+        <tr><td>POST</td><td>创建资源 / 触发动作</td><td>否</td><td>重复提交是否重复建单；参数校验</td></tr>
+        <tr><td>PUT</td><td>整体替换资源</td><td>是</td><td>重复执行结果一致；缺字段是否被误清空</td></tr>
+        <tr><td>PATCH</td><td>局部更新资源</td><td>通常否</td><td>缺字段=不更新；并发更新互相覆盖</td></tr>
+        <tr><td>DELETE</td><td>删除资源</td><td>是</td><td>真删 / 软删；平台默认跳过，需显式强制</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-grid2" style="margin-top:2.8mm;">
+      <div class="st-card soft" style="padding:2.6mm 3.2mm;">
+        <div class="st-label">状态码家族 · 协议层信号</div>
+        <div class="st-kv" style="font-size:7.9pt;">
+          <dt>2xx</dt><dd>成功处理，不代表业务成功</dd>
+          <dt>3xx</dt><dd>重定向 / 缓存协商</dd>
+          <dt>4xx</dt><dd>参数、鉴权、资源不存在</dd>
+          <dt>5xx</dt><dd>服务端异常；负向输入不应触发 500</dd>
+        </div>
+      </div>
+      <div class="st-tip" style="margin:0;"><b>重试陷阱</b>　<code>POST /api/orders</code> 不幂等：请求可能已成功，只是响应超时；自动重试会创建第二笔订单。重试前先证明幂等。超时 / 连接失败判“无法执行”，与断言失败分开。</div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 07</span><span>记住：超时 / 连接失败是“无法执行”，与断言失败要分开。</span><span class="next">下一节：身份、权限与安全边界 →</span></div>
+  </div>
+  <div class="pf"><span>07 · 底层原理</span><span class="pn"><b>29</b> / 35</span></div>
+</section>
+
+<!-- ============ P30 CH7.2 ============ -->
+<section class="page st-page st-teal" id="st-ch7-b">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>7.2 身份、权限与安全边界</span></div><div class="right">对应总览 07</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 07 · 底层原理</span><span class="q">核心问题：这些设计为什么成立？</span><span class="out">本章产出：能解释超时、越权、假通过与偶发失败</span></div>
+    <div class="st-title"><span class="no">7.2</span><h2>先证明“你是谁”，再判断“你能不能”</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>HTTP 无状态，每个请求都要携带身份；越权往往比“没登录”更危险。</div>
+
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>① 登录</span><b>签发 JWT</b><code>header.payload.signature</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>② 携带令牌</span><b>Authorization: Bearer</b><code>每个受保护请求都要带</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>③ 服务端校验</span><b>验签 + 角色 + 资源归属</b><code>不能信任客户端；不能只查“登录过”</code></div>
+    </div>
+
+    <div class="st-label">安全测试矩阵 · 从“没带令牌”到“带对令牌做错事”</div>
+    <table class="st-table tight">
+      <thead><tr><th style="width:20%;">场景</th><th style="width:40%;">怎么构造</th><th>期望结果</th></tr></thead>
+      <tbody>
+        <tr><td>未认证</td><td>不携带 <code>Authorization</code></td><td>401，不返回业务数据</td></tr>
+        <tr><td>令牌无效 / 过期</td><td>篡改签名、过期或退出后的令牌</td><td>401，不降级为匿名访问</td></tr>
+        <tr><td>角色不匹配</td><td>顾客令牌调用管理端接口，或反之</td><td>403（或按约定返回 404）</td></tr>
+        <tr><td>水平越权</td><td>顾客 A 的令牌访问顾客 B 的 <code>orderId</code></td><td>403 / 404，不泄露 B 的订单信息</td></tr>
+        <tr><td>异常输入</td><td>超长、特殊字符、非法类型、重复字段</td><td>4xx / 业务拒绝；不 500</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-card tint" style="margin-top:2.8mm;padding:2.8mm 3.4mm;">
+      <div class="st-label">平台自身也是安全边界</div>
+      <div class="st-grid2" style="gap:2mm 5mm;">
+        <ul class="st-checks" style="gap:1.8mm;">
+          <li><b>凭据保护</b>：环境凭据加密存储；用例与报告不出现明文密码。</li>
+          <li><b>写操作闸门</b>：DELETE 默认跳过；数据库校验只允许只读查询。</li>
+          <li><b>目标校验</b>：<code>validate_target</code> 限制协议与地址，避免调试入口成为内网跳板。</li>
+        </ul>
+        <ul class="st-checks" style="gap:1.8mm;">
+          <li><b>证据脱敏</b>：token / password / secret / api_key 打码；手机号保留前后位。</li>
+          <li><b>项目隔离</b>：接口按项目 scope 校验访问与编辑权限。</li>
+          <li><b>拒绝不泄露</b>：越权时不要暴露“资源存在但你不能看”。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 07</span><span>练习：为“创建订单”补 4 条用例——无令牌、错误角色、他人订单、非法类型。</span><span class="next">下一节：数据校验与“假通过” →</span></div>
+  </div>
+  <div class="pf"><span>07 · 底层原理</span><span class="pn"><b>30</b> / 35</span></div>
+</section>
+
+<!-- ============ P31 CH7.3 ============ -->
+<section class="page st-page st-teal" id="st-ch7-c">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>7.3 数据校验与“假通过”</span></div><div class="right">对应总览 07</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 07 · 底层原理</span><span class="q">核心问题：这些设计为什么成立？</span><span class="out">本章产出：能解释超时、越权、假通过与偶发失败</span></div>
+    <div class="st-title"><span class="no">7.3</span><h2>为什么“返回对了”仍然可能是假通过？</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>响应是投影，数据库是事实；声明过的校验没执行，结论必须降级。</div>
+
+    <div class="st-label">四道过滤器 · 逐层拦住“看起来成功”</div>
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>① 业务层</span><b>code 必须为 0</b><code>拦住：200 + 业务失败</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>② 结构层</span><b>关键字段存在且非空</b><code>拦住：缺字段 / 空 data</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>③ 数据层</span><b>响应 vs 数据库同一行</b><code>拦住：未落库 / 金额不一致</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>④ 二次评审</span><b>声明校验是否真的执行</b><code>拦住：没配 DB、查询失败、查无此行</code></div>
+    </div>
+
+    <div class="st-body even" style="margin-top:1mm;">
+      <div class="st-card">
+        <div class="st-label">JSONPath · 只比较稳定的字段</div>
+        <div class="st-kv" style="font-size:8pt;">
+          <dt><code>$.data.orderId</code></dt><dd>订单号存在且非空</dd>
+          <dt><code>$.data.items[0].id</code></dt><dd>数组第一项 id</dd>
+          <dt><code>$.data.records[*].id</code></dt><dd>分页记录的全部 id</dd>
+        </div>
+        <p style="margin:2mm 0 0;font-size:7.8pt;color:var(--muted);">路径不存在判失败；期望“非空”会排除 null / 空串 / 空数组；平台按字符串比较实际值与期望值。</p>
+      </div>
+      <div class="st-card soft">
+        <div class="st-label">三种 DB 校验 · 解决不同问题</div>
+        <ul class="st-checks" style="gap:2mm;">
+          <li><b>读一致</b>：详情按路径 id、列表按条件定位同一行，逐字段比对。</li>
+          <li><b>写落库</b>：用响应主键回查本次新建行，对比 amount / status。</li>
+          <li><b>无副作用</b>：负向请求前后目标表行数相同；失败不留脏数据。</li>
+        </ul>
+        <p style="margin:1.8mm 0 0;font-size:7.8pt;color:var(--muted);">异步场景用有界轮询验证最终一致，不用固定 sleep；中间件（Redis / MQ）校验作为可选证据。</p>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 07</span><span>记住：<code>review_run</code> 不重新发请求，只判断证据是否足以支撑“通过”。</span><span class="next">下一节：并发、隔离与可复现 →</span></div>
+  </div>
+  <div class="pf"><span>07 · 底层原理</span><span class="pn"><b>31</b> / 35</span></div>
+</section>
+
+<!-- ============ P32 CH7.4 ============ -->
+<section class="page st-page st-teal" id="st-ch7-d">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>7.4 并发、隔离与可复现性</span></div><div class="right">对应总览 07</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 07 · 底层原理</span><span class="q">核心问题：这些设计为什么成立？</span><span class="out">本章产出：能解释超时、越权、假通过与偶发失败</span></div>
+    <div class="st-title"><span class="no">7.4</span><h2>并发与可复现：把“偶发失败”变成工程问题</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>“读取—判断—写入”不是原子操作；共享状态会造成超卖和测试互相干扰。</div>
+
+    <div class="st-card soft" style="padding:2.8mm 3.4mm;">
+      <div class="st-label">典型竞争：库存只剩 1 件，两笔订单同时提交</div>
+      <div class="st-grid2" style="gap:4mm;">
+        <div>
+          <p style="margin:0 0 1mm;font-size:8.2pt;"><b>Worker A</b> 读到库存 = 1 → 校验通过 → 写订单，库存 = 0</p>
+          <p style="margin:0;font-size:8.2pt;"><b>Worker B</b> 也读到旧值 1 → 校验通过 → 写订单，库存 = -1 <span style="color:var(--accent);font-weight:700;">（超卖）</span></p>
+        </div>
+        <div class="st-card tint" style="padding:2.2mm 2.8mm;">
+          <p style="margin:0;font-size:8.1pt;"><b>正确断言：</b>恰好 1 笔成功、其余被拒绝、库存不为负、<code>orders</code> 表只有 1 行。只断“至少 1 笔成功”会漏掉超卖。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-body even" style="margin-top:3mm;">
+      <div>
+        <div class="st-label">测试执行本身也要隔离</div>
+        <table class="st-table tight">
+          <thead><tr><th style="width:24%;">模式</th><th>机制与适用</th></tr></thead>
+          <tbody>
+            <tr><td>原生线程池</td><td>同进程线程并发；共享令牌缓存；结果按输入顺序回收；默认模式。</td></tr>
+            <tr><td>pytest-xdist</td><td>每条用例独立文件交给 worker 进程；隔离更强，开销更大。</td></tr>
+          </tbody>
+        </table>
+        <div class="st-tip teal"><b>并发测试怎么写</b>　要精确断言“成功数、状态、库存”，并用独立测试数据与独立身份，避免共享账号互相踢下线。</div>
+      </div>
+      <div class="st-card">
+        <div class="st-label">Flaky 的五个来源</div>
+        <div class="st-pills">
+          <span class="st-pill hi">环境</span><span class="st-pill">数据</span><span class="st-pill">时序</span><span class="st-pill">顺序依赖</span><span class="st-pill">断言过紧</span>
+        </div>
+        <ul class="st-checks" style="margin-top:2.4mm;gap:2mm;">
+          <li><b>数据隔离</b>：唯一后缀 / 唯一编号，不依赖“刚好有”。</li>
+          <li><b>有界等待</b>：异步用条件轮询 + 超时，不用固定 sleep。</li>
+          <li><b>证据可追溯</b>：唯一 <code>X-Request-Id</code>；Flaky 要显式暴露并修时序/数据，不重跑到绿。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 07</span><span>产出：能从机制解释“偶发失败”，并提出隔离/幂等/轮询的修法。</span><span class="next">第 8 章：把这套方法迁移到大模型接口 →</span></div>
+  </div>
+  <div class="pf"><span>07 · 底层原理</span><span class="pn"><b>32</b> / 35</span></div>
+</section>
+
+<!-- ============ P33 CH8 LLM ============ -->
+<section class="page st-page st-teal" id="st-ch8">
+  <div class="ph"><div class="left"><span class="ch">08 · 扩展</span><span>大模型接口怎么测</span></div><div class="right">对应总览 08</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 08 · 大模型接口扩展</span><span class="q">核心问题：方法如何迁移到大模型接口？</span><span class="out">本章产出：Chat / 结构化 / 流式 / 工具 / RAG 测试点</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">08</div>
+      <div><div class="k">CHAPTER 08 · 大模型接口扩展</div><h2>方法如何迁移到大模型接口？</h2></div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>大模型接口测试 = 契约层严格断言 + AI 质量层用测试集与评分评估。</div>
+
+    <div class="st-grid2" style="margin-bottom:3mm;">
+      <div class="st-card tint">
+        <div class="st-label">第一层 · 契约层（可严格断言）</div>
+        <p style="margin:0 0 1.2mm;"><b>鉴权 / 参数校验</b> · <b>HTTP / 业务码</b> · <b>响应结构</b>（choices、usage、finish_reason）· <b>SSE / WS 结束标记</b> · <b>错误码 / 429 / 超时</b></p>
+        <p style="margin:0;color:var(--muted);">平台现有能力可直接覆盖：多协议调试、分层断言、场景、报告。</p>
+      </div>
+      <div class="st-card soft">
+        <div class="st-label">第二层 · AI 质量层（概率性，需要测试集与评分）</div>
+        <p style="margin:0 0 1.2mm;"><b>事实准确 / 不编造</b> · <b>指令遵循 / 格式</b> · <b>拒答 / 安全对抗</b> · <b>重复运行一致性</b> · <b>工具选择 / 参数</b> · <b>RAG 不编造</b></p>
+        <p style="margin:0;color:var(--muted);">需要规则 + 人工 / LLM 评分；同一用例至少跑 3 次，一致性用例 5 次。</p>
+      </div>
+    </div>
+
+    <table class="st-table tight">
+      <thead><tr><th style="width:15%;">场景</th><th style="width:35%;">关键测试点</th><th style="width:23%;">硬断言 / 证据</th><th>结合平台怎么做</th></tr></thead>
+      <tbody>
+        <tr><td>Chat / 问答</td><td>事实准确、长度/语言/格式、不知道要承认不知道、重复运行一致性</td><td>HTTP 200、内容非空、<code>finish_reason=stop</code>、参考答案规则</td><td>HTTP 调试/用例断言 + 多次执行；开放质量用规则、人工或 LLM 评分补充</td></tr>
+        <tr><td>结构化输出</td><td>可解析 JSON、字段齐全且类型正确、枚举合法、缺信息不编造</td><td>JSON 解析、JSONPath、字段存在、枚举值断言</td><td>JSONPath / 响应字段存在 / 响应体包含；复杂 Schema 可扩展断言</td></tr>
+        <tr><td>流式输出</td><td>事件顺序、内容拼接、结束标记、断流可感知、首 token 延迟</td><td>SSE <code>data:</code> 行与 <code>[DONE]</code>；WS 消息序列</td><td>WebSocket 已有“消息数量”断言；SSE 细粒度事件断言需扩展协议/断言</td></tr>
+        <tr><td>Tool Calling / MCP</td><td>该不该调、工具名、参数、多步顺序、失败降级、权限；MCP 握手与能力发现</td><td><code>tool_calls[].function.name / arguments</code>、工具列表 schema</td><td>场景用例串联多步；MCP 需扩展协议插件；权限在工具层验证</td></tr>
+        <tr><td>RAG / 知识库</td><td>文档内命中、文档无答案拒答、跨段整合、引用、冲突信息</td><td>必含/禁含词、引用字段、不出现编造号码</td><td>只读库 / 知识库回查作为证据；命中率与答案质量需评估集，平台暂不内置语义评分</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-tip" style="margin-top:2.8mm;"><b>平台能力边界</b>　可直接承载：多协议调试、分层断言、场景、套件与定时、并发重试、证据报告、历史对比、Flaky、JUnit / Allure。<b>待补充</b>：语义评分 / LLM-as-judge、评估数据集管理、SSE 事件级断言、MCP 协议插件。<br><b>回归触发</b>　模型切换、System Prompt 修改、工具 schema 变化、知识库更新、流式实现调整，都要跑 Golden Set 与历史缺陷集。</div>
+    <div class="st-foot"><span class="ref">总览 08</span><span>记住：先严格断言“接口层没问题”，再评估“内容质量好不好”。</span><span class="next">最后：合上讲义，复盘八章 →</span></div>
+  </div>
+  <div class="pf"><span>08 · 扩展：大模型接口怎么测</span><span class="pn"><b>33</b> / 35</span></div>
+</section>
+
+<!-- ============ P34 APPENDIX A ============ -->
+<section class="page st-page" id="st-app-a">
+  <div class="ph"><div class="left"><span class="ch">APPENDIX A</span><span>复盘自测与速查</span></div><div class="right">遮住答案，再答一遍</div></div>
+  <div class="pb">
+    <div class="st-ov-head">
+      <div class="k">RECAP · CHECKLIST · QUICK TERMS</div>
+      <h2>把八章读成自己的话</h2>
+      <p>先遮住右列，按核心问题口述答案；答不出来就翻回对应页码。六题都能答，主线就真的走通了。</p>
+    </div>
+
+    <table class="st-recap">
+      <thead><tr><th style="width:6%;">章</th><th style="width:27%;">核心问题</th><th>一句话答案</th><th style="width:8%;">页码</th></tr></thead>
+      <tbody>
+        <tr><td class="no">01</td><td class="q">接口测试到底在测什么？</td><td>绕过界面，验证接口的协议、业务与数据三层承诺。</td><td>04–05</td></tr>
+        <tr><td class="no">02</td><td class="q">测试对象从哪来，由什么构成？</td><td>多来源证据按字段裁决成一份可追溯的接口资产。</td><td>11–14</td></tr>
+        <tr><td class="no">03</td><td class="q">怎样把风险翻译成检查点？</td><td>从契约与规则推导用例，用分层断言与数据校验兜底。</td><td>15–20</td></tr>
+        <tr><td class="no">04</td><td class="q">一条用例如何真正跑起来？</td><td>准备环境身份样本，执行后用证据与评审给出可信结论。</td><td>21–24</td></tr>
+        <tr><td class="no">05</td><td class="q">平台代码内部如何分工？</td><td>五层架构依赖单向向下，执行内核与页面解耦。</td><td>25–26</td></tr>
+        <tr><td class="no">06</td><td class="q">怎样从个人脚本变成团队能力？</td><td>资产、生产、执行、洞察四层闭环，让判断与证据标准化。</td><td>27–28</td></tr>
+        <tr><td class="no">07</td><td class="q">这些设计为什么成立？</td><td>协议语义、身份边界、数据一致性与并发隔离决定可信度。</td><td>29–32</td></tr>
+        <tr><td class="no">08</td><td class="q">方法如何迁移到大模型接口？</td><td>契约层严格断言 + 质量层用测试集与评分评估。</td><td>33</td></tr>
+      </tbody>
+    </table>
+
+    <div class="st-grid2" style="margin-top:3mm;gap:4.5mm;">
+      <div>
+        <div class="st-label">术语速查 · 12 个关键词</div>
+        <div class="st-term-grid">
+          <div class="st-term"><b>契约</b>：接口对外的承诺：路径、参数、返回、鉴权。</div>
+          <div class="st-term"><b>三层判定</b>：协议 200 + 业务码 0 + 数据字段非空。</div>
+          <div class="st-term"><b>断言</b>：可判定真假的检查点；全过才算通过。</div>
+          <div class="st-term"><b>幂等</b>：同一请求重复执行，只产生一次效果。</div>
+          <div class="st-term"><b>落库回查</b>：用只读 SQL 确认数据真的写入且一致。</div>
+          <div class="st-term"><b>无副作用</b>：被拒绝的写请求不留下脏数据。</div>
+          <div class="st-term"><b>假通过</b>：弱断言或校验未执行导致的“看起来成功”。</div>
+          <div class="st-term"><b>场景</b>：有序步骤 + 运行时变量，可提取可引用。</div>
+          <div class="st-term"><b>环境台账</b>：按项目保存地址、身份凭据与只读库连接。</div>
+          <div class="st-term"><b>Flaky</b>：同一用例在相同条件下时好时坏。</div>
+          <div class="st-term"><b>同步预检</b>：先算差异不写回，再决定是否应用同步。</div>
+          <div class="st-term"><b>归因</b>：六类技术聚类 + 三分法业务判断，可人工改判。</div>
+        </div>
+      </div>
+      <div>
+        <div class="st-label">新人检查清单 · 开始测试前过一遍</div>
+        <div class="st-grid2" style="gap:1.6mm 3mm;">
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">先读契约与依据，冲突先裁决</div>
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">确认环境与身份，不动生产数据</div>
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">正向至少覆盖三层判定</div>
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">写接口增加 DB 回查</div>
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">负向验证“被拒绝 + 无副作用”</div>
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">数据唯一、可清理；确认 DELETE 闸门</div>
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">失败先看证据与评审，不盲目重跑</div>
+          <div class="st-card soft" style="padding:1.8mm 2.4mm;font-size:7.5pt;">变更先预检，问题补成回归用例</div>
+        </div>
+        <div class="st-tip" style="margin-top:2.2mm;"><b>四个高频误区</b>　只断 200 · 重跑到绿 · 忽略“无法执行” · 生成用例不评审就直接启用。</div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">复盘</span><span>能不看讲义说清 8 个问题与 8 条清单，就可以独立开始一次接口测试。</span><span class="next">最后：全书一页图 →</span></div>
+  </div>
+  <div class="pf"><span>附录 A · 复盘自测与速查</span><span class="pn"><b>34</b> / 35</span></div>
+</section>
+
+<!-- ============ P35 APPENDIX B ============ -->
+<section class="page st-page" id="st-app-b">
+  <div class="ph"><div class="left"><span class="ch">APPENDIX B</span><span>全书一页图</span></div><div class="right">把八章收在一张图里</div></div>
+  <div class="pb">
+    <div class="st-poster">
+      <div class="st-poster-head">
+        <h2>从接口到可信结论 · 全书一页图</h2>
+        <span>POST /api/orders · 8 章 + 实操 · 1 个闭环</span>
+      </div>
+
+      <div class="st-group-title">主线 · 把一次接口测试做完 <span>01 → 04</span></div>
+      <div class="st-mainflow">
+        <div class="st-flowcard" style="--st:var(--accent);">
+          <div class="n">01 概念定位</div>
+          <h4>接口测试在测什么？</h4>
+          <p>三层测试位置；一次调用看协议、业务、数据三层承诺。</p>
+          <div class="out">产出：三层判定</div>
+        </div>
+        <div class="st-flowcard" style="--st:var(--accent);">
+          <div class="n">02 接口来源与构成</div>
+          <h4>测试对象从哪来？</h4>
+          <p>六种来源归一合并；资产 = 身份 + 契约 + 来源 + 关系；文档评审拆六层测试点。</p>
+          <div class="out">产出：可追溯契约与测试点</div>
+        </div>
+        <div class="st-flowcard" style="--st:var(--accent);">
+          <div class="n">03 用例设计维度</div>
+          <h4>怎样把风险变检查点？</h4>
+          <p>五种方法 + 五层断言 + 三种 DB 校验 + 场景变量 + 机制风险（幂等/一致性/状态/重试/兼容）。</p>
+          <div class="out">产出：可执行用例</div>
+        </div>
+        <div class="st-flowcard" style="--st:var(--accent);">
+          <div class="n">04 执行流程</div>
+          <h4>用例如何可信地跑起来？</h4>
+          <p>环境身份样本 → 五段流水线 → 五种结论 → 运行评审拦截假通过 → 证据链与六类归因。</p>
+          <div class="out">产出：可解释的结论</div>
+        </div>
+      </div>
+
+      <div class="st-group-title" style="margin-top:1mm;">实操桥 · 先跑通再系统 <span>P.06–10</span></div>
+      <div class="st-card soft" style="padding:2.6mm 3.6mm;display:flex;align-items:center;gap:3mm;flex-wrap:wrap;">
+        <span class="st-pill hi">01 第一次调试</span><span style="color:var(--muted);">→</span>
+        <span class="st-pill hi">02 一正一负</span><span style="color:var(--muted);">→</span>
+        <span class="st-pill hi">03 平台导航</span><span style="color:var(--muted);">→</span>
+        <span class="st-pill hi">04 场景串联</span><span style="color:var(--muted);">→</span>
+        <span class="st-pill hi">05 批量与报告</span>
+        <span style="margin-left:auto;font-size:7.7pt;color:var(--muted);">每条动作都回到总览对应行</span>
+      </div>
+
+      <div class="st-group-title" style="margin-top:1mm;">支撑与延伸 · 让测试可信、可维护、可迁移 <span>05 → 08</span></div>
+      <div class="st-support">
+        <div class="st-flowcard">
+          <div class="n">05 代码分层</div>
+          <h4>五层单向依赖</h4>
+          <p>交互 → 路由 → 领域 → 执行内核 → 基础设施；run_case 五段旅程，场景只传变量。</p>
+          <div class="out">产出：能力与代码定位</div>
+        </div>
+        <div class="st-flowcard">
+          <div class="n">06 产品化</div>
+          <h4>四层能力闭环</h4>
+          <p>资产 → 生产 → 执行 → 洞察 → 回到资产；生命周期、同步预检、执行编排、质量闭环。</p>
+          <div class="out">产出：团队级可持续流程</div>
+        </div>
+        <div class="st-flowcard">
+          <div class="n">07 底层原理</div>
+          <h4>协议 / 身份 / 数据 / 并发</h4>
+          <p>HTTP 语义与重试；JWT 与越权；DB 校验防假通过；竞争条件与可复现。</p>
+          <div class="out">产出：能解释机制</div>
+        </div>
+        <div class="st-flowcard ext">
+          <div class="n">08 大模型扩展</div>
+          <h4>契约层 + 质量层</h4>
+          <p>严格断言结构/流式/工具；用测试集与评分看准确、拒答、一致性与 RAG。</p>
+          <div class="out">产出：LLM 测试点</div>
+        </div>
+      </div>
+
+      <div class="st-poster-foot">
+        <div class="st-poster-formula">
+          接口测试 = 构造输入 + 明确预期 + 执行验证 + 保留证据
+          <small>不是只发请求求 200，而是证明结果可信，并让经验回到资产与用例。</small>
+        </div>
+        <div class="st-poster-rules">
+          <b>记住三句话</b>
+          <div>① 什么是“对”：协议、业务、数据三层都符合预期。</div>
+          <div>② 什么是“可信”：断言可判定 + 数据校验真的执行 + 证据可复查。</div>
+          <div>③ 什么是“平台化”：资产有来源、执行可编排、失败能归因、经验能复用。</div>
+        </div>
+      </div>
+    </div>
+    <div class="st-foot"><span class="ref">全书一页图</span><span>四个视角：是什么 / 怎么测 / 为什么这样设计 / 底层原理。</span><span class="next">— 完 —</span></div>
+  </div>
+  <div class="pf"><span>附录 B · 全书一页图</span><span class="pn"><b>35</b> / 35</span></div>
+</section>
+
+</body>
+</html>

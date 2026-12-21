@@ -1,0 +1,260 @@
+<!-- ============ HANDS-ON 01 · FIRST RUN ============ -->
+<section class="page lab-chapter" id="lab-first-run">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>先跑通，再深入</span></div><div class="right">01 · 第一次调试</div></div>
+  <div class="pb">
+    <div class="chapter-head plain">
+      <div class="meta"><span class="kicker">YOUR FIRST API TEST</span><span class="pill teal">约 15 分钟</span></div>
+      <h2>跑通你的第一条接口</h2>
+      <div class="deck">这一页只追求一个结果：在测试环境中发出一次请求，并用三条断言说明“这次调用确实成功”。不需要先懂架构，也不需要写代码。</div>
+    </div>
+
+    <div class="lab-goal"><b>本节目标</b><span>完成 <code>POST /api/orders</code> 调试，看到 <code>200 OK</code>、<code>code=0</code>、<code>orderId 非空</code>，且断言 3/3 通过。</span></div>
+    <div class="lab-location"><b>在哪里操作</b><span>进入项目 → <strong>API 测试 → 调试面板</strong></span><span class="pill gold">先在测试环境练习</span></div>
+
+    <div class="lab-split">
+      <div class="figure screenshot" style="margin-top:0;">
+        <img src="assets/api-debug-detail.png" alt="API 调试面板的请求、断言与教学响应">
+        <div class="figcap"><span><b>界面示例</b>当前前端渲染 + 教学示例数据</span><span>非真实业务执行证明</span></div>
+      </div>
+      <div>
+        <h4 class="sub">跟我做：四步完成</h4>
+        <div class="steps lab-steps">
+          <div class="step"><div class="n">1</div><div class="txt"><b>选择接口</b><span>在左侧接口列表选择 <code>POST /api/orders</code>。若列表为空，先到“接口来源 / 接口管理”导入或登记。</span></div></div>
+          <div class="step"><div class="n">2</div><div class="txt"><b>回填请求并确认身份</b><span>点击“样本回填”，核对请求体。自动模式下，<code>/api/</code> 路径使用 C 端会员；也可显式选择管理端、C 端会员或不注入。</span></div></div>
+          <div class="step"><div class="n">3</div><div class="txt"><b>检查三条断言</b><span>保留默认的“状态码 / - / 200”和“JSONPath / <code>$.code</code> / 0”，再添加“响应字段存在 / <code>$.data.orderId</code> / 非空”。</span></div></div>
+          <div class="step"><div class="n">4</div><div class="txt"><b>点击“发送”</b><span>先看响应，再看断言命中数。不要只看到 200 就结束。</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="g3 lab-bottom-cards">
+      <div class="card teal"><div class="card-label">应看到什么</div><p class="small">HTTP 200、业务码 0、响应中有订单号，三条断言全部通过。教学响应状态为 <code>PENDING_PAYMENT</code>。</p></div>
+      <div class="card warm"><div class="card-label">如果失败</div><p class="small">连接失败先查环境；401/403 查身份；404 查路径与部署；200 但 code 非 0，按响应提示查参数或业务状态。</p></div>
+      <div class="card soft"><div class="card-label">一分钟原理</div><p class="small">状态码只说明协议结果，业务码说明业务是否接受，订单号证明关键结构存在。三层信号要一起看。</p></div>
+    </div>
+    <div class="note tip lab-practice"><span class="lab">练一手</span><p>把 <code>quantity</code> 从 2 改成 1，再发送一次。说出哪些字段可能变化、哪些断言仍应成立；不要修改共享环境里的他人数据。</p></div>
+  </div>
+  <div class="pf"><span>实操篇 · 第一次调试</span><span class="pn"><b>07</b> / 40</span></div>
+</section>
+
+<!-- ============ HANDS-ON 02 · SAVE CASES ============ -->
+<section class="page lab-chapter" id="lab-save-cases">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>把一次成功变成可复用资产</span></div><div class="right">02 · 保存与负向用例</div></div>
+  <div class="pb">
+    <div class="chapter-head plain">
+      <div class="meta"><span class="kicker">FROM DEBUG TO TEST CASE</span><span class="pill teal">一正一负</span></div>
+      <h2>保存用例，再故意让它“不合理”</h2>
+      <div class="deck">调试回答“现在能不能调通”；用例回答“以后能不能重复验证”。先保存正常调用，再增加一条缺少必填字段的负向用例，你就有了最小回归集。</div>
+    </div>
+
+    <div class="lab-location"><b>在哪里操作</b><span>调试面板 → <strong>保存为用例</strong>；随后到 <strong>接口用例</strong> 编辑、运行</span></div>
+
+    <div class="g-3-2 lab-section">
+      <div>
+        <h4 class="sub">跟我做</h4>
+        <div class="steps lab-steps">
+          <div class="step"><div class="n">1</div><div class="txt"><b>保存正常调用</b><span>调试成功后点击“保存为用例”，标题写“创建订单-正常调用”，确认请求体与三条断言完整。</span></div></div>
+          <div class="step"><div class="n">2</div><div class="txt"><b>复制并改造为负向用例</b><span>新建“创建订单-缺少必填 quantity”，请求体只保留 <code>productId</code>，故意不传 <code>quantity</code>。</span></div></div>
+          <div class="step"><div class="n">3</div><div class="txt"><b>改写预期</b><span>负向用例不再期待 code=0，而是使用“被拒绝”：HTTP 4xx，或 HTTP 200 且业务码非 0。若声明了无副作用校验，还要确认它真实执行。</span></div></div>
+          <div class="step"><div class="n">4</div><div class="txt"><b>分别运行并保存</b><span>两条都应“通过”：正常请求被接受，缺参请求被正确拒绝。负向用例通过不代表创建了订单，而代表系统按预期拒绝。</span></div></div>
+        </div>
+      </div>
+      <div class="code light lab-code">
+        <div class="code-label" style="color:#7a7263;"><b>缺参请求体</b><span>故意省略 quantity</span></div>{
+  <span class="p">"productId"</span>: <span class="s">"P10086"</span>
+}
+
+<span class="cm">// 不是 quantity=0：缺字段与越界是两类风险</span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:18%;">对比项</th><th style="width:39%;">正常调用</th><th>缺少必填 quantity</th></tr></thead>
+        <tbody>
+          <tr><td><b>测试意图</b></td><td>合法输入能创建待支付订单</td><td>缺少必填字段时被拒绝，且不留下脏数据</td></tr>
+          <tr><td><b>设计分类</b></td><td>正向 · 有效等价类</td><td>负向 · 无效等价类 / 必填校验，<strong>不是边界值</strong></td></tr>
+          <tr><td><b>核心断言</b></td><td>状态码 200 + <code>$.code=0</code> + <code>$.data.orderId 非空</code></td><td><code>被拒绝</code>；有条件时增加订单计数不变等无副作用证据</td></tr>
+          <tr><td><b>通过的含义</b></td><td>预期行为发生</td><td>拒绝行为发生；不是“请求失败，所以用例失败”</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="g-2">
+      <div class="note warn" style="margin:0;"><span class="lab">如果失败</span><p>缺参却返回 <code>200 + code=0</code> 且创建订单，是缺陷候选；若提示环境、身份或测试数据缺失，则是“无法执行”，先修前置条件，不要直接提产品缺陷。</p></div>
+      <div class="note tip" style="margin:0;"><span class="lab">一分钟原理</span><p>用例 = 可复现输入 + 前置条件 + 机器可判定预期。保存按钮只是起点，断言与数据准备才让它可信。</p></div>
+    </div>
+    <div class="note lab-practice"><span class="lab">练一手</span><p>再列两条用例但先不执行：<code>quantity=0</code> 与 <code>quantity=100</code>。它们属于 1–99 规则的边界外取值，和“缺少 quantity”分类不同。</p></div>
+  </div>
+  <div class="pf"><span>实操篇 · 保存与负向用例</span><span class="pn"><b>08</b> / 40</span></div>
+</section>
+
+<!-- ============ HANDS-ON 03 · NAVIGATION ============ -->
+<section class="page lab-chapter" id="lab-navigation">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>知道每个按钮在哪里</span></div><div class="right">03 · 平台导航地图</div></div>
+  <div class="pb">
+    <div class="chapter-head plain">
+      <div class="meta"><span class="kicker">NINE TABS, ONE WORKFLOW</span><span class="pill teal">本平台实现</span></div>
+      <h2>九个页签，不再迷路</h2>
+      <div class="deck">平台功能很多，但第一次学习不必全点一遍。按“资产 → 设计 → 执行 → 证据”理解导航，就能知道当前任务应该去哪里。</div>
+    </div>
+
+    <div class="lab-location"><b>在哪里操作</b><span>项目 → API 测试 → 顶部页签</span><span>新手优先：调试面板 / 接口用例 / 场景用例 / 执行记录</span></div>
+
+    <div class="nav-map">
+      <div class="nav-group">
+        <div class="nav-group-title"><span>资产从哪里来</span><small>先确认测试对象</small></div>
+        <div class="nav-item"><b>接口来源</b><span>规范、代码扫描、需求、人工、AI 推断等来源与同步入口。</span></div>
+        <div class="nav-item"><b>接口管理</b><span>维护方法、路径、契约、目录和状态；调试时从这里选接口。</span></div>
+        <div class="nav-item"><b>接口版本</b><span>查看契约演变与版本差异，判断旧用例是否仍适用。</span></div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title"><span>怎样组织测试</span><small>单点与业务链</small></div>
+        <div class="nav-item"><b>接口用例</b><span>保存单接口输入与断言，支持生成草稿、编辑、单跑和批量执行。</span></div>
+        <div class="nav-item"><b>场景用例</b><span>编排有序步骤、变量提取、失败继续和清理步骤。</span></div>
+        <div class="nav-item muted-item"><b>代码覆盖率</b><span>从覆盖视角辅助分析，不是第一次上手的必经步骤。</span></div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title"><span>怎样执行与留证</span><small>从即时反馈到回归</small></div>
+        <div class="nav-item"><b>调试面板</b><span>自由构造请求并即时查看响应；适合探索，不等同正式回归报告。</span></div>
+        <div class="nav-item"><b>套件与定时任务</b><span>固定一组用例，配置批量回归与定时执行。</span></div>
+        <div class="nav-item"><b>执行记录</b><span>查看汇总、请求、响应、断言、日志与追溯证据。</span></div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:34%;">我现在想做什么</th><th style="width:24%;">去哪个页签</th><th>完成标志</th></tr></thead>
+        <tbody>
+          <tr><td>接口列表里没有要测的接口</td><td>接口来源 / 接口管理</td><td>接口契约可见，来源与状态明确</td></tr>
+          <tr><td>只想先发一次请求看看</td><td>调试面板</td><td>请求、响应和即时断言可检查</td></tr>
+          <tr><td>希望下次一键重复验证</td><td>接口用例</td><td>输入、前置条件与断言已保存</td></tr>
+          <tr><td>需要把创建、支付、查询串起来</td><td>场景用例</td><td>变量传递正确，每步有断言与清理策略</td></tr>
+          <tr><td>想看这次回归为什么失败</td><td>执行记录</td><td>能定位到具体用例、断言实际值和证据</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note warn"><span class="lab">当前边界</span><p><code>OTEL_RUNTIME</code> 表示运行时流量来源，但当前页面明确标记为<strong>“待接入”</strong>。学习时把它理解为规划中的证据来源，不要当作已经采集到真实流量。</p></div>
+    <div class="note tip lab-practice"><span class="lab">练一手</span><p>不看上表，说出“补接口、改断言、串步骤、查失败”分别去哪个页签。能回答这四个问题，就已经掌握主导航。</p></div>
+  </div>
+  <div class="pf"><span>实操篇 · 平台导航地图</span><span class="pn"><b>09</b> / 40</span></div>
+</section>
+
+<!-- ============ HANDS-ON 04 · SCENARIO ============ -->
+<section class="page lab-chapter" id="lab-scenario">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>让前一步的结果服务后一步</span></div><div class="right">04 · 场景串联</div></div>
+  <div class="pb">
+    <div class="chapter-head plain">
+      <div class="meta"><span class="kicker">CREATE → PAY → QUERY</span><span class="pill teal">变量传递</span></div>
+      <h2>串起一条订单业务链</h2>
+      <div class="deck">单接口都正确，不代表组合流程正确。现在把创建订单、支付、查询串成场景：订单号不手写，而是从第一步响应中提取。</div>
+    </div>
+
+    <div class="lab-goal"><b>本节目标</b><span>理解并跑通 <code>orderId</code> 的“提取 → 引用”，每一步都有断言；失败时不带着空订单号继续。</span></div>
+    <div class="lab-location"><b>在哪里操作</b><span>API 测试 → <strong>场景用例 → 新建 / 编辑场景</strong> → 变量表与步骤列表</span></div>
+
+    <div class="figure scenario-strip">
+      <svg viewBox="0 0 700 112" class="diagram" aria-label="订单场景变量传递">
+        <defs><marker id="arLabScenario" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker></defs>
+        <rect x="4" y="10" width="196" height="76" rx="7" fill="#f8e8e1" stroke="#bd4a30"/>
+        <text x="16" y="31" font-size="8" fill="#bd4a30" class="mono">STEP 1 · 创建订单</text>
+        <text x="16" y="50" font-size="9.2" fill="#18232c" class="mono">POST /api/orders</text>
+        <text x="16" y="68" font-size="8.2" fill="#6e2d1c">断言 200 · code=0 · orderId 非空</text>
+        <rect x="220" y="22" width="242" height="52" rx="7" fill="#13222c"/>
+        <text x="232" y="42" font-size="8.2" fill="#e9c48d" class="mono">提取器</text>
+        <text x="232" y="60" font-size="9" fill="#f5efe2" class="mono">orderId ← $.data.orderId</text>
+        <rect x="482" y="10" width="214" height="76" rx="7" fill="#e3efed" stroke="#12636b"/>
+        <text x="494" y="31" font-size="8" fill="#12636b" class="mono">STEP 2 / 3 · 支付与查询</text>
+        <text x="494" y="50" font-size="8.6" fill="#0c4e55" class="mono">/api/orders/${orderId}/pay</text>
+        <text x="494" y="68" font-size="8.2" fill="#24565b">后续步骤引用同一运行时变量</text>
+        <line x1="200" y1="48" x2="218" y2="48" stroke="#12636b" stroke-width="1.3" marker-end="url(#arLabScenario)"/>
+        <line x1="462" y1="48" x2="480" y2="48" stroke="#12636b" stroke-width="1.3" marker-end="url(#arLabScenario)"/>
+        <text x="350" y="103" text-anchor="middle" font-size="8.2" fill="#68737d">订单号只在本次运行中传递，不回写成固定值</text>
+      </svg>
+    </div>
+
+    <div class="g-2 lab-section">
+      <div>
+        <h4 class="sub">跟我做</h4>
+        <div class="steps lab-steps">
+          <div class="step"><div class="n">1</div><div class="txt"><b>添加创建步骤</b><span>选择创建订单接口，保留正常请求体和三条断言；在提取器中添加 <code>orderId = $.data.orderId</code>。</span></div></div>
+          <div class="step"><div class="n">2</div><div class="txt"><b>添加支付与查询步骤</b><span>路径使用 <code>${orderId}</code>。支付后断言 <code>$.data.status=PAID</code>；查询步骤核对同一订单号与状态。</span></div></div>
+          <div class="step"><div class="n">3</div><div class="txt"><b>检查自动关联，再单步调试</b><span>“自动关联变量”可以辅助填提取器，但必须人工核对路径。先执行到目标步骤，确认变量真实有值，再运行完整场景。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <h4 class="sub">应看到什么</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:26%;">检查点</th><th>正确表现</th></tr></thead>
+            <tbody>
+              <tr><td><b>创建后</b></td><td>变量表出现本次订单号，不是空字符串</td></tr>
+              <tr><td><b>支付前</b></td><td>请求路径中的变量已替换成同一订单号</td></tr>
+              <tr><td><b>支付后</b></td><td>状态为 PAID；查询结果与支付结果一致</td></tr>
+              <tr><td><b>任一步失败</b></td><td>后续普通步骤默认跳过；清理步骤按 teardown 规则执行</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note warn"><span class="lab">如果失败</span><p>出现未解析的 <code>${orderId}</code>，先查第一步是否成功、提取路径是否正确。不要把它替换成空字符串继续发送。</p></div>
+      </div>
+    </div>
+
+    <div class="g-2">
+      <div class="note tip" style="margin:0;"><span class="lab">一分钟原理</span><p>场景是“有序步骤 + 运行时变量”。套件则是一组相互独立的用例；需要传递订单号时用场景，做批量回归时用套件。</p></div>
+      <div class="card soft"><div class="card-label">清理不是万能 cancel</div><p class="small">待支付订单可按业务规则取消；已支付订单不能假定仍可取消，应使用业务补偿、专用测试数据或隔离环境。清理策略必须与当前状态匹配。</p></div>
+    </div>
+    <div class="note lab-practice"><span class="lab">练一手</span><p>把提取路径故意写错一次，观察系统在哪里阻断以及报告留下什么证据；恢复正确路径后再运行，不要靠重复执行碰运气。</p></div>
+  </div>
+  <div class="pf"><span>实操篇 · 场景串联</span><span class="pn"><b>10</b> / 40</span></div>
+</section>
+
+<!-- ============ HANDS-ON 05 · REPORT ============ -->
+<section class="page lab-chapter" id="lab-report">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>从“跑完了”到“知道为什么”</span></div><div class="right">05 · 批量执行与报告</div></div>
+  <div class="pb">
+    <div class="chapter-head plain">
+      <div class="meta"><span class="kicker">RUN, READ, EXPLAIN</span><span class="pill teal">证据优先</span></div>
+      <h2>跑一批用例，读懂一份报告</h2>
+      <div class="deck">自动化的价值不是替你点很多次“发送”，而是留下可复查的结论。最后完成一次批量执行，并练习按证据解释失败。</div>
+    </div>
+
+    <div class="lab-location"><b>在哪里操作</b><span><strong>接口用例</strong> 选择多条用例并批量执行，或在 <strong>套件与定时任务</strong> 运行套件 → 全局任务进度 → <strong>执行记录</strong></span></div>
+
+    <div class="g-3-2 lab-section">
+      <div class="steps lab-steps">
+        <div class="step"><div class="n">1</div><div class="txt"><b>选择最小回归集</b><span>选择前面保存的正常调用、缺参用例和订单场景；确认目标环境与身份。</span></div></div>
+        <div class="step"><div class="n">2</div><div class="txt"><b>启动并等待完成</b><span>批量执行会进入任务流程。通过全局任务悬浮窗查看进度，完成后进入执行记录。</span></div></div>
+        <div class="step"><div class="n">3</div><div class="txt"><b>先看分布，再下钻明细</b><span>先看通过、失败、跳过，再打开具体记录，依次检查请求、响应、断言表、执行日志与追溯证据。</span></div></div>
+      </div>
+      <div class="report-example">
+        <div class="card-label">教学汇总示例 · 非真实执行记录</div>
+        <div class="report-numbers"><div><b>3</b><span>总数</span></div><div><b>2</b><span>通过</span></div><div><b>1</b><span>失败</span></div><div><b>0</b><span>跳过</span></div></div>
+        <div class="report-rate">当前报告页通过率 = 2 ÷ 3 = <strong>66.7%</strong></div>
+      </div>
+    </div>
+
+    <div class="note tip"><span class="lab">当前平台口径</span><p>报告汇总中 <code>failed = total - passed - skipped</code>；页面通过率是 <code>passed ÷ total</code>，<strong>不会从分母中扣除跳过</strong>。无法执行等未通过且未跳过项会落入失败数，必须进入明细区分原因。</p></div>
+
+    <h4 class="sub" style="margin-top:3mm;">失败排查：按这个顺序，不盲目重跑</h4>
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:20%;">先看到的信号</th><th style="width:34%;">优先检查什么</th><th style="width:26%;">下一步动作</th><th>不要做什么</th></tr></thead>
+        <tbody>
+          <tr><td><b>无响应 / 超时</b></td><td>目标地址、服务状态、网络与执行日志</td><td>先修环境，再复跑同一用例</td><td>直接记成业务断言失败</td></tr>
+          <tr><td><b>401 / 403</b></td><td>身份选择、令牌、角色与资源归属</td><td>修正测试身份或确认越权缺陷</td><td>换一个高权限账号掩盖问题</td></tr>
+          <tr><td><b>404</b></td><td>请求路径、路径变量与部署版本</td><td>对照契约和实际请求 URL</td><td>只看接口名称猜原因</td></tr>
+          <tr><td><b>断言未通过</b></td><td>实际值、期望值、响应体与数据证据</td><td>判断产品缺陷、数据问题或断言过紧</td><td>为变绿直接删掉断言</td></tr>
+          <tr><td><b>声明校验未执行</b></td><td>运行评审、只读库配置与校验日志</td><td>补齐前置条件，保留“未验证”事实</td><td>把 HTTP 200 当成完整通过</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="g-2">
+      <div class="card teal"><div class="card-label">一分钟原理</div><p class="small">报告里的数字是结论索引，请求、响应、断言实际值、日志和 traceId 才是判断依据。通过率相同，实际覆盖与可信度也可能不同。</p></div>
+      <div class="card warm"><div class="card-label">完成本篇的标志</div><p class="small">你能独立说明：在哪调试、怎样保存一正一负、为什么用场景传变量、如何批量执行，以及失败时先看哪份证据。</p></div>
+    </div>
+    <div class="note lab-practice"><span class="lab">练一手</span><p>任选一条失败或无法执行记录，用三句话复盘：“我原本期待什么；实际证据是什么；下一步修产品、数据、环境还是断言。”随后进入第 2 章系统学习接口来源。</p></div>
+  </div>
+  <div class="pf"><span>实操篇 · 批量执行与报告</span><span class="pn"><b>11</b> / 40</span></div>
+</section>

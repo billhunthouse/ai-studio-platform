@@ -1,0 +1,655 @@
+<!-- ============ P7 CH2 2.1 ============ -->
+<section class="page" id="p7">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>测试对象从哪来</span></div><div class="right">2.1 六种来源</div></div>
+  <div class="pb">
+    <div class="chapter-head">
+      <div style="display:flex;align-items:flex-end;gap:4mm;">
+        <div class="num">02</div>
+        <div>
+          <div class="kicker">SOURCES &amp; ANATOMY</div>
+          <h2>接口来源与构成</h2>
+        </div>
+      </div>
+      <div class="deck">测试的第一步不是写用例，而是确认“被测对象是什么”。接口往往散落在代码、文档、需求和线上流量里，单一来源都有盲区。</div>
+    </div>
+
+    <div class="glossary">
+      <div class="gl-title">本章术语 · 先用再讲</div>
+      <p><b>接口资产</b>：平台里对一条接口的完整登记，包括身份、契约、来源与状态。<b>来源证据</b>：某个字段“从哪来”的记录，例如请求体来自代码扫描、摘要来自规范文档。<b>代码扫描</b>：解析源码里的路由与注解，提取实际存在的接口；<b>OpenAPI</b>：描述 REST 接口的标准文档格式。</p>
+    </div>
+
+    <h3 class="sec"><span class="tag">2.1</span>接口不会从天上掉下来</h3>
+    <p>如果一个团队只有一份手写的接口文档，它很可能在上线前就过期；如果只看代码，又不知道接口为什么这样设计、被谁调用。平台因此不追求“唯一真相源”，而是保留多个来源的证据，再按字段裁决。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 222" class="diagram" aria-label="接口来源的三个层次">
+        <defs><marker id="arM2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a77928"/></marker></defs>
+        <!-- left rail -->
+        <line x1="52" y1="14" x2="52" y2="176" stroke="#a77928" stroke-width="1.4" marker-end="url(#arM2)"/>
+        <text x="20" y="26" font-size="8.8" fill="#a77928" class="dh">离真实</text>
+        <text x="20" y="38" font-size="8.8" fill="#a77928" class="dh">执行更近</text>
+        <text x="20" y="50" font-size="8.8" fill="#a77928" class="dh">↓</text>
+
+        <!-- declaration layer -->
+        <rect x="84" y="8" width="452" height="48" rx="7" fill="#fffdf8" stroke="#d9d1c2" stroke-width="1.2"/>
+        <text x="96" y="24" font-size="9.6" fill="#34424d" class="dh">声明层：规范 / 需求 / AI 说明了什么</text>
+        <g font-size="8.8" class="mono">
+          <rect x="96" y="31" width="150" height="18" rx="9" fill="#f5ecd8"/><text x="171" y="44" text-anchor="middle" fill="#7d5920">SPEC · OpenAPI / Swagger</text>
+          <rect x="254" y="31" width="126" height="18" rx="9" fill="#f5ecd8"/><text x="317" y="44" text-anchor="middle" fill="#7d5920">DOC_PARSE · 需求</text>
+          <rect x="388" y="31" width="136" height="18" rx="9" fill="#f5ecd8"/><text x="456" y="44" text-anchor="middle" fill="#7d5920">AI_INFER · 推断</text>
+        </g>
+        <text x="550" y="28" font-size="8.8" fill="#6a7480">回答“应该是什么”</text>
+        <text x="550" y="44" font-size="8.4" fill="#8b8377">可能滞后、可能理想化</text>
+
+        <!-- implementation layer -->
+        <rect x="84" y="64" width="452" height="40" rx="7" fill="#e3efed" stroke="#12636b" stroke-width="1.2"/>
+        <text x="96" y="80" font-size="9.6" fill="#0c4e55" class="dh">实现层：代码扫描看到什么就在跑什么</text>
+        <g font-size="8.8" class="mono">
+          <rect x="96" y="86" width="230" height="14" rx="4" fill="#ffffff" opacity=".7"/>
+          <text x="104" y="97" fill="#0c4e55">CODE_SCAN · 路由 / 注解 / 参数模型</text>
+        </g>
+        <text x="550" y="80" font-size="8.8" fill="#6a7480">回答“实际是什么”</text>
+        <text x="550" y="96" font-size="8.4" fill="#8b8377">准确但缺少业务意图</text>
+
+        <!-- runtime layer -->
+        <rect x="84" y="112" width="452" height="40" rx="7" fill="#fffdf8" stroke="#d9d1c2" stroke-width="1.2"/>
+        <text x="96" y="128" font-size="9.6" fill="#34424d" class="dh">使用层：线上真实怎么被调用</text>
+        <g font-size="8.8" class="mono">
+          <rect x="96" y="134" width="230" height="14" rx="4" fill="#f4efe5"/>
+          <text x="104" y="145" fill="#34424d">OTEL_RUNTIME · 待接入</text>
+        </g>
+        <text x="550" y="128" font-size="8.8" fill="#6a7480">回答“真实怎么用”</text>
+        <text x="550" y="144" font-size="8.4" fill="#8b8377">最贴近事实，但可能不全</text>
+
+        <!-- human backfill -->
+        <rect x="560" y="164" width="132" height="22" rx="5" fill="#f8e8e1" stroke="#bd4a30" stroke-width="1"/>
+        <text x="626" y="179" text-anchor="middle" font-size="8.8" fill="#8f3320">HUMAN · 人工校正 / 锁定</text>
+
+        <!-- output bar -->
+        <rect x="84" y="188" width="608" height="28" rx="6" fill="#13222c"/>
+        <text x="100" y="206" font-size="9.6" fill="#f5efe2" class="dh">接口资产</text>
+        <text x="172" y="206" font-size="8.8" fill="#b9c0c2">= 六类来源的证据集合 + 字段级裁决 + 人工锁定；可追溯，不被单一来源覆盖</text>
+      </svg>
+      <div class="figcap"><span><b>图 2-1</b>接口来源的三个层次与人工校正</span><span>对应实现：<code>api_assets.py</code> 的 <code>SOURCE_TYPES</code></span></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:14%;">来源</th><th style="width:17%;">回答的问题</th><th style="width:26%;">优势</th><th style="width:24%;">局限</th><th style="width:19%;">平台如何使用</th></tr></thead>
+        <tbody>
+          <tr><td><b>SPEC</b><br><span class="tiny">规范导入</span></td><td>对外声明了什么</td><td>结构完整、有字段说明与示例，适合批量生成</td><td>容易与实现漂移，文档可能长期未更新</td><td>解析为端点与契约，契约类字段优先级高</td></tr>
+          <tr><td><b>CODE_SCAN</b><br><span class="tiny">代码扫描</span></td><td>代码实际暴露了什么</td><td>与实际路由、参数模型一致，覆盖隐藏接口</td><td>不解释业务意图，动态路由可能解析不全</td><td>作为接口存在性与服务归属的主证据</td></tr>
+          <tr><td><b>DOC_PARSE</b><br><span class="tiny">需求设计</span></td><td>业务希望提供什么</td><td>带业务规则、角色与流程，适合发现缺口</td><td>常停留在方案层，未必与最终实现一致</td><td>与需求关联，补充用例依据与验收场景</td></tr>
+          <tr><td><b>HUMAN</b><br><span class="tiny">人工维护</span></td><td>人确认后的结论</td><td>能裁决冲突、补全业务语义与目录</td><td>依赖人工，成本高且可能忘记更新</td><td>字段进入 <code>lockedFields</code>，自动同步不覆盖</td></tr>
+          <tr><td><b>AI_INFER</b><br><span class="tiny">模型推断</span></td><td>看起来还可能有什么</td><td>能从自然语言快速起草，降低冷启动成本</td><td>可能臆造字段或规则，可信度最低</td><td>只作线索，生成草稿，必须经人评审</td></tr>
+          <tr><td><b>OTEL_RUNTIME</b><br><span class="tiny">运行时</span></td><td>线上真实怎么被调用</td><td>反映真实调用路径、参数分布与使用频率</td><td>依赖埋点与采样，测试环境未必有数据</td><td>当前“待接入”，仅作规划，不作为已有证据</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 2-1 六种接口来源对比。它们不是互斥选项，而是同一条接口资产上的多份证据。</div>
+    </div>
+
+    <div class="note tip"><span class="lab">核心原则</span><p><strong>来源是证据，不是真相。</strong>代码回答“实际是什么”，规范回答“声明是什么”，人工负责在冲突时裁决；每条证据都保留在 <code>sources[]</code> 中，后续任何同步都不能悄悄抹掉来源。</p></div>
+
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>接口资产的来源体系：规范、代码扫描、需求、人工、AI 推断、运行时六类证据。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>先核对同一接口的多份来源；发现冲突时，把“以谁为准”写进用例依据，而不是猜。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>单一来源必然有盲区；保留证据与人工锁定，才能在自动同步时不丢信息、不覆盖关键修订。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>接口同时是代码事实与协作约定；事实靠扫描，约定靠规范与人工，二者需要分层裁决。</p></div>
+    </div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成：测试对象从哪来</span><span class="pn"><b>07</b> / 35</span></div>
+</section>
+
+<!-- ============ P8 CH2 2.2 ============ -->
+<section class="page" id="p8">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>2.2 一条接口资产由什么构成</span></div><div class="right">契约字段与归一化</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">2.2</span>接口资产的解剖：不止是方法与路径</h3>
+    <p>在平台里，一条接口资产不只是 <code>GET /api/orders</code> 这一行字。它要能支撑调试、用例生成、场景编排、覆盖率统计与版本对比，因此必须携带完整的<strong>契约信息</strong>与<strong>来源信息</strong>。</p>
+
+    <div class="glossary">
+      <div class="gl-title">先懂术语</div>
+      <p><b>契约字段</b>：描述接口输入输出的结构，如参数位置（path / query / body）、是否必填、类型、响应字段。<b>路径归一化</b>：把 <code>{orderId}</code>、<code>:id</code>、<code>&lt;id&gt;</code> 等不同写法统一成同一种占位形式，避免同一个接口被登记多次。<b>鉴权要求</b>：调用该接口需要哪种身份，如公开、已登录。</p>
+    </div>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 118" class="diagram" aria-label="路径归一化与接口身份">
+        <defs><marker id="arT2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker></defs>
+        <g font-size="9" class="mono">
+          <rect x="6" y="6" width="186" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="16" y="22" fill="#34424d">GET /api/orders/{orderId}</text>
+          <rect x="6" y="39" width="186" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="16" y="55" fill="#34424d">GET /api/orders/:id</text>
+          <rect x="6" y="72" width="186" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="16" y="88" fill="#34424d">GET /api/orders/&lt;id&gt;?x=1</text>
+        </g>
+        <text x="99" y="112" text-anchor="middle" font-size="8.4" fill="#8b8377">不同框架、不同人写出的三种路径</text>
+        <line x1="200" y1="52" x2="234" y2="52" stroke="#12636b" stroke-width="1.5" marker-end="url(#arT2)"/>
+        <rect x="240" y="22" width="210" height="62" rx="7" fill="#e3efed" stroke="#12636b" stroke-width="1.2"/>
+        <text x="252" y="40" font-size="9.4" fill="#0c4e55" class="dh">normalize_path</text>
+        <text x="252" y="56" font-size="8.4" fill="#24565b">去掉主机 / query / hash，合并斜杠</text>
+        <text x="252" y="71" font-size="8.4" fill="#24565b">参数段统一成 <tspan class="mono">{}</tspan></text>
+        <line x1="458" y1="52" x2="492" y2="52" stroke="#12636b" stroke-width="1.5" marker-end="url(#arT2)"/>
+        <rect x="498" y="18" width="196" height="70" rx="7" fill="#13222c"/>
+        <text x="510" y="36" font-size="8.6" fill="#9fb2b8" class="mono">endpoint_key</text>
+        <text x="510" y="56" font-size="11.5" fill="#f5efe2" class="mono">GET /api/orders/{}</text>
+        <text x="510" y="75" font-size="8.3" fill="#a9bdc2">= 一条接口的唯一身份</text>
+        <text x="603" y="110" text-anchor="middle" font-size="8.4" fill="#8b8377">跨来源去重、合并、关联用例都依赖它</text>
+      </svg>
+      <div class="figcap"><span><b>图 2-2</b>路径归一化：先统一“身份”，再谈合并</span><span>对应实现：<code>api_assets.normalize_path / endpoint_key</code></span></div>
+    </div>
+
+    <div class="g-3-2" style="gap:4.5mm;">
+      <div class="table-wrap" style="margin-top:0;">
+        <table class="t compact">
+          <thead><tr><th style="width:20%;">资产字段</th><th style="width:37%;">示例（POST /api/orders）</th><th>测试时拿来做什么</th></tr></thead>
+          <tbody>
+            <tr><td><b>身份</b></td><td><code>method</code> + <code>path</code>：POST + /api/orders</td><td>用例的 <code>relatedApi</code>，报告归组与覆盖率定位</td></tr>
+            <tr><td><b>摘要 / 归属</b></td><td>创建订单 · 模块 <code>orders</code> · 服务 <code>order-service</code></td><td>按业务目录管理，决定 Feature 分组</td></tr>
+            <tr><td><b>来源</b></td><td><code>sources[]</code>：CODE_SCAN + SPEC；字段来源可分别记录</td><td>追溯“这条断言凭什么”，冲突时裁决</td></tr>
+            <tr><td><b>请求结构</b></td><td><code>params</code>（path/query）+ <code>bodyFields</code>：productId、quantity、couponCode</td><td>构造请求体、生成必填/边界/类型用例</td></tr>
+            <tr><td><b>响应结构</b></td><td><code>shape: object</code> + <code>fields</code>：orderId、amount、status</td><td>生成结构断言（字段存在 / 非空）</td></tr>
+            <tr><td><b>鉴权要求</b></td><td><code>authRequirement: authenticated</code></td><td>决定是否生成“未携带令牌”安全用例</td></tr>
+            <tr><td><b>关联表</b></td><td><code>orders</code>（确认关系）、<code>inventory</code>（示例扩展）</td><td>生成落库回查、读一致性、无副作用 SQL</td></tr>
+            <tr><td><b>状态与版本</b></td><td><code>status: active</code>；每次人工编辑记录版本</td><td>过滤下线接口；追踪契约何时变化</td></tr>
+          </tbody>
+        </table>
+        <div class="table-cap">表 2-2 接口资产的核心字段。左列每一行都会在后续用例设计中再次出现。</div>
+      </div>
+      <div>
+        <div class="card warm" style="padding:3mm 3.4mm;">
+          <div class="card-label">契约 → 用例的翻译表</div>
+          <div class="kv" style="font-size:7.6pt;gap:1.3mm 2.5mm;">
+            <dt>必填字段</dt><dd>→ 缺少必填 → “被拒绝”断言</dd>
+            <dt>类型 integer</dt><dd>→ 非法类型 / 小数 → 参数错误</dd>
+            <dt>业务规则 1–99</dt><dd>→ 边界值 0、1、99、100</dd>
+            <dt>鉴权要求</dt><dd>→ 无令牌 401、错误角色 403</dd>
+            <dt>响应字段</dt><dd>→ 字段存在、JSONPath 值断言</dd>
+            <dt>关联表</dt><dd>→ 写后回查 / 读后一致 / 无副作用</dd>
+          </div>
+        </div>
+        <div class="note mt2" style="padding:2.4mm 3mm;"><span class="lab">注意</span><p style="font-size:7.8pt;">契约里没有声明的字段或业务规则，平台<strong>不会臆造</strong>；此时用例会标记 <code>needsTestData</code> 或补充设计依据，等待人工补齐。</p></div>
+      </div>
+    </div>
+
+    <div class="fourq four" style="margin-top:3mm;">
+      <div class="q"><div class="qk">是什么</div><p>接口资产是带来源证据的契约登记：身份、请求/响应结构、鉴权、关联表与版本。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>把契约字段逐项翻译成用例：必填→缺参、类型→非法值、规则→边界、关联表→DB 校验。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>下游有调试、生成、编排、统计等不同消费者，只有结构化契约才能被复用而不是靠人读文档。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>接口是稳定的调用边界；把结构、来源与关系一次性建模，避免每个测试环节重复解析与猜测。</p></div>
+    </div>
+    <div class="big-quote" style="font-size:12.5pt;margin-top:3mm;margin-bottom:0;">接口资产不是“接口清单”，而是<em>契约 + 证据 + 关系</em>的三合一。<small>—— 后续的用例生成、执行校验与质量统计，都从这张资产卡出发</small></div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成：测试对象从哪来</span><span class="pn"><b>08</b> / 35</span></div>
+</section>
+
+<!-- ============ P9 CH2 2.3 ============ -->
+<section class="page" id="p9">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>2.3 从来源到资产：合并流水线</span></div><div class="right">证据、裁决与同步策略</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">2.3</span>把多份来源合成一份可信资产</h3>
+    <p>同一条 <code>POST /api/orders</code> 可能同时出现在规范文档、代码扫描结果和需求设计里。平台的处理方式不是“后导入的覆盖先导入的”，而是一条可审计的流水线：先统一身份，再逐字段裁决，最后把结果交给下游。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 258" class="diagram" aria-label="接口资产合并流水线">
+        <defs>
+          <marker id="arP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+          <marker id="arP2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker>
+        </defs>
+        <!-- sources -->
+        <text x="8" y="14" font-size="8.6" fill="#8b8377" class="dh">输入：六类来源</text>
+        <g font-size="8.6" class="mono">
+          <rect x="8" y="22" width="104" height="24" rx="5" fill="#f5ecd8" stroke="#d8c79f"/><text x="16" y="38" fill="#7d5920">SPEC</text>
+          <rect x="8" y="52" width="104" height="24" rx="5" fill="#e3efed" stroke="#9cc3c1"/><text x="16" y="68" fill="#0c4e55">CODE_SCAN</text>
+          <rect x="8" y="82" width="104" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="16" y="98" fill="#34424d">DOC_PARSE</text>
+          <rect x="8" y="112" width="104" height="24" rx="5" fill="#f8e8e1" stroke="#e2b7a8"/><text x="16" y="128" fill="#8f3320">HUMAN</text>
+          <rect x="8" y="142" width="104" height="24" rx="5" fill="#f4efe5" stroke="#d9d1c2"/><text x="16" y="158" fill="#6a7480">AI_INFER</text>
+          <rect x="8" y="172" width="104" height="24" rx="5" fill="#f4efe5" stroke="#d9d1c2"/><text x="16" y="188" fill="#6a7480">OTEL_RUNTIME</text>
+        </g>
+        <line x1="118" y1="106" x2="142" y2="106" stroke="#bd4a30" stroke-width="1.5" marker-end="url(#arP)"/>
+
+        <!-- stage 1 -->
+        <rect x="148" y="46" width="112" height="118" rx="8" fill="#fffdf8" stroke="#bd4a30" stroke-width="1.3"/>
+        <text x="160" y="66" font-size="9.2" fill="#bd4a30" class="mono">01 · 解析归一</text>
+        <text x="160" y="88" font-size="10" fill="#18232c" class="dh">统一接口身份</text>
+        <text x="160" y="106" font-size="8.4" fill="#5d6871">OpenAPI 解析路径、</text>
+        <text x="160" y="120" font-size="8.4" fill="#5d6871">参数、请求体与响应</text>
+        <text x="160" y="134" font-size="8.4" fill="#5d6871">结构；路径归一化</text>
+        <text x="160" y="148" font-size="8.4" fill="#5d6871">为 GET /api/x/{}</text>
+        <line x1="262" y1="106" x2="286" y2="106" stroke="#bd4a30" stroke-width="1.5" marker-end="url(#arP)"/>
+
+        <!-- stage 2 -->
+        <rect x="292" y="30" width="142" height="150" rx="8" fill="#e3efed" stroke="#12636b" stroke-width="1.3"/>
+        <text x="304" y="50" font-size="9.2" fill="#0c4e55" class="mono">02 · 字段裁决</text>
+        <text x="304" y="72" font-size="10" fill="#18232c" class="dh">按用途选优先级</text>
+        <text x="304" y="92" font-size="8.4" fill="#24565b">• 服务/模块：代码扫描优先</text>
+        <text x="304" y="108" font-size="8.4" fill="#24565b">• 契约：规范优先</text>
+        <text x="304" y="124" font-size="8.4" fill="#24565b">• 摘要：规范 / 人工优先</text>
+        <text x="304" y="140" font-size="8.4" fill="#24565b">• 人工编辑字段锁定</text>
+        <text x="304" y="156" font-size="8.4" fill="#24565b">• sources[] 保留证据链</text>
+        <line x1="436" y1="106" x2="460" y2="106" stroke="#12636b" stroke-width="1.5" marker-end="url(#arP2)"/>
+
+        <!-- stage 3 -->
+        <rect x="466" y="46" width="108" height="118" rx="8" fill="#13222c"/>
+        <text x="478" y="66" font-size="9.2" fill="#e9a27f" class="mono">03 · 资产台账</text>
+        <text x="478" y="88" font-size="10" fill="#f5efe2" class="dh">apiDefs</text>
+        <text x="478" y="106" font-size="8.4" fill="#a9bdc2">一条接口一条记录</text>
+        <text x="478" y="120" font-size="8.4" fill="#a9bdc2">字段来源可追溯</text>
+        <text x="478" y="134" font-size="8.4" fill="#a9bdc2">人工锁定不覆盖</text>
+        <text x="478" y="148" font-size="8.4" fill="#a9bdc2">变更记录版本</text>
+        <line x1="576" y1="106" x2="600" y2="106" stroke="#12636b" stroke-width="1.5" marker-end="url(#arP2)"/>
+
+        <!-- consumers -->
+        <text x="604" y="14" font-size="8.6" fill="#8b8377" class="dh">下游使用</text>
+        <g font-size="8.4">
+          <rect x="604" y="26" width="90" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="612" y="42" fill="#34424d">接口调试</text>
+          <rect x="604" y="56" width="90" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="612" y="72" fill="#34424d">用例生成</text>
+          <rect x="604" y="86" width="90" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="612" y="102" fill="#34424d">场景编排</text>
+          <rect x="604" y="116" width="90" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="612" y="132" fill="#34424d">覆盖率统计</text>
+          <rect x="604" y="146" width="90" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="612" y="162" fill="#34424d">版本对比</text>
+          <rect x="604" y="176" width="90" height="24" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="612" y="192" fill="#34424d">需求关联</text>
+        </g>
+
+        <!-- bottom flow -->
+        <rect x="148" y="212" width="546" height="38" rx="7" fill="#f5ecd8" stroke="#d8c79f"/>
+        <text x="162" y="228" font-size="8.8" fill="#7d5920" class="dh">同步机制：先预览，再应用</text>
+        <text x="162" y="242" font-size="8.4" fill="#5c4a22">sync-preview 只计算差异（新增 / 更新 / 冲突 / 未变）→ 人工判断 → sync-apply 应用策略时不覆盖人工锁定字段</text>
+      </svg>
+      <div class="figcap"><span><b>图 2-3</b>接口资产合并流水线：统一身份 → 字段裁决 → 台账 → 下游</span><span>对应实现：<code>api_assets.py</code> / <code>routers/testing.py</code></span></div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:1mm;">
+      <table class="t compact">
+        <thead><tr><th style="width:17%;">同步策略</th><th style="width:49%;">对已有接口做什么</th><th>适用时机</th></tr></thead>
+        <tbody>
+          <tr><td><code>add_only</code></td><td>只补新增接口，已有接口一个字段都不改</td><td>只想知道扫描/规范里漏了哪些接口</td></tr>
+          <tr><td><code>merge_contract</code></td><td>补充新增；已有接口只合并契约字段，人工锁定字段保持不变</td><td>代码扫描更新了参数或响应结构，人工补充的业务信息要保留</td></tr>
+          <tr><td><code>apply_all</code></td><td>补充新增；已有接口按字段优先级全面合并（仍不覆盖锁定字段）</td><td>首次纳管，或确认没有需要保护的人工改动</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 2-3 同步应用策略。预览（sync-preview）与冲突列表是应用策略的前置步骤，而不是可选项。</div>
+    </div>
+
+    <div class="g-2" style="gap:4.5mm;">
+      <div class="note tip" style="margin:0;"><span class="lab">为什么先预览</span><p>“同步”本质上是自动改写资产。先 dry-run 让人看到新增多少、更新哪些字段、哪些与人工编辑冲突，再决定是否应用；避免工具替人做不可逆的决定。</p></div>
+      <div class="card" style="padding:2.6mm 3.2mm;">
+        <div class="card-label">对应代码</div>
+        <p class="small" style="margin-bottom:0;line-height:1.6;"><code>api_spec_parser.parse_spec_text</code> 解析 OpenAPI/Swagger；<code>api_assets.normalize_path / endpoint_key</code> 归一身份；<code>FIELD_PRIORITY</code> 与 <code>merge_endpoint</code> 做字段裁决与合并；<code>api_versions.record_version</code> 记录版本。</p>
+      </div>
+    </div>
+
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>把多来源接口合成可信资产的可审计流水线：归一 → 裁决 → 台账 → 下游。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>来源更新后先跑差异预览，审阅新增/更新/冲突，再按风险选同步策略。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>自动同步要能重复执行且不丢信息；人工锁定字段保护业务判断，sources[] 保留证据。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>以“方法+归一化路径”为主键做集合并集，字段级按用途选源，变更以版本形式记录。</p></div>
+    </div>
+
+    <div class="footer-note"><span>一句话记住：接口资产的价值不在“有”，而在“知道它从哪来、改过什么、以哪份为准”。</span><span>下一章：拿这份资产设计用例</span></div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成：测试对象从哪来</span><span class="pn"><b>09</b> / 35</span></div>
+</section>
+
+<!-- ============ P10 CH2 2.4 DOC REVIEW ============ -->
+<section class="page" id="doc-review">
+  <div class="ph"><div class="left"><span class="ch">02 · 接口来源与构成</span><span>2.4 文档评审与测试点初拆</span></div><div class="right">接口文档本身就是第一个被测对象</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">2.4</span>接口文档评审：先拆测试点，再写用例</h3>
+    <p>很多接口问题不是执行时才冒出来的，而是在文档阶段就没有说清。测试新人最容易犯的错，是拿到路径和示例就急着发请求；更有效的做法是先把文档<strong>改写成一个输入模型 + 输出模型</strong>，测试点会自然浮现。</p>
+
+    <div class="g-2" style="gap:4.5mm;">
+      <div>
+        <div class="card warm" style="padding:2.8mm 3.4mm;margin-bottom:2.2mm;">
+          <div class="card-label">评审文档先问四个问题</div>
+          <div class="steps" style="gap:1.25mm;">
+            <div class="step"><div class="n">1</div><div class="txt"><b>解决什么业务问题？</b><span>成功标准是什么，谁会调用，在哪个业务链路里。</span></div></div>
+            <div class="step"><div class="n">2</div><div class="txt"><b>哪些输入合法，哪些非法？</b><span>必填、类型、长度、枚举、精度、默认值是否写清。</span></div></div>
+            <div class="step"><div class="n">3</div><div class="txt"><b>成功和失败分别长什么样？</b><span>HTTP 状态码、业务码、错误文案、失败示例不能缺。</span></div></div>
+            <div class="step"><div class="n">4</div><div class="txt"><b>调用后有什么副作用？</b><span>落库、扣库存、发消息、调第三方，以及幂等与重试语义。</span></div></div>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin:0;">
+          <table class="t compact">
+            <thead><tr><th style="width:26%;">文档项</th><th>至少要写清</th></tr></thead>
+            <tbody>
+              <tr><td><b>接口标识</b></td><td>方法、路径、版本、名称、负责人</td></tr>
+              <tr><td><b>入参</b></td><td>字段名、位置、类型、必填、约束、示例</td></tr>
+              <tr><td><b>出参</b></td><td>状态码、业务码、字段定义、成功与失败示例</td></tr>
+              <tr><td><b>鉴权 / 规则</b></td><td>需要什么角色或令牌；前置条件、状态流转、幂等说明</td></tr>
+              <tr><td><b>副作用</b></td><td>是否落库、发消息、调第三方、影响缓存</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 2-4 一份合格接口文档的最低内容。只写成功示例、不写失败场景，是最常见的缺口。</div>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="sub">把文档改写成两个模型（以创建订单为例）</h4>
+        <div class="code light" style="font-size:6.7pt;line-height:1.5;padding:2.4mm 3mm;margin-top:1.2mm;">
+          <div class="code-label" style="color:#7a7263;"><b>输入模型</b><span>请求侧</span></div><span class="k">method</span>  = POST
+<span class="k">path</span>    = /api/orders
+<span class="k">headers</span> = Authorization / Content-Type / Idempotency-Key
+<span class="k">body</span>    = productId, quantity, couponCode
+
+<div class="code-label" style="color:#7a7263;margin-top:1.2mm;"><b>输出模型</b><span>响应 + 副作用</span></div><span class="k">HTTP</span>    = 200 / 400 / 401 / 409 / 500
+<span class="k">code</span>    = 0 / 40001 / STOCK_NOT_ENOUGH
+<span class="k">data</span>    = orderId, amount, status
+<span class="k">effects</span> = 写 orders、扣库存、发待支付消息
+        </div>
+        <div class="note mt2" style="padding:2.4mm 3mm;"><span class="lab">怎么用</span><p style="font-size:7.8pt;">输入模型的每个字段都能翻译成参数用例；输出模型的每个分支都能翻译成断言；<code>effects</code> 一栏直接决定要不要做数据库回查与无副作用校验。</p></div>
+      </div>
+    </div>
+
+    <div class="figure" style="margin-top:2.4mm;">
+      <svg viewBox="0 0 700 66" class="diagram" aria-label="从文档到用例清单的拆解链路">
+        <defs><marker id="arDoc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <g font-size="9" fill="#34424d">
+          <rect x="4" y="12" width="122" height="40" rx="6" fill="#f5ecd8" stroke="#d8c79f"/><text x="65" y="30" text-anchor="middle" class="dh">读业务规则</text><text x="65" y="43" text-anchor="middle" font-size="7.6" fill="#7d5920">成功标准与前置条件</text>
+          <rect x="140" y="12" width="122" height="40" rx="6" fill="#fffdf8" stroke="#d9d1c2"/><text x="201" y="30" text-anchor="middle" class="dh">拆输入模型</text><text x="201" y="43" text-anchor="middle" font-size="7.6" fill="#68737d">字段 / 约束 / 鉴权</text>
+          <rect x="276" y="12" width="122" height="40" rx="6" fill="#fffdf8" stroke="#d9d1c2"/><text x="337" y="30" text-anchor="middle" class="dh">拆输出模型</text><text x="337" y="43" text-anchor="middle" font-size="7.6" fill="#68737d">状态码 / 业务码 / data</text>
+          <rect x="412" y="12" width="138" height="40" rx="6" fill="#e3efed" stroke="#9cc3c1"/><text x="481" y="30" text-anchor="middle" fill="#0c4e55" class="dh">补副作用与依赖</text><text x="481" y="43" text-anchor="middle" font-size="7.6" fill="#24565b">DB / 缓存 / MQ / 第三方</text>
+          <rect x="564" y="12" width="132" height="40" rx="6" fill="#f8e8e1" stroke="#e2b7a8"/><text x="630" y="30" text-anchor="middle" fill="#8f3320" class="dh">形成用例清单</text><text x="630" y="43" text-anchor="middle" font-size="7.6" fill="#6e2d1c">参数 + 业务 + 链路</text>
+          <g stroke="#bd4a30" stroke-width="1.2" marker-end="url(#arDoc)">
+            <line x1="126" y1="32" x2="138" y2="32"/><line x1="262" y1="32" x2="274" y2="32"/><line x1="398" y1="32" x2="410" y2="32"/><line x1="550" y1="32" x2="562" y2="32"/>
+          </g>
+        </g>
+      </svg>
+      <div class="figcap" style="margin-top:0;"><span><b>图 2-4</b>从文档到用例清单的拆解链路</span><span>不是“把文档看完”，而是“把问题问出来”</span></div>
+    </div>
+
+    <h4 class="sub" style="margin-top:1.6mm;">测试点六层拆法：用同一个订单接口走一遍</h4>
+    <div class="table-wrap" style="margin-top:1.2mm;">
+      <table class="t compact">
+        <thead><tr><th style="width:12%;">层次</th><th style="width:36%;">关注问题</th><th>POST /api/orders 的测试点示例</th></tr></thead>
+        <tbody>
+          <tr><td><b>协议层</b></td><td>方法、路径、请求头、Content-Type 是否符合约定</td><td>用错 Content-Type 提交 JSON；URL 大小写或尾部斜杠差异</td></tr>
+          <tr><td><b>参数层</b></td><td>必填、类型、长度、格式、枚举、精度</td><td><code>quantity</code> 缺省 / <code>"abc"</code> / <code>0</code> / <code>100</code>；<code>productId</code> 不存在</td></tr>
+          <tr><td><b>业务层</b></td><td>业务规则是否真的执行</td><td>库存不足应拒绝；优惠券过期不能抵扣；金额 = 单价 × 数量 − 优惠</td></tr>
+          <tr><td><b>状态层</b></td><td>前置状态与合法迁移</td><td>已取消订单再次支付应被拒绝；已支付订单不能重复取消</td></tr>
+          <tr><td><b>副作用层</b></td><td>落库、缓存、消息、第三方调用</td><td>下单成功订单表 +1、库存预占 2、待支付消息发出；失败时均不变</td></tr>
+          <tr><td><b>安全层</b></td><td>鉴权、授权、越权、敏感信息与签名</td><td>无令牌 401；顾客 A 访问顾客 B 的订单 → 403/404；错误角色调用</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 2-5 接口测试点六层拆法（对应通用篇的拆点模板）。前两层来自契约，后四层来自业务规则、系统机制与依赖。</div>
+    </div>
+
+    <div class="note warn"><span class="lab">文档常见坑</span><p>只写成功示例、不写失败场景；只写字段名不写约束；状态流转条件缺失；接口行为变了文档没更新；对幂等、重试、回调与异步补偿只字未提。评审时把这些问出来，比执行阶段返工便宜得多。</p></div>
+  </div>
+  <div class="pf"><span>02 · 接口来源与构成：测试对象从哪来</span><span class="pn"><b>10</b> / 35</span></div>
+</section>
+
+<!-- ============ P10 CH3 3.1 ============ -->
+<section class="page" id="p10">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>把风险翻译成检查点</span></div><div class="right">3.1 用例的解剖</div></div>
+  <div class="pb">
+    <div class="chapter-head">
+      <div style="display:flex;align-items:flex-end;gap:4mm;">
+        <div class="num">03</div>
+        <div>
+          <div class="kicker">TEST DESIGN</div>
+          <h2>用例设计维度</h2>
+        </div>
+      </div>
+      <div class="deck">有了一条接口资产，下一步是回答“测哪些情况”。用例不是随手写几个请求，而是把契约、业务规则与风险翻译成可判定的检查点。</div>
+    </div>
+
+    <div class="glossary">
+      <div class="gl-title">本章术语 · 先用再讲</div>
+      <p><b>断言</b>：对响应提出的、可判定真假的检查条件。<b>前置条件</b>：用例执行前必须满足的状态或数据。<b>设计方法</b>：推导用例的系统化思路，如等价类、边界值、错误猜测。<b>优先级</b>：风险与影响的分级，平台用 P0 / P1 / P2 表示，资金、库存、认证等关键路径为 P0。</p>
+    </div>
+
+    <h3 class="sec"><span class="tag">3.1</span>一条可执行的用例长什么样</h3>
+    <p>测试新人最容易写出的用例是“调用接口，检查返回 200”。它在人读起来像一句话，却缺少可复现的输入和可判定的标准。平台的用例模型强制补齐三件事：<strong>怎么发请求、检查什么、依据是什么</strong>。</p>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:18%;">字段</th><th style="width:42%;">示例：创建订单 — 缺少必填 quantity</th><th>作用</th></tr></thead>
+        <tbody>
+          <tr><td><code>title</code></td><td>创建订单-缺少必填 quantity</td><td>人可读，也用于报告与缺陷标题</td></tr>
+          <tr><td><code>relatedApi</code></td><td><code>POST /api/orders</code></td><td>绑定被测接口；报告按接口归组</td></tr>
+          <tr><td><code>kind / designMethod</code></td><td>负向 · 等价类划分（必填校验）</td><td>说明“为什么是这条用例”，便于评审覆盖度；缺字段不属于边界值</td></tr>
+          <tr><td><code>priority</code></td><td>P2（负向缺参）；正常调用为 P0</td><td>决定回归顺序与失败响应优先级</td></tr>
+          <tr><td><code>precondition</code></td><td>目标环境可用；顾客令牌已就绪</td><td>执行前检查，避免把环境问题当产品缺陷</td></tr>
+          <tr><td><code>requestBody</code></td><td><code>{"productId":"P10086"}</code>（故意不传 quantity）</td><td>显式请求数据；不写则由契约自动构造</td></tr>
+          <tr><td><code>expected</code></td><td>HTTP 400 或业务码 40000，且无副作用</td><td>人读的预期结果；机器判定以 <code>assertions</code> 为准</td></tr>
+          <tr><td><code>assertions</code></td><td><code>被拒绝</code>；另有 DB 计数校验</td><td>逐条判定，全部通过才算通过</td></tr>
+          <tr><td><code>verify / dbCheck</code></td><td>依据：契约 <code>bodyFields.quantity.required=true</code>；SQL 查订单表行数</td><td>可追溯依据 + 数据层验证</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 3-1 一条接口用例的字段解剖。平台生成时会自动补齐 <code>verify</code> 与断言，而非只生成标题。</div>
+    </div>
+
+    <div class="g-2" style="gap:4mm;">
+      <div>
+        <h4 class="sub">同一接口的两条用例：一正一负</h4>
+        <div class="code light" style="font-size:6.7pt;line-height:1.5;padding:2.4mm 3mm;">
+          <div class="code-label" style="color:#7a7263;"><b>正向</b><span>等价类 · 合法输入</span></div>{
+  <span class="p">"title"</span>: <span class="s">"创建订单-正常调用"</span>,
+  <span class="p">"kind"</span>: <span class="s">"正向"</span>, <span class="p">"priority"</span>: <span class="s">"P0"</span>,
+  <span class="p">"requestBody"</span>: {<span class="p">"productId"</span>: <span class="s">"P10086"</span>,
+                   <span class="p">"quantity"</span>: <span class="n">2</span>},
+  <span class="p">"assertions"</span>: [
+    {<span class="p">"type"</span>: <span class="s">"状态码"</span>, <span class="p">"expected"</span>: <span class="s">"200"</span>},
+    {<span class="p">"type"</span>: <span class="s">"JSONPath"</span>, <span class="p">"expression"</span>: <span class="s">"$.code"</span>, <span class="p">"expected"</span>: <span class="s">"0"</span>},
+    {<span class="p">"type"</span>: <span class="s">"响应字段存在"</span>, <span class="p">"expression"</span>: <span class="s">"$.data.orderId"</span>}
+  ]
+}
+        </div>
+      </div>
+      <div>
+        <h4 class="sub">四条金线：判断用例是否合格</h4>
+        <div class="steps">
+          <div class="step"><div class="n">1</div><div class="txt"><b>可判定</b><span>预期能翻译成机器可比较的断言，不写“返回正确”“正常”。</span></div></div>
+          <div class="step"><div class="n">2</div><div class="txt"><b>可复现</b><span>输入、身份、前置数据明确；重复执行结果一致，不依赖别人刚跑过的数据。</span></div></div>
+          <div class="step"><div class="n">3</div><div class="txt"><b>有依据</b><span>能指回契约字段、业务规则或风险点，说明为什么测这一条。</span></div></div>
+          <div class="step"><div class="n">4</div><div class="txt"><b>单一职责</b><span>一条用例只验证一个主要行为，失败时能直接定位原因。</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note warn"><span class="lab">反例</span><p>“调用创建订单，检查是否成功。”——没有请求体、没有断言、没有依据；执行时只能人工看响应，不同人得出不同结论。平台里这类用例即使“跑过”，也只会得到 <code>已执行</code>，而不是 <code>通过</code>。</p></div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度：把风险翻译成检查点</span><span class="pn"><b>11</b> / 35</span></div>
+</section>
+
+<!-- ============ P11 CH3 3.2 ============ -->
+<section class="page" id="p11">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.2 功能设计维度</span></div><div class="right">五种方法看同一接口</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">3.2</span>从“想到什么测什么”到系统覆盖</h3>
+    <p>接口的输入空间几乎是无限的：数量可以传任意整数、字符串、null，甚至多传字段。系统化设计方法不是让你穷举，而是用有限用例覆盖等价的风险类别。</p>
+
+    <div class="glossary">
+      <div class="gl-title">先懂术语</div>
+      <p><b>等价类划分</b>：把输入分成若干组，假设同组内取值对程序的处理方式相同，每组选代表测试。<b>边界值分析</b>：重点测取值区间的端点及其相邻值，因为错误常发生在边界。<b>错误猜测</b>：凭经验列出容易出错的情况。<b>状态迁移</b>：按业务状态及允许的转换路径设计用例。<b>权限测试</b>：验证不同身份能否访问、是否越权。</p>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:15%;">设计方法</th><th style="width:22%;">回答的核心问题</th><th style="width:30%;">对 POST /api/orders 的取值</th><th>预期判定</th></tr></thead>
+        <tbody>
+          <tr><td><b>等价类划分</b></td><td>哪些输入会被同样处理？</td><td>有效：<code>quantity=2</code>、商品在售有库存；无效：<code>quantity="abc"</code>、商品不存在</td><td>有效 → 200/code=0；无效 → 被拒绝</td></tr>
+          <tr><td><b>边界值分析</b></td><td>端点与之外会发生什么？</td><td><code>quantity</code> 取 0、1、2、99、100（规则为 1–99 的整数）</td><td>1 与 99 成功；0 与 100 被拒绝；无脏数据</td></tr>
+          <tr><td><b>错误猜测</b></td><td>哪些地方最容易写错？</td><td>缺必填字段、空 JSON、错误 <code>Content-Type</code>、畸形 JSON、重复提交</td><td>明确拒绝或幂等处理；不返回 500</td></tr>
+          <tr><td><b>状态迁移</b></td><td>哪些状态变化是合法的？</td><td>待支付订单可支付或取消；已取消订单再次支付；已支付订单按同一幂等键重试</td><td>非法迁移被拒绝；幂等重试按契约返回原结果且不重复扣款</td></tr>
+          <tr><td><b>安全 / 权限</b></td><td>谁有资格做这件事？</td><td>不带令牌、过期令牌、普通顾客访问他人订单、错误角色调用</td><td>401 / 403 / 404，不泄露数据，无副作用</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 3-2 五种设计方法在同一个接口上的落地。每条用例的设计方法都会记录在 <code>designMethod</code> 字段。</div>
+    </div>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 186" class="diagram" aria-label="创建订单接口的用例覆盖树">
+        <defs>
+          <marker id="arB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a77928"/></marker>
+        </defs>
+        <!-- root -->
+        <rect x="6" y="52" width="132" height="74" rx="8" fill="#13222c"/>
+        <text x="18" y="72" font-size="8.2" fill="#e9a27f" class="mono">CONTRACT</text>
+        <text x="18" y="90" font-size="10" fill="#f5efe2" class="mono">POST /api/orders</text>
+        <text x="18" y="106" font-size="8.2" fill="#a9bdc2">契约 + 业务规则</text>
+        <text x="18" y="119" font-size="8.2" fill="#a9bdc2">1 个接口 · 6 类风险</text>
+        <!-- connectors -->
+        <g stroke="#c9b087" stroke-width="1.1" fill="none">
+          <path d="M138 89 C 160 89, 160 36, 180 36"/>
+          <path d="M138 89 C 160 89, 160 96, 180 96"/>
+          <path d="M138 89 C 160 89, 160 156, 180 156"/>
+          <path d="M138 89 C 160 89, 160 36, 354 36"/>
+          <path d="M138 89 C 160 89, 160 96, 354 96"/>
+          <path d="M138 89 C 160 89, 160 156, 354 156"/>
+          <path d="M138 89 C 160 89, 160 36, 528 36"/>
+          <path d="M138 89 C 160 89, 160 96, 528 96"/>
+          <path d="M138 89 C 160 89, 160 156, 528 156"/>
+        </g>
+        <g font-size="8.6">
+          <!-- row 1 -->
+          <g>
+            <rect x="180" y="8" width="150" height="58" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="188" y="15" width="42" height="15" rx="7" fill="#e3efed"/><text x="209" y="26" text-anchor="middle" font-size="7.6" fill="#0c4e55">正向 P0</text>
+            <text x="190" y="44" font-size="9.6" fill="#18232c" class="dh">正常调用</text>
+            <text x="190" y="58" font-size="8.2" fill="#6a7480">合法参数 · 五层断言</text>
+          </g>
+          <g>
+            <rect x="354" y="8" width="150" height="58" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="362" y="15" width="42" height="15" rx="7" fill="#f5ecd8"/><text x="383" y="26" text-anchor="middle" font-size="7.6" fill="#7d5920">负向 P2</text>
+            <text x="364" y="44" font-size="9.6" fill="#18232c" class="dh">缺必填 quantity</text>
+            <text x="364" y="58" font-size="8.2" fill="#6a7480">被拒绝 + 无副作用</text>
+          </g>
+          <g>
+            <rect x="528" y="8" width="164" height="58" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="536" y="15" width="42" height="15" rx="7" fill="#f5ecd8"/><text x="557" y="26" text-anchor="middle" font-size="7.6" fill="#7d5920">边界 P2</text>
+            <text x="538" y="44" font-size="9.6" fill="#18232c" class="dh">quantity = 0 / 100</text>
+            <text x="538" y="58" font-size="8.2" fill="#6a7480">区间端点 · 业务码非 0</text>
+          </g>
+          <!-- row 2 -->
+          <g>
+            <rect x="180" y="68" width="150" height="58" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="188" y="75" width="42" height="15" rx="7" fill="#f8e8e1"/><text x="209" y="86" text-anchor="middle" font-size="7.6" fill="#8f3320">安全 P1</text>
+            <text x="190" y="104" font-size="9.6" fill="#18232c" class="dh">无令牌 / 过期令牌</text>
+            <text x="190" y="118" font-size="8.2" fill="#6a7480">401 不泄露业务数据</text>
+          </g>
+          <g>
+            <rect x="354" y="68" width="150" height="58" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="362" y="75" width="42" height="15" rx="7" fill="#e3efed"/><text x="383" y="86" text-anchor="middle" font-size="7.6" fill="#0c4e55">数据 P0</text>
+            <text x="364" y="104" font-size="9.6" fill="#18232c" class="dh">金额正确</text>
+            <text x="364" y="118" font-size="8.2" fill="#6a7480">179.80 与 DB 行一致</text>
+          </g>
+          <g>
+            <rect x="528" y="68" width="164" height="58" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="536" y="75" width="42" height="15" rx="7" fill="#e3efed"/><text x="557" y="86" text-anchor="middle" font-size="7.6" fill="#0c4e55">数据 P0</text>
+            <text x="538" y="104" font-size="9.6" fill="#18232c" class="dh">库存扣减 2</text>
+            <text x="538" y="118" font-size="8.2" fill="#6a7480">写入行回查 + 字段比对</text>
+          </g>
+          <!-- row 3 -->
+          <g>
+            <rect x="180" y="128" width="150" height="54" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="188" y="135" width="42" height="15" rx="7" fill="#e7e2d7"/><text x="209" y="146" text-anchor="middle" font-size="7.6" fill="#34424d">错误 P2</text>
+            <text x="190" y="164" font-size="9.6" fill="#18232c" class="dh">非法类型 / 缺字段</text>
+            <text x="190" y="176" font-size="8.2" fill="#6a7480">不是 500，不落库</text>
+          </g>
+          <g>
+            <rect x="354" y="128" width="150" height="54" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="362" y="135" width="42" height="15" rx="7" fill="#e7e2d7"/><text x="383" y="146" text-anchor="middle" font-size="7.6" fill="#34424d">场景 P1</text>
+            <text x="364" y="164" font-size="9.6" fill="#18232c" class="dh">已取消再支付</text>
+            <text x="364" y="176" font-size="8.2" fill="#6a7480">非法状态迁移被拒绝</text>
+          </g>
+          <g>
+            <rect x="528" y="128" width="164" height="54" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <rect x="536" y="135" width="42" height="15" rx="7" fill="#e3efed"/><text x="557" y="146" text-anchor="middle" font-size="7.6" fill="#0c4e55">并发 P1</text>
+            <text x="538" y="164" font-size="9.6" fill="#18232c" class="dh">库存只剩 1</text>
+            <text x="538" y="176" font-size="8.2" fill="#6a7480">并发下单只成功 1 笔</text>
+          </g>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 3-1</b>围绕一份契约展开的用例覆盖树（示例）</span><span>风险分层：P0 资金/库存/核心链路 · P1 正向与安全 · P2 一般负向</span></div>
+    </div>
+
+    <div class="note"><span class="lab">怎么测</span><p>设计顺序建议：先读契约与业务规则列出“输入维度”，再用等价类与边界值铺正向/负向，最后用错误猜测、状态迁移、安全与数据一致性补洞。每补一条，都问自己：“它能发现哪一类别人可能漏掉的缺陷？”</p></div>
+
+    <div class="fourq">
+      <div class="q"><div class="qk">是什么</div><p>从契约与业务规则推导测试输入的系统化方法集合：等价类、边界值、错误猜测、状态迁移、权限与数据一致性。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>先分有效/无效等价类，再测端点及相邻值，补常见错误与非法状态迁移，最后用越权与 DB 验证兜底。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>输入空间无限、执行时间有限；按风险取样，才能用有限用例覆盖最有价值的缺陷类型。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>多数缺陷集中在边界、分支条件与状态转换；等价类假设与边界效应让少量样本具备代表性。</p></div>
+    </div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度：把风险翻译成检查点</span><span class="pn"><b>12</b> / 35</span></div>
+</section>
+
+<!-- ============ P12 CH3 3.3 ============ -->
+<section class="page" id="p12">
+  <div class="ph"><div class="left"><span class="ch">03 · 用例设计维度</span><span>3.3 断言分层</span></div><div class="right">从“返回 200”到“数据正确”</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">3.3</span>断言分层：把“看起来对”变成“确实对”</h3>
+    <p>断言是用例的眼睛。断言写得浅，失败看不出来；写得乱，又会把正常变化误报成缺陷。平台按“离用户价值越近越强”的顺序，把断言分成五层，并规定<strong>所有断言都通过才算通过</strong>。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 204" class="diagram" aria-label="五层断言阶梯">
+        <defs><marker id="arS" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <g>
+          <rect x="10" y="144" width="120" height="42" rx="6" fill="#f4efe5" stroke="#cfc6b5"/>
+          <text x="20" y="160" font-size="8.2" fill="#68737d" class="mono">L1 协议层</text>
+          <text x="20" y="175" font-size="8.7" fill="#34424d">HTTP 200 · Content-Type</text>
+          <rect x="150" y="110" width="120" height="42" rx="6" fill="#e3efed" stroke="#9cc3c1"/>
+          <text x="160" y="126" font-size="8.2" fill="#0c4e55" class="mono">L2 业务层</text>
+          <text x="160" y="141" font-size="8.7" fill="#24565b">code=0 / 非 0 被拒绝</text>
+          <rect x="290" y="76" width="120" height="42" rx="6" fill="#e3efed" stroke="#9cc3c1"/>
+          <text x="300" y="92" font-size="8.2" fill="#0c4e55" class="mono">L3 结构层</text>
+          <text x="300" y="107" font-size="8.7" fill="#24565b">data.orderId 存在且非空</text>
+          <rect x="430" y="42" width="120" height="42" rx="6" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="440" y="58" font-size="8.2" fill="#7d5920" class="mono">L4 数据层</text>
+          <text x="440" y="73" font-size="8.7" fill="#5c4a22">金额/库存与 DB 一致</text>
+          <rect x="570" y="8" width="122" height="42" rx="6" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="580" y="24" font-size="8.2" fill="#8f3320" class="mono">L5 安全层</text>
+          <text x="580" y="39" font-size="8.7" fill="#6e2d1c">401/403 · 不泄露数据</text>
+        </g>
+        <!-- arrows between stairs -->
+        <g fill="none" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arS)">
+          <path d="M130 165 H 140 V 131 H 148"/>
+          <path d="M270 131 H 280 V 97 H 288"/>
+          <path d="M410 97 H 420 V 63 H 428"/>
+          <path d="M550 63 H 560 V 29 H 568"/>
+        </g>
+        <text x="10" y="200" font-size="8.6" fill="#8b8377">弱断言：只证明“服务响应了”</text>
+        <text x="690" y="200" text-anchor="end" font-size="8.6" fill="#8b8377">强断言：证明“业务结果正确”</text>
+      </svg>
+      <div class="figcap"><span><b>图 3-2</b>断言五层阶梯：越往上越接近业务价值，也越需要环境与数据支撑</span><span>L1–L3 只需响应；L4 需要数据库只读连接</span></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:16%;">断言类型</th><th style="width:26%;">判定方式</th><th style="width:34%;">对 POST /api/orders 的示例</th><th>注意点</th></tr></thead>
+        <tbody>
+          <tr><td><code>状态码</code></td><td>实际 HTTP 状态码 == 期望值</td><td>正向：200；无令牌：401</td><td>不是唯一标准，必须搭配业务层</td></tr>
+          <tr><td><code>JSONPath</code></td><td>按表达式取值后比较</td><td><code>$.code</code> == 0；<code>$.data.status</code> == PENDING_PAYMENT</td><td>路径不存在判失败，不会静默通过</td></tr>
+          <tr><td><code>响应字段存在</code></td><td>字段存在；期望“非空”时再检查非 null/空串/空数组</td><td><code>$.data.orderId</code> 非空</td><td>只证明“有字段”，不证明值正确</td></tr>
+          <tr><td><code>响应头包含</code></td><td>响应头值包含子串（忽略大小写）</td><td><code>Content-Type</code> 包含 json</td><td>流式导出接口不适用</td></tr>
+          <tr><td><code>被拒绝</code></td><td>HTTP 4xx，或 HTTP 200 且业务码非 0</td><td>缺 quantity / quantity=0</td><td>HTTP 200 且 code=0 不算拒绝</td></tr>
+          <tr><td><code>响应体包含</code></td><td>响应 JSON 文本包含指定子串</td><td>“库存不足”类错误提示</td><td>文案易变，优先断业务码</td></tr>
+          <tr><td><code>响应时间</code></td><td>耗时小于阈值（默认 500ms）</td><td>创建订单 &lt; 500ms</td><td>仅作冒烟基线，不做精确性能结论</td></tr>
+          <tr><td><code>DB 校验</code></td><td>按 SQL 只读回查：落库、一致、无副作用</td><td>订单表存在 orderId 且 amount=179.80</td><td>需配置只读库连接；声明了未执行会降级</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 3-3 平台支持的断言类型（HTTP 场景）。<code>evaluate_assertions()</code> 逐条返回实际值、期望值与是否通过。</div>
+    </div>
+
+    <div class="g-2" style="gap:3.5mm;">
+      <div class="card warm" style="padding:2.8mm 3.4mm;">
+        <div class="card-label">弱断言 · 反例</div>
+        <p class="small" style="margin-bottom:1.2mm;"><code>状态码 == 200</code></p>
+        <p class="small" style="margin-bottom:0;color:var(--muted);">能发现服务崩溃，但发现不了：参数没校验、金额算错、订单没落库、返回了别人的订单。</p>
+      </div>
+      <div class="card teal" style="padding:2.8mm 3.4mm;">
+        <div class="card-label" style="color:var(--teal);">强断言 · 示例组合</div>
+        <p class="small" style="margin-bottom:1.2mm;"><code>200</code> + <code>$.code=0</code> + <code>$.data.orderId 非空</code> + <code>DB: amount=179.80</code></p>
+        <p class="small" style="margin-bottom:0;color:var(--muted);">既证明服务返回了，也证明返回内容与真实现实一致；任一条不通过，整条用例就失败。</p>
+      </div>
+    </div>
+
+    <div class="note warn mt2"><span class="lab">为什么不是越多越好</span><p>断言要“可判定、与服务契约相关”。把易变的文案、精确的生成时间、自增 ID 写进断言，会让用例频繁误报；正确做法是断稳定字段（业务码、状态、金额）与关系（响应与 DB 一致）。</p></div>
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>断言是可判定的检查条件；分层是从协议到数据与安全的检查阶梯。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>正向至少覆盖状态码、业务码、关键结构；写接口加 DB 回查；安全用例断言拒绝与不泄露。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>单一信号容易被假成功欺骗；组合稳定字段与数据一致性，既减少误报又能发现真实缺陷。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>响应是结果的投影；数据库回查、查询 API、消息与日志可分别提供数据证据，应按系统边界组合验证。</p></div>
+    </div>
+  </div>
+  <div class="pf"><span>03 · 用例设计维度：把风险翻译成检查点</span><span class="pn"><b>13</b> / 35</span></div>
+</section>

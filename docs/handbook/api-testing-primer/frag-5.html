@@ -1,0 +1,570 @@
+<!-- ============ P25 CH6 6.3 ============ -->
+<section class="page" id="p25">
+  <div class="ph"><div class="left"><span class="ch">06 · 测试平台产品化思路</span><span>6.3 执行编排</span></div><div class="right">从一次调试到团队级运行</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">6.3</span>执行编排：把“能跑一次”变成“随时可复现”</h3>
+    <p>个人调试只需要一个请求；团队回归需要考虑：谁触发、跑哪些用例、在哪个环境跑、几个人并发、失败是否继续、能不能取消、结果谁来接。编排层把这些运行选项统一起来，让执行从“手工作业”变成“受控流程”。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 172" class="diagram" aria-label="执行编排能力阶梯与护栏">
+        <!-- steps -->
+        <g>
+          <rect x="6" y="94" width="120" height="42" rx="6" fill="#f4efe5" stroke="#cfc6b5"/>
+          <text x="16" y="111" font-size="8" fill="#68737d" class="mono">STEP 1</text><text x="16" y="126" font-size="9.4" fill="#34424d" class="dh">单接口调试</text>
+          <rect x="142" y="76" width="120" height="42" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="152" y="93" font-size="8" fill="#68737d" class="mono">STEP 2</text><text x="152" y="108" font-size="9.4" fill="#34424d" class="dh">单接口用例</text>
+          <rect x="278" y="56" width="130" height="42" rx="6" fill="#e3efed" stroke="#9cc3c1"/>
+          <text x="288" y="73" font-size="8" fill="#0c4e55" class="mono">STEP 3</text><text x="288" y="88" font-size="9.4" fill="#24565b" class="dh">批量 / 套件</text>
+          <rect x="424" y="36" width="126" height="42" rx="6" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="434" y="53" font-size="8" fill="#7d5920" class="mono">STEP 4</text><text x="434" y="68" font-size="9.4" fill="#5c4a22" class="dh">场景编排</text>
+          <rect x="566" y="14" width="128" height="42" rx="6" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="576" y="31" font-size="8" fill="#8f3320" class="mono">STEP 5</text><text x="576" y="46" font-size="9.4" fill="#6e2d1c" class="dh">定时 / CI 回归</text>
+          <path d="M126 114 H 140" stroke="#bd4a30" stroke-width="1.2" marker-end="url(#arA)"/>
+          <path d="M262 96 H 276" stroke="#bd4a30" stroke-width="1.2" marker-end="url(#arA)"/>
+          <path d="M408 76 H 422" stroke="#bd4a30" stroke-width="1.2" marker-end="url(#arA)"/>
+          <path d="M550 56 H 564" stroke="#bd4a30" stroke-width="1.2" marker-end="url(#arA)"/>
+        </g>
+        <!-- guardrail band -->
+        <rect x="6" y="148" width="688" height="20" rx="5" fill="#13222c"/>
+        <text x="18" y="162" font-size="8.2" fill="#e9c48d" class="dh">执行的护栏：</text>
+        <text x="92" y="162" font-size="8" fill="#e3e8e8">环境台账隔离 · 并发 1–8（默认 4） · 超时与重试上限 · stopOnFail · 同套件防重入 · 任务取消 · 权限与审计</text>
+      </svg>
+      <div class="figcap"><span><b>图 6-3</b>执行编排能力阶梯：每一步增加控制力，也增加需要治理的选项</span><span>入口对应：<code>/api-defs/send</code> → <code>/api-cases/run-batch</code> → <code>/api-suites/*/run</code></span></div>
+    </div>
+
+    <div class="g-2" style="gap:4.5mm;">
+      <div>
+        <h4 class="sub">六个编排构件</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:20%;">构件</th><th style="width:44%;">平台机制</th><th>解决什么问题</th></tr></thead>
+            <tbody>
+              <tr><td><b>环境隔离</b></td><td>每项目环境台账；执行请求显式带 <code>envId</code> 或使用项目当前环境</td><td>避免不同人把请求打到不同环境或误操作生产</td></tr>
+              <tr><td><b>任务化</b></td><td><code>task_runner.dispatch</code> 返回任务；进度、取消、结果在任务窗口与报告可见</td><td>长任务不阻塞页面，执行过程可观察</td></tr>
+              <tr><td><b>并发控制</b></td><td>默认 4、上限 8；结果按输入顺序回收；单条异常隔离</td><td>缩短回归时间，同时避免压垮环境或让结果错序</td></tr>
+              <tr><td><b>重试与停止</b></td><td>仅对非通过结论重试并记录尝试次数；支持失败停止；401 令牌刷新特殊重试</td><td>区分偶发抖动与真实失败，避免无休止重跑</td></tr>
+              <tr><td><b>执行模式</b></td><td>原生线程池（默认）或 <code>pytest-xdist</code> 进程模式；每条用例独立文件分发</td><td>在吞吐、隔离与 pytest 生态之间按需选择</td></tr>
+              <tr><td><b>定时调度</b></td><td>5 段 cron；守护线程每 30 秒扫描；按分钟落库去重；同套件运行中跳过；全局并发槽位</td><td>固定节奏回归，同时防止重入与任务风暴</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 6-3 执行编排构件。默认值就是产品决策：4 并发、8 上限、非通过才重试。</div>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="sub">常见运维反模式 &amp; 对策</h4>
+        <div class="card warm" style="padding:2.8mm 3.2mm;">
+          <div class="steps" style="gap:1.7mm;">
+            <div class="step"><div class="n">!</div><div class="txt"><b>定时任务每分钟跑完整套件</b><span>任务积压、报告淹没真正变化。按风险分层：冒烟高频、全量低频。</span></div></div>
+            <div class="step"><div class="n">!</div><div class="txt"><b>用同一个测试账号做高并发</b><span>单点登录会把彼此踢下线，触发大量 401。为并行准备独立账号或降低并发。</span></div></div>
+            <div class="step"><div class="n">!</div><div class="txt"><b>失败就无限重跑直到变绿</b><span>掩盖 Flaky 与真实缺陷，还可能在写接口上制造重复数据。先看证据与归因。</span></div></div>
+            <div class="step"><div class="n">!</div><div class="txt"><b>在共享环境执行删除型用例</b><span>影响他人数据。利用 DELETE 默认跳过、独立环境/账号与可补偿的清理步骤。</span></div></div>
+            <div class="step"><div class="n">!</div><div class="txt"><b>把“能跑”当“可依赖”</b><span>缺少任务取消、重试上限、权限控制与报告留存，平台很快会失去信任。</span></div></div>
+          </div>
+        </div>
+        <div class="note tip mt2" style="padding:2.4mm 3mm;"><span class="lab">为什么</span><p style="font-size:7.8pt;">执行编排的目标不是“跑得最快”，而是让每次运行<strong>结果可信、过程可控、代价可预期</strong>。平台用默认值与护栏把常见错误挡在前面。</p></div>
+      </div>
+    </div>
+
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>把一次请求扩展为可调度、可并发、可取消、可观测的受控执行过程。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>按风险选入口：调试单接口、冒烟用套件、业务流用场景；固定节奏交给定时调度。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>团队共用环境与数据，必须有并发上限、防重入、任务化和权限，否则测试本身会成为不稳定源。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>网络 I/O 并发提升吞吐；异步任务解耦交互与执行；调度器与去重键保证同一时间窗口最多派发一次。</p></div>
+    </div>
+    <div class="footer-note"><span>执行编排的默认值就是产品态度：有限并发、有限重试、同套件防重入，让测试跑得稳比跑得多更重要。</span><span>下一节：报告之后发生了什么</span></div>
+  </div>
+  <div class="pf"><span>06 · 测试平台产品化思路：从脚本到闭环</span><span class="pn"><b>27</b> / 35</span></div>
+</section>
+
+<!-- ============ P26 CH6 6.4 ============ -->
+<section class="page" id="p26">
+  <div class="ph"><div class="left"><span class="ch">06 · 测试平台产品化思路</span><span>6.4 从报告到缺陷的质量闭环</span></div><div class="right">指标、归因与持续改进</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">6.4</span>质量闭环：报告不是终点，行动才是</h3>
+    <p>一份报告如果只告诉团队“这次 97% 通过”，它的价值非常有限。真正有用的报告要能推动三件事：<strong>确认缺陷、修复测试或数据、补上能防止复发的用例</strong>，然后回到下一轮执行。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 176" class="diagram" aria-label="质量闭环">
+        <defs><marker id="arLoop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <g font-size="8.4">
+          <rect x="4" y="18" width="126" height="62" rx="7" fill="#13222c"/>
+          <text x="67" y="38" text-anchor="middle" font-size="9.2" fill="#e9a27f" class="dh">① 执行</text>
+          <text x="67" y="54" text-anchor="middle" fill="#e9e3d6">用例 / 场景 / 套件</text>
+          <text x="67" y="68" text-anchor="middle" font-size="7.8" fill="#a9bdc2">真实请求 + 断言 + DB</text>
+          <line x1="130" y1="49" x2="148" y2="49" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLoop)"/>
+
+          <rect x="152" y="18" width="126" height="62" rx="7" fill="#e3efed" stroke="#12636b"/>
+          <text x="215" y="38" text-anchor="middle" font-size="9.2" fill="#0c4e55" class="dh">② 证据与报告</text>
+          <text x="215" y="54" text-anchor="middle" fill="#24565b">结果记录 · 脱敏</text>
+          <text x="215" y="68" text-anchor="middle" font-size="7.8" fill="#24565b">汇总 · 对比 · Flaky</text>
+          <line x1="278" y1="49" x2="296" y2="49" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLoop)"/>
+
+          <rect x="300" y="18" width="126" height="62" rx="7" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="363" y="38" text-anchor="middle" font-size="9.2" fill="#7d5920" class="dh">③ 归类与判断</text>
+          <text x="363" y="54" text-anchor="middle" fill="#5c4a22">六类技术聚类</text>
+          <text x="363" y="68" text-anchor="middle" font-size="7.8" fill="#5c4a22">三分法业务归因 · 人工改判</text>
+          <line x1="426" y1="49" x2="444" y2="49" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLoop)"/>
+
+          <rect x="448" y="18" width="118" height="62" rx="7" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="507" y="38" text-anchor="middle" font-size="9.2" fill="#8f3320" class="dh">④ 行动</text>
+          <text x="507" y="54" text-anchor="middle" fill="#6e2d1c">提交缺陷 / 修数据</text>
+          <text x="507" y="68" text-anchor="middle" font-size="7.8" fill="#6e2d1c">修环境 / 补断言</text>
+          <line x1="566" y1="49" x2="584" y2="49" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLoop)"/>
+
+          <rect x="588" y="18" width="106" height="62" rx="7" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="641" y="38" text-anchor="middle" font-size="9.2" fill="#34424d" class="dh">⑤ 资产更新</text>
+          <text x="641" y="54" text-anchor="middle" fill="#34424d">补回归用例</text>
+          <text x="641" y="68" text-anchor="middle" font-size="7.8" fill="#68737d">修契约 / 场景</text>
+
+          <!-- feedback path -->
+          <path d="M641 82 L 641 122 L 67 122 L 67 88" fill="none" stroke="#12636b" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arLoop)"/>
+          <rect x="238" y="108" width="224" height="28" rx="6" fill="#fffdf8" stroke="#9cc3c1"/>
+          <text x="350" y="121" text-anchor="middle" font-size="8.4" fill="#0c4e55" class="dh">下一轮执行更接近真实风险</text>
+          <text x="350" y="133" text-anchor="middle" font-size="7.6" fill="#4a777a">关联缺陷：报告 → 缺陷管理 → 复测回归</text>
+
+          <text x="350" y="160" text-anchor="middle" font-size="8.2" fill="#8b8377">闭环的衡量不是“报告数量”，而是“失败被发现后，有多少被归因并转化为防复发的检查点”。</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 6-4</b>质量闭环：执行产生的失败必须回到资产与用例</span><span>对应能力：报告合并 / 对比 / Flaky / 归因 / JUnit / Allure / 缺陷</span></div>
+    </div>
+
+    <div class="g-2" style="gap:4.5mm;">
+      <div>
+        <h4 class="sub">指标要用对：四个“别只看数字”的例子</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:20%;">指标</th><th style="width:38%;">正确用法</th><th>陷阱</th></tr></thead>
+            <tbody>
+              <tr><td><b>通过率</b></td><td>当前页面按“通过数 ÷ 总数”计算；结合无法执行与跳过明细确认实际覆盖</td><td>跳过仍计入总数分母；无法执行会落入失败数，不下钻就会混淆环境与产品问题</td></tr>
+              <tr><td><b>断言通过率</b></td><td>观察失败集中在哪一层：协议、业务还是数据</td><td>断言总数很少（很多用例没有断言）时仍看起来很高</td></tr>
+              <tr><td><b>历史趋势</b></td><td>看新增失败（新回归）与已修复项</td><td>用例新增导致失败数上升，被误读为质量下降</td></tr>
+              <tr><td><b>Flaky 率</b></td><td>筛出不可信用例，优先修数据/时序/隔离</td><td>用“重跑到通过”掩盖不稳定，让团队不再相信报告</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note tip mt2" style="padding:2.4mm 3mm;"><span class="lab">能力自检</span><p style="font-size:7.8pt;">执行前可看能力自检：目标环境、凭证可解密、落库校验连接、执行器插件、断言引擎、报告存储、JUnit 导出。<strong>自检不发起网络探测</strong>，环境是否真实可用仍以执行结果为准。</p></div>
+      </div>
+
+      <div>
+        <h4 class="sub">从报告到行动的四个出口</h4>
+        <div class="g-2" style="gap:2.4mm;">
+          <div class="card" style="padding:2.4mm 2.8mm;"><div class="card-label">缺陷</div><p class="small" style="margin:0;">确认是产品缺陷：附失败证据、traceId、复现请求；修复后跑同一用例回归。</p></div>
+          <div class="card" style="padding:2.4mm 2.8mm;"><div class="card-label">用例 / 资产</div><p class="small" style="margin:0;">缺陷暴露出未覆盖场景：补一条能复现它的用例，或修正断言、契约与场景步骤。</p></div>
+          <div class="card" style="padding:2.4mm 2.8mm;"><div class="card-label">数据 / 环境</div><p class="small" style="margin:0;">归因到测试数据或环境：修造数、唯一性、隔离或环境配置，不把问题留给下一个人。</p></div>
+          <div class="card" style="padding:2.4mm 2.8mm;"><div class="card-label">流水线</div><p class="small" style="margin:0;">导出 JUnit XML 接入 CI；用 Allure 报告、报告合并与历史对比支撑发布评审。</p></div>
+        </div>
+        <div class="note mt2" style="padding:2.4mm 3mm;"><span class="lab">AI 归因的边界</span><p style="font-size:7.8pt;">失败聚类规则先给出确定性类别与默认归因，结果可复现；AI 分析只在其上做解释与摘要，<strong>不能改写</strong>技术类别。人工改判保留操作痕迹。</p></div>
+      </div>
+    </div>
+
+
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>质量闭环是“执行 → 证据 → 归因 → 行动 → 资产更新”的循环，而不是一张一次性报告。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>团队层面看趋势、Flaky 与未归因失败；个人层面先读证据再判断，不重跑到绿。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>只有把失败转化为缺陷、修复或新检查点，测试投入才会累积成资产，而不是重复劳动。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>把事实记录（证据）、规则分类（聚类）与人的判断（改判）分层，保证复盘可追溯、结论可迭代。</p></div>
+    </div>
+
+    <div class="footer-note"><span>质量闭环的最后一步永远是“更新资产”：没有变成用例或检查点的经验，下一轮还会重新踩坑。</span><span>下一章：回到协议、身份、数据与并发的底层</span></div>
+  </div>
+  <div class="pf"><span>06 · 测试平台产品化思路：从脚本到闭环</span><span class="pn"><b>28</b> / 35</span></div>
+</section>
+
+<!-- ============ P27 CH7 7.1 ============ -->
+<section class="page" id="p27">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>协议、身份、数据与并发</span></div><div class="right">7.1 HTTP 语义</div></div>
+  <div class="pb">
+    <div class="chapter-head">
+      <div style="display:flex;align-items:flex-end;gap:4mm;">
+        <div class="num">07</div>
+        <div>
+          <div class="kicker">FIRST PRINCIPLES · 进阶阅读</div>
+          <h2>底层原理</h2>
+        </div>
+      </div>
+      <div class="deck">会调用接口不等于理解接口测试。最后一章回到机制：HTTP 如何保证语义、身份如何传递、数据一致性为何难验、并发为什么会制造“玄学失败”。</div>
+    </div>
+
+    <div class="glossary">
+      <div class="gl-title">本章术语 · 先用再讲</div>
+      <p><b>TCP / TLS</b>：HTTP 通常运行在 TCP 之上；HTTPS 在 TCP 与 HTTP 之间加 TLS 加密。<b>幂等</b>：同一请求执行一次与执行多次，对系统状态的效果相同。<b>连接复用</b>：多个请求共用一条已建立的连接，降低握手开销。<b>超时</b>：等待连接或响应的最大时间，超时意味着“无法执行”，不是断言失败。</p>
+    </div>
+
+    <h3 class="sec"><span class="tag">7.1</span>一个请求在网络上经历了什么</h3>
+    <p>接口测试工具看似只做一件事：把请求发出去。但请求要经过域名解析、建立连接（HTTPS 还要握手）、发送报文、服务端路由与业务处理、数据库读写，再把响应原路返回。理解这条链路，才能解释为什么同样的用例会偶发超时、为什么 <code>Content-Type</code> 会影响解析、为什么重试可能造成重复下单。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 184" class="diagram" aria-label="HTTP 请求生命周期">
+        <defs><marker id="arH" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <g font-size="8.2">
+          <rect x="4" y="26" width="104" height="66" rx="7" fill="#13222c"/>
+          <text x="56" y="45" text-anchor="middle" font-size="9" fill="#e9a27f" class="dh">客户端 / 执行器</text>
+          <text x="56" y="61" text-anchor="middle" fill="#e9e3d6">构造请求</text>
+          <text x="56" y="75" text-anchor="middle" fill="#e9e3d6">方法 + 路径 + 头 + 体</text>
+          <text x="56" y="88" text-anchor="middle" font-size="7.6" fill="#a9bdc2">X-Request-Id 透传</text>
+          <line x1="108" y1="59" x2="134" y2="59" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arH)"/>
+
+          <rect x="138" y="24" width="108" height="70" rx="7" fill="#e3efed" stroke="#9cc3c1"/>
+          <text x="192" y="43" text-anchor="middle" font-size="8.8" fill="#0c4e55" class="dh">连接与传输</text>
+          <text x="192" y="59" text-anchor="middle" fill="#24565b">DNS 解析 → TCP</text>
+          <text x="192" y="73" text-anchor="middle" fill="#24565b">TLS（HTTPS）</text>
+          <text x="192" y="87" text-anchor="middle" font-size="7.6" fill="#24565b">超时可能发生在这里</text>
+          <line x1="246" y1="59" x2="272" y2="59" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arH)"/>
+
+          <rect x="276" y="14" width="148" height="90" rx="7" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="350" y="33" text-anchor="middle" font-size="8.8" fill="#18232c" class="dh">服务端</text>
+          <text x="350" y="48" text-anchor="middle" fill="#34424d">路由匹配 → 鉴权 → 参数校验</text>
+          <text x="350" y="62" text-anchor="middle" fill="#34424d">业务处理 → 写数据库</text>
+          <text x="350" y="76" text-anchor="middle" fill="#34424d">组装响应 code / msg / data</text>
+          <text x="350" y="92" text-anchor="middle" font-size="7.6" fill="#8b8377">错误可能来自路由 404 / 鉴权 401 / 服务 5xx</text>
+          <line x1="424" y1="59" x2="450" y2="59" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arH)"/>
+
+          <rect x="454" y="26" width="108" height="66" rx="7" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="508" y="45" text-anchor="middle" font-size="8.8" fill="#7d5920" class="dh">响应返回</text>
+          <text x="508" y="61" text-anchor="middle" fill="#5c4a22">状态行 + 响应头</text>
+          <text x="508" y="75" text-anchor="middle" fill="#5c4a22">响应体 JSON</text>
+          <text x="508" y="88" text-anchor="middle" font-size="7.6" fill="#5c4a22">耗时包含连接 + 处理</text>
+          <line x1="562" y1="59" x2="588" y2="59" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arH)"/>
+
+          <rect x="592" y="26" width="104" height="66" rx="7" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="644" y="45" text-anchor="middle" font-size="8.8" fill="#8f3320" class="dh">断言与证据</text>
+          <text x="644" y="61" text-anchor="middle" fill="#6e2d1c">逐条判定</text>
+          <text x="644" y="75" text-anchor="middle" fill="#6e2d1c">记录请求 / 响应</text>
+          <text x="644" y="88" text-anchor="middle" font-size="7.6" fill="#6e2d1c">超时 → 无法执行</text>
+
+          <rect x="4" y="128" width="692" height="44" rx="6" fill="#f4efe5" stroke="#d9d1c2"/>
+          <text x="18" y="146" font-size="8.2" fill="#34424d"><tspan class="dh">连接复用</tspan>：同一客户端的多次请求可复用 TCP/TLS 连接，节省握手开销；但连接异常也会表现为请求失败，需要与断言失败区分。</text>
+          <text x="18" y="162" font-size="8.2" fill="#34424d"><tspan class="dh">报文格式</tspan>：<tspan class="mono">Content-Type: application/json</tspan> 决定服务端如何解析请求体；类型不匹配时可能在进入业务前就被拒绝。</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 7-1</b>HTTP 请求生命周期：连接、传输、处理、响应与判定</span><span>平台中官方执行使用真实网络调用；超时或连接错误判定为“无法执行”</span></div>
+    </div>
+
+    <div class="g-2" style="gap:4.5mm;">
+      <div>
+        <h4 class="sub">方法语义与幂等性</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:16%;">方法</th><th style="width:30%;">语义</th><th style="width:16%;">幂等</th><th>测试关注</th></tr></thead>
+            <tbody>
+              <tr><td><b>GET</b></td><td>读取资源，不应改变状态</td><td>是</td><td>筛选分页、响应与 DB 一致、越权读取</td></tr>
+              <tr><td><b>POST</b></td><td>创建资源或触发动作</td><td>否</td><td>重复提交是否产生多笔订单；参数校验</td></tr>
+              <tr><td><b>PUT</b></td><td>整体替换资源</td><td>是</td><td>重复执行结果一致；缺字段是否被误清空</td></tr>
+              <tr><td><b>PATCH</b></td><td>局部更新资源</td><td>通常否</td><td>缺字段=不更新；并发更新互相覆盖</td></tr>
+              <tr><td><b>DELETE</b></td><td>删除资源</td><td>是</td><td>删除后再删的语义；平台默认跳过，需显式强制</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 7-1 HTTP 方法语义。幂等性决定“重试是否安全”，也决定用例能否重复执行。</div>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="sub">状态码家族：协议层信号怎么用</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:20%;">状态码</th><th style="width:38%;">含义</th><th>测试视角</th></tr></thead>
+            <tbody>
+              <tr><td><b>2xx</b></td><td>请求被成功接收/处理</td><td>不代表业务成功，仍需断 <code>code</code> 与数据</td></tr>
+              <tr><td><b>3xx</b></td><td>重定向或缓存协商</td><td>关注是否跳到预期地址、是否丢失鉴权头</td></tr>
+              <tr><td><b>4xx</b></td><td>客户端错误：参数、鉴权、不存在</td><td>负向用例主战场；401/403 不泄露数据</td></tr>
+              <tr><td><b>5xx</b></td><td>服务端内部错误</td><td>一律值得关注；负向输入不应触发 500</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 7-2 状态码家族。有些后端用 HTTP 200 + 业务码非 0 表达参数错误，需要结合业务码判断。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note warn"><span class="lab">重试的陷阱</span><p>网络抖动时自动重试看起来合理，但 <code>POST /api/orders</code> 不是幂等操作：请求其实已到达服务端并成功创建订单，只是响应在返回途中超时，重试就会创建第二笔订单。对写接口，应优先使用幂等键、去重查询或查证后在业务层补偿，而不是盲目重发。</p></div>
+  </div>
+  <div class="pf"><span>07 · 底层原理：协议、身份、数据与并发</span><span class="pn"><b>29</b> / 35</span></div>
+</section>
+
+<!-- ============ P28 CH7 7.2 ============ -->
+<section class="page" id="p28">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>7.2 身份、权限与安全边界</span></div><div class="right">Token、越权与平台防护</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">7.2</span>身份与安全：先证明“你是谁”，再判断“你能不能”</h3>
+    <p>接口测试里的鉴权问题分两层：<strong>认证（Authentication）</strong>回答“你是谁”，通常由登录接口签发令牌；<strong>授权（Authorization）</strong>回答“你能做什么”，由服务端根据角色与资源归属判断。测试必须同时覆盖“没身份”和“身份不对/越权”。</p>
+
+    <div class="glossary">
+      <div class="gl-title">先懂术语</div>
+      <p><b>JWT</b>：一种自包含令牌，由头部、负载与签名三段组成，服务端验签即可识别身份，无需每次都查会话。<b>越权</b>：使用合法身份访问本不属于自己的资源或操作（如顾客 A 查看顾客 B 的订单）。<b>SSRF</b>：诱导服务端访问内网或任意地址的攻击；测试平台限制目标地址同样是为了避免自己成为跳板。</p>
+    </div>
+
+    <div class="g-2" style="gap:4mm;">
+      <div class="figure" style="margin-top:0;">
+        <svg viewBox="0 0 330 142" class="diagram" aria-label="JWT 登录与使用流程">
+          <defs><marker id="arJ" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker></defs>
+          <g font-size="8.2">
+            <rect x="4" y="14" width="84" height="44" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+            <text x="46" y="31" text-anchor="middle" font-size="8.8" fill="#18232c" class="dh">① 登录</text>
+            <text x="46" y="46" text-anchor="middle" fill="#5d6871">POST /api/auth/login</text>
+            <line x1="88" y1="36" x2="104" y2="36" stroke="#12636b" stroke-width="1.2" marker-end="url(#arJ)"/>
+            <rect x="108" y="10" width="100" height="52" rx="6" fill="#e3efed" stroke="#9cc3c1"/>
+            <text x="158" y="26" text-anchor="middle" font-size="8.8" fill="#0c4e55" class="dh">服务端签发 JWT</text>
+            <text x="158" y="40" text-anchor="middle" font-size="7.6" fill="#24565b" class="mono">header.payload.signature</text>
+            <text x="158" y="53" text-anchor="middle" font-size="7.6" fill="#24565b">含身份 / 角色 / 过期时间</text>
+            <line x1="208" y1="36" x2="224" y2="36" stroke="#12636b" stroke-width="1.2" marker-end="url(#arJ)"/>
+            <rect x="228" y="14" width="98" height="44" rx="6" fill="#f8e8e1" stroke="#e2b7a8"/>
+            <text x="277" y="31" text-anchor="middle" font-size="8.8" fill="#8f3320" class="dh">② 携带令牌</text>
+            <text x="277" y="46" text-anchor="middle" font-size="7.4" fill="#6e2d1c" class="mono">Authorization: Bearer …</text>
+
+            <path d="M277 58 L 277 76 L 46 76 L 46 96" fill="none" stroke="#12636b" stroke-width="1.2" marker-end="url(#arJ)"/>
+            <rect x="4" y="100" width="150" height="36" rx="6" fill="#fffdf8" stroke="#12636b"/>
+            <text x="79" y="116" text-anchor="middle" font-size="8.6" fill="#0c4e55" class="dh">③ 业务接口验签</text>
+            <text x="79" y="129" text-anchor="middle" font-size="7.6" fill="#24565b">解析身份 → 校验角色与资源归属</text>
+            <rect x="172" y="100" width="154" height="36" rx="6" fill="#f5ecd8" stroke="#d8c79f"/>
+            <text x="249" y="116" text-anchor="middle" font-size="8.6" fill="#7d5920" class="dh">失败：401 / 403 / 404</text>
+            <text x="249" y="129" text-anchor="middle" font-size="7.6" fill="#5c4a22">不要暴露“资源存在但你不能看”</text>
+          </g>
+        </svg>
+        <div class="figcap"><span><b>图 7-2</b>JWT 签发与使用：测试要覆盖令牌缺失、过期、角色错误与越权</span><span>平台按路径前缀选择顾客/管理端身份</span></div>
+      </div>
+
+      <div>
+        <h4 class="sub">安全测试矩阵：从“没带令牌”到“带对令牌做错事”</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:27%;">场景</th><th style="width:37%;">请求怎么构造</th><th>期望结果</th></tr></thead>
+            <tbody>
+              <tr><td><b>未认证</b></td><td>不携带 <code>Authorization</code></td><td>401；不返回业务数据</td></tr>
+              <tr><td><b>令牌无效/过期</b></td><td>篡改签名、使用过期令牌或退出后的令牌</td><td>401；不能降级为匿名访问</td></tr>
+              <tr><td><b>角色不匹配</b></td><td>用顾客令牌调用管理端接口，或反之</td><td>403（或按约定返回 404）</td></tr>
+              <tr><td><b>水平越权</b></td><td>顾客 A 的令牌访问顾客 B 的 <code>orderId</code></td><td>403/404，不泄露 B 的订单信息</td></tr>
+              <tr><td><b>状态越权</b></td><td>对已取消/已支付订单执行不允许的操作</td><td>业务拒绝，状态不变，无副作用</td></tr>
+              <tr><td><b>异常输入</b></td><td>超长字符串、特殊字符、非法类型、重复字段</td><td>明确 4xx/业务拒绝；不 500、不执行注入</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 7-3 接口安全测试矩阵。平台对“鉴权缺失”用例会显式不带令牌，不用正常令牌替代。</div>
+        </div>
+      </div>
+    </div>
+
+    <h4 class="sub" style="margin-top:2mm;">平台自身的安全边界：测试工具也不能成为风险源</h4>
+    <div class="g-3">
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">凭据保护</div><p class="small" style="margin:0;">环境凭据加密存储，用例与报告中不出现明文密码；令牌缓存按环境隔离。</p></div>
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">写操作闸门</div><p class="small" style="margin:0;">DELETE 默认跳过，需显式强制；数据库校验使用只读连接，只允许查询。</p></div>
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">网络目标校验</div><p class="small" style="margin:0;"><code>validate_target</code> 限制目标协议与地址，避免调试入口被用于访问任意内网地址（SSRF）。</p></div>
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">证据脱敏</div><p class="small" style="margin:0;">报告对 <code>token / password / secret / api_key</code> 等字段整值打码，手机号保留前后位。</p></div>
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">权限与隔离</div><p class="small" style="margin:0;">接口按 <code>project_scope</code> / <code>project_editor_scope</code> 校验项目访问与编辑权限。</p></div>
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">结果可信</div><p class="small" style="margin:0;">声明了 DB 校验但未执行时降级，避免“看起来通过”误导发布决策。</p></div>
+    </div>
+
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>认证确认身份，授权决定权限；安全测试覆盖无身份、错身份、越权和异常输入。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>为每个受保护接口准备无令牌、错误角色、他人资源三类用例；对拒绝结果验证不泄露与无副作用。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>安全缺陷往往不是“接口打不开”，而是“不该打开的人打开了”；平台同时在请求侧与证据侧设防。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>HTTP 无状态，身份靠每个请求携带的令牌证明；服务端必须独立校验签名、角色与资源归属，不能信任客户端。</p></div>
+    </div>
+  </div>
+  <div class="pf"><span>07 · 底层原理：协议、身份、数据与并发</span><span class="pn"><b>30</b> / 35</span></div>
+</section>
+
+<!-- ============ P29 CH7 7.3 ============ -->
+<section class="page" id="p29">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>7.3 数据校验与“假通过”</span></div><div class="right">JSONPath、DB 回查与一致性</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">7.3</span>为什么“接口返回对了”仍然可能是假通过</h3>
+    <p>响应是服务端根据业务结果组装出来的投影。缓存、事务未提交、写错表、异步延迟、字段截断，都可能让响应看起来正确而实际状态并不符合预期。数据层校验的意义，就是引入数据库只读回查、后续查询 API、消息或日志等独立证据，与响应交叉确认。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 166" class="diagram" aria-label="假通过如何被逐层拦截">
+        <defs><marker id="arFake" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <g font-size="8.4">
+          <rect x="4" y="30" width="104" height="56" rx="7" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="56" y="48" text-anchor="middle" font-size="9" fill="#8f3320" class="dh">“看起来成功”</text>
+          <text x="56" y="63" text-anchor="middle" fill="#6e2d1c">HTTP 200</text>
+          <text x="56" y="76" text-anchor="middle" fill="#6e2d1c">body 有 data</text>
+
+          <path d="M108 58 H 128" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arFake)"/>
+          <rect x="132" y="20" width="118" height="76" rx="7" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="191" y="38" text-anchor="middle" font-size="8.8" fill="#34424d" class="dh">业务层过滤</text>
+          <text x="191" y="54" text-anchor="middle" fill="#5d6871">code 必须为 0</text>
+          <text x="191" y="68" text-anchor="middle" fill="#5d6871">msg / 语义一致性</text>
+          <text x="191" y="84" text-anchor="middle" font-size="7.6" fill="#8f3320">拦截：200 + 业务失败</text>
+
+          <path d="M250 58 H 270" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arFake)"/>
+          <rect x="274" y="20" width="118" height="76" rx="7" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="333" y="38" text-anchor="middle" font-size="8.8" fill="#34424d" class="dh">结构层过滤</text>
+          <text x="333" y="54" text-anchor="middle" fill="#5d6871">orderId 存在且非空</text>
+          <text x="333" y="68" text-anchor="middle" fill="#5d6871">金额 / 状态字段</text>
+          <text x="333" y="84" text-anchor="middle" font-size="7.6" fill="#8f3320">拦截：缺字段 / 空数据</text>
+
+          <path d="M392 58 H 412" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arFake)"/>
+          <rect x="416" y="20" width="132" height="76" rx="7" fill="#e3efed" stroke="#12636b"/>
+          <text x="482" y="38" text-anchor="middle" font-size="8.8" fill="#0c4e55" class="dh">数据层过滤（DB）</text>
+          <text x="482" y="54" text-anchor="middle" fill="#24565b">按主键回查新建行</text>
+          <text x="482" y="68" text-anchor="middle" fill="#24565b">逐字段与响应比对</text>
+          <text x="482" y="84" text-anchor="middle" font-size="7.6" fill="#8f3320">拦截：未落库 / 值不一致</text>
+
+          <path d="M548 58 H 568" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arFake)"/>
+          <rect x="572" y="20" width="124" height="76" rx="7" fill="#13222c"/>
+          <text x="634" y="38" text-anchor="middle" font-size="8.8" fill="#e9c48d" class="dh">二次评审</text>
+          <text x="634" y="54" text-anchor="middle" fill="#e9e3d6">声明校验是否执行</text>
+          <text x="634" y="68" text-anchor="middle" fill="#e9e3d6">查无行 / 查询失败</text>
+          <text x="634" y="84" text-anchor="middle" font-size="7.6" fill="#e9a27f">拦截：假通过</text>
+
+          <rect x="4" y="120" width="692" height="38" rx="6" fill="#f4efe5" stroke="#d9d1c2"/>
+          <text x="18" y="137" font-size="8.2" fill="#34424d">结论：只有<tspan class="dh">“断言通过 + 已声明的数据校验真实执行且一致”</tspan>，才给出可信的“通过”。</text>
+          <text x="18" y="151" font-size="7.8" fill="#8b8377">平台 <tspan class="mono">review_run()</tspan> 专门做最后一层检查：它不重新发请求，只判断已有证据是否足以支撑结论。</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 7-3</b>“假通过”的四道过滤器：业务码、结构、数据、复审</span><span>对应实现：<code>evaluate_assertions()</code> · <code>db_check.run_full()</code> · <code>review_run()</code></span></div>
+    </div>
+
+    <div class="g-2" style="gap:4.5mm;">
+      <div>
+        <h4 class="sub">JSONPath：只取你需要比较的字段</h4>
+        <div class="code light" style="font-size:6.9pt;line-height:1.55;padding:2.4mm 3mm;">
+          <div class="code-label" style="color:#7a7263;"><b>表达</b><span>取值结果</span></div><span class="p">$</span>                      整个响应对象
+<span class="p">$.code</span>                 0
+<span class="p">$.data.orderId</span>         "O202612160001"
+<span class="p">$.data.items[0].id</span>    第一项的 id（数组下标）
+<span class="p">$.data.items[*].id</span>    所有项的 id（通配）
+<span class="p">$.data.records[*].id</span>  分页记录列表中的全部 id
+        </div>
+        <ul class="clean" style="font-size:7.9pt;margin-top:1.8mm;line-height:1.58;">
+          <li><b>不存在 ≠ 存在但为 null</b>：路径不存在判失败；期望“非空”时还会排除 <code>null</code>、空串、空数组。</li>
+          <li><b>类型会被字符串化比较</b>：平台把实际值转成字符串与期望比较（如 <code>0</code> 与 <code>"0"</code>）；写断言前先明确类型。</li>
+          <li><b>结构可能变但语义不变</b>：分页包装在 <code>records</code> / <code>items</code> / 数组之间不统一时，用候选路径或 <code>响应字段存在</code> 的低耦合断言。</li>
+        </ul>
+      </div>
+
+      <div>
+        <h4 class="sub">三种 DB 校验的定位与比较</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:18%;">模式</th><th style="width:29%;">如何定位数据</th><th style="width:28%;">比较什么</th><th>典型风险</th></tr></thead>
+            <tbody>
+              <tr><td><b>读一致</b></td><td>详情用路径 id；列表用请求条件 + 响应 id</td><td>响应字段 vs 同一行 DB 值</td><td>列表筛选与排序漂移，取错行</td></tr>
+              <tr><td><b>写落库</b></td><td>创建接口返回主键，按主键回查</td><td>请求入参 &amp; 响应 vs 新建行字段</td><td>没有主键或主键格式异常，需兼容</td></tr>
+              <tr><td><b>无副作用</b></td><td>请求前记录目标表行数基线</td><td>被拒绝后行数与基线相等</td><td>并发写入导致计数波动，需独立数据</td></tr>
+              <tr><td><b>中间件</b></td><td>按环境配置连接 Redis / MQ 校验</td><td>缓存键 / 消息是否按预期产生</td><td>未配置连接 → 未执行，不等于通过</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 7-4 数据校验的四种定位方式。SQL 由用例的 <code>dbCheck</code> 描述，运行时用只读连接执行。</div>
+        </div>
+        <div class="note mt2" style="padding:2.4mm 3mm;"><span class="lab">异步与最终一致</span><p style="font-size:7.8pt;">如果创建订单后需要消息队列异步扣减库存，立即回查可能暂时看不到结果。正确做法是设定有界等待/轮询并断言最终状态，而不是无依据地加一个固定 sleep（既慢又不稳定）。</p></div>
+      </div>
+    </div>
+
+
+    <div class="g-2" style="gap:4mm;margin-top:2.4mm;">
+      <div class="note warn" style="margin:0;"><span class="lab">一个真实链条</span><p>服务返回 <code>HTTP 200</code>、<code>code=0</code>、<code>orderId</code> 也有值，但回查 <code>orders</code> 表按该 id 查不到行：<strong>协议层通过、数据层不符</strong>，运行评审最终给出“不符”，而不是“通过”。</p></div>
+      <div class="note tip" style="margin:0;"><span class="lab">自检三问</span><p>① 我的断言能区分“200 + 业务失败”吗？② 我声明了数据校验，它真的执行了吗？③ 校验查询的是本次请求写入/读取的那一行，而不是任意历史数据吗？</p></div>
+    </div>
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>数据校验是让响应与持久化事实对齐的检查；假通过是“看起来成功但未被真正验证”。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>响应逐字段断言 + 数据库只读回查 + 无副作用基线；异步场景使用有界轮询验证最终状态。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>响应只是结果投影；数据库、查询 API、消息与日志可相互补证，而“声明的校验未执行”也必须被识别。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>把检查拆成“事实收集（DB/中间件）”与“结论评审”两步，凡是声明过的检查未完成就降级结论。</p></div>
+    </div>
+
+    <div class="footer-note"><span>记住：响应只是证据之一；数据库回查、查询 API、消息与日志可交叉确认。凡声明的校验都必须真实执行，否则不能判通过。</span><span>下一节：并发与可复现性</span></div>
+  </div>
+  <div class="pf"><span>07 · 底层原理：协议、身份、数据与并发</span><span class="pn"><b>31</b> / 35</span></div>
+</section>
+
+<!-- ============ P30 CH7 7.4 ============ -->
+<section class="page" id="p30">
+  <div class="ph"><div class="left"><span class="ch">07 · 底层原理</span><span>7.4 并发、隔离与可复现性</span></div><div class="right">为什么用例会“偶发失败”</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">7.4</span>并发与可复现：把“玄学失败”变成工程问题</h3>
+    <p>当多条用例同时执行，或场景步骤依赖前一步产物时，失败可能不是产品有 bug，而是<strong>测试之间互相干扰</strong>：抢同一份库存、用同一个账号、读到了别人刚写入的数据。理解竞争条件，才能设计出稳定且有价值的并发测试。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 192" class="diagram" aria-label="库存并发竞争示意">
+        <defs><marker id="arC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <g font-size="8.2">
+          <!-- timeline columns -->
+          <line x1="30" y1="18" x2="670" y2="18" stroke="#d9d1c2" stroke-width="1"/>
+          <text x="30" y="11" font-size="8" fill="#8b8377" class="mono">t0</text>
+          <text x="190" y="11" font-size="8" fill="#8b8377" class="mono">t1</text>
+          <text x="360" y="11" font-size="8" fill="#8b8377" class="mono">t2</text>
+          <text x="520" y="11" font-size="8" fill="#8b8377" class="mono">t3</text>
+          <text x="650" y="11" font-size="8" fill="#8b8377" class="mono">t4</text>
+          <!-- worker A -->
+          <rect x="30" y="32" width="120" height="34" rx="6" fill="#e3efed" stroke="#9cc3c1"/>
+          <text x="90" y="47" text-anchor="middle" font-size="8.8" fill="#0c4e55" class="dh">Worker A · 订单1</text>
+          <text x="90" y="60" text-anchor="middle" font-size="7.8" fill="#24565b">读库存 = 1</text>
+          <path d="M150 49 H 330" stroke="#12636b" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <rect x="332" y="32" width="150" height="34" rx="6" fill="#fffdf8" stroke="#12636b"/>
+          <text x="407" y="47" text-anchor="middle" font-size="8.4" fill="#18232c">校验库存足够 → 写订单</text>
+          <text x="407" y="60" text-anchor="middle" font-size="7.8" fill="#24565b">库存 = 0</text>
+          <!-- worker B -->
+          <rect x="30" y="80" width="120" height="34" rx="6" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="90" y="95" text-anchor="middle" font-size="8.8" fill="#8f3320" class="dh">Worker B · 订单2</text>
+          <text x="90" y="108" text-anchor="middle" font-size="7.8" fill="#6e2d1c">读库存 = 1（旧值）</text>
+          <path d="M150 97 H 330" stroke="#bd4a30" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <rect x="332" y="80" width="150" height="34" rx="6" fill="#fffdf8" stroke="#e2b7a8"/>
+          <text x="407" y="95" text-anchor="middle" font-size="8.4" fill="#18232c">也认为库存足够 → 写订单</text>
+          <text x="407" y="108" text-anchor="middle" font-size="7.8" fill="#8f3320">库存 = -1（超卖）</text>
+          <!-- outcome -->
+          <line x1="490" y1="73" x2="528" y2="73" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arC)"/>
+          <rect x="532" y="42" width="162" height="62" rx="7" fill="#13222c"/>
+          <text x="613" y="62" text-anchor="middle" font-size="9" fill="#e9c48d" class="dh">并发测试要验证的假设</text>
+          <text x="613" y="78" text-anchor="middle" font-size="8" fill="#e9e3d6">库存只有 1 时并发下单，</text>
+          <text x="613" y="92" text-anchor="middle" font-size="8" fill="#e9e3d6">必须恰好 1 笔成功，库存不为负</text>
+          <!-- platform note -->
+          <rect x="30" y="136" width="664" height="42" rx="6" fill="#f4efe5" stroke="#d9d1c2"/>
+          <text x="44" y="153" font-size="8.2" fill="#34424d">平台并发：原生线程池默认并发 4（上限 8），结果按输入顺序回收；每条用例异常隔离；可选 pytest-xdist 进程模式做更强隔离。</text>
+          <text x="44" y="168" font-size="8.2" fill="#34424d">测试之间要避免共享可写状态：唯一测试数据、独立账号、必要时串行执行或隔离环境；写接口重试前先证明幂等。</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 7-4</b>并发竞争：两个请求同时读到旧库存，可能导致超卖或测试互相干扰</span><span>并发既是被测能力，也是测试执行本身需要治理的风险</span></div>
+    </div>
+
+    <div class="g-2" style="gap:4.5mm;">
+      <div>
+        <h4 class="sub">两种执行模式：线程与进程</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:20%;">模式</th><th style="width:36%;">机制</th><th>适用与限制</th></tr></thead>
+            <tbody>
+              <tr><td><b>原生线程池</b></td><td>同一进程内线程并发发送请求；共享令牌缓存；结果按原位置排序</td><td>默认模式，启动快、开销小；适合大多数 I/O 密集型接口</td></tr>
+              <tr><td><b>pytest-xdist</b></td><td>每条用例生成独立 pytest 文件，由 worker 进程加载执行；通过 JSON / JUnit 回收结果</td><td>隔离更强，适合有进程级状态或 pytest 生态集成；开销更大</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 7-5 执行模式对比。无论哪种模式，单条用例失败都不应中断整批。</div>
+        </div>
+
+        <h4 class="sub" style="margin-top:2.4mm;">Flaky 的五个来源</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:20%;">来源</th><th style="width:42%;">表现</th><th>处理方向</th></tr></thead>
+            <tbody>
+              <tr><td><b>环境</b></td><td>偶发连接失败、超时、服务重启中</td><td>区分“无法执行”与“不符”；增加环境健康检查</td></tr>
+              <tr><td><b>数据</b></td><td>并发争用同一库存/账号/优惠券</td><td>唯一数据、独立账号、清理与隔离</td></tr>
+              <tr><td><b>时序</b></td><td>异步消息尚未消费就断言</td><td>有界轮询最终状态，避免固定 sleep</td></tr>
+              <tr><td><b>顺序</b></td><td>用例隐含依赖前一条跑过</td><td>每条用例自洽；跨接口依赖用场景显式表达</td></tr>
+              <tr><td><b>断言过紧</b></td><td>断精确时间、自增 ID、易变文案</td><td>断稳定字段与关系；用模式匹配代替精确值</td></tr>
+            </tbody>
+          </table>
+          <div class="table-cap">表 7-6 Flaky 来源。平台通过历史对比与 Flaky 识别把“偶发”显式暴露出来。</div>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="sub">可复现的五条工程原则</h4>
+        <div class="steps">
+          <div class="step"><div class="n">1</div><div class="txt"><b>数据隔离</b><span>每条用例创建自己需要的数据，用唯一后缀/编号避免碰撞，不依赖“环境里刚好有”。</span></div></div>
+          <div class="step"><div class="n">2</div><div class="txt"><b>身份隔离</b><span>并发场景使用独立账号，避免单点登录互相踢下线；令牌缓存按环境与身份隔离。</span></div></div>
+          <div class="step"><div class="n">3</div><div class="txt"><b>确定性输入</b><span>时间、随机数、金额精度显式控制；不在断言里依赖当前时间或自增主键。</span></div></div>
+          <div class="step"><div class="n">4</div><div class="txt"><b>有界等待</b><span>异步结果通过条件轮询并设置上限；超时判定为“无法执行/不符”并附证据。</span></div></div>
+          <div class="step"><div class="n">5</div><div class="txt"><b>证据可追溯</b><span>每个请求带唯一 <code>X-Request-Id</code>，报告保留请求、响应、断言与 DB 结果，失败可逐层回放。</span></div></div>
+        </div>
+        <div class="note tip mt2" style="padding:2.4mm 3mm;"><span class="lab">并发测试怎么写</span><p style="font-size:7.8pt;">以“库存只剩 1，同时发起 10 笔订单”为例：准备确定性库存与 10 个独立顾客身份，并发发起请求，断言 <strong>恰好 1 笔成功、其余被拒绝、库存不为负、订单表只有 1 行</strong>。只断“有不低于 1 笔成功”会漏掉超卖。</p></div>
+      </div>
+    </div>
+
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>并发是同时处理多个请求的能力；隔离与可复现是让测试结果不受执行方式影响的性质。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>用独立数据与身份构造并发场景，断言精确结果（成功数、状态、库存）而不只是“有响应”。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>共享状态会造成超卖和测试互相污染；隔离与确定性能把偶发失败转化为可定位的工程问题。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>“读取—判断—写入”不是原子操作；缺少锁、唯一约束或事务隔离时，并发请求会基于过期状态做决定。</p></div>
+    </div>
+  </div>
+  <div class="pf"><span>07 · 底层原理：协议、身份、数据与并发</span><span class="pn"><b>32</b> / 35</span></div>
+</section>

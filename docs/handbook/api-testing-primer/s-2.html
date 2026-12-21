@@ -1,0 +1,268 @@
+<!-- ============ P4 CH1.1 ============ -->
+<section class="page st-page" id="st-ch1-a">
+  <div class="ph"><div class="left"><span class="ch">01 · 概念定位</span><span>接口测试到底在测什么</span></div><div class="right">对应总览 01</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 01 · 概念定位</span><span class="q">核心问题：接口测试到底在测什么？</span><span class="out">本章产出：能用三层判定描述一次调用</span></div>
+    <div class="st-chhead">
+      <div class="st-chno">01</div>
+      <div>
+        <div class="k">CHAPTER 01 · 概念定位</div>
+        <h2>接口测试到底在测什么？</h2>
+      </div>
+    </div>
+    <div class="st-key"><span class="lab">一句话</span>绕过界面，直接向服务发请求，验证接口的协议、业务与数据三层承诺。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-label">三层测试 · 接口站在哪里</div>
+        <div class="st-layer"><span class="ly">UI 测试</span><span class="lv">最接近用户</span><span class="ld">验证页面与交互；慢、易碎、定位成本高</span></div>
+        <div class="st-layer on"><span class="ly">接口测试</span><span class="lv">性价比最高 ★</span><span class="ld">验证服务边界上的契约、业务与数据</span></div>
+        <div class="st-layer"><span class="ly">单元测试</span><span class="lv">最快最细</span><span class="ld">验证函数 / 类内部逻辑，由开发编写</span></div>
+        <div class="st-tip teal" style="margin-top:3mm;"><b>记住</b>　接口测试不替代另外两层；它覆盖的是“服务之间的承诺”，不能靠 UI 测试代替。</div>
+      </div>
+
+      <div class="st-card">
+        <div class="st-label">测什么 / 不测什么</div>
+        <h4>它验证服务边界，不验证像素和样式</h4>
+        <p><b>重点测：</b>协议与参数校验、鉴权与权限、业务规则、响应结构、数据一致性、幂等与克制副作用、性能基线。</p>
+        <p><b>不负责：</b>页面布局、视觉样式、交互细节、前端路由。</p>
+        <div class="st-pills" style="margin-top:2mm;">
+          <span class="st-pill hi">协议层</span><span class="st-pill hi">业务层</span><span class="st-pill hi">数据层</span>
+          <span class="st-pill">快</span><span class="st-pill">稳</span><span class="st-pill">定位准</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 01</span><span>记住：接口测试 = 服务边界上的承诺验证。</span><span class="next">下一节：一次调用怎样判定成功？ →</span></div>
+  </div>
+  <div class="pf"><span>01 · 概念定位</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
+
+<!-- ============ P5 CH1.2 ============ -->
+<section class="page st-page" id="st-ch1-b">
+  <div class="ph"><div class="left"><span class="ch">01 · 概念定位</span><span>请求要素与三层判定</span></div><div class="right">对应总览 01</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">总览 01 · 概念定位</span><span class="q">核心问题：接口测试到底在测什么？</span><span class="out">本章产出：能用三层判定描述一次调用</span></div>
+    <div class="st-title"><span class="no">1.2</span><h2>一次调用，三层判定</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>不是发出去了，也不是看到 200，而是三层信号全部符合预期。</div>
+
+    <div class="st-body">
+      <div>
+        <div class="st-card soft" style="margin-bottom:2.6mm;">
+          <div class="st-label">请求四要素</div>
+          <div class="st-kv">
+            <dt>方法 + 路径</dt><dd><code>POST /api/orders</code></dd>
+            <dt>请求头</dt><dd><code>Authorization</code> · <code>Content-Type</code> · <code>X-Request-Id</code></dd>
+            <dt>请求体</dt><dd><code>productId</code> · <code>quantity</code> · <code>couponCode</code></dd>
+            <dt>响应里看三件事</dt><dd>状态码 · 业务码 <code>code</code> · <code>data</code></dd>
+          </div>
+        </div>
+        <div class="st-tip"><b>反例</b>　<code>HTTP 200 + code=40001</code>：服务响应了，但业务拒绝了——<strong>这不是通过</strong>。</div>
+      </div>
+
+      <div>
+        <div class="st-label">结论从三层信号一起得出</div>
+        <div class="st-layer on"><span class="ly">协议层</span><span class="lv">HTTP 200</span><span class="ld">服务收到并正常响应</span></div>
+        <div class="st-layer on"><span class="ly">业务层</span><span class="lv">code = 0</span><span class="ld">业务接受这次请求</span></div>
+        <div class="st-layer on"><span class="ly">结果层</span><span class="lv">orderId 非空</span><span class="ld">关键结果已经产生</span></div>
+        <div class="st-stamp">3 / 3 通过 → 判定：通过</div>
+        <p class="small" style="margin:2.4mm 0 0;color:var(--muted);font-size:7.8pt;line-height:1.55;">响应头 <code>Content-Type: application/json</code> 与耗时也属于协议层信号；只有全部断言通过，用例才算通过。</p>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">总览 01</span><span>产出：能用三层判定描述一次调用。</span><span class="next">下一站：跟着实操页，走一遍真实动作 →</span></div>
+  </div>
+  <div class="pf"><span>01 · 概念定位</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
+
+<!-- ============ P6 HANDS-ON 1 ============ -->
+<section class="page st-page st-teal" id="st-lab1">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>01 第一次调试</span></div><div class="right">对应总览 01–02</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 01 · 约 15 分钟</span><span class="q">把概念变成第一次成功调用</span><span class="out">对应总览 01–02</span></div>
+    <div class="st-title"><span class="no">01</span><h2>跑通第一条接口</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>在测试环境发出一次请求，并用三条断言说明：这次调用确实成功。</div>
+    <div class="st-lab-goal"><b>本节目标</b><span>完成 <code>POST /api/orders</code> 调试，看到 <code>200 OK</code>、<code>code=0</code>、<code>orderId 非空</code>，断言 <b>3/3 通过</b>。</span></div>
+
+    <div class="st-lab-grid">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 四步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>选择接口</b><span>在接口列表选 <code>POST /api/orders</code>；列表为空先到“接口来源 / 接口管理”登记。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>回填请求并确认身份</b><span>点击“样本回填”核对请求体；<code>/api/</code> 路径使用 C 端会员令牌。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>检查三条断言</b><span>状态码 <code>200</code>；<code>$.code = 0</code>；<code>$.data.orderId</code> 非空。</span></div></div>
+          <div class="st-step"><div class="n">4</div><div><b>发送并核对</b><span>先看响应，再看断言命中数；不要只看到 200 就结束。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="st-shot">
+          <img src="assets/api-debug-detail.png" alt="API 调试面板示例">
+          <div class="cap"><span><b>界面示例</b> 当前前端渲染 + 教学数据</span><span>非真实执行证明</span></div>
+        </div>
+        <div class="st-tip teal" style="margin-top:2.2mm;"><b>失败先查</b>　连接失败→环境；401/403→身份；404→路径；200 但 code 非 0→参数或业务状态。</div>
+      </div>
+    </div>
+
+    <div class="st-foot"><span class="ref">实操 01</span><span>完成标志：HTTP 200 + code=0 + orderId 非空，3/3 断言通过。</span><span class="next">下一站：把这次成功保存成用例 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 第一次调试</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
+
+<!-- ============ P7 HANDS-ON 2 ============ -->
+<section class="page st-page st-teal" id="st-lab2">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>02 保存与负向用例</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 02 · 一正一负</span><span class="q">从一次性调试到可重复验证</span><span class="out">对应总览 03</span></div>
+    <div class="st-title"><span class="no">02</span><h2>保存一正一负用例</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>调试回答“现在能通”；用例回答“以后还能重复验证”。</div>
+    <div class="st-lab-goal"><b>本节目标</b><span>保存正常调用，再增加一条缺少必填 <code>quantity</code> 的负向用例，得到<strong>最小回归集</strong>。</span></div>
+
+    <div class="st-lab-grid">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 三步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>保存正常调用</b><span>点击“保存为用例”，标题写“创建订单-正常调用”，保留请求体与三条断言。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>复制为缺参用例</b><span>新建“创建订单-缺少必填 quantity”，请求体只保留 <code>productId</code>。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>改写预期并运行</b><span>负向用例期待“被拒绝”（HTTP 4xx，或 200 + 业务码非 0）；分别运行，两条都应通过。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <table class="st-table">
+          <thead><tr><th>对比</th><th>正常调用</th><th>缺必填 quantity</th></tr></thead>
+          <tbody>
+            <tr><td>输入</td><td>完整请求体</td><td>只传 <code>productId</code></td></tr>
+            <tr><td>预期</td><td><code>200</code> + <code>code=0</code> + <code>orderId</code></td><td>被拒绝：4xx，或 200 + 业务码非 0</td></tr>
+            <tr><td>“通过”含义</td><td>成功真实发生</td><td>拒绝真实发生，不代表创建成功</td></tr>
+          </tbody>
+        </table>
+        <div class="st-tip"><b>分类要清楚</b>　缺 <code>quantity</code> 是必填校验负向；<code>quantity=0 / 100</code> 才是边界值。</div>
+      </div>
+    </div>
+
+    <div class="st-quote">用例 = 可复现输入 + 前置条件 + 机器可判定预期；一正一负，就是你的第一条回归线。</div>
+    <div class="st-foot"><span class="ref">实操 02</span><span>完成标志：正常与缺参两条用例都能独立运行并“通过”。</span><span class="next">下一站：知道每个动作去哪个页签 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 保存与负向用例</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
+
+<!-- ============ P8 HANDS-ON 3 ============ -->
+<section class="page st-page st-teal" id="st-lab3">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>03 平台导航地图</span></div><div class="right">对应总览 01–06</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 03 · 九个页签</span><span class="q">知道每个动作去哪里</span><span class="out">对应总览 01–06</span></div>
+    <div class="st-title"><span class="no">03</span><h2>九个页签，一条主线</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>不用背九个菜单，只问：我现在处于哪一步？</div>
+
+    <div class="st-nav-grid">
+      <div class="st-nav-col">
+        <h4>资产 · 测试对象<small>先确认“要测什么”</small></h4>
+        <div class="st-nav-item"><b>接口来源</b><span>规范、代码扫描、需求、人工等来源与同步入口。</span></div>
+        <div class="st-nav-item"><b>接口管理</b><span>维护方法、路径、契约、目录与状态。</span></div>
+        <div class="st-nav-item"><b>接口版本</b><span>查看契约变化，判断旧用例是否仍适用。</span></div>
+      </div>
+      <div class="st-nav-col">
+        <h4>设计 · 单点与链路<small>把检查点组织起来</small></h4>
+        <div class="st-nav-item"><b>调试面板</b><span>自由构造请求并即时看响应；不等同正式回归。</span></div>
+        <div class="st-nav-item"><b>接口用例</b><span>保存单接口输入、断言，支持重复运行。</span></div>
+        <div class="st-nav-item"><b>场景用例</b><span>编排有序步骤、变量提取与清理步骤。</span></div>
+      </div>
+      <div class="st-nav-col">
+        <h4>执行 · 回归与证据<small>批量跑，并留下结论</small></h4>
+        <div class="st-nav-item"><b>套件与定时任务</b><span>组织一组用例，做批量或定时回归。</span></div>
+        <div class="st-nav-item"><b>执行记录</b><span>查看汇总、请求、响应、断言、日志与证据。</span></div>
+        <div class="st-nav-item dim"><b>代码覆盖率</b><span>从覆盖视角辅助分析，不是首次上手必经步骤。</span></div>
+      </div>
+    </div>
+
+    <div class="st-tip teal" style="margin-top:3.4mm;"><b>先记四个高频入口</b>　调试面板 · 接口用例 · 场景用例 · 执行记录。其余页签按任务需要进入。</div>
+    <div class="st-foot"><span class="ref">实操 03</span><span>练习：补接口、改断言、串步骤、查失败，分别去哪个页签？</span><span class="next">下一站：把接口串成一条业务链 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 平台导航地图</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
+
+<!-- ============ P9 HANDS-ON 4 ============ -->
+<section class="page st-page st-teal" id="st-lab4">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>04 场景串联</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 04 · 变量传递</span><span class="q">让前一步的结果服务后一步</span><span class="out">对应总览 04</span></div>
+    <div class="st-title"><span class="no">04</span><h2>串起一条订单链</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>场景只学两个动作：提取变量、引用变量。</div>
+    <div class="st-lab-goal"><b>本节目标</b><span>创建订单 → 提取 <code>orderId</code> → 支付与查询引用 <code>${orderId}</code>，每一步都有断言。</span></div>
+
+    <div class="st-arrowflow">
+      <div class="st-arrownode"><span>STEP 1 · 创建订单</span><b>POST /api/orders</b><code>断言 200 · code=0 · orderId 非空</code></div>
+      <i>→</i>
+      <div class="st-arrownode hi"><span>提取器 · 中间变量</span><b>orderId</b><code>$.data.orderId → 写入运行时变量</code></div>
+      <i>→</i>
+      <div class="st-arrownode"><span>STEP 2 / 3 · 支付与查询</span><b>使用 ${orderId}</b><code>POST /api/orders/${orderId}/pay</code></div>
+    </div>
+
+    <div class="st-body even">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 三步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>添加创建步骤</b><span>选择创建订单接口，保留正常请求体和断言；提取器写 <code>orderId = $.data.orderId</code>。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>后续步骤引用变量</b><span>支付与查询路径都写 <code>${orderId}</code>；支付后断言 <code>status=PAID</code>，查询结果一致。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>先单步，再全跑</b><span>先执行到目标步骤，确认变量真实有值；再运行完整场景。</span></div></div>
+        </div>
+      </div>
+      <div class="st-card">
+        <div class="st-label">应看到什么 · 4 个检查点</div>
+        <ul class="st-checks">
+          <li>创建后，变量表出现<b>本次订单号</b>，不是空字符串。</li>
+          <li>支付前，路径已替换为<b>同一订单号</b>。</li>
+          <li>支付后 <code>PAID</code>，查询结果与支付一致。</li>
+          <li>任一步失败：后续普通步骤跳过，<b>teardown 清理步骤仍执行</b>。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="st-tip" style="margin-top:3mm;"><b>两条底线</b>　未解析的 <code>${orderId}</code> 必须阻断，不能替换成空字符串继续；待支付订单可取消，已支付订单不要假定还能取消，应使用补偿或隔离数据。</div>
+    <div class="st-foot"><span class="ref">实操 04</span><span>完成标志：订单号从第一步流向支付与查询，未解析即阻断。</span><span class="next">下一站：批量执行并读懂报告 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 场景串联</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
+
+<!-- ============ P10 HANDS-ON 5 ============ -->
+<section class="page st-page st-teal" id="st-lab5">
+  <div class="ph"><div class="left"><span class="ch">实操篇 · HANDS-ON</span><span>05 批量执行与报告</span></div><div class="right">对应总览 05–06</div></div>
+  <div class="pb">
+    <div class="st-mapbar"><span class="ref">实操 05 · 证据优先</span><span class="q">从“跑完了”到“知道为什么”</span><span class="out">对应总览 05–06</span></div>
+    <div class="st-title"><span class="no">05</span><h2>跑一批用例，读懂一份报告</h2></div>
+    <div class="st-key"><span class="lab">一句话</span>报告数字只是索引；请求、响应、断言与日志才是判断依据。</div>
+
+    <div class="st-lab-grid">
+      <div class="st-card">
+        <div class="st-label">跟我做 · 三步</div>
+        <div class="st-steps">
+          <div class="st-step"><div class="n">1</div><div><b>选最小回归集</b><span>选正常调用、缺参用例与订单场景；确认目标环境与身份。</span></div></div>
+          <div class="st-step"><div class="n">2</div><div><b>启动并等待完成</b><span>批量运行或用例套件执行，在任务进度中等到明确完成状态。</span></div></div>
+          <div class="st-step"><div class="n">3</div><div><b>先汇总，再下钻</b><span>看通过 / 失败 / 跳过 → 打开失败用例 → 查请求、响应、断言表、日志与 traceId。</span></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="st-card soft">
+          <div class="st-label">教学示例 · 3 条用例的结果</div>
+          <div class="st-stat-row">
+            <div class="st-stat"><b>3</b><span>总数</span></div>
+            <div class="st-stat pass"><b>2</b><span>通过</span></div>
+            <div class="st-stat fail"><b>1</b><span>失败</span></div>
+            <div class="st-stat"><b>0</b><span>跳过</span></div>
+          </div>
+          <div class="st-rate">页面通过率 = <b>2 ÷ 3 = 66.7%</b>（分母不扣跳过；无法执行会落入失败数，需进明细辨别）。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-label" style="margin-top:3mm;">失败排查：先看信号，再决定动作</div>
+    <div class="st-grid4">
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">无响应 / 超时</h4><p style="font-size:7.7pt;margin:0;">查环境、服务状态与网络；修好后再复跑。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">401 / 403</h4><p style="font-size:7.7pt;margin:0;">查身份选择、令牌、角色与资源归属。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">404</h4><p style="font-size:7.7pt;margin:0;">查路径、路径变量与部署版本。</p></div>
+      <div class="st-card" style="padding:2.2mm 2.6mm;"><h4 style="font-size:8.6pt;">断言不符</h4><p style="font-size:7.7pt;margin:0;">比较实际值与期望值；<b>不删断言换绿色</b>。</p></div>
+    </div>
+
+    <div class="st-foot"><span class="ref">实操 05</span><span>完成标志：能用三句话解释一次失败：期待什么、证据是什么、下一步修什么。</span><span class="next">进入第 2 章：系统学习接口资产 →</span></div>
+  </div>
+  <div class="pf"><span>实操篇 · 批量执行与报告</span><span class="pn"><b>00</b> / 35</span></div>
+</section>

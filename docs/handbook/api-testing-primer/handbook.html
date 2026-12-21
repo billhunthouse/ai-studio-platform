@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接口测试六步入门 · 讲师演示版</title>
+<link rel="stylesheet" href="handbook.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#46535e"/></marker>
+<marker id="arA" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+<marker id="arT" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker>
+<marker id="arG" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a77928"/></marker>
+<marker id="arM" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8f93"/></marker>
+</defs></svg>
+<!-- P1 · COVER -->
+<section class="page cover teach-cover" id="ln-cover">
+  <div class="cover-inner">
+    <svg class="cover-art" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><radialGradient id="lnCoverGradient" cx="82%" cy="18%" r="70%"><stop offset="0%" stop-color="#274453"/><stop offset="55%" stop-color="#162832"/><stop offset="100%" stop-color="#101c24"/></radialGradient></defs>
+      <rect width="794" height="1123" fill="url(#lnCoverGradient)"/>
+      <g fill="none" stroke="#e9a27f" opacity=".2"><circle cx="806" cy="246" r="150"/><circle cx="806" cy="246" r="238" stroke-dasharray="3 9"/><circle cx="806" cy="246" r="330"/></g>
+      <g opacity=".16" stroke="#8fb2b8"><path d="M0 760 H794"/><path d="M0 785 H794"/><path d="M0 810 H794"/></g>
+    </svg>
+    <div class="cover-top"><span class="brand">AI Test Platform · Teaching Edition</span><span>2026.12 · v4.0</span></div>
+    <div class="cover-title">
+      <div class="cover-kicker">讲师演示版 · 零基础入门</div>
+      <h1>接口测试<br><span>六步入门</span></h1>
+      <div class="sub">一条主线，六个单元，<br>先抓重点，再反复加深。</div>
+      <div class="desc">先看一张六步总览，再让每一章与总览一一对应：同一个问题、同一个动作、同一个产出。只用一条订单接口，把“看懂 → 调通 → 可重复 → 有证据”走一遍。</div>
+    </div>
+    <div class="teach-cover-chain">
+      <span>01 认识</span><i>→</i><span>02 调试</span><i>→</i><span>03 用例</span><i>→</i><span>04 场景</span><i>→</i><span>05 执行</span><i>→</i><span>06 报告</span>
+    </div>
+    <div class="cover-meta">
+      <div class="item"><b>12 页 · 6 个教学单元</b>先总览，再逐章对应，最后复盘自测</div>
+      <div class="item"><b>课堂产出</b>一条可重复执行、可用证据解释的测试链路</div>
+      <div class="date">精简修正版</div>
+    </div>
+  </div>
+</section>
+
+<!-- P2 · STRUCTURED OVERVIEW -->
+<section class="page ln-page" id="ln-map">
+  <div class="ph"><div class="left"><span class="ch">COURSE MAP</span><span>先结构化看整体</span></div><div class="right">后面每一章都与本页同一行对应</div></div>
+  <div class="pb">
+    <div class="ln-overview-head">
+      <div>
+        <div class="kicker">SIX STEPS · ONE WORKFLOW</div>
+        <h2>接口测试，先记住这六步</h2>
+        <p>每一步只回答一个问题、做一个动作、留下一个产出。后面六章按这张表的顺序展开。</p>
+      </div>
+    </div>
+
+    <div class="ln-formula">
+      <b>构造输入</b><i>+</i><b>明确预期</b><i>+</i><b>执行验证</b><i>+</i><b>保留证据</b>
+      <span>核心不是“发出请求”，而是证明结果符合预期</span>
+    </div>
+
+    <div class="ln-map-grid">
+      <div class="ln-map-card m1">
+        <div class="mc-head"><span class="mc-no">01</span><span class="mc-unit">认识请求</span></div>
+        <h3 class="mc-q">我要验证什么？</h3>
+        <div class="mc-row"><span>平台动作</span><b>接口管理：读懂一条接口</b></div>
+        <div class="mc-row"><span>看什么</span><b>说出 5 要素：方法 / 路径 / 参数 / 身份 / 预期</b></div>
+        <div class="mc-out"><span>本步产出</span><b>读懂一条接口</b></div>
+      </div>
+      <div class="ln-map-card m2">
+        <div class="mc-head"><span class="mc-no">02</span><span class="mc-unit">完成调试</span></div>
+        <h3 class="mc-q">怎样才算调通？</h3>
+        <div class="mc-row"><span>平台动作</span><b>调试面板：发送一次请求</b></div>
+        <div class="mc-row"><span>看什么</span><b>HTTP 200 + code=0 + orderId 非空（3/3 通过）</b></div>
+        <div class="mc-out"><span>本步产出</span><b>一次有判定的成功调用</b></div>
+      </div>
+      <div class="ln-map-card m3">
+        <div class="mc-head"><span class="mc-no">03</span><span class="mc-unit">设计用例</span></div>
+        <h3 class="mc-q">怎样重复验证？</h3>
+        <div class="mc-row"><span>平台动作</span><b>接口用例：保存一正一负</b></div>
+        <div class="mc-row"><span>看什么</span><b>正向成功；负向按预期被拒绝</b></div>
+        <div class="mc-out"><span>本步产出</span><b>一正一负最小回归集</b></div>
+      </div>
+      <div class="ln-map-card m4">
+        <div class="mc-head"><span class="mc-no">04</span><span class="mc-unit">串联场景</span></div>
+        <h3 class="mc-q">步骤怎样传数据？</h3>
+        <div class="mc-row"><span>平台动作</span><b>场景用例：提取并引用变量</b></div>
+        <div class="mc-row"><span>看什么</span><b>变量有值、URL 已替换、未解析即阻断</b></div>
+        <div class="mc-out"><span>本步产出</span><b>一条能跑通的业务链</b></div>
+      </div>
+      <div class="ln-map-card m5">
+        <div class="mc-head"><span class="mc-no">05</span><span class="mc-unit">批量执行</span></div>
+        <h3 class="mc-q">怎样形成回归？</h3>
+        <div class="mc-row"><span>平台动作</span><b>套件 / 用例：批量运行</b></div>
+        <div class="mc-row"><span>看什么</span><b>任务完成，每条用例都有结果</b></div>
+        <div class="mc-out"><span>本步产出</span><b>一次可重复的批量回归</b></div>
+      </div>
+      <div class="ln-map-card m6">
+        <div class="mc-head"><span class="mc-no">06</span><span class="mc-unit">阅读报告</span></div>
+        <h3 class="mc-q">结果是否可信？</h3>
+        <div class="mc-row"><span>平台动作</span><b>执行记录：看汇总与明细</b></div>
+        <div class="mc-row"><span>看什么</span><b>能用请求 / 响应 / 断言 / 日志解释结论</b></div>
+        <div class="mc-out"><span>本步产出</span><b>一份可解释的结论</b></div>
+      </div>
+    </div>
+
+    <div class="ln-note-line" style="margin-top:auto;"><b>每章固定四格</b><span>核心一句话 → 做什么（平台演示）→ 看什么（完成标准）→ 本步产出；页尾回到总览同一行。</span></div>
+  </div>
+  <div class="pf"><span>课程总览 · 六步主线</span><span class="pn"><b>02</b> / 12</span></div>
+</section>
+
+<!-- P3 · SHARED EXAMPLE -->
+<section class="page ln-page" id="ln-example">
+  <div class="ph"><div class="left"><span class="ch">BEFORE CLASS</span><span>贯穿示例</span></div><div class="right">六章只练一条接口</div></div>
+  <div class="pb">
+    <div class="ln-overview-head">
+      <div>
+        <div class="kicker">ONE EXAMPLE · SIX REPETITIONS</div>
+        <h2>只认识这一条接口</h2>
+        <p>不换业务背景，每章只多加一个新动作；同一份输入、同一份预期，反复加深。</p>
+      </div>
+    </div>
+
+    <div class="ln-example-band">
+      <div class="k">RUNNING EXAMPLE · 创建订单</div>
+      <h3>POST /api/orders</h3>
+      <p>合法输入：创建一张待支付订单；非法输入：被拒绝，且不产生错误副作用。</p>
+    </div>
+
+    <div class="ln-code-grid">
+      <div class="code light">
+        <div class="code-label" style="color:#5d6871;"><b>请求</b><span>请求体 + 身份</span></div>POST /api/orders
+Authorization: Bearer &lt;会员令牌&gt;
+Content-Type: application/json
+
+{
+  "productId": "P10086",
+  "quantity": 2,
+  "couponCode": "NEW10"
+}</div>
+      <div class="code">
+        <div class="code-label"><b>成功响应</b><span>三层判定看这里</span></div>HTTP/1.1 200 OK
+
+{
+  "code": 0,
+  "data": {
+    "orderId": "O202612160001",
+    "status": "PENDING_PAYMENT"
+  }
+}</div>
+    </div>
+
+    <div class="ln-rules">
+      <div class="ln-rule"><b>只用测试环境</b><span>教学中的写操作，只在测试环境演示。</span></div>
+      <div class="ln-rule"><b>只用会员身份</b><span>创建订单使用 C 端会员令牌，不用管理员身份。</span></div>
+      <div class="ln-rule"><b>200 不是通过</b><span>还要看业务码与关键字段；三层都过才算。</span></div>
+    </div>
+
+    <div class="ln-opening-quote">“今天不学一堆名词，只把同一条订单接口，从看懂、调通，一直走到可重复、可解释。”</div>
+
+    <div class="ln-six-uses">
+      <div><b>01 认识</b><span>读懂请求与预期</span></div>
+      <div><b>02 调试</b><span>发一次，检查 3 层</span></div>
+      <div><b>03 用例</b><span>存一正一负</span></div>
+      <div><b>04 场景</b><span>提取 orderId 再用</span></div>
+      <div><b>05 执行</b><span>批量跑一次回归</span></div>
+      <div><b>06 报告</b><span>用证据解释结果</span></div>
+    </div>
+  </div>
+  <div class="pf"><span>贯穿示例 · 创建订单</span><span class="pn"><b>03</b> / 12</span></div>
+</section>
+
+<!-- P4 · UNIT 01 -->
+<section class="page ln-page t1" id="ln-u1">
+  <div class="ph"><div class="left"><span class="ch">UNIT 01 / 06</span><span>认识请求</span></div><div class="right">对应总览 01</div></div>
+  <div class="pb">
+    <div class="ln-rail"><span class="on">01 认识</span><span>02 调试</span><span>03 用例</span><span>04 场景</span><span>05 执行</span><span>06 报告</span></div>
+    <div class="ln-head">
+      <div class="ln-num">01</div>
+      <div>
+        <div class="ln-kicker">UNIT 01 / 06 · 认识请求</div>
+        <h2>我要验证什么？</h2>
+        <div class="subline">平台动作：<b>打开接口管理，读懂一条接口</b></div>
+      </div>
+    </div>
+    <div class="ln-key"><span class="ln-klabel">一句话</span>先读懂接口的“承诺”，再决定怎样验证。</div>
+    <div class="ln-body">
+      <div class="ln-demo">
+        <div class="ln-label">做什么 · 一条接口的 5 个要素</div>
+        <div class="ln-five">
+          <div class="row5"><div class="k5">方法</div><div class="v5"><code>POST</code> — 创建资源</div></div>
+          <div class="row5"><div class="k5">路径</div><div class="v5"><code>/api/orders</code> — 订单集合</div></div>
+          <div class="row5"><div class="k5">参数</div><div class="v5"><code>productId</code>、<code>quantity</code>（必填）</div></div>
+          <div class="row5"><div class="k5">身份</div><div class="v5">C 端会员令牌 <code>Bearer …</code></div></div>
+          <div class="row5"><div class="k5">预期</div><div class="v5">返回 <code>orderId</code>，状态 <code>PENDING_PAYMENT</code></div></div>
+        </div>
+        <div class="ln-tip"><b>易错</b>　<code>HTTP 200 + code=40001</code> 是“服务响应了，但业务拒绝了”；200 不等于通过。</div>
+      </div>
+      <div class="ln-side">
+        <div class="ln-checkcard">
+          <div class="ln-label">看什么 · 完成标准</div>
+          <ul class="ln-checks">
+            <li>能说出<b>方法 + 路径</b></li>
+            <li>能指出<b>必填参数</b></li>
+            <li>能说明<b>身份 + 预期结果</b></li>
+          </ul>
+        </div>
+        <div class="ln-output"><span>本步产出</span><strong>读懂一条接口</strong></div>
+      </div>
+    </div>
+    <div class="ln-map"><span class="ref">回到总览 01</span><span>核心问题：我要验证什么？</span><span class="sep">｜</span><span>平台动作：读懂一条接口</span><span class="next">下一步 02 完成调试 →</span></div>
+  </div>
+  <div class="pf"><span>01 认识请求 · 核心：先读承诺</span><span class="pn"><b>04</b> / 12</span></div>
+</section>
+
+<!-- P5 · UNIT 02 -->
+<section class="page ln-page t2" id="ln-u2">
+  <div class="ph"><div class="left"><span class="ch">UNIT 02 / 06</span><span>完成调试</span></div><div class="right">对应总览 02</div></div>
+  <div class="pb">
+    <div class="ln-rail"><span>01 认识</span><span class="on">02 调试</span><span>03 用例</span><span>04 场景</span><span>05 执行</span><span>06 报告</span></div>
+    <div class="ln-head">
+      <div class="ln-num">02</div>
+      <div>
+        <div class="ln-kicker">UNIT 02 / 06 · 完成调试</div>
+        <h2>怎样才算调通？</h2>
+        <div class="subline">平台动作：<b>在调试面板发送一次请求</b></div>
+      </div>
+    </div>
+    <div class="ln-key"><span class="ln-klabel">一句话</span>不是“发出去了”，而是三层信号全部通过。</div>
+    <div class="ln-body">
+      <div class="ln-demo">
+        <div class="ln-label">做什么 · 一次调用的三层判定</div>
+        <div class="ln-layers">
+          <div class="ln-layer ok"><span class="ly">协议层</span><span class="lv">HTTP 200</span><span class="ld">服务收到并正常响应</span></div>
+          <div class="ln-layer ok"><span class="ly">业务层</span><span class="lv">code = 0</span><span class="ld">业务接受这次请求</span></div>
+          <div class="ln-layer ok"><span class="ly">结果层</span><span class="lv">orderId 非空</span><span class="ld">关键结果已经产生</span></div>
+        </div>
+        <div class="ln-stamp">3 / 3 断言通过</div>
+        <div class="ln-tip"><b>失败先查</b>　连接失败 → 环境；401/403 → 身份；404 → 路径；200 但 code 非 0 → 参数或业务状态。</div>
+      </div>
+      <div class="ln-side">
+        <div class="ln-checkcard">
+          <div class="ln-label">看什么 · 完成标准</div>
+          <ul class="ln-checks">
+            <li>协议层：<b>HTTP 200</b></li>
+            <li>业务层：<code>$.code = 0</code></li>
+            <li>结果层：<code>$.data.orderId</code> 非空</li>
+          </ul>
+        </div>
+        <div class="ln-output"><span>本步产出</span><strong>一次有判定的成功调用</strong></div>
+      </div>
+    </div>
+    <div class="ln-map"><span class="ref">回到总览 02</span><span>核心问题：怎样才算调通？</span><span class="sep">｜</span><span>平台动作：发送一次请求</span><span class="next">下一步 03 设计用例 →</span></div>
+  </div>
+  <div class="pf"><span>02 完成调试 · 核心：三层信号一起看</span><span class="pn"><b>05</b> / 12</span></div>
+</section>
+
+<!-- P6 · UNIT 03 -->
+<section class="page ln-page t3" id="ln-u3">
+  <div class="ph"><div class="left"><span class="ch">UNIT 03 / 06</span><span>设计用例</span></div><div class="right">对应总览 03</div></div>
+  <div class="pb">
+    <div class="ln-rail"><span>01 认识</span><span>02 调试</span><span class="on">03 用例</span><span>04 场景</span><span>05 执行</span><span>06 报告</span></div>
+    <div class="ln-head">
+      <div class="ln-num">03</div>
+      <div>
+        <div class="ln-kicker">UNIT 03 / 06 · 设计用例</div>
+        <h2>怎样重复验证？</h2>
+        <div class="subline">平台动作：<b>在接口用例中保存一正一负</b></div>
+      </div>
+    </div>
+    <div class="ln-key"><span class="ln-klabel">一句话</span>调试证明“现在能通”；用例保证“以后还能重复验证”。</div>
+    <div class="ln-body">
+      <div class="ln-demo">
+        <div class="ln-label">做什么 · 一正一负，最小回归集</div>
+        <table class="ln-table">
+          <thead><tr><th>对比</th><th>正常调用</th><th>缺少必填 quantity</th></tr></thead>
+          <tbody>
+            <tr><td><b>请求</b></td><td>完整请求体</td><td>只传 <code>productId</code></td></tr>
+            <tr><td><b>预期</b></td><td><code>200</code> + <code>code=0</code> + <code>orderId</code></td><td>被拒绝：<code>4xx</code> 或业务码非 0</td></tr>
+            <tr><td><b>通过含义</b></td><td>成功真实发生</td><td>拒绝真实发生</td></tr>
+          </tbody>
+        </table>
+        <div class="ln-tip"><b>分类</b>　缺 <code>quantity</code> 是“必填校验负向”；<code>quantity=0 / 100</code> 才是边界值。</div>
+      </div>
+      <div class="ln-side">
+        <div class="ln-checkcard">
+          <div class="ln-label">看什么 · 完成标准</div>
+          <ul class="ln-checks">
+            <li>正常用例保存输入与断言</li>
+            <li>负向用例期待“<b>被拒绝</b>”</li>
+            <li>两条用例都能<b>独立运行</b></li>
+          </ul>
+        </div>
+        <div class="ln-output"><span>本步产出</span><strong>一正一负最小回归集</strong></div>
+      </div>
+    </div>
+    <div class="ln-map"><span class="ref">回到总览 03</span><span>核心问题：怎样重复验证？</span><span class="sep">｜</span><span>平台动作：保存一正一负</span><span class="next">下一步 04 串联场景 →</span></div>
+  </div>
+  <div class="pf"><span>03 设计用例 · 核心：输入可复现，预期可判定</span><span class="pn"><b>06</b> / 12</span></div>
+</section>
+
+<!-- P7 · UNIT 04 -->
+<section class="page ln-page t4" id="ln-u4">
+  <div class="ph"><div class="left"><span class="ch">UNIT 04 / 06</span><span>串联场景</span></div><div class="right">对应总览 04</div></div>
+  <div class="pb">
+    <div class="ln-rail"><span>01 认识</span><span>02 调试</span><span>03 用例</span><span class="on">04 场景</span><span>05 执行</span><span>06 报告</span></div>
+    <div class="ln-head">
+      <div class="ln-num">04</div>
+      <div>
+        <div class="ln-kicker">UNIT 04 / 06 · 串联场景</div>
+        <h2>步骤怎样传数据？</h2>
+        <div class="subline">平台动作：<b>在场景用例中提取并引用变量</b></div>
+      </div>
+    </div>
+    <div class="ln-key"><span class="ln-klabel">一句话</span>场景只学两个动作：提取变量、引用变量。</div>
+    <div class="ln-body">
+      <div class="ln-demo">
+        <div class="ln-label">做什么 · 让 orderId 在步骤间流动</div>
+        <div class="ln-flow">
+          <div class="ln-flow-step"><div class="sn">1</div><div><b>创建订单</b><div><code>POST /api/orders</code> <span class="var">提取 $.data.orderId</span></div></div></div>
+          <div class="ln-flow-arrow">↓ 写入变量 orderId</div>
+          <div class="ln-flow-step"><div class="sn">2</div><div><b>支付订单</b><div><code>POST /api/orders/${orderId}/pay</code> <span class="var">引用 ${orderId}</span></div></div></div>
+          <div class="ln-flow-arrow">↓</div>
+          <div class="ln-flow-step"><div class="sn">3</div><div><b>查询订单</b><div><code>GET /api/orders/${orderId}</code> <span class="var">状态应为 PAID</span></div></div></div>
+        </div>
+        <div class="ln-tip"><b>清理</b>　待支付订单可取消；已支付订单不要假定还能取消，应使用补偿或隔离数据。</div>
+      </div>
+      <div class="ln-side">
+        <div class="ln-checkcard">
+          <div class="ln-label">看什么 · 完成标准</div>
+          <ul class="ln-checks">
+            <li>创建后变量表出现 <code>orderId</code></li>
+            <li>后续 URL 已替换为<b>同一订单号</b></li>
+            <li>变量未解析时<b>阻断</b>，不带空继续</li>
+          </ul>
+        </div>
+        <div class="ln-output"><span>本步产出</span><strong>一条能跑通的业务链</strong></div>
+      </div>
+    </div>
+    <div class="ln-map"><span class="ref">回到总览 04</span><span>核心问题：步骤怎样传数据？</span><span class="sep">｜</span><span>平台动作：提取并引用变量</span><span class="next">下一步 05 批量执行 →</span></div>
+  </div>
+  <div class="pf"><span>04 串联场景 · 核心：提取 orderId，再引用 orderId</span><span class="pn"><b>07</b> / 12</span></div>
+</section>
+
+<!-- P8 · UNIT 05 -->
+<section class="page ln-page t5" id="ln-u5">
+  <div class="ph"><div class="left"><span class="ch">UNIT 05 / 06</span><span>批量执行</span></div><div class="right">对应总览 05</div></div>
+  <div class="pb">
+    <div class="ln-rail"><span>01 认识</span><span>02 调试</span><span>03 用例</span><span>04 场景</span><span class="on">05 执行</span><span>06 报告</span></div>
+    <div class="ln-head">
+      <div class="ln-num">05</div>
+      <div>
+        <div class="ln-kicker">UNIT 05 / 06 · 批量执行</div>
+        <h2>怎样形成回归？</h2>
+        <div class="subline">平台动作：<b>在用例 / 套件中批量运行</b></div>
+      </div>
+    </div>
+    <div class="ln-key"><span class="ln-klabel">一句话</span>回归不是多点几次“发送”，而是一次运行多条用例并留下结果。</div>
+    <div class="ln-body">
+      <div class="ln-demo">
+        <div class="ln-label">做什么 · 先分清：场景 vs 套件</div>
+        <div class="ln-compare">
+          <div class="cc hi">
+            <h4>场景</h4>
+            <div class="tagline">有顺序 · 传变量</div>
+            <p style="margin-top:2mm;">创建订单 → 支付 → 查询；后一步使用前一步的 <code>${orderId}</code>。</p>
+          </div>
+          <div class="cc">
+            <h4>套件</h4>
+            <div class="tagline">多条独立用例</div>
+            <p style="margin-top:2mm;">正常用例 + 缺参用例 + …；用于批量或定时回归，不传步骤变量。</p>
+          </div>
+        </div>
+        <div class="ln-miniflow"><span>选用例</span><i>→</i><span>启动运行</span><i>→</i><span>等任务完成</span><i>→</i><span>看每条结果</span></div>
+        <div class="ln-tip"><b>别混</b>　要传订单号用<strong>场景</strong>；组织多条回归用<strong>套件</strong>。</div>
+      </div>
+      <div class="ln-side">
+        <div class="ln-checkcard">
+          <div class="ln-label">看什么 · 完成标准</div>
+          <ul class="ln-checks">
+            <li>选对入口：场景 / 套件</li>
+            <li>任务有明确的<b>完成状态</b></li>
+            <li>每条用例有结果，能进入<b>执行明细</b></li>
+          </ul>
+        </div>
+        <div class="ln-output"><span>本步产出</span><strong>一次可重复的批量回归</strong></div>
+      </div>
+    </div>
+    <div class="ln-map"><span class="ref">回到总览 05</span><span>核心问题：怎样形成回归？</span><span class="sep">｜</span><span>平台动作：批量运行</span><span class="next">下一步 06 阅读报告 →</span></div>
+  </div>
+  <div class="pf"><span>05 批量执行 · 核心：重复执行并留下结果</span><span class="pn"><b>08</b> / 12</span></div>
+</section>
+
+<!-- P9 · UNIT 06 -->
+<section class="page ln-page t6" id="ln-u6">
+  <div class="ph"><div class="left"><span class="ch">UNIT 06 / 06</span><span>阅读报告</span></div><div class="right">对应总览 06</div></div>
+  <div class="pb">
+    <div class="ln-rail"><span>01 认识</span><span>02 调试</span><span>03 用例</span><span>04 场景</span><span>05 执行</span><span class="on">06 报告</span></div>
+    <div class="ln-head">
+      <div class="ln-num">06</div>
+      <div>
+        <div class="ln-kicker">UNIT 06 / 06 · 阅读报告</div>
+        <h2>结果是否可信？</h2>
+        <div class="subline">平台动作：<b>打开执行记录，看汇总与明细</b></div>
+      </div>
+    </div>
+    <div class="ln-key"><span class="ln-klabel">一句话</span>报告数字只是索引，证据才是判断依据。</div>
+    <div class="ln-body">
+      <div class="ln-demo">
+        <div class="ln-label">做什么 · 先看汇总，再下钻证据</div>
+        <div class="ln-stats">
+          <div class="ln-stat"><b>3</b><span>总数</span></div>
+          <div class="ln-stat pass"><b>2</b><span>通过</span></div>
+          <div class="ln-stat fail"><b>1</b><span>失败</span></div>
+          <div class="ln-stat"><b>0</b><span>跳过</span></div>
+        </div>
+        <div class="ln-rate">通过率 = <b>2 ÷ 3 = 66.7%</b>（分母不扣跳过；无法执行要进明细辨别）</div>
+        <div class="ln-path"><span>看汇总</span><i>→</i><span>找失败</span><i>→</i><span>看证据</span><i>→</i><span>做归因</span></div>
+        <div class="ln-tip"><b>原则</b>　先看证据再决定是否重跑；不为变绿删除断言。</div>
+      </div>
+      <div class="ln-side">
+        <div class="ln-checkcard">
+          <div class="ln-label">看什么 · 完成标准</div>
+          <ul class="ln-checks">
+            <li>能说出汇总数字与口径</li>
+            <li>失败能定位到<b>用例 / 步骤</b></li>
+            <li>能用请求、响应、断言、日志解释原因</li>
+          </ul>
+        </div>
+        <div class="ln-output"><span>本步产出</span><strong>一份可解释的结论</strong></div>
+      </div>
+    </div>
+    <div class="ln-map"><span class="ref">回到总览 06</span><span>核心问题：结果是否可信？</span><span class="sep">｜</span><span>平台动作：看汇总与明细</span><span class="next">六步闭环完成 · 进入复盘 →</span></div>
+  </div>
+  <div class="pf"><span>06 阅读报告 · 核心：先看数字，再看证据</span><span class="pn"><b>09</b> / 12</span></div>
+</section>
+
+<!-- P10 · RECAP -->
+<section class="page ln-page" id="ln-recap">
+  <div class="ph"><div class="left"><span class="ch">RECAP</span><span>六步复盘</span></div><div class="right">同一张总览，再答一遍</div></div>
+  <div class="pb">
+    <div class="ln-overview-head">
+      <div>
+        <div class="kicker">REPEAT TO REMEMBER</div>
+        <h2>遮住答案，再回答一遍</h2>
+        <p>按左列问题口述；卡住就翻到对应页。六题都能答，六步才算真的走通。</p>
+      </div>
+    </div>
+
+    <table class="ln-master big">
+      <thead><tr><th style="width:7%;">步骤</th><th style="width:13%;">教学单元</th><th style="width:23%;">核心问题</th><th>一句话答案</th><th style="width:8%;">页码</th></tr></thead>
+      <tbody>
+        <tr><td class="no">01</td><td class="unit">认识请求</td><td class="q">我要验证什么？</td><td>读懂契约，能说出方法、路径、参数、身份、预期 5 要素。</td><td>04</td></tr>
+        <tr><td class="no">02</td><td class="unit">完成调试</td><td class="q">怎样才算调通？</td><td>HTTP 200 + code=0 + orderId 非空，三条断言全部通过。</td><td>05</td></tr>
+        <tr><td class="no">03</td><td class="unit">设计用例</td><td class="q">怎样重复验证？</td><td>保存一正一负；负向用例通过，代表“按预期被拒绝”。</td><td>06</td></tr>
+        <tr><td class="no">04</td><td class="unit">串联场景</td><td class="q">步骤怎样传数据？</td><td>创建后提取 orderId，支付和查询用 <code>${orderId}</code> 引用。</td><td>07</td></tr>
+        <tr><td class="no">05</td><td class="unit">批量执行</td><td class="q">怎样形成回归？</td><td>选用例或套件批量运行，等任务完成并确认每条都有结果。</td><td>08</td></tr>
+        <tr><td class="no">06</td><td class="unit">阅读报告</td><td class="q">结果是否可信？</td><td>先看汇总，再用请求、响应、断言实际值和日志解释结论。</td><td>09</td></tr>
+      </tbody>
+    </table>
+
+    <div class="ln-note-line" style="margin-top:auto;justify-content:center;margin-bottom:3mm;"><span>不是记住六个页签，而是能独立走完六步闭环。</span></div>
+    <div class="ln-formula" style="margin-bottom:0;">
+      <b>接口测试</b><i>=</i><b>构造输入</b><i>+</i><b>明确预期</b><i>+</i><b>执行验证</b><i>+</i><b>保留证据</b>
+    </div>
+  </div>
+  <div class="pf"><span>课程总结 · 六步闭环</span><span class="pn"><b>10</b> / 12</span></div>
+</section>
+
+<!-- P11 · QUICK REFERENCE -->
+<section class="page ln-page" id="ln-nav">
+  <div class="ph"><div class="left"><span class="ch">QUICK REFERENCE</span><span>平台入口速查</span></div><div class="right">先定位，再点击</div></div>
+  <div class="pb">
+    <div class="ln-overview-head">
+      <div>
+        <div class="kicker">SIX STEPS · SIX ENTRIES</div>
+        <h2>功能很多，主线不变</h2>
+        <p>先记四个高频入口：调试面板、接口用例、场景用例、执行记录；其余按任务需要进入。</p>
+      </div>
+    </div>
+
+    <table class="ln-master big">
+      <thead><tr><th style="width:8%;">步骤</th><th style="width:12%;">教学单元</th><th style="width:21%;">平台入口</th><th style="width:33%;">什么时候去</th><th>完成标志</th></tr></thead>
+      <tbody>
+        <tr><td class="no">01</td><td class="unit">认识请求</td><td>接口来源 / 接口管理 / 接口版本</td><td>补接口、看契约、确认版本变化</td><td>测试对象与预期明确</td></tr>
+        <tr><td class="no">02</td><td class="unit">完成调试</td><td>调试面板</td><td>构造一次请求并立即看响应</td><td>三层信号与断言可检查</td></tr>
+        <tr><td class="no">03</td><td class="unit">设计用例</td><td>接口用例</td><td>保存输入、断言并重复运行</td><td>一正一负可独立执行</td></tr>
+        <tr><td class="no">04</td><td class="unit">串联场景</td><td>场景用例</td><td>编排步骤、提取和引用变量</td><td>orderId 正确传递</td></tr>
+        <tr><td class="no">05</td><td class="unit">批量执行</td><td>套件与定时任务</td><td>组织批量回归和定时执行</td><td>任务完成且结果可查</td></tr>
+        <tr><td class="no">06</td><td class="unit">阅读报告</td><td>执行记录</td><td>查看汇总、明细与失败证据</td><td>结论可解释、可复查</td></tr>
+      </tbody>
+    </table>
+
+    <div class="ln-note-line" style="margin-top:auto;"><b>一句话</b><span>不确定点哪一项时，先问自己：我现在处于六步中的哪一步？</span></div>
+  </div>
+  <div class="pf"><span>附录 · 平台入口速查</span><span class="pn"><b>11</b> / 12</span></div>
+</section>
+
+<!-- P12 · INSTRUCTOR GUIDE -->
+<section class="page ln-page" id="ln-guide">
+  <div class="ph"><div class="left"><span class="ch">INSTRUCTOR</span><span>讲师备忘</span></div><div class="right">45 分钟建议</div></div>
+  <div class="pb">
+    <div class="ln-overview-head">
+      <div>
+        <div class="kicker">ONE TABLE · REPEAT SIX TIMES</div>
+        <h2>少讲，多对照这张表</h2>
+        <p>每章只引入一个新动作；每次演示后，都回到总览的同一行确认产出。</p>
+      </div>
+    </div>
+
+    <div class="g4" style="gap:3mm;">
+      <div class="ln-quick"><div class="time">05′</div><b>总览 + 示例</b><span>先给六步地图，再认识订单接口。</span></div>
+      <div class="ln-quick"><div class="time">30′</div><b>六章演示</b><span>每章约 5 分钟：一句话 → 一个动作 → 一个产出。</span></div>
+      <div class="ln-quick"><div class="time">05′</div><b>六问复盘</b><span>遮住答案，让学员轮流口述六个问题。</span></div>
+      <div class="ln-quick"><div class="time">05′</div><b>入口与验收</b><span>对照入口速查，随机抽查四个验收问题。</span></div>
+    </div>
+
+    <div class="card soft" style="padding:3.4mm 4mm;margin-top:4mm;">
+      <div class="card-label">演示时的三条原则</div>
+      <div class="g3" style="gap:4mm;margin-top:1mm;">
+        <div><b style="font-size:9.2pt;color:var(--ink);">每章先读一句话</b><p class="small" style="margin:.8mm 0 0;">让学员先知道这一章只解决什么问题。</p></div>
+        <div><b style="font-size:9.2pt;color:var(--ink);">一次只演示一个新动作</b><p class="small" style="margin:.8mm 0 0;">不要在同一页同时讲完调试、用例和场景。</p></div>
+        <div><b style="font-size:9.2pt;color:var(--ink);">失败先看证据</b><p class="small" style="margin:.8mm 0 0;">按证据排查，不盲目重跑；章末回总览同一行。</p></div>
+      </div>
+    </div>
+
+    <div class="ln-accept">
+      <b>验收四问 · 请学员不看讲义回答</b>
+      <ol>
+        <li>怎样证明 <code>POST /api/orders</code> 创建成功？</li>
+        <li>缺少 <code>quantity</code> 的负向用例，为什么通过也可能代表“符合预期”？</li>
+        <li>支付步骤里的订单号从哪里来？</li>
+        <li>报告显示失败后，第一步先看什么？</li>
+      </ol>
+    </div>
+
+    <div class="ln-note-line" style="margin-top:auto;"><b>完成标准</b><span>学员能独立走通六步，并指着同一张总览说清每一步的问题、动作和产出。</span></div>
+  </div>
+  <div class="pf"><span>附录 · 讲师备忘</span><span class="pn"><b>12</b> / 12</span></div>
+</section>
+
+</body>
+</html>

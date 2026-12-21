@@ -1,0 +1,616 @@
+<!-- ============ P19 CH5 5.1 ============ -->
+<section class="page" id="p19">
+  <div class="ph"><div class="left"><span class="ch">05 · 代码模块分层设计</span><span>平台内部如何分工</span></div><div class="right">5.1 五层架构</div></div>
+  <div class="pb">
+    <div class="chapter-head">
+      <div style="display:flex;align-items:flex-end;gap:4mm;">
+        <div class="num">05</div>
+        <div>
+          <div class="kicker">ARCHITECTURE · 进阶阅读</div>
+          <h2>代码模块分层设计</h2>
+        </div>
+      </div>
+      <div class="deck">前面从使用者视角讲了“怎么测”；现在换到维护者视角：一个能持续演进的测试平台，代码应该怎么分层、每层负责什么、依赖朝哪个方向走。</div>
+    </div>
+
+    <div class="glossary">
+      <div class="gl-title">本章术语 · 先用再讲</div>
+      <p><b>分层架构</b>：按职责把代码划成上下层，上层调用下层，下层不知道上层的存在。<b>路由层</b>：接收 HTTP 请求、做参数校验与鉴权，然后把工作交给领域服务的薄层。<b>领域服务</b>：实现业务规则（资产合并、用例生成、报告统计）的模块。<b>执行内核</b>：真正发请求、跑断言、查数据库的底层能力，不关心页面长什么样。</p>
+    </div>
+
+    <h3 class="sec"><span class="tag">5.1</span>五层架构：让变化只影响该影响的地方</h3>
+    <p>接口测试平台同时面对三类变化：页面交互经常改、测试能力持续加、被测协议不断扩展。分层的目标是让每类变化被限制在一层内：改页面不用碰执行器，加断言不用改路由，换协议不用重写报告。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 348" class="diagram" aria-label="API 测试模块五层架构">
+        <defs><marker id="arL" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker></defs>
+        <!-- L1 -->
+        <rect x="6" y="6" width="88" height="54" rx="6" fill="#18232c"/>
+        <text x="50" y="28" text-anchor="middle" font-size="10" fill="#f5efe2" class="dh">交互层</text>
+        <text x="50" y="43" text-anchor="middle" font-size="7.4" fill="#a9bdc2">页面 + API Client</text>
+        <g font-size="8.2" fill="#34424d">
+          <rect x="104" y="13" width="88" height="40" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="148" y="30" text-anchor="middle">接口来源</text><text x="148" y="43" text-anchor="middle" font-size="7" fill="#8b8377">ApiSources</text>
+          <rect x="200" y="13" width="88" height="40" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="244" y="30" text-anchor="middle">接口调试</text><text x="244" y="43" text-anchor="middle" font-size="7" fill="#8b8377">ApiDebug</text>
+          <rect x="296" y="13" width="88" height="40" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="340" y="30" text-anchor="middle">用例管理</text><text x="340" y="43" text-anchor="middle" font-size="7" fill="#8b8377">ApiCases</text>
+          <rect x="392" y="13" width="88" height="40" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="436" y="30" text-anchor="middle">场景编排</text><text x="436" y="43" text-anchor="middle" font-size="7" fill="#8b8377">ApiScenarios</text>
+          <rect x="488" y="13" width="88" height="40" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="532" y="30" text-anchor="middle">套件管理</text><text x="532" y="43" text-anchor="middle" font-size="7" fill="#8b8377">ApiSuites</text>
+          <rect x="584" y="13" width="108" height="40" rx="5" fill="#fffdf8" stroke="#d9d1c2"/><text x="638" y="30" text-anchor="middle">报告中心</text><text x="638" y="43" text-anchor="middle" font-size="7" fill="#8b8377">ApiReports</text>
+        </g>
+        <!-- arrows down -->
+        <line x1="50" y1="62" x2="50" y2="74" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arL)"/>
+        <!-- L2 -->
+        <rect x="6" y="78" width="88" height="40" rx="6" fill="#e3efed"/>
+        <text x="50" y="95" text-anchor="middle" font-size="10" fill="#0c4e55" class="dh">路由层</text>
+        <text x="50" y="109" text-anchor="middle" font-size="7.2" fill="#24565b">FastAPI</text>
+        <rect x="104" y="80" width="588" height="36" rx="6" fill="#fffdf8" stroke="#12636b" stroke-width="1.2"/>
+        <text x="118" y="96" font-size="8.8" fill="#18232c" class="mono">routers/testing.py</text>
+        <text x="244" y="96" font-size="8.4" fill="#34424d">/api-defs · /api-scenarios · /api-suites · /api-cases/run-batch · /api-reports</text>
+        <text x="118" y="109" font-size="7.8" fill="#68737d">只做：参数校验、项目权限、任务派发、响应封装；不实现生成与判定逻辑</text>
+        <line x1="50" y1="120" x2="50" y2="134" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arL)"/>
+        <!-- L3 -->
+        <rect x="6" y="138" width="88" height="76" rx="6" fill="#f5ecd8"/>
+        <text x="50" y="160" text-anchor="middle" font-size="10" fill="#7d5920" class="dh">领域服务</text>
+        <text x="50" y="175" text-anchor="middle" font-size="7.2" fill="#6b5327">业务规则与编排</text>
+        <g font-size="8.2" fill="#34424d">
+          <rect x="104" y="138" width="140" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="174" y="157" text-anchor="middle" class="mono">api_assets</text>
+          <rect x="252" y="138" width="140" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="322" y="157" text-anchor="middle" class="mono">api_spec_parser</text>
+          <rect x="400" y="138" width="140" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="470" y="157" text-anchor="middle" class="mono">api_case_gen</text>
+          <rect x="548" y="138" width="144" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="620" y="157" text-anchor="middle" class="mono">api_versions</text>
+          <rect x="104" y="174" width="140" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="174" y="193" text-anchor="middle" class="mono">api_scenario</text>
+          <rect x="252" y="174" width="140" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="322" y="193" text-anchor="middle">报告 · failure_cluster</text>
+          <rect x="400" y="174" width="140" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="470" y="193" text-anchor="middle" class="mono">scheduler</text>
+          <rect x="548" y="174" width="144" height="30" rx="5" fill="#fffdf8" stroke="#d8c79f"/><text x="620" y="193" text-anchor="middle">environments · executors</text>
+        </g>
+        <line x1="50" y1="218" x2="50" y2="232" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arL)"/>
+        <!-- L4 -->
+        <rect x="6" y="236" width="88" height="58" rx="6" fill="#f8e8e1"/>
+        <text x="50" y="258" text-anchor="middle" font-size="10" fill="#8f3320" class="dh">执行内核</text>
+        <text x="50" y="273" text-anchor="middle" font-size="7.2" fill="#6e2d1c">发请求 · 判定</text>
+        <g font-size="8.2">
+          <rect x="104" y="236" width="140" height="58" rx="5" fill="#18232c"/><text x="174" y="258" text-anchor="middle" fill="#f5efe2" class="mono">api_execution</text><text x="174" y="274" text-anchor="middle" font-size="7.4" fill="#a9bdc2">并发 · 重试 · 排序</text>
+          <rect x="252" y="236" width="140" height="58" rx="5" fill="#18232c"/><text x="322" y="258" text-anchor="middle" fill="#f5efe2" class="mono">case_runner</text><text x="322" y="274" text-anchor="middle" font-size="7.4" fill="#a9bdc2">HTTP · 断言 · 评审</text>
+          <rect x="400" y="236" width="140" height="58" rx="5" fill="#18232c"/><text x="470" y="258" text-anchor="middle" fill="#f5efe2" class="mono">scenario_runner</text><text x="470" y="274" text-anchor="middle" font-size="7.4" fill="#a9bdc2">步骤 · 变量 · 提取</text>
+          <rect x="548" y="236" width="144" height="58" rx="5" fill="#18232c"/><text x="620" y="258" text-anchor="middle" fill="#f5efe2" class="mono">db_check · xdist</text><text x="620" y="274" text-anchor="middle" font-size="7.4" fill="#a9bdc2">只读回查 · 进程模式</text>
+        </g>
+        <line x1="50" y1="298" x2="50" y2="310" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arL)"/>
+        <!-- L5 -->
+        <rect x="6" y="314" width="88" height="28" rx="6" fill="#e7e2d7"/>
+        <text x="50" y="332" text-anchor="middle" font-size="9.6" fill="#34424d" class="dh">基础设施</text>
+        <rect x="104" y="314" width="588" height="28" rx="6" fill="#f4efe5" stroke="#d9d1c2"/>
+        <text x="118" y="332" font-size="8.4" fill="#34424d" class="mono">store · SQLAlchemy models · trace_models · task_runner · crypto · config · net_policy</text>
+        <!-- side note -->
+        <text x="696" y="130" text-anchor="end" font-size="8" fill="#b0a89a">依赖只向下 ↓</text>
+      </svg>
+      <div class="figcap"><span><b>图 5-1</b>API 测试模块五层架构：上层发起意图，下层提供能力</span><span>数据方向：请求向下，证据与结果向上聚合为报告</span></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:12%;">层</th><th style="width:24%;">典型模块</th><th style="width:38%;">职责</th><th>边界：不该做什么</th></tr></thead>
+        <tbody>
+          <tr><td><b>交互层</b></td><td><code>src/pages/project/Api*.tsx</code> · <code>src/api/api-test.ts</code></td><td>展示接口、编辑用例与场景、发起执行、展示报告与任务进度</td><td>不拼装判定规则，不直接访问数据库</td></tr>
+          <tr><td><b>路由层</b></td><td><code>backend/app/routers/testing.py</code></td><td>接收请求、校验参数与项目权限、调用领域服务、派发后台任务</td><td>不实现业务算法，不直接发送被测请求</td></tr>
+          <tr><td><b>领域服务层</b></td><td><code>api_assets</code> · <code>api_case_gen</code> · <code>api_scenario</code> · <code>api_report</code> · <code>scheduler</code></td><td>资产合并、契约解析、用例生成、场景编排、报告统计、失败聚类、定时调度</td><td>不依赖前端页面，不关心任务如何调度</td></tr>
+          <tr><td><b>执行内核</b></td><td><code>api_execution</code> · <code>case_runner</code> · <code>scenario_runner</code> · <code>db_check</code></td><td>构造并发送请求、断言判定、DB/中间件校验、运行评审、并发与重试</td><td>不读写页面状态，不反向调用路由层</td></tr>
+          <tr><td><b>基础设施</b></td><td><code>store</code> · <code>task_runner</code> · <code>environments</code> · <code>crypto</code></td><td>持久化、任务队列与进度、环境与凭证、网络策略</td><td>不包含测试业务语义</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 5-1 每层职责与边界。依赖方向单一（上层 → 下层），使内核可被单元测试与插件复用。</div>
+    </div>
+  </div>
+  <div class="pf"><span>05 · 代码模块分层设计：平台内部如何分工</span><span class="pn"><b>21</b> / 35</span></div>
+</section>
+
+<!-- ============ P20 CH5 5.2 ============ -->
+<section class="page" id="p20">
+  <div class="ph"><div class="left"><span class="ch">05 · 代码模块分层设计</span><span>5.2 模块地图与数据关系</span></div><div class="right">从入口读懂代码</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">5.2</span>核心模块地图：每条数据从哪来、到哪去</h3>
+    <p>读一个陌生模块，最快的方式不是从工具函数开始，而是沿着<strong>一条数据</strong>走：接口资产怎么来、用例挂在谁身上、套件如何触发任务、报告如何留存。下图是平台中接口测试主链路的对象关系（概念简化）。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 186" class="diagram" aria-label="接口测试数据对象关系">
+        <defs>
+          <marker id="arObj" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+          <marker id="arObjT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker>
+        </defs>
+        <g font-size="8.2">
+          <!-- row 1 -->
+          <rect x="6" y="14" width="112" height="48" rx="6" fill="#f4efe5" stroke="#d9d1c2"/>
+          <text x="62" y="32" text-anchor="middle" font-size="8.8" fill="#34424d" class="mono">TraceApi</text>
+          <text x="62" y="46" text-anchor="middle" fill="#68737d">代码扫描的接口</text>
+          <text x="62" y="57" text-anchor="middle" fill="#8b8377">路由 / 参数 / 注解</text>
+          <line x1="118" y1="38" x2="140" y2="38" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arObj)"/>
+
+          <rect x="144" y="14" width="126" height="48" rx="6" fill="#e3efed" stroke="#12636b"/>
+          <text x="207" y="32" text-anchor="middle" font-size="8.8" fill="#0c4e55" class="mono">apiDefs</text>
+          <text x="207" y="46" text-anchor="middle" fill="#24565b">接口资产台账</text>
+          <text x="207" y="57" text-anchor="middle" fill="#24565b">契约 + 来源 + 锁定</text>
+          <line x1="270" y1="38" x2="292" y2="38" stroke="#12636b" stroke-width="1.3" marker-end="url(#arObjT)"/>
+
+          <rect x="296" y="14" width="118" height="48" rx="6" fill="#fffdf8" stroke="#bd4a30"/>
+          <text x="355" y="32" text-anchor="middle" font-size="8.8" fill="#8f3320" class="mono">TestCase</text>
+          <text x="355" y="46" text-anchor="middle" fill="#34424d">接口用例（草稿/启用）</text>
+          <text x="355" y="57" text-anchor="middle" fill="#68737d">断言 · DB 校验 · 依据</text>
+          <line x1="414" y1="38" x2="436" y2="38" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arObj)"/>
+
+          <rect x="440" y="14" width="126" height="48" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="503" y="32" text-anchor="middle" font-size="8.8" fill="#34424d" class="mono">ApiScenario</text>
+          <text x="503" y="46" text-anchor="middle" fill="#34424d">场景：有序步骤</text>
+          <text x="503" y="57" text-anchor="middle" fill="#68737d">变量 · 提取器 · 清理</text>
+
+          <!-- row 2 -->
+          <rect x="6" y="96" width="112" height="54" rx="6" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="62" y="114" text-anchor="middle" font-size="8.8" fill="#8f3320" class="mono">Env</text>
+          <text x="62" y="128" text-anchor="middle" fill="#6e2d1c">环境台账</text>
+          <text x="62" y="140" text-anchor="middle" fill="#6e2d1c">地址 / 凭证 / 只读库</text>
+          <line x1="118" y1="124" x2="292" y2="124" stroke="#12636b" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arObjT)"/>
+          <text x="150" y="118" font-size="7.6" fill="#0c4e55">执行时注入（不写进用例）</text>
+
+          <rect x="296" y="96" width="118" height="54" rx="6" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="355" y="114" text-anchor="middle" font-size="8.8" fill="#34424d" class="mono">Suite</text>
+          <text x="355" y="128" text-anchor="middle" fill="#34424d">套件：caseIds + cron</text>
+          <text x="355" y="140" text-anchor="middle" fill="#68737d">批量 / 定时回归</text>
+
+          <rect x="440" y="96" width="118" height="54" rx="6" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="499" y="114" text-anchor="middle" font-size="8.8" fill="#7d5920" class="mono">Task</text>
+          <text x="499" y="128" text-anchor="middle" fill="#5c4a22">执行任务</text>
+          <text x="499" y="140" text-anchor="middle" fill="#5c4a22">进度 · 取消 · 结果</text>
+          <line x1="558" y1="123" x2="580" y2="123" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arObj)"/>
+
+          <rect x="584" y="96" width="110" height="54" rx="6" fill="#18232c"/>
+          <text x="639" y="114" text-anchor="middle" font-size="8.8" fill="#e9a27f" class="mono">Report</text>
+          <text x="639" y="128" text-anchor="middle" fill="#e9e3d6">执行报告</text>
+          <text x="639" y="140" text-anchor="middle" font-size="7.6" fill="#a9bdc2">证据 · 归因 · 导出</text>
+
+          <!-- connections row2 -->
+          <line x1="355" y1="62" x2="355" y2="92" stroke="#bd4a30" stroke-width="1.2" marker-end="url(#arObj)"/>
+          <text x="363" y="80" font-size="7.6" fill="#8f3320">按 caseIds 选用例</text>
+          <path d="M466 62 L 466 80 L 320 80 L 320 92" fill="none" stroke="#bd4a30" stroke-width="1.2" marker-end="url(#arObj)"/>
+          <line x1="499" y1="62" x2="499" y2="92" stroke="#12636b" stroke-width="1.2" marker-end="url(#arObjT)"/>
+          <text x="507" y="80" font-size="7.6" fill="#0c4e55">场景运行也派发任务</text>
+
+          <!-- bottom caption box -->
+          <text x="355" y="174" text-anchor="middle" font-size="8.2" fill="#8b8377">注：页面展示的是概念对象；后端由 store 集合与 trace_apis / trace_relations 等关系表共同承载。</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 5-2</b>核心对象关系：资产 → 用例/场景/套件 → 任务 → 报告</span><span>报告与任务同时记录 <code>projectId</code>，实现项目级隔离</span></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:23%;">文件</th><th style="width:29%;">核心职责</th><th style="width:26%;">关键函数 / 接口</th><th>边界与注意</th></tr></thead>
+        <tbody>
+          <tr><td><code>api_spec_parser.py</code></td><td>解析 OpenAPI 3.x / Swagger 2.0 为端点列表</td><td><code>parse_spec_text()</code> · <code>_schema_fields()</code></td><td>只提取契约，不生成用例；失败返回原因不虚构</td></tr>
+          <tr><td><code>api_assets.py</code></td><td>接口身份归一、来源证据、字段级合并</td><td><code>normalize_path</code> · <code>merge_endpoint</code></td><td>保留人工锁定与 <code>sources[]</code></td></tr>
+          <tr><td><code>api_case_gen.py</code></td><td>契约/义务驱动的用例草稿生成</td><td><code>gen_for_api</code> · <code>gen_for_obligation</code></td><td>只生成草稿；缺字段时标 <code>needsTestData</code></td></tr>
+          <tr><td><code>routers/testing.py</code></td><td>接口路由、同步预览/应用、派发任务</td><td><code>/api-defs/*</code> · <code>/api-cases/run-batch</code></td><td>薄层：校验、权限、响应封装</td></tr>
+          <tr><td><code>api_execution.py</code></td><td>批量/套件执行编排、并发、重试</td><td><code>execute_api_cases</code> · <code>execute_one_case</code></td><td>结果按输入顺序返回；单条异常隔离</td></tr>
+          <tr><td><code>case_runner.py</code></td><td>单条 HTTP 用例执行与判定</td><td><code>run_case</code> · <code>evaluate_assertions</code> · <code>review_run</code></td><td>不直接做报告；通过 <code>Env</code> 与回调解耦</td></tr>
+          <tr><td><code>scenario_runner.py</code></td><td>有序步骤、变量替换、提取器回写</td><td><code>execute</code> · <code>_run_step</code> · <code>substitute</code></td><td>变量只在运行时存在；未解析即阻断</td></tr>
+          <tr><td><code>api_report.py</code></td><td>结果记录、脱敏、统计、对比、导出</td><td><code>build_result</code> · <code>summarize</code> · <code>junit_xml</code></td><td>证据有长度/深度限制；秘密字段打码</td></tr>
+          <tr><td><code>failure_cluster.py</code></td><td>失败六类确定性聚类与默认归因</td><td><code>classify</code> · <code>summarize</code></td><td>纯规则，不调用模型；人工可改判</td></tr>
+          <tr><td><code>scheduler.py</code></td><td>按套件 cron 定时派发执行任务</td><td><code>cron_matches</code> · <code>tick</code></td><td>单实例守护线程；按分钟去重、防重入</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 5-2 核心模块地图。阅读建议：从 <code>routers/testing.py</code> 的入口出发，沿调用链进入领域服务与执行内核。</div>
+    </div>
+
+    <h4 class="sub" style="margin-top:2.4mm;">推荐阅读路径：沿一条调用链走</h4>
+    <div class="g3">
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">入口</div><p class="small" style="margin:0;">从 <code>routers/testing.py</code> 的路径分组看平台提供哪些能力，再看每个入口派给谁。</p></div>
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">主线</div><p class="small" style="margin:0;">挑一个接口，跟着“契约解析 → 生成用例 → 执行 → 报告”走一遍，比逐个函数读更快。</p></div>
+      <div class="card" style="padding:2.4mm 3mm;"><div class="card-label">内核</div><p class="small" style="margin:0;">先读 <code>run_case</code> 与 <code>evaluate_assertions</code> 建立判定全貌，再深入 DB 校验与评审。</p></div>
+    </div>
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>模块地图描述数据对象之间的关系，以及每个文件在调用链中的位置。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>排查问题时沿链路定位：输入契约对吗？用例怎么生成？执行走了哪条路径？证据存在哪？</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>把资产、生产、执行、报告拆开，修改任一段都不会牵动全线；每层边界清楚，便于测试与复用。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>对象通过稳定 ID 与项目 ID 关联；执行时把不可变快照交给内核，结果以证据形式回到报告层。</p></div>
+    </div>  </div>
+  <div class="pf"><span>05 · 代码模块分层设计：平台内部如何分工</span><span class="pn"><b>22</b> / 35</span></div>
+</section>
+
+<!-- ============ P21 CH5 5.3 ============ -->
+<section class="page" id="p21">
+  <div class="ph"><div class="left"><span class="ch">05 · 代码模块分层设计</span><span>5.3 执行内核</span></div><div class="right">一条用例的代码旅程</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">5.3</span>执行内核：<code>run_case</code> 的五段旅程</h3>
+    <p>执行内核是平台最值得读的部分：它把 HTTP、断言、数据库与安全规则收束在一个函数里，同时通过参数注入与独立模块保持可测试、可扩展。下面是简化后的调用结构（非逐行源码）。</p>
+
+    <div class="g-2" style="gap:4mm;">
+      <div class="code" style="font-size:6.75pt;line-height:1.56;padding:2.8mm 3.2mm;">
+        <div class="code-label"><b>backend/app/case_runner.py</b><span>结构示意</span></div><span class="k">def</span> run_case(case, schema_lookup=<span class="n">None</span>,
+             force=<span class="n">False</span>, env=<span class="n">None</span>, project_id=<span class="n">None</span>):
+    method, path = parse_related(case[<span class="s">"relatedApi"</span>])
+    <span class="k">if</span> method == <span class="s">"DELETE"</span> <span class="k">and not</span> force:
+        <span class="k">return</span> {<span class="s">"verdict"</span>: <span class="s">"跳过"</span>, ...}
+
+    <span class="cm"># ① 构造：路径样本 / query / 请求体</span>
+    <span class="cm">#    显式 requestBody 优先，否则按契约构造</span>
+    <span class="cm"># ② 解析变量函数，按路径选身份取令牌</span>
+    status, resp, headers = _call(method, path, token,
+                                  body, query, env=env)
+
+    <span class="cm"># ③ 断言：显式 assertions 优先</span>
+    results = evaluate_assertions(case[<span class="s">"assertions"</span>],
+                status, headers, resp, elapsed_ms)
+
+    <span class="cm"># ④ 数据层：DB 回查 + 中间件校验</span>
+    db_full = db_check.run_full(case, env.db_url or <span class="s">""</span>, ...)
+
+    <span class="cm"># ⑤ 二次评审：声明校验未执行则降级</span>
+    review = review_run(case, env=env, status=status,
+                        verdict=verdict, db_full=db_full, ...)
+    <span class="k">return</span> {<span class="s">"verdict"</span>: review[<span class="s">"verdict"</span>], ...}
+      </div>
+
+      <div>
+        <h4 class="sub">为什么这样拆：四个设计取舍</h4>
+        <div class="card" style="padding:2.4mm 3mm;margin-bottom:2mm;">
+          <p class="small" style="margin-bottom:1mm;"><b>1. 显式断言优先，兼容旧预期文本。</b>用例带 <code>assertions</code> 时逐条判定；老数据只有 <code>expected</code> 文本时，用 <code>parse_expectation</code> 提取 HTTP 码 / 业务码 / data 非空。精确判定与历史兼容并存。</p>
+          <p class="small" style="margin-bottom:0;color:var(--muted);">全部断言都会执行，不因第一条失败提前停止——报告能一次展示所有未过检查点。</p>
+        </div>
+        <div class="card" style="padding:2.4mm 3mm;margin-bottom:2mm;">
+          <p class="small" style="margin-bottom:0;"><b>2. 契约查询通过回调注入。</b><code>schema_lookup(path, method)</code> 由调用方提供：批量执行时查 <code>TraceApi</code>；场景执行时做路径模板回退匹配（如 <code>/orders/123</code> ↔ <code>/orders/{id}</code>）。内核不直接依赖数据库会话，便于单测与复用。</p>
+        </div>
+        <div class="card" style="padding:2.4mm 3mm;">
+          <p class="small" style="margin-bottom:0;"><b>3. 环境与身份是参数，不是全局常量。</b><code>Env</code> 是冻结数据类，携带地址、双身份与只读库/中间件连接；令牌缓存 <code>_Tokens</code> 按 <code>(base_url, 身份)</code> 隔离并在 401 时失效。测试不同环境不会串号。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:3mm;">
+      <table class="t compact">
+        <thead><tr><th style="width:17%;">扩展点</th><th style="width:37%;">改哪里</th><th>设计约束 / 注意</th></tr></thead>
+        <tbody>
+          <tr><td><b>新增断言类型</b></td><td><code>case_runner.evaluate_assertions()</code> 增加分支；前端断言编辑器增加选项；补单测</td><td>返回统一结构 <code>{type, expression, expected, actual, pass}</code>；缺字段必须是失败而非忽略</td></tr>
+          <tr><td><b>新增测试义务</b></td><td><code>api_case_gen.gen_for_obligation()</code>：如金额精度、分页边界、负向无副作用</td><td>只生成缺口用例；契约未声明参数名时不臆造，返回空列表</td></tr>
+          <tr><td><b>新增协议</b></td><td><code>protocols.invoke()</code> 与 <code>executors</code> 注册表；调试接口按协议分派</td><td>不改断言与报告结构：把协议结果归一成 status / body / elapsed</td></tr>
+          <tr><td><b>新增执行模式</b></td><td><code>api_execution.execute_api_cases()</code> 增加模式；可参考 <code>pytest_xdist_runner</code></td><td>保持结果顺序、单条异常隔离、回调节流与任务取消语义</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 5-3 执行内核的扩展点。好的分层让“加能力”是加一个分支或插件，而不是改动所有调用方。</div>
+    </div>
+
+    <div class="note tip"><span class="lab">为什么“运行评审”要独立成一步</span><p>断言回答“检查点是否满足”，评审回答“这些检查是否足以支撑结论”。例如声明了 DB 校验却因环境缺失没执行，所有已执行断言都通过，也不能算通过。<code>review_run</code> 用独立的检查点列表给出最终可信结论。</p></div>
+
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>执行内核是“把请求变成可信结论”的代码集合：构造、发送、断言、数据校验与评审。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>用假契约回调与固定响应做单测；对关键分支（缺失字段、鉴权、DB 0 行、超时）逐条验证。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>内核不依赖页面与数据库会话，才能被批量、场景、pytest 多种入口复用，也更容易做单元测试。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>把外部依赖（环境、契约查询、数据库校验）作为参数或回调注入，主流程只负责编排与判定。</p></div>
+    </div>  </div>
+  <div class="pf"><span>05 · 代码模块分层设计：平台内部如何分工</span><span class="pn"><b>23</b> / 35</span></div>
+</section>
+
+<!-- ============ P22 CH5 5.4 ============ -->
+<section class="page" id="p22">
+  <div class="ph"><div class="left"><span class="ch">05 · 代码模块分层设计</span><span>5.4 场景执行器</span></div><div class="right">让变量在步骤间流动</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">5.4</span>场景执行器：步骤之间的“传递带”</h3>
+    <p>场景执行器并不重新实现 HTTP 与断言：每一步仍然复用 <code>case_runner.run_case</code>。它额外负责三件事：在步骤执行前把 <code>${变量}</code> 替换掉，执行后从响应里提取值写入运行时变量，以及在某一步失败时决定后续步骤是否继续。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 214" class="diagram" aria-label="场景执行器数据流">
+        <defs>
+          <marker id="arSc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker>
+          <marker id="arScA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+        </defs>
+        <g font-size="8.4">
+          <rect x="6" y="24" width="116" height="60" rx="7" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="64" y="43" text-anchor="middle" font-size="9" fill="#18232c" class="dh">场景步骤</text>
+          <text x="64" y="58" text-anchor="middle" fill="#5d6871">endpoint / body /</text>
+          <text x="64" y="71" text-anchor="middle" fill="#5d6871">assertions / extractions</text>
+          <line x1="122" y1="54" x2="144" y2="54" stroke="#12636b" stroke-width="1.3" marker-end="url(#arSc)"/>
+
+          <rect x="148" y="12" width="126" height="82" rx="7" fill="#e3efed" stroke="#12636b"/>
+          <text x="160" y="31" font-size="9" fill="#0c4e55" class="mono">substitute()</text>
+          <text x="160" y="48" fill="#24565b">用运行时变量替换</text>
+          <text x="160" y="62" fill="#24565b">${orderId} 等占位</text>
+          <text x="160" y="79" font-size="7.8" fill="#0c4e55">整串是变量时保留原始类型</text>
+          <line x1="274" y1="54" x2="296" y2="54" stroke="#12636b" stroke-width="1.3" marker-end="url(#arSc)"/>
+
+          <rect x="300" y="22" width="132" height="62" rx="7" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="366" y="40" text-anchor="middle" font-size="9" fill="#7d5920" class="dh">未解析变量检查</text>
+          <text x="366" y="56" text-anchor="middle" fill="#5c4a22">仍存在 ${x}？</text>
+          <text x="366" y="71" text-anchor="middle" font-size="7.8" fill="#7d5920">有 → 该步“无法执行”，不发请求</text>
+          <line x1="432" y1="54" x2="454" y2="54" stroke="#12636b" stroke-width="1.3" marker-end="url(#arSc)"/>
+
+          <rect x="458" y="12" width="142" height="82" rx="7" fill="#18232c"/>
+          <text x="529" y="31" text-anchor="middle" font-size="9" fill="#e9a27f" class="mono">case_runner.run_case</text>
+          <text x="470" y="48" fill="#e9e3d6">复用单条执行：构造、</text>
+          <text x="470" y="62" fill="#e9e3d6">发送、断言、DB 校验</text>
+          <text x="470" y="80" font-size="7.8" fill="#a9bdc2">teardown 步骤可强制执行删除</text>
+          <line x1="600" y1="54" x2="622" y2="54" stroke="#12636b" stroke-width="1.3" marker-end="url(#arSc)"/>
+
+          <rect x="626" y="12" width="68" height="82" rx="7" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="660" y="36" text-anchor="middle" font-size="9" fill="#8f3320" class="dh">响应</text>
+          <text x="660" y="53" text-anchor="middle" font-size="8" fill="#6e2d1c">解析 body</text>
+          <text x="660" y="68" text-anchor="middle" font-size="8" fill="#6e2d1c">写断言</text>
+
+          <!-- extraction loop below -->
+          <path d="M660 94 L 660 118 L 560 118" fill="none" stroke="#12636b" stroke-width="1.3" marker-end="url(#arSc)"/>
+          <rect x="374" y="100" width="180" height="42" rx="7" fill="#e3efed" stroke="#12636b"/>
+          <text x="386" y="118" font-size="8.8" fill="#0c4e55" class="dh">extract_value(response, expr)</text>
+          <text x="386" y="133" font-size="7.8" fill="#24565b">支持 a|b 候选路径，取首个非空值</text>
+          <line x1="374" y1="121" x2="248" y2="121" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arScA)"/>
+          <rect x="150" y="146" width="224" height="36" rx="7" fill="#f8e8e1" stroke="#e2b7a8"/>
+          <text x="262" y="162" text-anchor="middle" font-size="8.6" fill="#8f3320" class="dh">写入运行时变量 variables[name]</text>
+          <text x="262" y="175" text-anchor="middle" font-size="7.8" fill="#6e2d1c">提取失败：该步改判“不符”，后续步骤跳过</text>
+          <path d="M150 164 L 64 164 L 64 88" fill="none" stroke="#bd4a30" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arScA)"/>
+          <text x="76" y="160" font-size="7.8" fill="#8f3320">下一步骤引用</text>
+          <text x="374" y="164" font-size="7.8" fill="#68737d">步骤入参自动登记为</text>
+          <text x="374" y="177" font-size="7.8" fill="#68737d" class="mono">stepN.requestBody.xxx</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 5-3</b>场景执行器数据流：替换 → 检查 → 复用单条执行 → 提取回写</span><span>对应实现：<code>scenario_runner.py</code> 的 <code>_run_step()</code> 与 <code>execute()</code></span></div>
+    </div>
+
+    <div class="g-2" style="gap:4mm;">
+      <div>
+        <h4 class="sub">关键函数：每个都只做一件事</h4>
+        <div class="table-wrap" style="margin-top:1.2mm;">
+          <table class="t compact">
+            <thead><tr><th style="width:35%;">函数</th><th style="width:19%;">作用</th><th>关键行为</th></tr></thead>
+            <tbody>
+              <tr><td><code>substitute</code></td><td>递归替换</td><td>整串为 <code>${x}</code> 时保留数字/布尔/对象类型</td></tr>
+              <tr><td><code>_initial_variables</code></td><td>初始化</td><td>只接受默认值非空；空默认值不算已赋值</td></tr>
+              <tr><td><code>unresolved_variables</code></td><td>检查遗漏</td><td>发请求前扫描 endpoint/query/body/断言</td></tr>
+              <tr><td><code>extract_value</code></td><td>提取响应</td><td>按 <code>|</code> 分隔候选 JSONPath，取首个非空</td></tr>
+              <tr><td><code>_record_step_inputs</code></td><td>登记入参</td><td>写入 <code>stepN.requestBody/Query.xxx</code></td></tr>
+              <tr><td><code>debug_steps</code></td><td>单步调试</td><td>可只跑前缀步骤，不写正式执行记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" style="padding:2.8mm 3.4mm;">
+        <div class="card-label">失败与清理语义</div>
+        <ul class="clean" style="font-size:7.9pt;margin-bottom:1.2mm;line-height:1.6;">
+          <li>某步结果不是“通过 / 已执行”，记录原因后，后续普通步骤标记“跳过”。</li>
+          <li><b>teardown 步骤例外</b>：即使前面失败，清理步骤仍会执行，避免测试数据残留；清理步骤允许强制执行删除。</li>
+          <li>步骤可设置 <code>continueOnFailure</code>，用于希望继续收集后续结果的场景。</li>
+          <li>提取变量失败会把该步结论改为“不符”，而不是带着缺失值继续。</li>
+        </ul>
+        <p class="tiny" style="margin-bottom:0;color:var(--muted);">这些规则共同保证：失败不会产生连锁误判，清理不会因为前序失败被跳过。</p>
+      </div>
+    </div>
+
+    <div class="note tip"><span class="lab">为什么场景最容易 Flaky，也最能发现真问题</span><p>场景依赖步骤间状态：上一步必须真的产生订单，下一步才有意义。它更接近真实业务，因此能发现接口组合缺陷；但也更容易受数据竞争、异步延迟影响。设计时让每步都有断言、变量唯一、清理可靠，场景才会稳定。</p></div>
+
+    <h4 class="sub" style="margin-top:2.4mm;">跟着订单场景看变量表如何变化</h4>
+    <div class="g4">
+      <div class="card soft" style="padding:2.2mm 2.8mm;"><div class="card-label">开始</div><p class="small" style="margin:0;">变量表为空；默认值为空的变量视为<strong>未赋值</strong>，避免掩盖提取失败。</p></div>
+      <div class="card soft" style="padding:2.2mm 2.8mm;"><div class="card-label">步骤 1 后</div><p class="small" style="margin:0;">提取成功：<code>orderId = O202612160001</code>，写入运行时变量表。</p></div>
+      <div class="card soft" style="padding:2.2mm 2.8mm;"><div class="card-label">步骤 2</div><p class="small" style="margin:0;">路径与断言中的 <code>${orderId}</code> 被替换为真实订单号，请求才发出。</p></div>
+      <div class="card soft" style="padding:2.2mm 2.8mm;"><div class="card-label">步骤 3 失败</div><p class="small" style="margin:0;">若该步失败，后续普通步骤跳过；标记为 teardown 的清理步骤仍会执行。</p></div>
+    </div>
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>场景执行器负责步骤间变量传递与失败传播，HTTP 与断言仍复用单条执行内核。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>用单步调试只跑必要前缀，确认每步入参、提取结果与断言；清理步骤单独验证。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>不重新实现执行逻辑，避免两套判定口径；未解析变量直接阻断，防止带着空值继续发请求。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>用运行期字典保存变量，字符串模板替换 + JSONPath 提取构成最小数据流；状态变更只存在于本次执行。</p></div>
+    </div>  </div>
+  <div class="pf"><span>05 · 代码模块分层设计：平台内部如何分工</span><span class="pn"><b>24</b> / 35</span></div>
+</section>
+
+<!-- ============ P23 CH6 6.1 ============ -->
+<section class="page" id="p23">
+  <div class="ph"><div class="left"><span class="ch">06 · 测试平台产品化思路</span><span>从脚本到资产与闭环</span></div><div class="right">6.1 四层能力模型</div></div>
+  <div class="pb">
+    <div class="chapter-head">
+      <div style="display:flex;align-items:flex-end;gap:4mm;">
+        <div class="num">06</div>
+        <div>
+          <div class="kicker">PRODUCT THINKING</div>
+          <h2>测试平台产品化思路</h2>
+        </div>
+      </div>
+      <div class="deck">一个人写脚本可以靠经验和记忆；一个团队要持续做接口测试，就必须把经验变成可复用的资产、可重复的流程和可验证的反馈。</div>
+    </div>
+
+    <div class="glossary">
+      <div class="gl-title">本章术语 · 先用再讲</div>
+      <p><b>产品化</b>：把零散的个人操作变成稳定、可复用、可协作的能力，让新人也能按流程得到可靠结果。<b>资产化</b>：把接口、用例、场景、套件、报告保存为可追溯、可版本化的对象。<b>可观测性</b>：发生失败时，仅凭记录就能回答“发生了什么、为什么、下一步做什么”。</p>
+    </div>
+
+    <h3 class="sec"><span class="tag">6.1</span>从“能跑”到“可依赖”：四层能力模型</h3>
+    <p>接口测试平台的价值不在于提供一个“发送请求的输入框”，而在于把测试活动组织成四层能力，并让洞察层的结果重新回到资产层，形成闭环。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 222" class="diagram" aria-label="测试平台四层能力模型">
+        <defs>
+          <marker id="arProd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+        </defs>
+        <!-- four capability boxes -->
+        <g>
+          <rect x="4" y="8" width="164" height="122" rx="8" fill="#f8e8e1" stroke="#bd4a30" stroke-width="1.3"/>
+          <rect x="4" y="8" width="164" height="28" rx="8" fill="#efd3c8"/>
+          <text x="16" y="27" font-size="9.6" fill="#8f3320" class="dh">① 资产层 · 有什么可测</text>
+          <text x="16" y="53" font-size="8.2" fill="#4c2c22">接口规范 · 接口资产台账</text>
+          <text x="16" y="68" font-size="8.2" fill="#4c2c22">来源证据 · 契约 · 关联表</text>
+          <text x="16" y="83" font-size="8.2" fill="#4c2c22">用例 · 场景 · 套件 · 环境</text>
+          <text x="16" y="107" font-size="7.4" fill="#8f6a5e" class="mono">api_assets · api_versions</text>
+          <text x="16" y="121" font-size="7.2" fill="#8f6a5e">来源可追溯，人工字段可锁定</text>
+
+          <rect x="180" y="8" width="164" height="122" rx="8" fill="#e3efed" stroke="#12636b" stroke-width="1.3"/>
+          <rect x="180" y="8" width="164" height="28" rx="8" fill="#cfe4e1"/>
+          <text x="192" y="27" font-size="9.6" fill="#0c4e55" class="dh">② 生产层 · 用例从哪来</text>
+          <text x="192" y="53" font-size="8.2" fill="#1f3b3d">契约与义务驱动生成草稿</text>
+          <text x="192" y="68" font-size="8.2" fill="#1f3b3d">人工评审 · 断言可追溯</text>
+          <text x="192" y="83" font-size="8.2" fill="#1f3b3d">变化同步预检 · 版本记录</text>
+          <text x="192" y="107" font-size="7.4" fill="#4a777a" class="mono">api_case_gen / sync</text>
+          <text x="192" y="121" font-size="7.2" fill="#4a777a">生成的是草稿，不是结论</text>
+
+          <rect x="356" y="8" width="164" height="122" rx="8" fill="#f5ecd8" stroke="#a77928" stroke-width="1.3"/>
+          <rect x="356" y="8" width="164" height="28" rx="8" fill="#ecdfc2"/>
+          <text x="368" y="27" font-size="9.6" fill="#7d5920" class="dh">③ 执行层 · 怎么稳定地跑</text>
+          <text x="368" y="53" font-size="8.2" fill="#4d3c1c">调试 · 批量 · 场景 · 套件</text>
+          <text x="368" y="68" font-size="8.2" fill="#4d3c1c">环境隔离 · 双身份 · 并发</text>
+          <text x="368" y="83" font-size="8.2" fill="#4d3c1c">重试有上限 · 任务可观测</text>
+          <text x="368" y="107" font-size="7.4" fill="#8a703f" class="mono">api_execution / runner</text>
+          <text x="368" y="121" font-size="7.2" fill="#8a703f">单条异常隔离，结果保序</text>
+
+          <rect x="532" y="8" width="164" height="122" rx="8" fill="#e7e7e0" stroke="#5f6b74" stroke-width="1.3"/>
+          <rect x="532" y="8" width="164" height="28" rx="8" fill="#d9dbd4"/>
+          <text x="544" y="27" font-size="9.6" fill="#2f3b44" class="dh">④ 洞察层 · 结果说明什么</text>
+          <text x="544" y="53" font-size="8.2" fill="#34424d">证据链 · 指标 · 历史对比</text>
+          <text x="544" y="68" font-size="8.2" fill="#34424d">六类聚类 · 三分法归因</text>
+          <text x="544" y="83" font-size="8.2" fill="#34424d">缺陷 · 回归 · JUnit / Allure</text>
+          <text x="544" y="107" font-size="7.4" fill="#647078" class="mono">api_report / cluster</text>
+          <text x="544" y="121" font-size="7.2" fill="#647078">证据与判断分离，可复查</text>
+
+          <!-- arrows -->
+          <line x1="168" y1="68" x2="177" y2="68" stroke="#bd4a30" stroke-width="1.4" marker-end="url(#arProd)"/>
+          <line x1="344" y1="68" x2="353" y2="68" stroke="#bd4a30" stroke-width="1.4" marker-end="url(#arProd)"/>
+          <line x1="520" y1="68" x2="529" y2="68" stroke="#bd4a30" stroke-width="1.4" marker-end="url(#arProd)"/>
+        </g>
+        <!-- feedback loop -->
+        <rect x="92" y="148" width="516" height="32" rx="7" fill="#fffdf8" stroke="#12636b" stroke-width="1.1"/>
+        <text x="350" y="162" text-anchor="middle" font-size="8.4" fill="#0c4e55" class="dh">闭环反馈：失败 → 归因 → 修数据 / 补用例 / 修契约 → 下一轮回归</text>
+        <text x="350" y="174" text-anchor="middle" font-size="7.4" fill="#4a777a">洞察层不是终点，而是资产层的下一轮输入</text>
+        <path d="M614 130 L 614 142 L 350 142 L 350 146" fill="none" stroke="#12636b" stroke-width="1.2"/>
+        <line x1="86" y1="160" x2="96" y2="160" stroke="#bd4a30" stroke-width="0"/>
+        <path d="M86 164 L 86 160 L 82 160" fill="none" stroke="#12636b" stroke-width="0"/>
+        <path d="M94 164 L 86 164 L 86 142 L 86 132" fill="none" stroke="#12636b" stroke-width="1.3" marker-end="url(#arProd)"/>
+        <text x="350" y="204" text-anchor="middle" font-size="8.2" fill="#8b8377">资产 → 生产 → 执行 → 洞察：每一层都有明确输入输出，任何反馈都必须落回可执行的资产</text>
+      </svg>
+      <div class="figcap"><span><b>图 6-1</b>测试平台四层能力模型：资产 → 生产 → 执行 → 洞察 → 资产</span><span>洞察层不是终点，而是下一轮资产的输入</span></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:16%;">维度</th><th style="width:44%;">个人脚本 / 手工请求</th><th>测试平台</th></tr></thead>
+        <tbody>
+          <tr><td><b>接口知识</b></td><td>保存在个人电脑、聊天记录或记忆里</td><td>接口资产台账：契约、来源、版本、人工锁定</td></tr>
+          <tr><td><b>用例来源</b></td><td>手写，容易随规范变化而过期</td><td>契约与义务驱动生成草稿，同步预检后更新，人工评审保留</td></tr>
+          <tr><td><b>执行与判定</b></td><td>每个人对“成功”的理解不同，断言口径不一</td><td>统一执行内核、分层断言、运行评审，所有断言通过才算通过</td></tr>
+          <tr><td><b>数据与副作用</b></td><td>随手用环境里已有的数据，测试后难清理</td><td>环境台账、造数与唯一值、只读回查、无副作用校验、DELETE 保护</td></tr>
+          <tr><td><b>失败处理</b></td><td>看响应猜原因，经验无法沉淀</td><td>证据链 + 六类确定性聚类 + 人工改判 + 缺陷闭环</td></tr>
+          <tr><td><b>协作与回归</b></td><td>难以复现，回归靠人记得跑</td><td>套件、场景、定时调度、任务进度、历史对比与 JUnit/Allure 导出</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 6-1 个人脚本与测试平台的差异。核心不是“多几个按钮”，而是把判断与证据标准化。</div>
+    </div>
+
+    <div class="big-quote" style="font-size:12pt;margin-top:2.5mm;margin-bottom:0;">判断产品化是否成立的一条标准：<em>新人不必先成为老手，也能按流程完成一次可信的回归</em>。<small>—— 资产告诉他测什么，流程告诉他怎么跑，证据告诉他为什么失败</small></div>
+    <div class="footer-note"><span>产品化不是“堆功能”，而是让测试判断可复用、执行过程可治理、失败结果可行动。</span><span>下一节：资产如何持续演进</span></div>
+  </div>
+  <div class="pf"><span>06 · 测试平台产品化思路：从脚本到闭环</span><span class="pn"><b>25</b> / 35</span></div>
+</section>
+
+<!-- ============ P24 CH6 6.2 ============ -->
+<section class="page" id="p24">
+  <div class="ph"><div class="left"><span class="ch">06 · 测试平台产品化思路</span><span>6.2 资产生命周期</span></div><div class="right">草稿、评审、同步与版本</div></div>
+  <div class="pb">
+    <h3 class="sec" style="margin-top:1mm;"><span class="tag">6.2</span>资产的生命周期：不要“一次生成，永久使用”</h3>
+    <p>接口会变，业务规则会变，测试数据也会变。如果用例只生成一次就固定下来，很快会变成“看起来很多、其实已经过期”的负担。平台把接口、用例、场景都当作<strong>有生命周期的资产</strong>：先成为草稿，经人工评审后生效，来源变化时先预览再同步。</p>
+
+    <div class="figure">
+      <svg viewBox="0 0 700 184" class="diagram" aria-label="资产生命周期">
+        <defs>
+          <marker id="arLife" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bd4a30"/></marker>
+          <marker id="arLifeT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12636b"/></marker>
+        </defs>
+        <g font-size="8">
+          <rect x="4" y="18" width="106" height="58" rx="7" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="57" y="36" text-anchor="middle" font-size="9" fill="#18232c" class="dh">① 采集来源</text>
+          <text x="57" y="52" text-anchor="middle" fill="#5d6871">规范 / 代码扫描</text>
+          <text x="57" y="65" text-anchor="middle" fill="#5d6871">需求 / 人工</text>
+          <line x1="110" y1="47" x2="126" y2="47" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLife)"/>
+
+          <rect x="130" y="18" width="106" height="58" rx="7" fill="#fffdf8" stroke="#d9d1c2"/>
+          <text x="183" y="36" text-anchor="middle" font-size="9" fill="#18232c" class="dh">② 归一合并</text>
+          <text x="183" y="52" text-anchor="middle" fill="#5d6871">统一接口身份</text>
+          <text x="183" y="65" text-anchor="middle" fill="#5d6871">字段裁决 + 锁定</text>
+          <line x1="236" y1="47" x2="252" y2="47" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLife)"/>
+
+          <rect x="256" y="18" width="106" height="58" rx="7" fill="#f8e8e1" stroke="#bd4a30"/>
+          <text x="309" y="36" text-anchor="middle" font-size="9" fill="#8f3320" class="dh">③ 生成草稿</text>
+          <text x="309" y="52" text-anchor="middle" fill="#6e2d1c">正向 / 边界 / 安全</text>
+          <text x="309" y="65" text-anchor="middle" fill="#6e2d1c">依据 verify 可追溯</text>
+          <line x1="362" y1="47" x2="378" y2="47" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLife)"/>
+
+          <rect x="382" y="18" width="106" height="58" rx="7" fill="#e3efed" stroke="#12636b"/>
+          <text x="435" y="36" text-anchor="middle" font-size="9" fill="#0c4e55" class="dh">④ 人工评审</text>
+          <text x="435" y="52" text-anchor="middle" fill="#24565b">补业务规则</text>
+          <text x="435" y="65" text-anchor="middle" fill="#24565b">确认断言与数据</text>
+          <line x1="488" y1="47" x2="504" y2="47" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLife)"/>
+
+          <rect x="508" y="18" width="106" height="58" rx="7" fill="#f5ecd8" stroke="#d8c79f"/>
+          <text x="561" y="36" text-anchor="middle" font-size="9" fill="#7d5920" class="dh">⑤ 执行验证</text>
+          <text x="561" y="52" text-anchor="middle" fill="#5c4a22">自检执行</text>
+          <text x="561" y="65" text-anchor="middle" fill="#5c4a22">草稿转启用</text>
+          <line x1="614" y1="47" x2="628" y2="47" stroke="#bd4a30" stroke-width="1.3" marker-end="url(#arLife)"/>
+
+          <rect x="632" y="18" width="64" height="58" rx="7" fill="#18232c"/>
+          <text x="664" y="36" text-anchor="middle" font-size="9" fill="#e9a27f" class="dh">⑥ 同步</text>
+          <text x="664" y="52" text-anchor="middle" font-size="7.6" fill="#e9e3d6">版本记录</text>
+          <text x="664" y="65" text-anchor="middle" font-size="7.6" fill="#e9e3d6">归档</text>
+
+          <!-- bottom loop -->
+          <path d="M664 78 L 664 110 L 309 110 L 309 82" fill="none" stroke="#12636b" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#arLifeT)"/>
+          <rect x="404" y="96" width="150" height="28" rx="6" fill="#fffdf8" stroke="#9cc3c1"/>
+          <text x="479" y="114" text-anchor="middle" font-size="8.3" fill="#0c4e55">来源变更 → 同步预检 → 更新</text>
+
+          <!-- bottom note -->
+          <rect x="4" y="140" width="692" height="36" rx="6" fill="#f4efe5" stroke="#d9d1c2"/>
+          <text x="18" y="155" font-size="8.4" fill="#34424d">关键原则：自动生成的是草稿，不是结论；来源变化时不直接覆盖人工判断——先出差异，再选策略应用。</text>
+          <text x="18" y="168" font-size="7.8" fill="#8b8377">人工编辑字段进入锁定；规范变化时用例同步会报告 outdated / conflict / orphaned，而不是静默改掉。</text>
+        </g>
+      </svg>
+      <div class="figcap"><span><b>图 6-2</b>资产从采集到同步的生命周期</span><span>对应接口：<code>/testcases/sync-preview</code> · <code>/testcases/sync-apply</code></span></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="t compact">
+        <thead><tr><th style="width:20%;">变更场景</th><th style="width:46%;">平台机制</th><th>为什么这样设计</th></tr></thead>
+        <tbody>
+          <tr><td><b>多来源冲突</b></td><td>按用途设置字段优先级；人工编辑字段锁定；<code>sources[]</code> 保留每份证据</td><td>自动来源不能推翻人的判断，冲突需要可追溯</td></tr>
+          <tr><td><b>接口结构变化</b></td><td>接口同步先 <code>sync-preview</code> 列出新增/更新/冲突/未变，再 <code>sync-apply</code>（add_only / merge_contract / apply_all）</td><td>同步可能批量改写资产，先预览降低不可逆风险</td></tr>
+          <tr><td><b>规范变化影响用例</b></td><td>用例同步预检区分 synced / outdated / conflict / orphaned；策略：<code>append_missing</code> 追加缺失断言、<code>adopt_source</code> 采用规范建议、<code>skip</code> 暂不处理</td><td>已人工修改的用例不能机械覆盖；冲突交由人裁决</td></tr>
+          <tr><td><b>生成后补充业务语义</b></td><td>生成结果是草稿；<code>verify</code> 标明每条用例依据；可手动补 <code>requestBody</code>、断言、业务规则</td><td>契约只描述结构，业务规则与测试意图需要人确认</td></tr>
+          <tr><td><b>契约信息不足</b></td><td>标记 <code>needsTestData</code>，执行时返回“无法执行”并提示补数据；不臆造字段</td><td>假造输入会产生错误结论，显式待办更安全</td></tr>
+          <tr><td><b>接口或规范下线</b></td><td>孤立用例标为 orphaned；资产保留版本记录与变更轨迹</td><td>删除前先可见，避免影响仍在运行的回归与审计</td></tr>
+        </tbody>
+      </table>
+      <div class="table-cap">表 6-2 资产生命周期中的机制。核心节奏是“生成草稿 → 人工确认 → 执行验证 → 变更同步 → 版本留痕”。</div>
+    </div>
+
+    <div class="note tip"><span class="lab">怎么用这套机制</span><p>规范改了以后，不要直接全量重新生成覆盖。先跑同步预检：确认哪些用例已过期、哪些与人工修改冲突、哪些成为孤立项；再用 <code>append_missing</code> 补齐缺失断言，对冲突逐条评审后决定是否 <code>adopt_source</code>。</p></div>
+
+    <div class="g-2" style="gap:4mm;margin-top:2.4mm;">
+      <div>
+        <div class="code light" style="font-size:6.7pt;line-height:1.5;padding:2.4mm 3mm;">
+          <div class="code-label" style="color:#7a7263;"><b>sync-preview 输出示意</b><span>只计算差异，不写回</span></div>{
+  <span class="p">"counts"</span>: {<span class="p">"synced"</span>: <span class="n">8</span>, <span class="p">"outdated"</span>: <span class="n">2</span>,
+             <span class="p">"conflict"</span>: <span class="n">1</span>, <span class="p">"orphaned"</span>: <span class="n">0</span>},
+  <span class="p">"items"</span>: [
+    {<span class="p">"title"</span>: <span class="s">"创建订单-正常调用"</span>,
+     <span class="p">"status"</span>: <span class="s">"outdated"</span>,
+     <span class="p">"added"</span>: [<span class="s">"响应字段存在 $.data.status"</span>],
+     <span class="p">"removed"</span>: []},
+    {<span class="p">"title"</span>: <span class="s">"创建订单-缺少必填 quantity"</span>,
+     <span class="p">"status"</span>: <span class="s">"conflict"</span>, <span class="p">"manual"</span>: <span class="k">true</span>}
+  ]
+}
+        </div>
+      </div>
+      <div class="card teal" style="padding:2.8mm 3.4mm;">
+        <div class="card-label" style="color:var(--teal);">看完差异后怎么决策</div>
+        <ul class="clean" style="font-size:7.8pt;margin-bottom:0;line-height:1.58;">
+          <li><b>outdated</b>：规范新增了字段/断言，且用例未被人工改过 → 可用 <code>append_missing</code> 追加缺失部分。</li>
+          <li><b>conflict</b>：用例已被人工修改，与规范建议不一致 → 逐条评审，不自动覆盖；确认后才 <code>adopt_source</code>。</li>
+          <li><b>orphaned</b>：接口或规范已下线，用例失去来源 → 先确认是否仍需要，再归档或重绑。</li>
+          <li><b>synced</b>：无需处理；<code>skip</code> 策略可用于暂缓整批变更。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="fourq four">
+      <div class="q"><div class="qk">是什么</div><p>资产生命周期是接口、用例、场景随来源变化而持续更新、版本化的过程。</p></div>
+      <div class="q"><div class="qk">怎么测</div><p>把生成结果当草稿评审；变更先 preview 再 apply，对冲突用例人工确认。</p></div>
+      <div class="q"><div class="qk">为什么这样设计</div><p>自动生成无法替代业务判断；草稿、依据、锁定、版本与预检共同避免“机械覆盖”和“虚假覆盖”。</p></div>
+      <div class="q"><div class="qk">底层原理</div><p>用来源版本与指纹比较推导差异，把变更分为可自动合并、需人工裁决与失效三类。</p></div>
+    </div>  </div>
+  <div class="pf"><span>06 · 测试平台产品化思路：从脚本到闭环</span><span class="pn"><b>26</b> / 35</span></div>
+</section>

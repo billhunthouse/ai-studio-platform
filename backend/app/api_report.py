@@ -206,6 +206,73 @@ def create_report(pid: str, *, name: str, trigger: str, operator: str,
     return report_doc
 
 
+def backfill_report_bdd(doc: dict[str, Any], cases_by_id: dict[str, dict[str, Any]]) -> bool:
+    """兼容旧报告：为缺少 feature/story/scenario 的明细按用例台账补齐。
+
+    只补空值，不覆盖已存在的显式 BDD 字段；同时处理 details 与 results。
+    """
+    known: dict[str, dict[str, str]] = {}
+    for key in ("results", "details"):
+        for row in doc.get(key) or []:
+            if not isinstance(row, dict):
+                continue
+            case_id = str(row.get("caseId") or "")
+            existing = known.setdefault(case_id, {})
+            for field in ("feature", "story", "scenario"):
+                value = str(row.get(field) or "").strip()
+                if value and field not in existing:
+                    existing[field] = value
+    changed = False
+    for key in ("results", "details"):
+        rows = doc.get(key)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            case_id = str(row.get("caseId") or "")
+            case = cases_by_id.get(case_id) or {}
+            shared = known.get(case_id) or {}
+            fallback = {
+                "feature": (case.get("feature") or case.get("module") or row.get("module")
+                            or shared.get("feature") or "未分类"),
+                "story": (case.get("story") or case.get("relatedApi") or case.get("requirementId")
+                          or row.get("relatedApi") or row.get("requirementId")
+                          or shared.get("story") or "未关联"),
+                "scenario": (case.get("title") or row.get("title") or case.get("id")
+                             or row.get("caseId") or shared.get("scenario") or "未命名场景"),
+            }
+            for field in ("feature", "story", "scenario"):
+                if str(row.get(field) or "").strip():
+                    continue
+                value = str(fallback.get(field) or "").strip()
+                if value:
+                    row[field] = value
+                    changed = True
+    return changed
+
+
+def backfill_historical_reports(pid: str = "") -> dict[str, int]:
+    """批量回填历史报告 BDD 字段；返回处理统计。"""
+    reports = store.all("reports", pid or None)
+    if pid:
+        cases_by_pid = {pid: {str(c.get("id")): c for c in store.all("testCases", pid)}}
+    else:
+        cases_by_pid = {}
+        for case in store.all("testCases"):
+            project_id = str(case.get("projectId") or "")
+            if project_id:
+                cases_by_pid.setdefault(project_id, {})[str(case.get("id"))] = case
+    updated = 0
+    for doc in reports:
+        project_id = str(doc.get("projectId") or pid or "")
+        cases = cases_by_pid.get(project_id, {})
+        if backfill_report_bdd(doc, cases):
+            store.put("reports", str(doc.get("id")), doc)
+            updated += 1
+    return {"total": len(reports), "updated": updated}
+
+
 def report_summary(doc: dict[str, Any]) -> dict[str, Any]:
     """列表只返回统计与紧凑明细，避免把逐条请求/响应发到浏览器。"""
     summary = {key: value for key, value in doc.items() if key != "results"}

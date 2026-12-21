@@ -4502,6 +4502,7 @@ def list_reports(
             if case:
                 detail["endpoint"] = case.get("relatedApi") or case.get("target") or ""
                 detail["protocol"] = case.get("protocol") or detail.get("protocol") or "http"
+        api_report.backfill_report_bdd(doc, cases_by_id)
         if doc != item:
             store.put("reports", doc["id"], doc)
         items.append(doc)
@@ -4574,6 +4575,9 @@ def merge_api_reports(body: ReportMergeRequest, pid: str = Depends(project_edito
 @router.get("/api-reports/{report_id}")
 def report_detail(report_id: str, pid: str = Depends(project_scope)) -> dict[str, Any]:
     doc = must_doc("reports", report_id, pid)
+    cases_by_id = {str(case.get("id")): case for case in store.all("testCases", pid)}
+    if api_report.backfill_report_bdd(doc, cases_by_id):
+        store.put("reports", doc["id"], doc)
     return ok({**doc, "trigger": doc.get("reportTrigger", doc.get("trigger"))})
 
 

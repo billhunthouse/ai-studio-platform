@@ -152,12 +152,13 @@ export function ApiReports() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
+  const { toast, projectId } = useApp();
   const { data, reload } = useAsync(() => apiTestApi.reports({
     executionType: executionType === "全部类型" ? undefined : executionType,
     status: status === "全部状态" ? undefined : status,
     trigger: trigger === "全部触发" ? undefined : trigger,
     from: from || undefined, to: to || undefined,
-  }), [executionType, status, trigger, from, to], [] as ApiReport[]);
+  }), [executionType, status, trigger, from, to, projectId], [] as ApiReport[]);
   const [tree, setTree] = useState(false);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const { data: capabilities } = useAsync<ApiCapability | null>(
@@ -168,7 +169,6 @@ export function ApiReports() {
   const [analyzing, setAnalyzing] = useState(false);
   const [evidence, setEvidence] = useState<ApiRunResult | null>(null);
   const [evidenceTab, setEvidenceTab] = useState<EvidenceTab>("request");
-  const { toast } = useApp();
 
   const sorted = useMemo(() => sortReportsDesc(data), [data]);
   const kpis = useMemo(() => reportKpis(data), [data]);
@@ -176,7 +176,7 @@ export function ApiReports() {
   const filtered = useMemo(() => filterReports(sorted, filters), [sorted, filters]);
   const resultOptions = useMemo(() => ["", ...new Set(data.map((r) => r.result).filter(Boolean))], [data]);
 
-  const openReport = async (row: ApiReport, showTree = false) => {
+  const openReport = async (row: ApiReport, showTree = true) => {
     setTree(showTree);
     setDetail(row);
     setEvidence(null);
@@ -302,6 +302,14 @@ export function ApiReports() {
 
   const detailRate = detail ? reportPassRate(detail) : null;
   const detailBdd = detail ? groupBdd(detail) : [];
+  const allureFooter = detail ? (
+    detail.allure?.ok ? (
+      <>
+        <Btn v="ghost" onClick={() => void openAllure(detail)}>打开 Allure</Btn>
+        <Btn v="ghost" onClick={() => void apiTestApi.downloadAllure(detail.id).catch((err) => toast(err.message))}>下载 Allure</Btn>
+      </>
+    ) : <Btn v="ghost" onClick={() => void buildAllure(detail)}>生成 Allure</Btn>
+  ) : null;
 
   return (
     <div className="space-y-4">
@@ -418,7 +426,7 @@ export function ApiReports() {
             return (
               <>
                 <Btn v="ghost" size="sm" onClick={() => void openReport(report)}>查看</Btn>
-                <Btn v="ghost" size="sm" onClick={() => void openReport(report, true)}>执行树</Btn>
+                <Btn v="ghost" size="sm" onClick={() => void openReport(report, false)}>BDD 视图</Btn>
                 {report.allure?.ok ? (
                   <Btn v="ghost" size="sm" onClick={() => void openAllure(report)}>Allure</Btn>
                 ) : <Btn v="ghost" size="sm" onClick={() => void buildAllure(report)}>生成 Allure</Btn>}
@@ -435,6 +443,7 @@ export function ApiReports() {
         analyzing={analyzing} onAnalyze={(id, refresh) => void runAnalysis(id, refresh)}
         onRetriage={(report, index, triage) => void retriage(report, index, triage)}
         onFileDraft={(report, caseName, error) => void fileDraft(report, caseName, error)}
+        extraFooter={allureFooter}
       />
 
       <DetailDrawer
@@ -457,12 +466,7 @@ export function ApiReports() {
         ] : []}
         footer={detail ? (
           <>
-            {detail.allure?.ok ? (
-              <>
-                <Btn v="ghost" onClick={() => void openAllure(detail)}>打开 Allure</Btn>
-                <Btn v="ghost" onClick={() => void apiTestApi.downloadAllure(detail.id).catch((err) => toast(err.message))}>下载 Allure</Btn>
-              </>
-            ) : <Btn v="ghost" onClick={() => void buildAllure(detail)}>生成 Allure</Btn>}
+            {allureFooter}
             <Btn v="ghost" onClick={() => exportJson(detail, true)}>导出报告</Btn>
             <Btn v="ghost" onClick={() => void exportJunit(detail)}>导出 JUnit</Btn>
           </>

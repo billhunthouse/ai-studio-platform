@@ -1,0 +1,173 @@
+<!-- ============ P1 COVER ============ -->
+<section class="page cover" id="st-cover">
+  <div class="cover-inner">
+    <svg class="cover-art" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="stCoverBg" cx="82%" cy="18%" r="70%"><stop offset="0%" stop-color="#274453"/><stop offset="55%" stop-color="#162832"/><stop offset="100%" stop-color="#101c24"/></radialGradient>
+        <pattern id="stDots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#ffffff" opacity=".08"/></pattern>
+      </defs>
+      <rect width="794" height="1123" fill="url(#stCoverBg)"/>
+      <rect x="430" y="0" width="364" height="520" fill="url(#stDots)"/>
+      <g fill="none" stroke="#e9a27f" opacity=".2"><circle cx="806" cy="246" r="150"/><circle cx="806" cy="246" r="238" stroke-dasharray="3 9"/><circle cx="806" cy="246" r="330"/></g>
+      <g opacity=".16" stroke="#8fb2b8"><path d="M0 940 H794" stroke-dasharray="1 7"/><path d="M0 962 H794" stroke-dasharray="1 7"/></g>
+    </svg>
+    <div class="cover-top"><span class="brand">AI Test Platform · Field Handbook</span><span>NO. 01 / 2026 · STRUCTURED</span></div>
+    <div class="cover-title">
+      <div class="cover-kicker">结构化精简版 · 写给测试新人</div>
+      <h1>接口测试<br><span>入门</span></h1>
+      <div class="sub">从一次 HTTP 请求，<br>到可复用的测试平台</div>
+      <div class="desc">先看一张 8 章总览，再逐章对应展开：每页只抓核心问题、一句话答案、看什么与本页产出。用同一条订单接口，从看懂、调通，一直走到可重复、可解释。</div>
+    </div>
+    <div style="position:absolute;right:17mm;bottom:44mm;width:66mm;">
+      <div style="font-family:var(--mono);font-size:7pt;letter-spacing:.18em;color:#8fa1a8;margin-bottom:2.5mm;">RUNNING EXAMPLE</div>
+      <div style="background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:2mm;padding:3mm 3.4mm;color:#e8e0cf;">
+        <div style="font-family:var(--mono);font-size:8pt;color:#f0b18f;">POST /api/orders</div>
+        <div style="font-size:7.4pt;color:#aeb9bd;line-height:1.65;margin-top:1.2mm;">创建订单 · 贯穿 8 章与 5 个实操页</div>
+      </div>
+    </div>
+    <div class="cover-meta">
+      <div class="item"><b>35 页 · 8 章 + 实操篇 + 2 附录</b>先总览，再对应，最后复盘自测</div>
+      <div class="item"><b>适合读者</b>知道基本 HTTP 概念，尚未系统做过接口测试</div>
+      <div class="date">2026.12 · v5.0</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ P2 STRUCTURED OVERVIEW ============ -->
+<section class="page st-page" id="st-overview">
+  <div class="ph"><div class="left"><span class="ch">COURSE MAP</span><span>全书总览</span></div><div class="right">每一章都与本页同一行对应</div></div>
+  <div class="pb">
+    <div class="st-ov-head">
+      <div class="k">ONE MAIN LINE · EIGHT CHAPTERS</div>
+      <h2>先看全局：一条主线，六重支撑</h2>
+      <p>全书 8 章 + 实操篇；每章只回答一个核心问题，并产出一个可检查的结果。后文每页都会回到这里同一行。</p>
+    </div>
+
+    <div class="st-formula">
+      <b>读懂对象</b><i>→</i><b>设计检查点</b><i>→</i><b>执行判定</b><i>→</i><b>用证据改进</b>
+      <span>接口测试 = 构造输入 + 明确预期 + 执行验证 + 保留证据</span>
+    </div>
+
+    <div class="st-group-title">主线 · 把一次接口测试做完 <span>01 — 04</span></div>
+    <div class="st-map-grid">
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">01</span><span class="mc-title">概念定位</span><span class="mc-pg">P.04–05</span></div>
+        <div class="mc-q">接口测试到底在测什么？</div>
+        <div class="mc-ans">绕过界面，直接验证接口的<strong>协议、业务与数据</strong>三层承诺。</div>
+        <div class="mc-out">产出：<b>能用三层判定描述一次调用</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">02</span><span class="mc-title">接口来源与构成</span><span class="mc-pg">P.11–14</span></div>
+        <div class="mc-q">测试对象从哪来，由什么构成？</div>
+        <div class="mc-ans">多来源证据按字段裁决成一份<strong>可追溯的接口资产</strong>。</div>
+        <div class="mc-out">产出：<b>看懂契约、能评审文档并拆测试点</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">03</span><span class="mc-title">用例设计维度</span><span class="mc-pg">P.15–20</span></div>
+        <div class="mc-q">怎样把风险翻译成检查点？</div>
+        <div class="mc-ans">从契约与规则推导用例，用<strong>分层断言与数据校验</strong>兜底。</div>
+        <div class="mc-out">产出：<b>正常/边界/场景/机制风险用例</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--accent);">
+        <div class="mc-top"><span class="mc-no">04</span><span class="mc-title">执行流程</span><span class="mc-pg">P.21–24</span></div>
+        <div class="mc-q">一条用例如何真正跑起来？</div>
+        <div class="mc-ans">准备环境、身份与样本，执行后用<strong>证据与评审</strong>给出可信结论。</div>
+        <div class="mc-out">产出：<b>能解释通过 / 失败 / 无法执行</b></div>
+      </div>
+    </div>
+
+    <div class="st-group-title" style="margin-top:2.8mm;">支撑与延伸 · 让测试可信、可维护、可迁移 <span>05 — 08</span></div>
+    <div class="st-map-grid">
+      <div class="st-map-card" style="--mc:var(--gold);">
+        <div class="mc-top"><span class="mc-no">05</span><span class="mc-title">代码模块分层</span><span class="mc-pg">P.25–26</span></div>
+        <div class="mc-q">平台代码内部如何分工？</div>
+        <div class="mc-ans">交互→路由→领域→执行内核→基础设施，<strong>依赖单向向下</strong>。</div>
+        <div class="mc-out">产出：<b>知道每个能力与数据在哪层实现</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--gold);">
+        <div class="mc-top"><span class="mc-no">06</span><span class="mc-title">产品化思路</span><span class="mc-pg">P.27–28</span></div>
+        <div class="mc-q">怎样从个人脚本变成团队能力？</div>
+        <div class="mc-ans">资产、生产、执行、洞察四层闭环，让<strong>判断与证据标准化</strong>。</div>
+        <div class="mc-out">产出：<b>理解生命周期、编排与质量闭环</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--gold);">
+        <div class="mc-top"><span class="mc-no">07</span><span class="mc-title">底层原理</span><span class="mc-pg">P.29–32</span></div>
+        <div class="mc-q">这些设计为什么成立？</div>
+        <div class="mc-ans">协议语义、身份边界、数据一致性与<strong>并发隔离</strong>决定可信度。</div>
+        <div class="mc-out">产出：<b>能解释超时、越权、假通过与偶发失败</b></div>
+      </div>
+      <div class="st-map-card" style="--mc:var(--teal);">
+        <div class="mc-top"><span class="mc-no">08</span><span class="mc-title">大模型接口扩展</span><span class="mc-pg">P.33</span></div>
+        <div class="mc-q">方法如何迁移到大模型接口？</div>
+        <div class="mc-ans"><strong>契约层严格断言</strong> + 质量层用测试集与评分评估。</div>
+        <div class="mc-out">产出：<b>Chat / 结构化 / 流式 / 工具 / RAG 测试点</b></div>
+      </div>
+    </div>
+
+    <div class="st-bridge">
+      <b>实操桥 · P.06–10</b>
+      <div class="path"><span>01 概念</span><i>→</i><span>实操 5 页：首次调试 / 一正一负 / 平台导航 / 场景串联 / 批量报告</span><i>→</i><span>02–08 章展开</span><i>→</i><span>P.34 复盘</span></div>
+      <div class="bridge-note">每页固定：一句话 → 怎么做 → 看什么 → 回到总览</div>
+    </div>
+  </div>
+  <div class="pf"><span>课程总览 · 一条主线，六重支撑</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
+
+<!-- ============ P3 SHARED EXAMPLE ============ -->
+<section class="page st-page" id="st-example">
+  <div class="ph"><div class="left"><span class="ch">BEFORE CLASS</span><span>贯穿示例与阅读方式</span></div><div class="right">POST /api/orders</div></div>
+  <div class="pb">
+    <div class="st-ov-head">
+      <div class="k">ONE EXAMPLE · EIGHT VIEWS</div>
+      <h2>只认识这一条接口</h2>
+      <p>不换业务背景：后文只在这条订单接口上，每次增加一个新视角、新动作或新机制。</p>
+    </div>
+
+    <div class="st-example-band">
+      <div class="k">RUNNING EXAMPLE · 创建订单</div>
+      <h3>POST /api/orders</h3>
+      <p>业务规则：商品在售且有库存；<code>quantity</code> 为 1–99 的整数；金额 = 单价 × 数量 − 优惠；成功后生成订单，状态为 <code>PENDING_PAYMENT</code>。</p>
+    </div>
+
+    <div class="st-code-grid">
+      <div class="code light">
+        <div class="code-label" style="color:#5d6871;"><b>请求</b><span>方法 + 路径 + 头 + 体</span></div>POST /api/orders
+Authorization: Bearer &lt;会员令牌&gt;
+Content-Type: application/json
+
+{
+  "productId": "P10086",
+  "quantity": 2,
+  "couponCode": "NEW10"
+}</div>
+      <div class="code">
+        <div class="code-label"><b>成功响应</b><span>三层判定看这里</span></div>HTTP/1.1 200 OK
+
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "orderId": "O202612160001",
+    "status": "PENDING_PAYMENT"
+  }
+}</div>
+    </div>
+
+    <div class="st-rules">
+      <div class="st-rule"><b>只在测试环境</b><span>教学中的写操作，只在测试环境演示。</span></div>
+      <div class="st-rule"><b>只用会员身份</b><span>创建订单使用 C 端会员令牌，不用管理员。</span></div>
+      <div class="st-rule"><b>200 不是通过</b><span>还要看业务码与关键字段；三层都过才算。</span></div>
+    </div>
+
+    <div class="st-group-title" style="margin-top:1mm;">怎么读：先看总览，再跟做，最后系统展开</div>
+    <div class="st-readpath">
+      <div class="st-readstep"><b>STEP 1 · P.04–05</b><strong>建立概念</strong><span>读懂请求与三层判定。</span></div>
+      <div class="st-readstep"><b>STEP 2 · P.06–10</b><strong>跟着实操</strong><span>调试 → 用例 → 导航 → 场景 → 报告。</span></div>
+      <div class="st-readstep"><b>STEP 3 · P.11–24</b><strong>系统方法</strong><span>资产、用例设计、执行流程。</span></div>
+      <div class="st-readstep"><b>STEP 4 · P.25–35</b><strong>按需进阶</strong><span>代码、产品、原理、LLM 与复盘。</span></div>
+    </div>
+
+    <div class="st-tip teal" style="margin-top:auto;"><b>同名对照</b>　之后每章第一页都会出现一条“总览 XX”横幅，写出该章的<strong>核心问题</strong>与<strong>本章产出</strong>；页尾回到同一行。读不下去时，先翻回 P.02 看全局。</div>
+  </div>
+  <div class="pf"><span>贯穿示例 · 创建订单</span><span class="pn"><b>00</b> / 35</span></div>
+</section>
